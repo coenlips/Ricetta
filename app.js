@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.35.5 · 29 november 2026';
+const APP_VERSION = '1.35.6 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3368,13 +3368,13 @@ function openAccPop(btn) {
     <dl><dt>Naam</dt><dd>${esc(u.name)}</dd><dt>E-mail</dt><dd>${me && me.email ? esc(me.email) : '<i>nog niet ingevuld</i>'}</dd></dl>
     ${document.body.classList.contains('has-requests') ? row('#/gebruikers', ICONS.user, 'Accountaanvragen', 'new') : ''}
     ${row('#/settings', ICONS.gear, 'Instellingen')}
-    ${row('', ICONS.heart, 'Ricetta aanbevelen', 'tell', 'accTell')}
-    ${row('', ACC_OUT, 'Uitloggen', 'out', 'accOut')}` : `
+    ${row('', ACC_OUT, 'Uitloggen', 'out', 'accOut')}
+    <button class="acc-tell" id="accTell">${ICONS.heart} Ricetta aanbevelen aan vrienden</button>` : `
     <div class="acc-pop-who"><div class="acc-avatar anon">${ICONS.user}</div>
       <div><b>Niet ingelogd</b><small>Bewaar je recepten online en deel ze</small></div></div>
     ${row('#/settings/account', ICONS.user, 'Inloggen')}
     ${row('#/settings', ICONS.gear, 'Instellingen')}
-    ${row('', ICONS.heart, 'Ricetta aanbevelen', 'tell', 'accTell')}`;
+    <button class="acc-tell" id="accTell">${ICONS.heart} Ricetta aanbevelen aan vrienden</button>`;
   document.body.append(pop);
   const place = () => {
     const r = btn.getBoundingClientRect(), wide = innerWidth >= 700;

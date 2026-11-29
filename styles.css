@@ -2702,3 +2702,7 @@ body.brand-head .topbar h1::before, .welcome-logo::before {
   .acc-welcome:has(.acc-new) .forgot-row { margin-top: 0 !important; }
   .acc-welcome:has(.acc-new) .acc-note { margin-top: 10px; }
 }
+/* Accountmenu: aanbevelen als rustig linkje onderaan, zodat Instellingen meteen opvalt */
+.acc-tell { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 2px 0 6px; padding: 10px 0 6px; border: 0; border-top: 1px dashed var(--line); background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
+.acc-tell svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+@media (hover: hover) { .acc-tell:hover { color: var(--accent); } }

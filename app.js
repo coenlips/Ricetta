@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.36.0 · 29 november 2026';
+const APP_VERSION = '1.36.1 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2979,9 +2979,9 @@ function openOnboarding(u, isNew) {
     const body = k === 'share' ? `
         <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? `Welkom, ${esc(u.name)}` : 'Nieuw in Ricetta'}</p><h2>Wil je je recepten delen?</h2>
         <p class="lead">Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.</p>
-        <div class="ob-opts" role="radiogroup">${opt('share', 'all', 'Iedereen in Ricetta', 'Al je recepten zijn voor alle gebruikers te zien.', 'Aanbevolen')}
-          ${opt('share', 'some', 'Alleen bepaalde mensen', 'Kies zelf met wie, bijvoorbeeld familie of vrienden.')}
-          ${opt('share', 'none', 'Niemand', 'Je recepten blijven alleen van jou. Je kunt later altijd nog delen.')}</div>
+        <div class="ob-opts" role="radiogroup">${opt('share', 'all', 'Iedereen in Ricetta', 'Je ontdekt nieuwe gerechten bij anderen en bewaart ze met één tik.', 'Samen koken')}
+          ${opt('share', 'some', 'Alleen bepaalde mensen', 'Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.')}
+          ${opt('share', 'none', 'Niemand', 'Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.')}</div>
         <p class="ob-note">Per recept kun je ook later nog kiezen of het zichtbaar is.</p>`
       : k === 'timer' ? `
         <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">Koken</p><h2>Waar gaat je kookwekker af?</h2>

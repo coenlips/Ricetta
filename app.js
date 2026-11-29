@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.38.6 · 29 november 2026';
+const APP_VERSION = '1.38.7 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1749,7 +1749,7 @@ async function renderEdit(id) {
             <p class="hint">Eén per regel. Begin met <code>#</code> voor een kopje.</p>
           </section>
           <section class="ed-sec"><h3>Bereiding</h3>
-            <textarea name="bereiding" class="grow" rows="6" autocomplete="off" aria-label="Bereiding" placeholder="Verwarm de oven voor.&#10;Meng de bloem met de eieren.&#10;# Voor de saus&#10;Smelt de boter in een pan.">${esc(r.steps)}</textarea>
+            <div class="ed-text" id="stepsEd" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Bereiding" spellcheck="true" data-placeholder="Verwarm de oven voor.&#10;Meng de bloem met de eieren.&#10;# Voor de saus&#10;Smelt de boter in een pan.">${esc(r.steps)}</div>
             <p class="hint">Eén stap per regel. Begin met <code>#</code> voor een kopje.</p>
           </section>
         </div>
@@ -1815,6 +1815,16 @@ async function renderEdit(id) {
   // Minuten: het vakje is zo breed als het getal, zodat 'min' er direct achter staat
   view.querySelectorAll('.stat b input').forEach(i => { const fit = () => { i.style.width = `${Math.max(1, i.value.length) * 0.42 + 0.1}em`; }; i.addEventListener('input', fit); fit(); });
 
+  // Bereiding is geen <textarea>: iOS herkende dat vak als betaalkaartveld (kaart-suggestie, en de spatiebalk
+  // kon de cursor niet verplaatsen). Een bewerkbaar tekstblok krijgt geen automatisch invullen.
+  const stepsEd = $('#stepsEd');
+  if (stepsEd.contentEditable !== 'plaintext-only') {   // oudere browsers: gewone bewerkbare tekst, plakken als platte tekst
+    stepsEd.contentEditable = 'true';
+    stepsEd.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+  }
+  const stepsText = () => stepsEd.innerText.replace(/\u00a0/g, ' ').replace(/\n$/, '');
+  const stepsEmpty = () => stepsEd.classList.toggle('empty', !stepsEd.textContent.trim());
+  stepsEd.addEventListener('input', stepsEmpty); stepsEmpty();
   // Tekstvakken groeien mee met de tekst (geen scrollen binnen een vakje)
   // Zonder het vak eerst in te klappen (dat liet de pagina verspringen en brak op iOS het verplaatsen van de cursor met de spatiebalk)
   const grow = t => {
@@ -1953,7 +1963,7 @@ async function renderEdit(id) {
       prepTime: parseInt(d.prepTime, 10) || '',
       cookTime: parseInt(d.cookTime, 10) || '',
       ingredients: d.ingredients.trim(),
-      steps: d.bereiding.trim(),
+      steps: stepsText().trim(),
       notes: d.notes.trim(),
       tags: d.tags.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean),
       links: links.filter(l => recipeById(l.id)),

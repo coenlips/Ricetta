@@ -2816,3 +2816,9 @@ body > .mr-bar + .cook-switch { margin-top: 0; }
   #cookTabs #cookTimer { order: 2; }
   #cookTabs #cookClose { order: 3; }
 }
+
+/* Boodschappen: sorteren op supermarktroute (aan/uit) */
+.shop-title-row .shop-share + .shop-route, .shop-title-row .shop-route + .shop-mic { margin-left: -8px; }
+.shop-route.on { background: var(--accent-soft); }
+.shop-aisle { margin: 18px 0 2px; font: 500 12px var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--mustard); }
+.shop-aisle:first-of-type { margin-top: 8px; }

@@ -320,6 +320,60 @@ const Shopping = (() => {
   Object.entries(EMOJI_LIST).forEach(([emo, names]) => names.split(',').forEach(n => EMOJI.set(n.trim(), emo)));
   const emojiOf = name => EMOJI.get(String(name).toLowerCase().replace(/\s+/g, ' ').trim()) || '';
 
+  /* ---------- Supermarktroute: artikelen per afdeling, in de volgorde waarin je door de winkel loopt ---------- */
+
+  // Volgorde van een gemiddelde Nederlandse supermarkt. Per afdeling woorden (of woorddelen) die erbij horen;
+  // de eerste afdeling met een treffer wint, dus specifieke dingen (kokosmelk, bouillon) staan bovenaan.
+  const AISLES = [
+    ['Sauzen, olie en conserven', 'kokosmelk, kokosroom, bouillon, fond, passata, tomatenpuree, tomatenblokjes, gepelde tomaten, tomaten uit blik, tomatensaus, pastasaus, pesto, ketjap, sojasaus, sambal, currypasta, vissaus, oestersaus, sriracha, tahin, mayonaise, mayo, ketchup, mosterd, azijn, olijfolie, zonnebloemolie, olie, kappertjes, augurk, zilveruitjes, olijven, ansjovis, appelmoes, citroensap, limoensap, croutons, ingeblikt, uit blik, blik, pot ', ''],
+    ['Groente en fruit', '', 'fruit,groente,sla,spinazie,rucola,veldsla,andijvie,witlof,kool,broccoli,bloemkool,prei,ui,uien,sjalot,knoflook,gember,wortel,peen,pastinaak,knolselderij,bleekselderij,selderij,venkel,courgette,aubergine,paprika,rode peper,groene peper,spaanse peper,chilipeper,jalapeno,tomaat,tomaten,komkommer,avocado,champignon,paddenstoel,aardappel,krieltjes,bataat,zoete aardappel,biet,radijs,asperge,sperzieboon,boontjes,peultjes,sugarsnaps,mais,lente-ui,bosui,citroen,citroenen,limoen,limoenen,sinaasappel,sinaasappels,mandarijn,mandarijnen,appel,appels,peer,peren,banaan,bananen,druif,druiven,aardbei,framboos,frambozen,bessen,bosbes,kers,mango,ananas,meloen,kiwi,perzik,nectarine,pruim,granaatappel,vijg,dadel,basilicum,peterselie,koriander,bieslook,dille,munt,tijm,rozemarijn,salie,dragon,kervel,taugé,tauge,pompoen,kastanje,rabarber,raap,artisjok'],
+    ['Brood en bakkerij', '', 'brood,stokbrood,baguette,croissant,bolletje,bolletjes,pistolet,ciabatta,focaccia,pita,naan,wrap,tortilla,bagel,beschuit,krentenbol,ontbijtkoek,cracker,knäckebröd,toast,tijgerbrood'],
+    ['Vlees, vis en vega', '', 'vlees,gehakt,kip,kipfilet,kippen,kippendij,kalkoen,eend,biefstuk,steak,entrecote,ossenhaas,rib,riblappen,runderlappen,sukade,lappen,varkens,haas,karbonade,kotelet,schnitzel,worst,braadworst,saucijs,shoarma,spek,spekjes,bacon,pancetta,guanciale,lam,lamsvlees,hamburger,burger,vis,zalm,kabeljauw,tonijn,makreel,forel,haring,pangasius,tilapia,zeebaars,dorade,schol,garnaal,garnalen,gamba,scampi,mosselen,inktvis,kreeft,krab,tofu,tempeh,seitan,vegaburger,vegetarisch gehakt,falafel'],
+    ['Kaas en vleeswaren', '', 'kaas,parmezaan,parmigiano,pecorino,grana padano,mozzarella,burrata,feta,geitenkaas,brie,camembert,gorgonzola,gruyère,gruyere,cheddar,gouda,emmentaler,ricotta,mascarpone,ham,rauwe ham,prosciutto,serrano,salami,chorizo,rookvlees,fricandeau,leverworst,filet americain,paté,pate'],
+    ['Zuivel en eieren', '', 'melk,karnemelk,yoghurt,kwark,vla,room,slagroom,kookroom,crème fraîche,creme fraiche,zure room,boter,roomboter,margarine,ei,eieren,smeerkaas,roomkaas,cottage cheese,skyr,havermelk,sojamelk,amandelmelk'],
+    ['Pasta, rijst en wereldkeuken', '', 'pasta,spaghetti,penne,tagliatelle,macaroni,fusilli,linguine,farfalle,rigatoni,orecchiette,pappardelle,lasagne,gnocchi,rijst,risotto,couscous,bulgur,quinoa,noedels,mie,mihoen,ramen,udon,taco,nachos,tortillachips,peulvruchten,linzen,kikkererwten,bonen,kidneybonen'],
+    ['Kruiden, bakken en ontbijt', '', 'zout,peper,zwarte peper,poeder,paprikapoeder,kerrie,komijn,kaneel,nootmuskaat,oregano,laurier,kruiden,specerijen,suiker,poedersuiker,basterdsuiker,bloem,meel,zelfrijzend,maizena,bakpoeder,baking soda,gist,vanille,cacao,chocolade,chocola,hagelslag,pindakaas,jam,honing,stroop,muesli,cruesli,granola,havermout,cornflakes,noten,amandelen,walnoten,cashewnoten,pijnboompitten,pistache,rozijnen,zaden,sesam,kokosrasp,gedroogd'],
+    ['Koek, snoep en chips', '', 'koek,koekjes,biscuit,taart,gebak,lange vingers,cake,snoep,drop,chips,borrelnoten,popcorn,toffee,repen,reep,lolly'],
+    ['Dranken', '', 'water,spa,frisdrank,cola,sinas,limonade,ice tea,sap,jus,koffie,espresso,thee,siroop,tonic'],
+    ['Bier en wijn', '', 'bier,pils,wijn,rosé,prosecco,cava,champagne,port,sherry,likeur,whisky,rum,gin,wodka,cognac,amaretto,marsala'],
+    ['Diepvries', '', 'diepvries,bevroren,ijs,ijsblokjes,doperwten,erwten,spinazie diepvries,friet,patat,pizza,bladerdeeg,filodeeg'],
+    ['Huishouden en verzorging', '', 'wc-papier,toiletpapier,keukenpapier,keukenrol,afwasmiddel,vaatwas,wasmiddel,wasverzachter,schoonmaak,allesreiniger,vuilniszak,vuilniszakken,aluminiumfolie,bakpapier,huishoudfolie,diepvrieszakjes,tandpasta,tandenborstel,shampoo,douchegel,zeep,deodorant,luiers,batterijen,kaarsen,servetten'],
+  ];
+  const OTHER = 'Overig';
+  const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  // Losse woorden (of samenstellingen die ermee eindigen/beginnen) herkennen: 'rode ui', 'kippendijen', 'cherrytomaten'
+  const AISLE_RULES = AISLES.map(([name, phrases, words]) => ({
+    name,
+    phrases: phrases.split(',').map(x => norm(x)).filter(Boolean),
+    words: words.split(',').map(x => norm(x)).filter(Boolean),
+  }));
+  const aisleCache = new Map();
+  function aisleOf(name) {
+    const n = norm(name);
+    if (aisleCache.has(n)) return aisleCache.get(n);
+    // Vaste woordgroepen (kokosmelk, bouillon) gaan voor. Daarna telt de beste treffer: een woordgroep of heel woord,
+    // dan het laatste deel van een samenstelling (sinaasappelsap → sap), dan het eerste deel (kippendijen → kippen).
+    let hit = OTHER, best = 0;
+    const toks = n.split(/[^a-z0-9-]+/).filter(Boolean);
+    for (const r of AISLE_RULES) for (const ph of r.phrases) if ((' ' + n + ' ').includes(ph.length < 5 ? ' ' + ph + ' ' : ph)) { aisleCache.set(n, r.name); return r.name; }
+    for (const r of AISLE_RULES) for (const w of r.words) {
+      let sc = 0;
+      if (w.includes(' ')) { if (n.includes(w)) sc = 4000 + w.length; }
+      else for (const t of toks) {
+        if (t === w) sc = Math.max(sc, 3000 + w.length);
+        else if (w.length >= 3 && t.endsWith(w)) sc = Math.max(sc, 2000 + w.length);
+        else if (w.length >= 4 && t.startsWith(w)) sc = Math.max(sc, 1000 + w.length);
+      }
+      if (sc > best) { best = sc; hit = r.name; }
+    }
+    aisleCache.set(n, hit);
+    return hit;
+  }
+  const ROUTE_KEY = 'recepten-shop-route';
+  const routeOn = () => { try { return localStorage.getItem(ROUTE_KEY) === '1'; } catch { return false; } };
+  const setRoute = on => { try { on ? localStorage.setItem(ROUTE_KEY, '1') : localStorage.removeItem(ROUTE_KEY); } catch { /* geen opslag */ } };
+  const ROUTE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/><path d="M19.5 2.5c-1.7 0-3 1.3-3 3 0 2.2 3 5 3 5s3-2.8 3-5c0-1.7-1.3-3-3-3z"/><circle cx="19.5" cy="5.5" r=".9"/></svg>';
+
   /* ---------- Klantkaarten (streepjescode bij de kassa) ---------- */
 
   // De grootste supermarkten van Nederland, met hun huiskleur
@@ -607,6 +661,16 @@ const Shopping = (() => {
 
   /* ---------- Scherm ---------- */
 
+  // Te halen artikelen per afdeling, in looproute-volgorde (binnen een afdeling blijft je eigen volgorde)
+  function routeHtml(todo, row) {
+    // De sauzen en conserven staan in de lijst vooraan (die woorden gaan voor), maar in de winkel na pasta en rijst
+    const names = AISLES.map(a => a[0]), sauce = names[0], rest = names.slice(1), k = rest.indexOf('Pasta, rijst en wereldkeuken') + 1;
+    const order = [...rest.slice(0, k), sauce, ...rest.slice(k), OTHER];
+    const groups = new Map(order.map(a => [a, []]));
+    todo.forEach(i => groups.get(aisleOf(i.name)).push(i));
+    return order.filter(a => groups.get(a).length).map(a => `<h4 class="shop-aisle">${esc(a)}</h4><ul class="shop-list">${groups.get(a).map(row).join('')}</ul>`).join('');
+  }
+
   let moveTimer = null;
   async function render(view) {
     clearTimeout(moveTimer);
@@ -626,13 +690,13 @@ const Shopping = (() => {
         <section class="shop">
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
-          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
+          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}${list.items.length ? `<button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="Sorteren op supermarktroute" title="Sorteren op supermarktroute">${ROUTE_ICON}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="${listening ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
             <button class="btn small" aria-label="Toevoegen">+</button>
           </form>
           ${list.items.length ? '' : `<div class="empty"><h2>Nog niets nodig</h2><p>Voeg boodschappen toe, of tik in een recept op <strong>Op boodschappenlijst</strong>.</p></div>`}
-          ${todo.length ? `<ul class="shop-list">${todo.map(row).join('')}</ul>` : ''}
+          ${todo.length ? (routeOn() ? routeHtml(todo, row) : `<ul class="shop-list">${todo.map(row).join('')}</ul>`) : ''}
           ${done.length ? `
             <div class="shop-done-head"><h3>In je mandje (${done.length})</h3><button class="link" id="clearDone">Wissen</button></div>
             <ul class="shop-list">${done.map(row).join('')}</ul>` : ''}
@@ -649,6 +713,8 @@ const Shopping = (() => {
       clearBtn.onclick = () => { input.value = ''; clearBtn.hidden = true; if (listening) listen(); else input.focus({ preventScroll: true }); };   // tijdens luisteren: opnieuw beginnen
       // Inspreken: de microfoon staat rechts naast het deel-icoon; de plus blijft altijd 'toevoegen'
       const mic = view.querySelector('#shopMic');
+      const routeBtn = view.querySelector('#shopRoute');
+      if (routeBtn) routeBtn.onclick = () => { const on = !routeOn(); setRoute(on); draw(); toast(on ? 'Gesorteerd op supermarktroute' : 'Weer in je eigen volgorde'); };
       mic.onclick = () => listening ? stopListening() : listen();
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();

@@ -2844,3 +2844,6 @@ body.cook .topbar > * { position: relative; top: -2px; }   /* koksmuts op exact 
 /* Routeknop in de menubalk, naast de klantkaarten (zelfde maat en kleur) */
 .topbar .shop-route { width: 48px; height: 48px; border-radius: 50%; color: var(--accent); }
 .topbar .shop-route svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Zonder invoerveld wat meer ruimte onder de kop, zodat het bovenste item niet tegen de schaduw aan staat */
+.shop-fix { transition: padding-bottom .25s ease; }
+.shop-fix.add-hidden { padding-bottom: 16px; }

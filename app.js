@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.35.2 · 29 november 2026';
+const APP_VERSION = '1.35.3 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2522,8 +2522,14 @@ function renderWelcome() {
   view.innerHTML = `
     <section class="acc-welcome${isDesktop ? ' acc-split' : ''}">
       <h1 class="welcome-logo">Ricetta</h1>
+      <div class="acc-new">
+        <p class="acc-new-kick">Nieuw bij Ricetta?</p>
+        <p class="acc-new-text">Al je recepten op één plek, menu's samenstellen en de boodschappen met één tik op je lijst. Je account is in een minuut klaar.</p>
+        <button class="btn" id="requestBtnTop">Account aanmaken</button>
+      </div>
       ${installCardHtml()}
       <div class="login-col">
+      <p class="acc-have">Heb je al een account?</p>
       <h2 class="login-title">Inloggen</h2>
       <p class="acc-lead">Log in om je eigen receptenverzameling te openen.</p>
       ${Sync.loginFormHtml()}
@@ -2537,6 +2543,7 @@ function renderWelcome() {
     </section>`;
   Sync.bindLoginForm($('#syncForm'), user => Sync.onSignIn(user));
   $('#requestBtn').onclick = openRequestSheet;
+  $('#requestBtnTop').onclick = openRequestSheet;
   $('#tryBtn').onclick = () => { setTryMode(true); route(); };
   bindInstallCard();
 }

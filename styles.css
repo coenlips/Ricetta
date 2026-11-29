@@ -2667,3 +2667,15 @@ body.brand-head .topbar h1::before, .welcome-logo::before {
 .sheet { padding-bottom: calc(20px + var(--safe-bottom) + var(--kb, 0px)); max-height: calc(var(--vv-h, 100dvh) + var(--kb, 0px) - 12px);
   overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; scroll-padding-bottom: calc(var(--kb, 0px) + 16px); }
 .sheet.tall { height: min(calc(88dvh + var(--kb, 0px)), calc(var(--vv-h, 100dvh) + var(--kb, 0px) - 12px)); }
+/* Welkomstscherm op de iPhone: 'Account aanmaken' prominent bovenaan, inloggen daaronder */
+.acc-new, .acc-have { display: none; }
+@media (max-width: 699.98px) {
+  .acc-new { display: grid; gap: 10px; text-align: center; margin: 4px 0 20px; padding: 20px 18px 18px; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 8px; box-shadow: 0 12px 26px -16px rgb(40 20 10 / .35); }
+  .acc-new-kick { margin: 0; font: 400 30px/1 var(--font-title); letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+  .acc-new-text { margin: 0 0 4px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .acc-new .btn { margin: 0; }
+  .acc-welcome:has(.acc-new) .acc-request { display: none; }
+  .acc-have { display: block; margin: 18px 0 2px; text-align: center; color: var(--muted); font-size: 14px; }
+  .acc-welcome:has(.acc-new) .login-title { font-size: 26px; }
+  .acc-welcome:has(.acc-new) #syncForm .btn { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+}

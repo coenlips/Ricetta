@@ -2773,39 +2773,18 @@ body.cook .ing-ref { background: linear-gradient(transparent 60%, rgb(95 163 160
 @keyframes mic-dot { 0%, 100% { transform: scale(.75); opacity: .55; } 50% { transform: scale(1.1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .shop-mic.listening::before { animation: none; } }
 
-/* Recept vanuit een menu (iPad/laptop): bovenin wisselen tussen de recepten van dat menu */
-.mr-switch { display: none; }
-@media (min-width: 700px) {
-  .mr-switch { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 12px; margin-right: 8px; align-self: center; border: 1.5px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--text); font: 500 14px var(--font-label); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
-  .mr-switch:hover, .mr-switch[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
-  .mr-switch > svg { width: 20px; height: 20px; color: var(--accent); }
-  .mr-switch .mr-name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
-  .mr-switch .mr-pos { color: var(--muted); font-weight: 400; letter-spacing: .04em; }
-  .mr-switch .mr-chev { width: 16px; height: 16px; color: var(--muted); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  body.cook .mr-switch { margin-right: auto; }
-  .mr-pop { position: fixed; z-index: 90; width: 340px; max-height: calc(100dvh - 140px); overflow-y: auto; box-sizing: border-box; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 18px 40px -12px rgb(40 20 10 / .35); padding: 14px 8px 8px; animation: accIn .14s ease-out; }
-  .mr-pop::before { content: ''; position: absolute; top: -7px; left: var(--arrow, 50%); width: 12px; height: 12px; background: var(--surface); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
-  .mr-head { padding: 0 10px 6px; font: 400 26px/1.1 var(--font-title); letter-spacing: .03em; text-transform: uppercase; color: var(--accent); }
-  .mr-course { padding: 10px 10px 4px; font: 500 12px var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--mustard); }
-  .mr-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 10px; border: 0; border-radius: 4px; background: none; text-align: left; font: 15px/1.3 -apple-system, system-ui, sans-serif; color: var(--text); cursor: pointer; }
-  .mr-item img { width: 44px; height: 44px; flex: none; object-fit: cover; border-radius: 3px; }
-  .mr-item span { flex: 1; min-width: 0; }
-  .mr-item small { flex: none; color: var(--accent); font: 500 11px var(--font-label); letter-spacing: .1em; text-transform: uppercase; }
-  .mr-item:hover { background: var(--accent-soft); }
-  .mr-item.on { background: var(--accent-soft); font-weight: 600; }
-}
-@media (min-width: 700px) and (max-width: 999px) { body:not(.cook) .mr-switch .mr-name { max-width: 150px; } }
 
 /* iPhone: veegstrook met de recepten van het menu (zoals de klantkaarten) */
 .mr-rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 16px 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .mr-rail::-webkit-scrollbar { display: none; }
-.mr-card { flex: 0 0 calc(100% - 64px); scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; opacity: .6; transition: opacity .2s, border-color .2s; }
+.mr-card { flex: 0 0 calc(100% - 80px); scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; gap: 14px; box-sizing: border-box; padding: 6px 16px 6px 2px; margin-right: 16px; border: 0; border-right: 1.5px dashed var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; cursor: pointer; opacity: .5; transition: opacity .2s; }
+.mr-card:last-child { border-right: 0; margin-right: 0; }
 .mr-card.on, .mr-card.near { opacity: 1; }
-.mr-card.on { border-color: var(--accent); }
-.mr-card img { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: 8px; }
-.mr-card span { display: flex; flex-direction: column; min-width: 0; }
+.mr-card img { width: 52px; height: 52px; flex: none; object-fit: cover; border-radius: 0; border: 3px solid var(--surface); box-shadow: 0 2px 6px rgb(40 20 10 / .25); transform: rotate(-2deg); }
+.mr-card span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mr-card small { font: 500 11px var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--mustard); }
-.mr-card b { font: 600 15px/1.25 -apple-system, system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-card b { font: 400 22px/1.05 var(--font-title); letter-spacing: .03em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-card.on b { color: var(--accent); }
 .mr-bar ~ .photo-col .hero { margin-top: 0; }
 /* De menunaam en de strook blijven bovenin staan bij scrollen (in de kookstand onder Ingrediënten/Bereiding) */
 .mr-bar { position: sticky; z-index: 8; top: var(--topbar-h, 60px); margin: 0 -16px; background: var(--bg); box-shadow: 0 8px 10px -8px rgba(40, 20, 10, .28); }
@@ -2814,7 +2793,22 @@ body.cook:has(.mr-bar) .cook-switch { box-shadow: none; }
 .mr-menu { display: flex; align-items: center; gap: 8px; padding: 10px 16px 0; color: var(--text); text-decoration: none; }
 .mr-menu svg { width: 20px; height: 20px; flex: none; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mr-menu b { font: 400 22px/1 var(--font-title); letter-spacing: .04em; text-transform: uppercase; padding-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 700px) { .mr-bar { display: none; } }
+/* iPad staand: zelfde opzet, de balk loopt over de hele breedte */
+@media (min-width: 700px) {
+  .mr-bar { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); padding: 0 calc(50vw - 50% - 16px); }
+  .mr-card { flex-basis: 340px; }
+  body.cook .mr-bar { margin-top: -12px; }
+}
+/* iPad liggend en laptop: in de rechterkolom naast de vaste foto; in de kookstand over de hele breedte boven beide kolommen */
+@media (min-width: 900px) {
+  body[data-page=detail]:not(.cook) .mr-bar { margin: 0; padding: 0 clamp(16px, 4vw, 48px); top: var(--topbar-h); }
+  body[data-page=detail]:not(.cook) .mr-bar ~ .detail { padding-top: 28px; }
+  body.cook .mr-bar { grid-column: 1 / -1; grid-row: 1; position: relative; top: 0; margin: 0; padding: 0 20px; }
+  body.cook:has(.mr-bar) main { grid-template-rows: auto auto minmax(0, 1fr); }
+  body.cook:has(.mr-bar) .photo-col { grid-row: 2; }
+  body.cook:has(.mr-bar) .part-ingr, body.cook.cook-tab-steps:has(.mr-bar) .part-ingr { grid-row: 3; }
+  body.cook:has(.mr-bar) .part-steps, body.cook:has(.mr-bar):not(.cook-tab-steps) .part-steps { grid-row: 2 / 4; }
+}
 
 /* iPhone kookstand: koksmuts op dezelfde plek als buiten de kookstand, de wekker rechts ervan */
 @media (max-width: 699px) {

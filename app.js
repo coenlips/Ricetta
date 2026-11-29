@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.39.3 · 29 november 2026';
+const APP_VERSION = '1.40.0 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -453,7 +453,6 @@ async function loadRecipes() {
 
 // close: kruisje links om snel terug te gaan naar je eigen overzicht; lead: iconen vóór de wekker
 function setHeader({ title = 'Ricetta', back = false, close = false, lead = '', actions = '', timer = false, timerLabel = '', docTitle = '' } = {}) {
-  closeMenuSwitch(); $('#mrSwitch')?.remove();
   // In de menubalk alleen de naam Ricetta (op het overzicht); andere schermen geen titel, alleen de iconen.
   // De schermtitel blijft wel de titel van het tabblad en voor voorleessoftware.
   const brand = document.body.classList.contains('brand-head');   // iPad/laptop: altijd het logo
@@ -1339,8 +1338,7 @@ async function renderDetail(id, opts = {}) {
       <button class="icon-btn cook-btn${state.cookMode ? ' on' : ''}" data-cook aria-pressed="${!!state.cookMode}" aria-label="Kookmodus: scherm blijft aan, grotere tekst" title="Kookmodus">${ICONS.cook}</button>
       ${foreign ? '' : accBtnHtml()}`,
   });
-  if (!foreign) menuSwitch(r);
-  const mrRail = foreign ? '' : menuRailHtml(r);   // iPhone: vegen tussen de recepten van het menu
+  const mrRail = foreign ? '' : menuRailHtml(r);   // vegen tussen de recepten van het menu
   Shopping.updateBadge();
 
   const ingr = lines(r.ingredients);
@@ -3531,7 +3529,7 @@ async function tellFriends() {
   try { await navigator.clipboard.writeText(text); toast('Bericht gekopieerd: plak het in WhatsApp, een mail of een sms'); }
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); }
 }
-// iPhone: strook met de recepten van het menu, net als de klantkaarten; vegen naar een ander recept opent dat recept
+// Recept vanuit een menu: bovenin de menunaam en een strook met de recepten, net als de klantkaarten; vegen naar een ander recept opent dat recept
 const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => d.id === r.id) ? l : null; };
 function menuRailHtml(r) {
   const list = menuList(r); if (!list) return '';
@@ -3554,46 +3552,8 @@ function bindMenuRail(view, r) {
     const n = nearest(); cards.forEach(c => c.classList.toggle('near', c === n));
     t = setTimeout(function settle() { if (touching) { t = setTimeout(settle, 120); return; } open(nearest()); }, 180);
   }, { passive: true });
-  cards.forEach(c => c.onclick = () => { if (c === on) return; rail.scrollTo({ left: center(c), behavior: 'smooth' }); });
+  cards.forEach(c => c.onclick = () => { clearTimeout(t); open(c); });   // tikken opent meteen (op de iPad passen vaak alle recepten al in beeld)
 }
-// iPad/laptop: kom je via een menu bij een recept, dan staat bovenin een knop met alle recepten van dat menu,
-// zodat je snel wisselt als je meerdere gerechten tegelijk kookt (ook in de kookstand).
-function menuSwitch(r) {
-  const list = menuList(r); if (!list) return;
-  const b = document.createElement('button');
-  b.type = 'button'; b.id = 'mrSwitch'; b.className = 'mr-switch';
-  b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
-  b.title = `Recepten van ${state.fromMenuTitle || 'dit menu'}`;
-  const pos = list.findIndex(d => d.id === r.id) + 1;
-  b.innerHTML = `${Menus.MENU_ICON}<span class="mr-name">${esc(state.fromMenuTitle || 'Menu')}</span><span class="mr-pos">${pos}/${list.length}</span><svg class="mr-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>`;
-  b.onclick = e => { e.stopPropagation(); $('#mrPop') ? closeMenuSwitch() : openMenuSwitch(b, r, list); };
-  $('.topbar').insertBefore(b, $('#topActions'));
-}
-function closeMenuSwitch() { $('#mrPop')?.remove(); $('#mrSwitch')?.setAttribute('aria-expanded', 'false'); }
-function openMenuSwitch(b, r, list) {
-  const pop = document.createElement('div');
-  pop.id = 'mrPop'; pop.className = 'mr-pop'; pop.setAttribute('role', 'menu');
-  const courses = [...new Set(list.map(d => d.course))];
-  pop.innerHTML = `<div class="mr-head">${esc(state.fromMenuTitle || 'Menu')}</div>` + courses.map(c => `<div class="mr-course">${esc(c)}</div>` +
-    list.filter(d => d.course === c).map(d => { const x = recipeById(d.id), on = d.id === r.id;
-      return `<button type="button" role="menuitem" class="mr-item${on ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(c)}"${on ? ' aria-current="true"' : ''}>
-        <img src="${x.photo || placeholder(x.id)}" alt=""><span>${esc(x.title)}</span>${on ? '<small>nu open</small>' : ''}</button>`; }).join('')).join('');
-  document.body.append(pop);
-  const rb = b.getBoundingClientRect();
-  pop.style.top = `${rb.bottom + 10}px`;
-  pop.style.left = `${Math.max(12, Math.min(innerWidth - pop.offsetWidth - 12, rb.left + rb.width / 2 - pop.offsetWidth / 2))}px`;
-  pop.style.setProperty('--arrow', `${rb.left + rb.width / 2 - parseFloat(pop.style.left) - 6}px`);
-  b.setAttribute('aria-expanded', 'true');
-  pop.querySelectorAll('.mr-item').forEach(it => it.onclick = () => {
-    closeMenuSwitch();
-    if (it.dataset.id === r.id) return;
-    state.fromMenuCourse = it.dataset.course; state.backStack = [];
-    location.hash = '#/r/' + encodeURIComponent(it.dataset.id);
-  });
-}
-document.addEventListener('click', e => { if ($('#mrPop') && !e.target.closest('#mrPop, #mrSwitch')) closeMenuSwitch(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#mrPop')) { closeMenuSwitch(); $('#mrSwitch')?.focus(); } });
-
 function closeAccPop() {
   const pop = $('#accPop'); if (!pop) return;
   pop.remove(); document.querySelectorAll('[data-acc]').forEach(b => b.setAttribute('aria-expanded', 'false'));

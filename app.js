@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.38.0 · 29 november 2026';
+const APP_VERSION = '1.38.1 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1249,13 +1249,13 @@ function switchCookTab(tab) {
 /* ---------- Ingrediënten herkennen in de bereiding ----------
    Woorden in de stappen die bij een ingrediënt horen worden licht gemarkeerd; aantikken toont de hoeveelheid
    (zoals die nu in de lijst staat, dus ook na het omrekenen van de porties). */
-const ING_SKIP = new Set(['stuk', 'stuks', 'stukje', 'stukjes', 'blokjes', 'plakjes', 'reepjes', 'snuf', 'snufje', 'scheut', 'takje', 'takjes', 'teen', 'teentje', 'teentjes', 'blik', 'pot', 'potje', 'zak', 'zakje', 'bos', 'bosje', 'naar', 'smaak', 'evt', 'eventueel', 'gram', 'liter', 'en', 'of', 'met', 'van', 'de', 'het', 'een', 'vers', 'verse', 'fijn', 'grof', 'water']);
+const ING_SKIP = new Set(['stuk', 'stuks', 'stukje', 'stukjes', 'blokjes', 'plakjes', 'reepjes', 'snuf', 'snufje', 'scheut', 'takje', 'takjes', 'teen', 'teentje', 'teentjes', 'blik', 'pot', 'potje', 'zak', 'zakje', 'bos', 'bosje', 'naar', 'smaak', 'evt', 'eventueel', 'gram', 'liter', 'en', 'of', 'met', 'van', 'de', 'het', 'een', 'vers', 'verse', 'fijn', 'grof', 'water', 'extra', 'plus', 'ongeveer', 'circa', 'zacht', 'zachte', 'gesmolten', 'gezouten', 'ongezouten', 'kamertemperatuur', 'optioneel', 'handvol', 'gehakte', 'geraspte', 'ook', 'nog', 'beetje', 'wat', 'kleine', 'grote', 'rijpe']);
 function ingredientKeys(lines) {
   const out = [];
   lines.forEach((l, i) => {
     if (!l || l.startsWith('#') || Shopping.isHeading(l)) return;
     const name = (Shopping.parse(l).name || '').toLowerCase()
-      .replace(/\(.*?\)/g, ' ').split(/,| \bvoor\b | \bom\b | \bin\b | \bnaar\b /)[0]
+      .replace(/\(.*?\)/g, ' ').split(/,|\+| \bvoor\b | \bom\b | \bin\b | \bnaar\b | \bals\b | \bvan\b /)[0]
       .replace(/[^a-zà-ÿ' -]/gi, ' ').replace(/\s+/g, ' ').trim();
     // "zout en peper", "tagliatelle of pappardelle": elk deel telt mee (steeds het laatste woord)
     const heads = name.split(/ (?:en|of) /).map(part => part.split(' ').filter(w => w.length > 1 && !ING_SKIP.has(w)).pop()).filter(Boolean);
@@ -1290,6 +1290,7 @@ function markStepIngredients(view, ingr) {
     });
   });
 }
+addEventListener('scroll', () => document.querySelectorAll('.ing-pop').forEach(x => x.remove()), { passive: true, capture: true });
 // Aantikken: hoeveelheid in een klein ballonnetje
 document.addEventListener('click', e => {
   const t = e.target.closest('.ing-ref');
@@ -1298,11 +1299,14 @@ document.addEventListener('click', e => {
   e.stopPropagation();
   const li = document.querySelector(`.ingredients li[data-i="${t.dataset.ing}"]`);
   if (!li) return;
-  const pop = document.createElement('span'); pop.className = 'ing-pop'; pop.textContent = li.textContent.trim();
-  t.append(pop);
-  const r = pop.getBoundingClientRect();
-  if (r.right > innerWidth - 8) pop.style.transform = `translateX(calc(-50% - ${Math.ceil(r.right - innerWidth + 8)}px))`;
-  if (r.left < 8) pop.style.transform = `translateX(calc(-50% + ${Math.ceil(8 - r.left)}px))`;
+  const pop = document.createElement('div'); pop.className = 'ing-pop'; pop.textContent = li.textContent.trim();
+  document.body.append(pop);
+  const tr = t.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  const left = Math.min(Math.max(8, tr.left + tr.width / 2 - pw / 2), innerWidth - pw - 8);
+  const above = tr.top - ph - 10 > 70;
+  Object.assign(pop.style, { left: left + 'px', top: (above ? tr.top - ph - 10 : tr.bottom + 10) + 'px' });
+  pop.style.setProperty('--ax', (tr.left + tr.width / 2 - left) + 'px');
+  pop.classList.toggle('below', !above);
   setTimeout(() => pop.remove(), 4000);
 }, true);
 

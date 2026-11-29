@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.37.3 · 29 november 2026';
+const APP_VERSION = '1.38.0 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1246,6 +1246,66 @@ function switchCookTab(tab) {
 
 // opts.recipe: een recept dat (nog) niet van jou is, met opts.from (naam), opts.message,
 // opts.saveLabel/onSave en optioneel opts.onDiscard (onderaan een balk met knoppen)
+/* ---------- Ingrediënten herkennen in de bereiding ----------
+   Woorden in de stappen die bij een ingrediënt horen worden licht gemarkeerd; aantikken toont de hoeveelheid
+   (zoals die nu in de lijst staat, dus ook na het omrekenen van de porties). */
+const ING_SKIP = new Set(['stuk', 'stuks', 'stukje', 'stukjes', 'blokjes', 'plakjes', 'reepjes', 'snuf', 'snufje', 'scheut', 'takje', 'takjes', 'teen', 'teentje', 'teentjes', 'blik', 'pot', 'potje', 'zak', 'zakje', 'bos', 'bosje', 'naar', 'smaak', 'evt', 'eventueel', 'gram', 'liter', 'en', 'of', 'met', 'van', 'de', 'het', 'een', 'vers', 'verse', 'fijn', 'grof', 'water']);
+function ingredientKeys(lines) {
+  const out = [];
+  lines.forEach((l, i) => {
+    if (!l || l.startsWith('#') || Shopping.isHeading(l)) return;
+    const name = (Shopping.parse(l).name || '').toLowerCase()
+      .replace(/\(.*?\)/g, ' ').split(/,| \bvoor\b | \bom\b | \bin\b | \bnaar\b /)[0]
+      .replace(/[^a-zà-ÿ' -]/gi, ' ').replace(/\s+/g, ' ').trim();
+    // "zout en peper", "tagliatelle of pappardelle": elk deel telt mee (steeds het laatste woord)
+    const heads = name.split(/ (?:en|of) /).map(part => part.split(' ').filter(w => w.length > 1 && !ING_SKIP.has(w)).pop()).filter(Boolean);
+    if (heads.length) out.push({ i, heads: heads.map(h => ({ w: h, f: Shopping.forms(h) })) });
+  });
+  return out;
+}
+function markStepIngredients(view, ingr) {
+  const keys = ingredientKeys(ingr);
+  if (!keys.length) return;
+  // eerst precies (ook enkelvoud/meervoud), dan samengestelde woorden: "gehakt" bij rundergehakt, "laurier" bij laurierblaadjes
+  const find = word => {
+    const w = word.toLowerCase(), f = [...Shopping.forms(w)];
+    return keys.find(k => k.heads.some(h => f.some(x => h.f.has(x))))
+      || (w.length >= 5 && keys.find(k => k.heads.some(h => h.w.length > w.length && (h.w.endsWith(w) || h.w.startsWith(w) || [...h.f].some(x => x.endsWith(w) || x.startsWith(w))))))
+      || (w.length >= 6 && keys.find(k => k.heads.some(h => w.length > h.w.length && h.w.length >= 4 && (w.endsWith(h.w) || w.startsWith(h.w)))));
+  };
+  view.querySelectorAll('.steps li[data-s] p').forEach(p => {
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('button, a, .ing-ref') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+      const txt = node.nodeValue, re = /[A-Za-zÀ-ÿ'-]{2,}/g; let m, last = 0, frag = null;
+      while ((m = re.exec(txt))) {
+        if (ING_SKIP.has(m[0].toLowerCase())) continue;
+        const k = find(m[0]); if (!k) continue;
+        frag = frag || document.createDocumentFragment();
+        frag.append(txt.slice(last, m.index));
+        const sp = document.createElement('span'); sp.className = 'ing-ref'; sp.dataset.ing = k.i; sp.textContent = m[0]; sp.tabIndex = 0; sp.setAttribute('role', 'button');
+        frag.append(sp); last = m.index + m[0].length;
+      }
+      if (frag) { frag.append(txt.slice(last)); node.replaceWith(frag); }
+    });
+  });
+}
+// Aantikken: hoeveelheid in een klein ballonnetje
+document.addEventListener('click', e => {
+  const t = e.target.closest('.ing-ref');
+  document.querySelectorAll('.ing-pop').forEach(x => x.remove());
+  if (!t) return;
+  e.stopPropagation();
+  const li = document.querySelector(`.ingredients li[data-i="${t.dataset.ing}"]`);
+  if (!li) return;
+  const pop = document.createElement('span'); pop.className = 'ing-pop'; pop.textContent = li.textContent.trim();
+  t.append(pop);
+  const r = pop.getBoundingClientRect();
+  if (r.right > innerWidth - 8) pop.style.transform = `translateX(calc(-50% - ${Math.ceil(r.right - innerWidth + 8)}px))`;
+  if (r.left < 8) pop.style.transform = `translateX(calc(-50% + ${Math.ceil(8 - r.left)}px))`;
+  setTimeout(() => pop.remove(), 4000);
+}, true);
+
 async function renderDetail(id, opts = {}) {
   const seq = routeSeq;
   const foreign = !!opts.recipe;
@@ -1448,6 +1508,7 @@ async function renderDetail(id, opts = {}) {
     if ($('#saveCopy')) $('#saveCopy').onclick = async e => { e.currentTarget.disabled = true; try { await opts.onSave(); } catch (err) { toast(err.message); e.currentTarget.disabled = false; } };
     if ($('#discardCopy')) $('#discardCopy').onclick = () => opts.onDiscard();
     $('#copyBtn').onclick = () => openShopSheet(r, ingr, done, factor);
+    markStepIngredients(view, ingr);
   }
 
   draw();
@@ -2583,6 +2644,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.38.0', date: '29 november 2026', sections: [{ items: [
+    'In de bereiding zijn de ingrediënten gemarkeerd. Tik erop en je ziet meteen hoeveel je nodig hebt.',
+  ] }] },
   { v: '1.37.0', date: '29 november 2026', sections: [{ items: [
     'Een nieuw app-icoon met de vork en de R. Zie je nog het oude? Haal Ricetta van je beginscherm en zet hem er opnieuw op.',
   ] }] },

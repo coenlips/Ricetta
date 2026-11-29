@@ -662,5 +662,5 @@ const Shopping = (() => {
     draw();
   }
 
-  return { load, render, addFromRecipe, updateBadge, parse, isHeading, ID };
+  return { load, render, addFromRecipe, updateBadge, parse, isHeading, forms, ID };
 })();

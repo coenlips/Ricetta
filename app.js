@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.38.2 · 29 november 2026';
+const APP_VERSION = '1.38.3 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4338,8 +4338,10 @@ async function route() {
 }
 
 // Inzoomen met twee vingers blokkeren (iOS negeert user-scalable=no soms).
-['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
-document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// Niet tijdens typen: dan hoort het gebaar bij het toetsenbord (cursor verplaatsen met de spatiebalk of met twee vingers).
+const typing = () => { const a = document.activeElement; return !!a && (a.matches('input, textarea, select') || a.isContentEditable); };
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => { if (!typing()) e.preventDefault(); }, { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !typing()) e.preventDefault(); }, { passive: false });
 
 // Updates: zoek naar een nieuwe versie bij elke keer openen en laad die dan meteen.
 function registerServiceWorker() {
@@ -4385,13 +4387,17 @@ Sync.onRemoteChange = async () => {
 (() => {
   const vv = window.visualViewport; if (!vv) return;
   const root = document.documentElement;
-  const set = () => {
+  let was = false;
+  const set = e => {
+    // alleen nodig als er een venster van onderen open staat; anders niets aanraken (zo blijft o.a. de cursor-bediening met de spatiebalk ongestoord)
+    if (!document.querySelector('.sheet-backdrop')) { if (was) { root.style.setProperty('--kb', '0px'); root.style.setProperty('--vv-h', '100dvh'); was = false; } return; }
+    was = true;
     const h = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
     const kb = innerHeight - vv.height > 80;   // alleen als er echt een toetsenbord open is
     root.style.setProperty('--kb', kb ? h + 'px' : '0px');
     root.style.setProperty('--vv-h', kb ? vv.height + 'px' : '100dvh');
     const f = document.activeElement;
-    if (kb && f && f.closest && f.closest('.sheet')) setTimeout(() => f.scrollIntoView({ block: 'nearest' }), 60);
+    if (e && e.type === 'resize' && kb && f && f.closest && f.closest('.sheet')) setTimeout(() => f.scrollIntoView({ block: 'nearest' }), 60);   // alleen als het toetsenbord opent, niet bij elke cursorbeweging
   };
   vv.addEventListener('resize', set); vv.addEventListener('scroll', set); set();
 })();

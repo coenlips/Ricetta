@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.40.0 · 29 november 2026';
+const APP_VERSION = '1.40.1 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -453,6 +453,7 @@ async function loadRecipes() {
 
 // close: kruisje links om snel terug te gaan naar je eigen overzicht; lead: iconen vóór de wekker
 function setHeader({ title = 'Ricetta', back = false, close = false, lead = '', actions = '', timer = false, timerLabel = '', docTitle = '' } = {}) {
+  document.querySelectorAll('body > .mr-bar').forEach(b => b.remove());
   // In de menubalk alleen de naam Ricetta (op het overzicht); andere schermen geen titel, alleen de iconen.
   // De schermtitel blijft wel de titel van het tabblad en voor voorleessoftware.
   const brand = document.body.classList.contains('brand-head');   // iPad/laptop: altijd het logo
@@ -919,6 +920,7 @@ const wideMQ = matchMedia('(min-width: 700px)');
 const detailWideMQ = matchMedia('(min-width: 900px)');   // receptpagina: foto links, recept rechts
 const isWide = () => wideMQ.matches;
 // Hoogte van de kopbalk bijhouden, zodat de zoekbalk (iPad/laptop) er precies onder blijft staan
+new ResizeObserver(() => { const b = document.querySelector('body > .mr-bar'); document.documentElement.style.setProperty('--mb-h', (b ? b.getBoundingClientRect().height : 0) + 'px'); }).observe(document.body);
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--cs-h', e.target.getBoundingClientRect().height + 'px')).observe($('#cookSwitch'), { box: 'border-box' });
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--topbar-h', e.target.getBoundingClientRect().height + 'px')).observe($('.topbar'), { box: 'border-box' });
 wideMQ.addEventListener('change', () => { if (document.body.dataset.page === 'list') renderList(); if (document.body.dataset.page === 'book' && state.bookDraw) state.bookDraw(); });
@@ -3537,8 +3539,19 @@ function menuRailHtml(r) {
     return `<button type="button" class="mr-card${d.id === r.id ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(d.course)}"${d.id === r.id ? ' aria-current="true"' : ''}>
       <img src="${x.photo || placeholder(x.id)}" alt=""><span><small>${esc(d.course)} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
 }
+// Smalle schermen (iPhone, iPad staand): de strook staat bóven de knoppen Ingrediënten/Bereiding van de kookstand,
+// daarom verhuist hij naar vlak onder de kopbalk. Breder: blijft in de pagina (rechterkolom of boven beide kolommen).
+const MR_WIDE = matchMedia('(min-width: 900px)');
+function placeMenuBar() {
+  const bar = document.querySelector('.mr-bar'); if (!bar) return;
+  if (MR_WIDE.matches) { if (!bar.closest('#view')) $('#view').prepend(bar); }
+  else if (bar.nextElementSibling !== $('#cookSwitch')) $('#cookSwitch').before(bar);
+}
+MR_WIDE.addEventListener('change', placeMenuBar);
 function bindMenuRail(view, r) {
+  document.querySelectorAll('.mr-bar').forEach(b => { if (!view.contains(b)) b.remove(); });   // oude strook (vorig recept of vorige tekening)
   const rail = view.querySelector('#mrRail'); if (!rail) return;
+  placeMenuBar();
   const cards = [...rail.querySelectorAll('.mr-card')], on = rail.querySelector('.mr-card.on');
   const center = el => el.offsetLeft - (rail.clientWidth - el.offsetWidth) / 2;
   rail.scrollLeft = center(on);

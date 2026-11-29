@@ -2786,18 +2786,18 @@ body.cook .ing-ref { background: linear-gradient(transparent 60%, rgb(95 163 160
 .mr-card b { font: 400 22px/1.05 var(--font-title); letter-spacing: .03em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr-card.on b { color: var(--accent); }
 .mr-bar ~ .photo-col .hero { margin-top: 0; }
-/* De menunaam en de strook blijven bovenin staan bij scrollen (in de kookstand onder Ingrediënten/Bereiding) */
-.mr-bar { position: sticky; z-index: 8; top: var(--topbar-h, 60px); margin: 0 -16px; background: var(--bg); box-shadow: 0 8px 10px -8px rgba(40, 20, 10, .28); }
-body.cook .mr-bar { top: calc(var(--topbar-h, 60px) - 2px + var(--cs-h, 64px)); margin-top: -12px; }
-body.cook:has(.mr-bar) .cook-switch { box-shadow: none; }
+/* De menunaam en de strook blijven bovenin staan bij scrollen; in de kookstand staan de knoppen Ingrediënten/Bereiding eronder */
+.mr-bar { position: sticky; z-index: 9; top: var(--topbar-h, 60px); background: var(--bg); box-shadow: 0 8px 10px -8px rgba(40, 20, 10, .28); }
+body.cook > .mr-bar { box-shadow: none; }
+body:has(> .mr-bar) .cook-switch { top: calc(var(--topbar-h, 60px) + var(--mb-h, 0px)); }
+body > .mr-bar + .cook-switch { margin-top: 0; }
 .mr-menu { display: flex; align-items: center; gap: 8px; padding: 10px 16px 0; color: var(--text); text-decoration: none; }
 .mr-menu svg { width: 20px; height: 20px; flex: none; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mr-menu b { font: 400 22px/1 var(--font-title); letter-spacing: .04em; text-transform: uppercase; padding-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* iPad staand: zelfde opzet, de balk loopt over de hele breedte */
+/* iPad staand: de inhoud van de balk lijnt uit met de pagina */
 @media (min-width: 700px) {
-  .mr-bar { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); padding: 0 calc(50vw - 50% - 16px); }
+  body > .mr-bar { padding: 0 max(0px, calc(50vw - 360px)); }
   .mr-card { flex-basis: 340px; }
-  body.cook .mr-bar { margin-top: -12px; }
 }
 /* iPad liggend en laptop: in de rechterkolom naast de vaste foto; in de kookstand over de hele breedte boven beide kolommen */
 @media (min-width: 900px) {
@@ -2815,5 +2815,4 @@ body.cook:has(.mr-bar) .cook-switch { box-shadow: none; }
   #cookTabs #cookOff { order: 1; }
   #cookTabs #cookTimer { order: 2; }
   #cookTabs #cookClose { order: 3; }
-  body:not(.cook) .mr-bar { margin-top: -12px; }
 }

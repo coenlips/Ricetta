@@ -681,6 +681,29 @@ const Shopping = (() => {
   }
 
   let moveTimer = null;
+  // Tijdens het boodschappen doen: na het afstrepen verdwijnt het invoerveld (meer ruimte voor de lijst);
+  // omlaag trekken of terug naar boven scrollen haalt het weer tevoorschijn.
+  let addHidden = false, hiddenAt = 0;
+  function showAdd(on) {
+    addHidden = !on; if (!on) hiddenAt = Date.now();
+    document.querySelector('.shop-fix')?.classList.toggle('add-hidden', !on);
+  }
+  {
+    const scroller = () => { const l = document.querySelector('.shop-split:has(.dishes) > .shop-left'); return l && getComputedStyle(l).overflowY === 'auto' ? l : null; };
+    let lastY = 0, startY = null, startTop = 0;
+    const y = () => { const l = scroller(); return l ? l.scrollTop : scrollY; };
+    document.addEventListener('scroll', () => {
+      if (location.hash !== '#/boodschappen') return;
+      const now = y();
+      if (addHidden && now < lastY - 12 && Date.now() - hiddenAt > 500) showAdd(true);   // terug naar boven scrollen (niet door het wegschuiven zelf)
+      lastY = now;
+    }, { passive: true, capture: true });
+    document.addEventListener('touchstart', e => { if (location.hash === '#/boodschappen' && addHidden) { startY = e.touches[0].clientY; startTop = y(); } else startY = null; }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (startY === null || !addHidden) return;
+      if (startTop <= 0 && e.touches[0].clientY - startY > 40) { showAdd(true); startY = null; }   // bovenaan omlaag trekken
+    }, { passive: true });
+  }
   async function render(view) {
     clearTimeout(moveTimer);
     await load();
@@ -699,7 +722,7 @@ const Shopping = (() => {
         <section class="shop">
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
-          <div class="shop-fix">
+          <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
           <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}${list.items.length ? `<button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="Sorteren op supermarktroute" title="Sorteren op supermarktroute">${ROUTE_ICON}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="${listening ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
@@ -726,7 +749,7 @@ const Shopping = (() => {
       const mic = view.querySelector('#shopMic');
       const routeBtn = view.querySelector('#shopRoute');
       if (routeBtn) routeBtn.onclick = () => { const on = !routeOn(); setRoute(on); draw(); toast(on ? 'Gesorteerd op supermarktroute' : 'Weer in je eigen volgorde'); };
-      mic.onclick = () => listening ? stopListening() : listen();
+      mic.onclick = () => { showAdd(true); listening ? stopListening() : listen(); };
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();
         const v = input.value.trim();
@@ -749,6 +772,7 @@ const Shopping = (() => {
           // pas na een korte pauze schuift alles naar de juiste plek. Elke tik geeft weer even uitstel.
           item.checked = !item.checked;
           li.classList.toggle('done', item.checked);
+          if (item.checked && !listening && document.activeElement !== input) showAdd(false);
           li.classList.add('just');
           await save();
           clearTimeout(moveTimer);

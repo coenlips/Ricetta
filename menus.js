@@ -27,6 +27,8 @@ const Menus = (() => {
     const order = courseList();
     return [...new Set([...base, ...used])].sort((x, y) => (order.indexOf(x) + 1 || 99) - (order.indexOf(y) + 1 || 99));
   };
+  // Gerechten van een menu in de volgorde van de gangen (voor het wisselen tussen recepten tijdens het koken)
+  const dishOrder = m => { const ds = dishesOf(m); return coursesOfMenu(m).flatMap(c => ds.filter(d => d.course === c).map(d => ({ id: d.r.id, course: c }))); };
   const save = async m => { m.updatedAt = Date.now(); await DB.put(m); };
   const coverImgs = (m, n = 4) => {
     const imgs = dishesOf(m).map(d => d.r.photo || placeholder(d.r.id)).slice(0, n);
@@ -200,7 +202,7 @@ const Menus = (() => {
     else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view); }
     if (m) {
       view.querySelectorAll('.mm-dish').forEach(el => el.addEventListener('click', () => {
-        state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.dataset.course || '';
+        state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m);
       }));
       $('#mkShop').onclick = () => openShop(m, dishes);
       $('#mkPdf').onclick = () => openPdf(m, dishes, courses);
@@ -244,7 +246,7 @@ const Menus = (() => {
       </div>
     </section>`;
     view.querySelectorAll('.mk-dish').forEach(el => el.addEventListener('click', () => {
-      state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.closest('.mk-course')?.querySelector('h4')?.textContent || '';
+      state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.closest('.mk-course')?.querySelector('h4')?.textContent || ''; state.fromMenuDishes = dishOrder(m);
     }));
     $('#mkShop').onclick = () => openShop(m, dishes);
     $('#mkPdf').onclick = () => openPdf(m, dishes, courses);

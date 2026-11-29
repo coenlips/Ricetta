@@ -1,7 +1,7 @@
 // Service worker: zorgt dat de app ook offline werkt.
 // Verhoog VERSION na elke wijziging, samen met APP_VERSION in app.js (major.minor.patch:
 // hele punt = grote vernieuwing, tiende = nieuwe functie, honderdste = kleine aanpassing of fix).
-const VERSION = 'v1.36.1';
+const VERSION = 'v1.37.0';
 const CACHE = `recepten-${VERSION}`;
 const FILES = [
   './',
@@ -21,9 +21,11 @@ const FILES = [
   'menus.js',
   'vendor/qrcode.js',
   'manifest.webmanifest',
-  'icons/apple-touch-icon-r.png',
-  'icons/icon-192-r.png',
-  'icons/icon-512-r.png',
+  'icons/apple-touch-icon-v.png',
+  'icons/icon-192-v.png',
+  'icons/favicon-32-v.png',
+  'icons/icon-512-v.png',
+  'icons/icon-512-maskable-v.png',
   'fonts/bebas-neue-400.woff2',
   'fonts/oswald-500.woff2',
   'fonts/oswald-600.woff2',

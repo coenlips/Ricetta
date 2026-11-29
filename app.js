@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.36.1 · 29 november 2026';
+const APP_VERSION = '1.37.0 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2583,6 +2583,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.37.0', date: '29 november 2026', sections: [{ items: [
+    'Een nieuw app-icoon met de vork en de R. Zie je nog het oude? Haal Ricetta van je beginscherm en zet hem er opnieuw op.',
+  ] }] },
   { v: '1.36.0', date: '29 november 2026', sections: [{ items: [
     'Na de eerste keer inloggen helpt een korte rondleiding je op weg: delen, kookwekker en de app op je beginscherm.',
     'Nieuwe accounts delen hun recepten standaard met iedereen in Ricetta. Dat pas je aan bij Instellingen → Delen.',

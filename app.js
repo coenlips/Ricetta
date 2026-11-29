@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.39.2 · 29 november 2026';
+const APP_VERSION = '1.39.3 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -920,6 +920,7 @@ const wideMQ = matchMedia('(min-width: 700px)');
 const detailWideMQ = matchMedia('(min-width: 900px)');   // receptpagina: foto links, recept rechts
 const isWide = () => wideMQ.matches;
 // Hoogte van de kopbalk bijhouden, zodat de zoekbalk (iPad/laptop) er precies onder blijft staan
+new ResizeObserver(([e]) => document.documentElement.style.setProperty('--cs-h', e.target.getBoundingClientRect().height + 'px')).observe($('#cookSwitch'), { box: 'border-box' });
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--topbar-h', e.target.getBoundingClientRect().height + 'px')).observe($('.topbar'), { box: 'border-box' });
 wideMQ.addEventListener('change', () => { if (document.body.dataset.page === 'list') renderList(); if (document.body.dataset.page === 'book' && state.bookDraw) state.bookDraw(); });
 const colsMQ = [matchMedia('(min-width: 1000px)'), matchMedia('(min-width: 1380px)')];
@@ -3534,9 +3535,9 @@ async function tellFriends() {
 const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => d.id === r.id) ? l : null; };
 function menuRailHtml(r) {
   const list = menuList(r); if (!list) return '';
-  return `<div class="mr-rail" id="mrRail" aria-label="Recepten van ${esc(state.fromMenuTitle || 'het menu')}">${list.map((d, i) => { const x = recipeById(d.id);
+  return `<div class="mr-bar"><a class="mr-menu" href="#/menu/${encodeURIComponent(state.fromMenu)}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || 'Menu')}</b></a><div class="mr-rail" id="mrRail" aria-label="Recepten van ${esc(state.fromMenuTitle || 'het menu')}">${list.map((d, i) => { const x = recipeById(d.id);
     return `<button type="button" class="mr-card${d.id === r.id ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(d.course)}"${d.id === r.id ? ' aria-current="true"' : ''}>
-      <img src="${x.photo || placeholder(x.id)}" alt=""><span><small>${esc(d.course)} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div>`;
+      <img src="${x.photo || placeholder(x.id)}" alt=""><span><small>${esc(d.course)} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
 }
 function bindMenuRail(view, r) {
   const rail = view.querySelector('#mrRail'); if (!rail) return;

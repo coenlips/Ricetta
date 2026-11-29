@@ -2679,3 +2679,9 @@ body.brand-head .topbar h1::before, .welcome-logo::before {
   .acc-welcome:has(.acc-new) .login-title { font-size: 26px; }
   .acc-welcome:has(.acc-new) #syncForm .btn { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
 }
+/* Welkomstscherm iPhone: 'Op je beginscherm zetten' als rustig, klein kopje */
+@media (max-width: 699.98px) {
+  .acc-welcome:has(.acc-new) .install-card > summary { padding: 8px 0; }
+  .acc-welcome:has(.acc-new) .install-card > summary h3 { font: 500 14px/1.2 var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .acc-welcome:has(.acc-new) .install-card .fold-chevron svg { width: 16px; height: 16px; color: var(--muted); }
+}

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.38.8 · 29 november 2026';
+const APP_VERSION = '1.38.9 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2957,6 +2957,8 @@ function privacyHtml() {
       <li>We verkopen of geven je gegevens niet aan anderen.</li>
       <li>De camera wordt alleen gebruikt om de streepjescode van een klantkaart te scannen; de beelden blijven op je toestel.</li>
     </ul>
+    <h4>Inspreken</h4>
+    <p>Spreek je boodschappen in met de microfoonknop, dan zet de spraakherkenning van je toestel (Apple of Google) je stem om in tekst. Ricetta krijgt alleen die tekst, geen geluid.</p>
     <h4>Op je eigen toestel</h4>
     <p>De app bewaart je recepten en instellingen ook op je toestel (in de opslag van de browser), zodat hij snel en zonder internet werkt. Dat zijn geen trackingcookies. Gebruik je Ricetta zonder account, dan blijft alles alleen op je toestel.</p>
     <h4>Waar staan de gegevens?</h4>

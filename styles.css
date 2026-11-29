@@ -2765,3 +2765,12 @@ body.cook .ing-ref { background: linear-gradient(transparent 60%, rgb(95 163 160
 .ed .ed-text { display: block; width: 100%; text-align: left; box-sizing: border-box; min-height: calc(6 * 1.55em + 27px); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 3px; font-size: 16px; color: var(--text); outline: none; -webkit-user-select: text; user-select: text; cursor: text; }
 .ed .ed-text:focus, .ed textarea.grow:not(.plain):focus { border-color: var(--accent); }
 .ed .ed-text.empty::before { content: attr(data-placeholder); color: var(--muted); opacity: .75; pointer-events: none; white-space: pre-wrap; }
+
+/* Boodschappen: microfoon (leeg veld) of plus (tekst) */
+.shop-add .shop-go { position: relative; flex: none; width: 56px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.shop-go .go-mic { display: none; width: 22px; height: 22px; }
+.shop-go.mic .go-plus { display: none; }
+.shop-go.mic .go-mic { display: block; }
+.shop-go.listening::after { content: ''; position: absolute; inset: -4px; border: 2px solid var(--accent); border-radius: inherit; animation: mic-pulse 1.2s ease-out infinite; pointer-events: none; }
+@keyframes mic-pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .shop-go.listening::after { animation: none; } }

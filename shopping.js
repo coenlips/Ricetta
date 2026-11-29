@@ -352,6 +352,44 @@ const Shopping = (() => {
   // Kaartje met streepjescode (zonder pijltjes)
   const CARDS_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7.5l11-3.2a1.5 1.5 0 0 1 1.85 1.03l.6 2.17"/><rect x="2.5" y="7.5" width="19" height="12" rx="2.2"/><path d="M21.5 11.5h-4a2 2 0 0 0 0 4h4"/><circle cx="17.6" cy="13.5" r=".6" fill="currentColor"/></svg>';
   // Kaartje met plusje: nog geen klantkaarten, eerste toevoegen
+  const MIC = '<svg class="go-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
+
+  // Inspreken met de spraakherkenning van het toestel (Safari/Chrome). Wat je zegt komt in het veld;
+  // met de plus voeg je het toe, zodat je eerst kunt zien of het goed verstaan is.
+  let rec = null, listening = false;
+  const NUMS = { een: 1, 'één': 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12 };
+  function stopListening() { listening = false; try { rec && rec.stop(); } catch {} }
+  function listen(input, go, sync) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {   // geen spraakherkenning in de browser: de microfoon van het toetsenbord kan het ook
+      input.focus();
+      toast('Tik op de microfoon op je toetsenbord om in te spreken');
+      return;
+    }
+    rec = new SR();
+    rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    listening = true; go.classList.add('listening'); go.setAttribute('aria-label', 'Stop met luisteren');
+    input.placeholder = 'Zeg wat je nodig hebt…';
+    rec.onresult = e => {
+      const t = [...e.results].map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+      // 'twee pakken melk' wordt '2 pakken melk', zodat hoeveelheden net zo werken als bij typen
+      const n = t.replace(/^(een|één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf)\s+(?=\S)/i, (m, w) => NUMS[w.toLowerCase()] + ' ');
+      input.value = n ? n[0].toUpperCase() + n.slice(1) : '';
+    };
+    const end = () => {
+      listening = false; go.classList.remove('listening');
+      input.placeholder = 'Voeg toe, bijv. 2 pakken melk';
+      sync();
+    };
+    rec.onend = end;
+    rec.onerror = e => {
+      end();
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Geen toegang tot de microfoon. Sta het toe in de instellingen, of gebruik de microfoon op je toetsenbord.');
+      else if (e.error === 'no-speech') toast('Ik hoorde niets. Probeer het nog eens.');
+    };
+    try { rec.start(); } catch { end(); }
+  }
+
   const CARDS_PLUS = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l8.5-2.5a1.3 1.3 0 0 1 1.6.9l.4 1.6"/><rect x="1.5" y="10" width="16" height="10" rx="2"/><path d="M17.5 13.2h-3.2a1.7 1.7 0 0 0 0 3.4h3.2"/><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';
   const lastCard = () => { try { return localStorage.getItem(LAST); } catch { return null; } };
   const rememberCard = id => { try { localStorage.setItem(LAST, id); } catch { /* geen opslag */ } };
@@ -580,7 +618,7 @@ const Shopping = (() => {
           <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}</div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="Voeg toe, bijv. 2 pakken melk" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
-            <button class="btn small" aria-label="Toevoegen">+</button>
+            <button class="btn small shop-go mic" id="shopGo" aria-label="Inspreken" title="Inspreken"><span class="go-plus" aria-hidden="true">+</span>${MIC}</button>
           </form>
           ${list.items.length ? '' : `<div class="empty"><h2>Nog niets nodig</h2><p>Voeg boodschappen toe, of tik in een recept op <strong>Op boodschappenlijst</strong>.</p></div>`}
           ${todo.length ? `<ul class="shop-list">${todo.map(row).join('')}</ul>` : ''}
@@ -596,10 +634,20 @@ const Shopping = (() => {
         </section>`;
 
       const input = view.querySelector('[name=item]'), clearBtn = view.querySelector('#shopClear');
-      input.addEventListener('input', () => { clearBtn.hidden = !input.value; });
-      clearBtn.onclick = () => { input.value = ''; clearBtn.hidden = true; input.focus({ preventScroll: true }); };
+      // Leeg veld: de knop is een microfoon (inspreken); zodra er tekst staat wordt het een plus (toevoegen)
+      const go = view.querySelector('#shopGo');
+      const sync = () => { const mic = !input.value.trim(); clearBtn.hidden = !input.value; go.classList.toggle('mic', mic); go.setAttribute('aria-label', mic ? 'Inspreken' : 'Toevoegen'); go.title = mic ? 'Inspreken' : 'Toevoegen'; };
+      input.addEventListener('input', sync);
+      clearBtn.onclick = () => { stopListening(); input.value = ''; sync(); input.focus({ preventScroll: true }); };
+      go.addEventListener('click', e => {
+        if (!go.classList.contains('mic') && !listening) return;   // gewone plus: het formulier voegt toe
+        e.preventDefault();
+        if (listening) { stopListening(); return; }
+        listen(input, go, sync);
+      });
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();
+        stopListening();
         const v = input.value.trim();
         if (!v) return;
         v.split(/\n|;/).forEach(l => addOne(l));

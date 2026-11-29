@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.35.4 · 29 november 2026';
+const APP_VERSION = '1.35.5 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2492,7 +2492,7 @@ function bindInstallCard() {
         </ol>
         <p class="why install-or">In Chrome:</p>${chromeSteps}`;
     card.innerHTML = `
-      <summary><h3>${desktop ? 'Installeer Ricetta op je computer' : `Op je ${where} zetten`}</h3><span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>
+      <summary><span class="install-ic" aria-hidden="true">${desktop ? ICONS.download || ICONS.phone : ICONS.phone}</span><h3>${desktop ? 'Installeer Ricetta op je computer' : `Op je ${where} zetten`}</h3><span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>
       <div class="install-body">
       <div class="install-head"><div class="os-tabs" role="tablist">
         ${desktop ? tab('win', 'windows', 'Windows') + tab('mac', 'apple', 'Mac') : tab('ios', 'apple', 'iPhone') + tab('android', 'android', 'Android')}

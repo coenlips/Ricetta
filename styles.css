@@ -2832,8 +2832,8 @@ body.cook .topbar > * { position: relative; top: -2px; }   /* koksmuts op exact 
 .aisle-admin + .link { display: block; margin: 4px 0 0; }
 
 /* Boodschappen: kop, iconen en invoerveld blijven bovenin staan, met dezelfde schaduw als elders */
-.shop-head { position: sticky; z-index: 7; top: var(--topbar-h, 60px); margin: -12px -16px 0; padding: 12px 16px 6px; background: var(--bg); box-shadow: 0 8px 10px -8px rgba(40, 20, 10, .28); }
-.shop-head .shop-add { margin-bottom: 4px; }
+.shop-fix { position: sticky; z-index: 7; top: var(--topbar-h, 60px); margin: -12px -16px 0; padding: 12px 16px 6px; background: var(--bg); box-shadow: 0 8px 10px -8px rgba(40, 20, 10, .28); }
+.shop-fix .shop-add { margin-bottom: 4px; }
 @media (min-width: 900px) {
-  .shop-split:has(.dishes) > .shop-left > .shop-head { top: 0; margin: 0 -12px; padding: 0 12px 6px; }
+  .shop-split:has(.dishes) > .shop-left > .shop-fix { top: 0; margin: 0 -12px; padding: 0 12px 6px; }
 }

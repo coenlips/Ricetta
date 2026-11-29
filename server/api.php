@@ -335,6 +335,50 @@ function test_recipes(int $count, int $seed): array {
     return $out;
 }
 
+// Welkomstmail met de inloggegevens: [onderwerp, tekst, html]
+function welcome_mail(string $name, string $password, string $url): array {
+    $h = fn($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    $site = rtrim($url, '/') . '/';
+    $logo = 'https://ricetta-app.nl/images/mail-logo.png';
+    $text = "Hoi $name,\n\nWelkom bij Ricetta! Je account is klaar.\n\n"
+        . "Je naam: $name\nTijdelijk wachtwoord: $password\n\nOpen Ricetta: $site\n\n"
+        . "Zo begin je:\n1. Log in met je naam en het tijdelijke wachtwoord hierboven.\n2. Kies meteen een eigen wachtwoord van minstens 8 tekens.\n"
+        . "3. Tip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm.\n\n"
+        . "Eet smakelijk!\nTeam Ricetta\n\n--\nJe krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.\nVragen? Mail naar beheer@ricetta-app.nl\n";
+    $lbl = 'font:600 11px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;';
+    $dot = 'display:inline-block;width:24px;height:24px;border-radius:12px;background:#c62d1f;color:#fff;font:700 13px/24px Helvetica,Arial,sans-serif;text-align:center;';
+    $html = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welkom bij Ricetta</title></head>'
+      . '<body style="margin:0;padding:0;background:#efe8da;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe8da;"><tr><td align="center" style="padding:28px 12px;">'
+      . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#f7f2e8;border-radius:10px;overflow:hidden;">'
+      . '<tr><td style="height:14px;font-size:0;line-height:0;background:#c62d1f;background-image:repeating-linear-gradient(90deg,#c62d1f 0 22px,#f7f2e8 22px 44px);">&nbsp;</td></tr>'
+      . '<tr><td align="center" style="padding:30px 28px 10px;"><img src="' . $logo . '" width="220" alt="Ricetta" style="display:block;width:220px;max-width:70%;height:auto;border:0;"></td></tr>'
+      . '<tr><td style="padding:0 28px;"><div style="height:2px;border-top:2px solid #5fa39a;border-bottom:2px solid #5fa39a;"></div></td></tr>'
+      . '<tr><td style="padding:26px 32px 4px;font-family:Helvetica,Arial,sans-serif;color:#2b1d14;">'
+      . '<p style="margin:0 0 6px;font:600 12px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;">Welkom bij Ricetta</p>'
+      . '<h1 style="margin:0 0 14px;font:700 26px/1.2 \'Arial Narrow\',Helvetica,Arial,sans-serif;color:#2b1d14;">Hoi ' . $h($name) . ', je account is klaar!</h1>'
+      . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">Vanaf nu staan al je recepten op één plek: bewaar ze van een website of uit een kookboek, stel menu\'s samen en zet de boodschappen met één tik op je lijst.</p></td></tr>'
+      . '<tr><td style="padding:0 32px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fffdf8;border:1px solid #e4d9c6;border-left:4px solid #c62d1f;border-radius:6px;">'
+      . '<tr><td style="padding:16px 20px 6px;' . $lbl . '">Je naam</td></tr>'
+      . '<tr><td style="padding:0 20px 12px;font:700 20px/1.3 Helvetica,Arial,sans-serif;color:#2b1d14;">' . $h($name) . '</td></tr>'
+      . '<tr><td style="padding:0 20px;"><div style="border-top:1px dashed #e4d9c6;"></div></td></tr>'
+      . '<tr><td style="padding:12px 20px 6px;' . $lbl . '">Tijdelijk wachtwoord</td></tr>'
+      . '<tr><td style="padding:0 20px 16px;font:700 20px/1.3 \'SFMono-Regular\',Menlo,Consolas,monospace;color:#2b1d14;">' . $h($password) . '</td></tr></table></td></tr>'
+      . '<tr><td align="center" style="padding:24px 32px 8px;"><a href="' . $h($site) . '" style="display:inline-block;background:#c62d1f;color:#ffffff;text-decoration:none;font:700 16px/1 Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:16px 34px;border-radius:4px;">Open Ricetta</a></td></tr>'
+      . '<tr><td align="center" style="padding:0 32px 22px;font:13px/1.5 Helvetica,Arial,sans-serif;color:#8a7a6c;">of ga naar <a href="' . $h($site) . '" style="color:#c62d1f;">' . $h(preg_replace('#^https?://|/$#', '', $site)) . '</a></td></tr>'
+      . '<tr><td style="padding:0 32px 8px;"><p style="margin:0 0 10px;font:600 12px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;">Zo begin je</p>'
+      . '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="font:15px/1.5 Helvetica,Arial,sans-serif;color:#5b4c41;">'
+      . '<tr><td valign="top" width="34" style="padding:0 0 10px;"><span style="' . $dot . '">1</span></td><td style="padding:2px 0 10px;">Log in met je naam en het tijdelijke wachtwoord hierboven.</td></tr>'
+      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">2</span></td><td style="padding:2px 0 10px;">Kies meteen een eigen wachtwoord van minstens 8 tekens.</td></tr>'
+      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">3</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>.</td></tr>'
+      . '</table></td></tr>'
+      . '<tr><td style="padding:14px 32px 26px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">Eet smakelijk!<br><span style="color:#2b1d14;font-weight:700;">Team Ricetta</span></td></tr>'
+      . '<tr><td style="background:#efe8da;padding:16px 32px 20px;border-top:2px solid #5fa39a;font:12px/1.6 Helvetica,Arial,sans-serif;color:#8a7a6c;">'
+      . 'Je krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.<br>'
+      . 'Vragen? Mail naar <a href="mailto:beheer@ricetta-app.nl" style="color:#c62d1f;">beheer@ricetta-app.nl</a> · <a href="' . $h($site) . '#/settings/app/privacy" style="color:#c62d1f;">Privacy</a></td></tr>'
+      . '</table></td></tr></table></body></html>';
+    return ['Welkom bij Ricetta: je account is klaar', $text, $html];
+}
+
 function clean_email(string $email): string {
     $email = strtolower(trim($email));
     if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) fail(400, 'Vul een geldig e-mailadres in.');
@@ -354,14 +398,24 @@ function mail_from(): string {
 }
 function mail_method(): string { return defined('SMTP_HOST') && SMTP_HOST ? 'smtp' : 'mail'; }
 
-function send_mail(string $to, string $subject, string $body): bool {
+function send_mail(string $to, string $subject, string $body, string $html = ''): bool {
     $GLOBALS['mail_error'] = '';
     $from = mail_from();
-    $headers = ['From: Ricetta <' . $from . '>', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: quoted-printable'];
+    $enc = fn(string $t) => quoted_printable_encode(str_replace("\n", "\r\n", str_replace(["\r\n", "\r"], "\n", $t)));
+    if ($html !== '') {
+        // Opgemaakte mail met een gewone tekstversie erbij (voor mailprogramma's zonder opmaak)
+        $b = 'ricetta-' . bin2hex(random_bytes(8));
+        $headers = ['From: Ricetta <' . $from . '>', 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="' . $b . '"'];
+        $qp = "--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" . $enc($body)
+            . "\r\n--$b\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" . $enc($html)
+            . "\r\n--$b--\r\n";
+    } else {
+        $headers = ['From: Ricetta <' . $from . '>', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: quoted-printable'];
+        // Regeleinden als CRLF vóór het coderen, anders worden ze als =0A gecodeerd
+        $qp = $enc($body);
+    }
     if (defined('ADMIN_EMAIL') && ADMIN_EMAIL) $headers[] = 'Reply-To: ' . ADMIN_EMAIL;
     $subject = mb_encode_mimeheader($subject, 'UTF-8');
-    // Regeleinden als CRLF vóór het coderen, anders worden ze als =0A gecodeerd
-    $qp = quoted_printable_encode(str_replace("\n", "\r\n", str_replace(["\r\n", "\r"], "\n", $body)));
     if (mail_method() === 'smtp') return smtp_send($from, $to, $subject, $qp, $headers);
     if (!function_exists('mail')) { $GLOBALS['mail_error'] = 'De mailfunctie van PHP staat uit.'; return false; }
     $h = implode("\r\n", $headers);
@@ -783,22 +837,27 @@ switch ($action) {
         $name = clean_name((string) ($b['name'] ?? ''));
         $email = clean_email((string) ($b['email'] ?? ''));
         $pdo = db();
-        $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_requests WHERE ip = ? AND created_at > ?');
+        // Hoogstens 3 nieuwe accounts per uur vanaf hetzelfde adres (bijgehouden in de tabel met mislukte pogingen, 24 uur bewaard)
+        $st = $pdo->prepare("SELECT COUNT(*) FROM recepten_fails WHERE name_key = 'account:new' AND ip = ? AND at > ?");
         $st->execute([client_ip(), now_ms() - 3600 * 1000]);
-        if ((int) $st->fetchColumn() >= 3) fail(429, 'Je hebt net al een aanvraag gedaan. Probeer het later nog eens.');
-        if ((int) $pdo->query('SELECT COUNT(*) FROM recepten_requests')->fetchColumn() >= 50) fail(429, 'Er liggen al veel aanvragen klaar. Probeer het later nog eens.');
+        if ((int) $st->fetchColumn() >= 3) fail(429, 'Je hebt net al een account aangevraagd. Probeer het later nog eens.');
         if (name_taken($name)) fail(409, "Er is al iemand met de naam $name. Kies een andere naam, bijvoorbeeld met je achternaam erbij.");
-        $st = $pdo->prepare('SELECT id FROM recepten_requests WHERE email = ?');
+        $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_users WHERE email = ?');
         $st->execute([$email]);
-        if ($id = $st->fetchColumn()) {
-            $pdo->prepare('UPDATE recepten_requests SET name = ?, created_at = ?, ip = ? WHERE id = ?')->execute([$name, now_ms(), client_ip(), $id]);
-        } else {
-            $pdo->prepare('INSERT INTO recepten_requests (name, email, ip, created_at) VALUES (?, ?, ?, ?)')->execute([$name, $email, client_ip(), now_ms()]);
-            if (defined('ADMIN_EMAIL') && ADMIN_EMAIL) {
-                send_mail(ADMIN_EMAIL, 'Nieuwe aanvraag voor Ricetta', "$name ($email) vraagt een account aan voor Ricetta.\n\nOpen de app en ga naar Instellingen → Account → Gebruikers beheren om de aanvraag goed te keuren.\n");
-            }
+        if ((int) $st->fetchColumn()) fail(409, 'Er is al een account met dit e-mailadres. Wachtwoord vergeten? Gebruik dan "Wachtwoord vergeten?" bij het inloggen.');
+        // Meteen een account maken en de inloggegevens mailen (geen goedkeuring meer nodig)
+        $pdo->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES ('account:new', ?, ?)")->execute([client_ip(), now_ms()]);
+        $user = create_user($name);
+        $pdo->prepare('UPDATE recepten_users SET email = ? WHERE id = ?')->execute([$email, $user['id']]);
+        [$subj, $text, $html] = welcome_mail($name, $user['password'], app_url((string) ($b['appUrl'] ?? '')));
+        $mailed = send_mail($email, $subj, $text, $html);
+        if (!$mailed) { delete_user_all((int) $user['id']);
+            fail(400, 'Het lukte niet om de mail met je inloggegevens te versturen. Controleer je e-mailadres en probeer het opnieuw.'); }
+        $pdo->prepare('DELETE FROM recepten_requests WHERE email = ?')->execute([$email]);   // eventuele oude aanvraag opruimen
+        if (defined('ADMIN_EMAIL') && ADMIN_EMAIL) {
+            send_mail(ADMIN_EMAIL, 'Nieuw account voor Ricetta', "$name ($email) heeft een account voor Ricetta aangemaakt.\n\nDe inloggegevens zijn naar $email gestuurd. Je ziet het account in de app bij Instellingen → Beheer → Gebruikers.\n");
         }
-        out(['ok' => true]);
+        out(['ok' => true, 'created' => true]);
     }
 
     case 'requests': {
@@ -818,13 +877,8 @@ switch ($action) {
         $name = clean_name((string) (($b['name'] ?? '') !== '' ? $b['name'] : $req['name']));
         $user = create_user($name);
         db()->prepare('UPDATE recepten_users SET email = ? WHERE id = ?')->execute([$req['email'], $user['id']]);
-        $url = app_url((string) ($b['appUrl'] ?? ''));
-        $body = "Hoi $name,\n\nJe account voor Ricetta is klaar.\n\n"
-            . "Open de app: $url\nNaam: $name\nTijdelijk wachtwoord: {$user['password']}\n\n"
-            . "Bij de eerste keer inloggen kies je zelf een nieuw wachtwoord.\n"
-            . "Tip: op de iPhone open je de app in Safari en kies je Deel → Zet op beginscherm.\n\n"
-            . "Eet smakelijk!\n{$admin['name']}\n";
-        $mailed = send_mail($req['email'], 'Je account voor Ricetta', $body);
+        [$subj, $text, $html] = welcome_mail($name, $user['password'], app_url((string) ($b['appUrl'] ?? '')));
+        $mailed = send_mail($req['email'], $subj, $text, $html);
         db()->prepare('DELETE FROM recepten_requests WHERE id = ?')->execute([$req['id']]);
         out($user + ['email' => $req['email'], 'mailed' => $mailed]);
     }

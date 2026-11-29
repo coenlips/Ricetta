@@ -106,7 +106,7 @@ const Sync = (() => {
 
   // Account aanvragen vanaf het inlogscherm (zonder in te loggen)
   async function requestAccount(name, email, website) {
-    try { return await api('request_account', { name, email, website }, { auth: false }); }
+    try { return await api('request_account', { name, email, website, appUrl: location.origin + location.pathname }, { auth: false }); }
     catch (e) { throw /Onbekende actie/.test(e.message) ? new Error('Aanvragen kan nog niet: de server moet nog worden bijgewerkt. Vraag het de beheerder.') : e; }
   }
 
@@ -280,7 +280,7 @@ const Sync = (() => {
     if (s.state === 'loggedout') return `
       <p>Log in met je naam en wachtwoord. Je recepten worden dan automatisch online bewaard, en op een ander toestel log je in en zijn ze er weer.</p>
       ${loginFormHtml()}
-      <p class="small-note">Nog geen account? <button class="link" id="requestBtn">Vraag een account aan</button></p>`;
+      <p class="small-note">Nog geen account? <button class="link" id="requestBtn">Maak er meteen een aan</button></p>`;
     const u = s.user || { name: '' }, me = s.me;
     return `
       <div class="acc-who">

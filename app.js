@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.34.3 · 28 november 2026';
+const APP_VERSION = '1.35.0 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2529,7 +2529,7 @@ function renderWelcome() {
       ${Sync.loginFormHtml()}
       <div class="acc-request">
         <p>Nog geen account?</p>
-        <button class="btn ghost" id="requestBtn">Account aanvragen</button>
+        <button class="btn ghost" id="requestBtn">Account aanmaken</button>
       </div>
       <p class="acc-note"><button class="link" id="tryBtn">Eerst zonder account proberen</button></p>
       <p class="acc-note pv-link"><button type="button" class="link" data-privacy>Privacy</button></p>
@@ -2576,6 +2576,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.35.0', date: '29 november 2026', sections: [{ items: [
+    'Een account maak je nu meteen zelf aan: je krijgt direct een mail met je inloggegevens, in een nieuw ontwerp.',
+  ] }] },
   { v: '1.33.0', date: '28 november 2026', sections: [{ items: [
     'Wachtwoord vergeten? Vraag op het inlogscherm een mail aan met een link om zelf een nieuw wachtwoord te kiezen.',
   ] }] },
@@ -2941,16 +2944,16 @@ function renderResetPassword(token) {
 
 function openRequestSheet() {
   const s = openAccSheet(`
-    <div class="sheet-head"><h3>Account aanvragen</h3><button class="text-btn" data-close>Annuleer</button></div>
+    <div class="sheet-head"><h3>Account aanmaken</h3><button class="text-btn" data-close>Annuleer</button></div>
     <form id="reqForm" class="req-form" autocomplete="on">
-      <p class="acc-sheet-text">Vul je naam en e-mailadres in. Zodra je aanvraag is goedgekeurd, krijg je een mail met je inloggegevens.</p>
+      <p class="acc-sheet-text">Vul je naam en e-mailadres in. Je krijgt meteen een mail met je inloggegevens.</p>
       <label class="sheet-label">Naam<input name="name" maxlength="40" autocomplete="name" autocapitalize="words" required></label>
       <label class="sheet-label">E-mailadres<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
       <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <p class="sync-msg" id="reqMsg" hidden></p>
-      <button class="btn" type="submit">Aanvraag versturen</button>
+      <button class="btn" type="submit">Account aanmaken</button>
       <p class="small-note">Je e-mailadres gebruiken we alleen om je de inloggegevens te sturen, bijvoorbeeld ook als je je wachtwoord kwijt bent. Lees ook de <button type="button" class="link" data-privacy>privacyverklaring</button>.</p>
-    </form>`, 'Account aanvragen');
+    </form>`, 'Account aanmaken');
   const form = s.$('#reqForm'), msg = s.$('#reqMsg');
   form.name.focus({ preventScroll: true });
   form.onsubmit = async e => {
@@ -2958,8 +2961,12 @@ function openRequestSheet() {
     const btn = form.querySelector('button[type=submit]');
     btn.disabled = true; msg.hidden = false; msg.textContent = 'Versturen…';
     try {
-      await Sync.requestAccount(form.name.value.trim(), form.email.value.trim(), form.website.value);
-      s.el.querySelector('.sheet').innerHTML = `
+      const res = await Sync.requestAccount(form.name.value.trim(), form.email.value.trim(), form.website.value);
+      s.el.querySelector('.sheet').innerHTML = res && res.created ? `
+        <div class="sheet-head"><h3>Je account is klaar</h3><button class="text-btn" data-close>Klaar</button></div>
+        <p class="acc-sheet-text">Welkom, ${esc(form.name.value.trim())}! We hebben je naam en een tijdelijk wachtwoord gemaild naar <strong>${esc(form.email.value.trim())}</strong>. Log daarmee in en kies daarna je eigen wachtwoord.</p>
+        <p class="acc-sheet-text small-note">Geen mail gekregen? Kijk ook even in je map met ongewenste mail.</p>
+        <button class="btn" data-close>Naar inloggen</button>` : `
         <div class="sheet-head"><h3>Aanvraag verstuurd</h3><button class="text-btn" data-close>Klaar</button></div>
         <p class="acc-sheet-text">Dank je, ${esc(form.name.value.trim())}! Zodra je aanvraag is goedgekeurd, krijg je een mail op <strong>${esc(form.email.value.trim())}</strong> met je naam en een tijdelijk wachtwoord.</p>
         <p class="acc-sheet-text small-note">Geen mail gekregen? Kijk ook even in je map met ongewenste mail.</p>

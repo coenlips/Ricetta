@@ -2808,3 +2808,11 @@ body.cook .ing-ref { background: linear-gradient(transparent 60%, rgb(95 163 160
 .mr-card b { font: 600 15px/1.25 -apple-system, system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr-rail ~ .photo-col .hero { margin-top: 0; }
 @media (min-width: 700px) { .mr-rail { display: none; } }
+
+/* iPhone kookstand: koksmuts op dezelfde plek als buiten de kookstand, de wekker rechts ervan */
+@media (max-width: 699px) {
+  #cookTabs #cookOff { order: 1; }
+  #cookTabs #cookTimer { order: 2; }
+  #cookTabs #cookClose { order: 3; }
+  body:not(.cook) .mr-rail { margin-top: -12px; }
+}

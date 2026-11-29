@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.39.0 · 29 november 2026';
+const APP_VERSION = '1.39.1 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1231,7 +1231,7 @@ function switchCookTab(tab) {
   const can = () => state.cookMode && !$('#cookSwitch').hidden && getComputedStyle($('#cookSwitch')).display !== 'none' && !document.querySelector('.sheet-backdrop');
   document.addEventListener('touchstart', e => {
     const t = e.touches[0];
-    sx = e.touches.length === 1 && can() && t.clientX > 24 && t.clientX < innerWidth - 24 ? t.clientX : null; sy = t.clientY; st = Date.now();
+    sx = e.touches.length === 1 && can() && !e.target.closest('.mr-rail') && t.clientX > 24 && t.clientX < innerWidth - 24 ? t.clientX : null; sy = t.clientY; st = Date.now();
   }, { passive: true });
   document.addEventListener('touchend', e => {
     if (sx === null) return;
@@ -1339,6 +1339,7 @@ async function renderDetail(id, opts = {}) {
       ${foreign ? '' : accBtnHtml()}`,
   });
   if (!foreign) menuSwitch(r);
+  const mrRail = foreign ? '' : menuRailHtml(r);   // iPhone: vegen tussen de recepten van het menu
   Shopping.updateBadge();
 
   const ingr = lines(r.ingredients);
@@ -1352,7 +1353,7 @@ async function renderDetail(id, opts = {}) {
     const factor = servings / base;
     // scrollplek van de kolommen (kookstand iPad/laptop) bewaren bij opnieuw tekenen
     const keepScroll = ['.part-ingr', '.part-steps'].map(s => view.querySelector(s)?.scrollTop || 0);
-    view.innerHTML = `
+    view.innerHTML = `${mrRail}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
         ${r.photo ? `<img class="hero" src="${r.photo}" alt="">` : ''}
@@ -1420,6 +1421,7 @@ async function renderDetail(id, opts = {}) {
       </section>
       ${opts.onSave ? `<div class="save-bar${opts.onDiscard ? '' : ' single'}"><button class="btn" id="saveCopy">${esc(opts.saveLabel || 'Bewaar in mijn recepten')}</button>${opts.onDiscard ? '<button class="btn ghost" id="discardCopy">Weg</button>' : ''}</div>` : ''}`;
 
+    bindMenuRail(view, r);
     // iPad/laptop: titel op de foto passend maken (lange namen kleiner, woorden heel)
     const col = view.querySelector('.photo-col'), title = view.querySelector('.detail-title');
     const fitPhotoTitle = () => {
@@ -3528,11 +3530,35 @@ async function tellFriends() {
   try { await navigator.clipboard.writeText(text); toast('Bericht gekopieerd: plak het in WhatsApp, een mail of een sms'); }
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); }
 }
+// iPhone: strook met de recepten van het menu, net als de klantkaarten; vegen naar een ander recept opent dat recept
+const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => d.id === r.id) ? l : null; };
+function menuRailHtml(r) {
+  const list = menuList(r); if (!list) return '';
+  return `<div class="mr-rail" id="mrRail" aria-label="Recepten van ${esc(state.fromMenuTitle || 'het menu')}">${list.map((d, i) => { const x = recipeById(d.id);
+    return `<button type="button" class="mr-card${d.id === r.id ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(d.course)}"${d.id === r.id ? ' aria-current="true"' : ''}>
+      <img src="${x.photo || placeholder(x.id)}" alt=""><span><small>${esc(d.course)} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div>`;
+}
+function bindMenuRail(view, r) {
+  const rail = view.querySelector('#mrRail'); if (!rail) return;
+  const cards = [...rail.querySelectorAll('.mr-card')], on = rail.querySelector('.mr-card.on');
+  const center = el => el.offsetLeft - (rail.clientWidth - el.offsetWidth) / 2;
+  rail.scrollLeft = center(on);
+  const open = el => { if (!el || el.dataset.id === r.id) return; state.fromMenuCourse = el.dataset.course; state.backStack = []; location.hash = '#/r/' + encodeURIComponent(el.dataset.id); };
+  const nearest = () => { const mid = rail.scrollLeft + rail.clientWidth / 2; return cards.reduce((a, b) => Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) ? b : a); };
+  let t, touching = false;
+  rail.addEventListener('touchstart', () => { touching = true; }, { passive: true });
+  rail.addEventListener('touchend', () => { touching = false; }, { passive: true });
+  rail.addEventListener('scroll', () => {
+    clearTimeout(t);
+    const n = nearest(); cards.forEach(c => c.classList.toggle('near', c === n));
+    t = setTimeout(function settle() { if (touching) { t = setTimeout(settle, 120); return; } open(nearest()); }, 180);
+  }, { passive: true });
+  cards.forEach(c => c.onclick = () => { if (c === on) return; rail.scrollTo({ left: center(c), behavior: 'smooth' }); });
+}
 // iPad/laptop: kom je via een menu bij een recept, dan staat bovenin een knop met alle recepten van dat menu,
 // zodat je snel wisselt als je meerdere gerechten tegelijk kookt (ook in de kookstand).
 function menuSwitch(r) {
-  const list = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id));
-  if (list.length < 2 || !list.some(d => d.id === r.id)) return;
+  const list = menuList(r); if (!list) return;
   const b = document.createElement('button');
   b.type = 'button'; b.id = 'mrSwitch'; b.className = 'mr-switch';
   b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');

@@ -2795,3 +2795,16 @@ body.cook .ing-ref { background: linear-gradient(transparent 60%, rgb(95 163 160
   .mr-item.on { background: var(--accent-soft); font-weight: 600; }
 }
 @media (min-width: 700px) and (max-width: 999px) { body:not(.cook) .mr-switch .mr-name { max-width: 150px; } }
+
+/* iPhone: veegstrook met de recepten van het menu (zoals de klantkaarten) */
+.mr-rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 10px 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.mr-rail::-webkit-scrollbar { display: none; }
+.mr-card { flex: 0 0 calc(100% - 64px); scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; opacity: .6; transition: opacity .2s, border-color .2s; }
+.mr-card.on, .mr-card.near { opacity: 1; }
+.mr-card.on { border-color: var(--accent); }
+.mr-card img { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: 8px; }
+.mr-card span { display: flex; flex-direction: column; min-width: 0; }
+.mr-card small { font: 500 11px var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--mustard); }
+.mr-card b { font: 600 15px/1.25 -apple-system, system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-rail ~ .photo-col .hero { margin-top: 0; }
+@media (min-width: 700px) { .mr-rail { display: none; } }

@@ -661,11 +661,20 @@ const Shopping = (() => {
 
   /* ---------- Scherm ---------- */
 
+  // Standaardvolgorde in de winkel. De sauzen en conserven staan in AISLES vooraan (die woorden gaan voor), maar liggen na pasta en rijst.
+  const ROUTE_DEFAULT = (() => { const names = AISLES.map(a => a[0]), sauce = names[0], rest = names.slice(1), k = rest.indexOf('Pasta, rijst en wereldkeuken') + 1;
+    return [...rest.slice(0, k), sauce, ...rest.slice(k), OTHER]; })();
+  // Eigen volgorde uit de instellingen (gaat mee met de back-up); nieuwe of onbekende afdelingen vallen terug op hun standaardplek
+  function aisleOrder() {
+    const own = (typeof AppSettings !== 'undefined' && Array.isArray(AppSettings.data.aisles) ? AppSettings.data.aisles : []).filter(a => ROUTE_DEFAULT.includes(a));
+    if (!own.length) return ROUTE_DEFAULT.slice();
+    const out = own.slice();
+    ROUTE_DEFAULT.forEach((a, i) => { if (!out.includes(a)) out.splice(Math.min(i, out.length), 0, a); });
+    return out;
+  }
   // Te halen artikelen per afdeling, in looproute-volgorde (binnen een afdeling blijft je eigen volgorde)
   function routeHtml(todo, row) {
-    // De sauzen en conserven staan in de lijst vooraan (die woorden gaan voor), maar in de winkel na pasta en rijst
-    const names = AISLES.map(a => a[0]), sauce = names[0], rest = names.slice(1), k = rest.indexOf('Pasta, rijst en wereldkeuken') + 1;
-    const order = [...rest.slice(0, k), sauce, ...rest.slice(k), OTHER];
+    const order = aisleOrder();
     const groups = new Map(order.map(a => [a, []]));
     todo.forEach(i => groups.get(aisleOf(i.name)).push(i));
     return order.filter(a => groups.get(a).length).map(a => `<h4 class="shop-aisle">${esc(a)}</h4><ul class="shop-list">${groups.get(a).map(row).join('')}</ul>`).join('');
@@ -781,5 +790,5 @@ const Shopping = (() => {
     draw();
   }
 
-  return { load, render, addFromRecipe, updateBadge, parse, isHeading, forms, ID };
+  return { load, render, addFromRecipe, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT };
 })();

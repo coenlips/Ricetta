@@ -2826,3 +2826,7 @@ body > .mr-bar + .cook-switch { margin-top: 0; }
 /* Kookstand: de bovenbalk even hoog als op de andere schermen */
 body.cook .topbar { min-height: var(--topbar-norm, 52px); }
 body.cook .topbar > * { position: relative; top: -2px; }   /* koksmuts op exact dezelfde hoogte als buiten de kookstand */
+
+/* Instellingen: volgorde van de afdelingen (supermarktroute) */
+.aisle-admin .aa-n { width: 26px; flex: none; color: var(--mustard); font: 500 14px var(--font-label); }
+.aisle-admin + .link { display: block; margin: 4px 0 0; }

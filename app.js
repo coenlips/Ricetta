@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.41.1 · 29 november 2026';
+const APP_VERSION = '1.42.0 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2115,7 +2115,7 @@ function stGroups() {
   return [
     { k: 'account', icon: ICONS.user, t: 'Account', sub: s.state === 'on' ? 'Naam, e-mail, wachtwoord' : s.state === 'off' ? 'Nog niet ingesteld' : 'Inloggen of account aanvragen' },
     { k: 'delen', icon: ICONS.shared, t: 'Delen', sub: s.state === 'on' ? `Wie je recepten ziet · ${vis}` : 'Log eerst in' },
-    { k: 'koken', icon: ICONS.pot, t: 'Recepten & koken', sub: 'Gangen, kookwekker' },
+    { k: 'koken', icon: ICONS.pot, t: 'Recepten & koken', sub: 'Gangen, kookwekker, supermarktroute' },
     { k: 'import', icon: ST_ICONS.import, t: 'Toevoegen & importeren', sub: 'iPhone-opdracht, back-up' },
     { k: 'app', icon: ST_ICONS.device, t: 'App', sub: 'Beginscherm, fout melden' },
     ...(s.user?.admin ? [{ k: 'beheer', icon: ST_ICONS.shield, t: 'Beheer', n: adminN,
@@ -2160,6 +2160,7 @@ function stPage(k, sub) {
   if (k === 'delen') return `${stHead(ICONS.shared, 'Delen', 'Bepaal wie jouw recepten mag zien en wat je van anderen ontvangt.')}
     ${sync.state === 'on' ? `<div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>Log eerst in om recepten met anderen te delen.</p><a class="btn" href="#/settings/account">Naar Account</a></div>`}
     ${stList([stSoon(Menus.MENU_ICON, 'Menu’s delen', 'Een menu met je gasten delen'), stSoon(ICONS.basket, 'Gedeelde boodschappenlijst', 'Samen boodschappen doen')], 'Binnenkort')}`;
+  if (k === 'koken' && sub === 'route') return `${stCrumb(g, 'Supermarktroute')}${stHead('', 'Supermarktroute')}<div class="card-box st-card"><div id="aisleSettings"></div></div>`;
   if (k === 'koken' && sub === 'gangen') return `${stCrumb(g, 'Gangen')}${stHead('', 'Gangen')}<div class="card-box st-card"><div id="courseSettings"></div></div>`;
   if (k === 'koken' && sub === 'klok') return `${stCrumb(g, 'Klok-app')}${stHead('', 'Wekker in de Klok-app')}
     <div class="card-box st-card"><p>Eenmalig instellen, daarna zet Ricetta je wekkers in de Klok-app. Die gaan ook af met je scherm op slot.</p>
@@ -2182,6 +2183,7 @@ function stPage(k, sub) {
           right: `<span class="seg3" role="radiogroup" aria-label="Kookwekker">${[['app', 'In de app'], ['klok', 'Klok-app']].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
         stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: 'Eenmalig, via de app Opdrachten', href: '#/settings/koken/klok' }),
       ], 'Koken')}
+      ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' })], 'Boodschappen')}
       ${stList([stSoon(ST_ICONS.scale, 'Eenheden', 'Cups en ounces omrekenen naar gram')], 'Binnenkort')}`;
   }
   if (k === 'import' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', 'Importeren vanuit Safari en Chrome')}
@@ -2284,6 +2286,7 @@ function renderSettings(k = '', sub = '') {
   });
   if ($('#testClock')) $('#testClock').onclick = () => Timers.startClock(1);
   renderCourseSettings();
+  renderAisleSettings();
   const copyBtn = (sel, text, label) => { const b = $(sel); if (b) b.onclick = async () => {
     try { await navigator.clipboard.writeText(text); b.textContent = '✓ Gekopieerd'; setTimeout(() => { b.textContent = label; }, 1500); } catch { toast('Kopiëren lukte niet'); }
   }; };
@@ -2298,6 +2301,33 @@ function renderSettings(k = '', sub = '') {
 }
 
 // Instellingen → Gangen: toevoegen, volgorde aanpassen, verwijderen
+// Supermarktroute: de volgorde van de afdelingen zoals jij door jouw winkel loopt
+function renderAisleSettings() {
+  const el = $('#aisleSettings');
+  if (!el) return;
+  const list = Shopping.aisleOrder(), own = Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length;
+  el.innerHTML = `
+    <p>Zet de afdelingen in de volgorde waarin je door jouw supermarkt loopt. Zet je bij de boodschappen de supermarktroute aan, dan staat je lijst in deze volgorde.</p>
+    <ul class="course-admin aisle-admin">
+      ${list.map((a, i) => `
+        <li data-i="${i}">
+          <span class="aa-n">${i + 1}</span><span class="ca-name">${esc(a)}</span>
+          <button class="ca-btn" data-act="up" aria-label="${esc(a)} omhoog" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button class="ca-btn" data-act="down" aria-label="${esc(a)} omlaag" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
+        </li>`).join('')}
+    </ul>
+    ${own ? '<button class="link" id="aisleReset">Standaardvolgorde terugzetten</button>' : ''}`;
+  el.querySelectorAll('.aisle-admin li').forEach(li => li.querySelectorAll('[data-act]').forEach(btn => btn.onclick = async () => {
+    const i = +li.dataset.i, j = btn.dataset.act === 'up' ? i - 1 : i + 1;
+    [list[i], list[j]] = [list[j], list[i]];
+    AppSettings.data.aisles = list.join('|') === Shopping.ROUTE_DEFAULT.join('|') ? [] : list;
+    await AppSettings.save();
+    renderAisleSettings();
+    el.querySelector(`.aisle-admin li[data-i="${j}"] [data-act="${btn.dataset.act}"]:not([disabled])`)?.focus();
+  }));
+  const reset = $('#aisleReset');
+  if (reset) reset.onclick = async () => { AppSettings.data.aisles = []; await AppSettings.save(); renderAisleSettings(); toast('Standaardvolgorde teruggezet'); };
+}
 function renderCourseSettings() {
   const el = $('#courseSettings');
   if (!el) return;
@@ -2676,6 +2706,16 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.42.0', date: '29 november 2026', sections: [{ items: [
+    'Bepaal zelf de volgorde van de afdelingen in jouw supermarkt: Instellingen → Recepten & koken → Supermarktroute.',
+  ] }] },
+  { v: '1.41.0', date: '29 november 2026', sections: [{ items: [
+    'Sorteer je boodschappenlijst op de route door de supermarkt, per afdeling. Zet het aan of uit met de routeknop bij de boodschappen.',
+  ] }] },
+  { v: '1.40.0', date: '29 november 2026', sections: [{ items: [
+    'Kom je via een menu bij een recept, dan veeg je bovenin snel naar de andere recepten van dat menu. Handig als je meerdere gerechten tegelijk kookt, ook in de kookstand.',
+    'Spreek je boodschappen in met de microfoon naast het deel-icoon.',
+  ] }] },
   { v: '1.38.0', date: '29 november 2026', sections: [{ items: [
     'In de bereiding zijn de ingrediënten gemarkeerd. Tik erop en je ziet meteen hoeveel je nodig hebt.',
   ] }] },

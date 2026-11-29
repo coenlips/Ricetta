@@ -2662,3 +2662,7 @@ body.brand-head .topbar h1::before, .welcome-logo::before {
   margin-right: calc(.077em - .7em * 10 / 469);
   background: url(images/fork.png) center / contain no-repeat;
 }
+/* Vensters van onderen blijven boven het toetsenbord (iPhone): de achtergrond volgt het zichtbare deel van het scherm */
+.sheet-backdrop { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }
+.sheet { max-height: calc(var(--vv-h, 100dvh) - 12px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+.sheet.tall { height: min(88dvh, calc(var(--vv-h, 100dvh) - 12px)); }

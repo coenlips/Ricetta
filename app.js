@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.35.0 · 29 november 2026';
+const APP_VERSION = '1.35.1 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4216,6 +4216,19 @@ Sync.onRemoteChange = async () => {
 
 // Pas starten als alle scripts (ook shopping.js en menus.js) geladen zijn. Bij een trage
 // verbinding is de database soms eerder klaar dan het laatste script.
+// Toetsenbord op de iPhone: het zichtbare deel van het scherm doorgeven, zodat vensters er bovenop blijven staan
+(() => {
+  const vv = window.visualViewport; if (!vv) return;
+  const root = document.documentElement;
+  const set = () => {
+    const kb = innerHeight - vv.height > 80;   // alleen als er echt een toetsenbord open is
+    root.style.setProperty('--vv-top', kb ? vv.offsetTop + 'px' : '0px');
+    root.style.setProperty('--vv-h', kb ? vv.height + 'px' : '100%');
+    const f = document.activeElement;
+    if (kb && f && f.closest && f.closest('.sheet')) setTimeout(() => f.scrollIntoView({ block: 'nearest' }), 60);
+  };
+  vv.addEventListener('resize', set); vv.addEventListener('scroll', set); set();
+})();
 const startApp = async () => {
   await loadRecipes();
   await AppSettings.load();

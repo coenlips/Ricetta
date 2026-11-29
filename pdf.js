@@ -145,10 +145,10 @@ const RecipePdf = (() => {
     return { qr: [qx, qy, size] };
   }
 
-  // Bron van het recept, net boven het vak met de QR-code: "Recept van smulweb.nl · opgeslagen door Coen in Ricetta"
-  function sourceLine(ctx, src, from, yBox) {
+  // Bron van het recept, vlak onder het vak met de QR-code
+  function sourceLine(ctx, src, from) {
     let site = String(src); try { site = new URL(src).hostname.replace(/^www\./, ''); } catch { /* geen geldig adres: tekst zo laten */ }
-    const y = yBox - mm(2.4), x = mm(14);
+    const y = H - mm(8) + mm(4.6), x = mm(14);
     ctx.save(); ctx.font = `500 ${pt(6.5)}px Oswald`; ctx.fillStyle = C.mustard;
     spaced(ctx, 'BRON', x, y, pt(6.5) * .18);
     const bw = spacedWidth(ctx, 'BRON', pt(6.5) * .18) + mm(2.5);
@@ -156,12 +156,9 @@ const RecipePdf = (() => {
     const pre = 'Dit recept komt van ', post = from ? ` en is door ${from} opgeslagen in Ricetta.` : ' en is opgeslagen in Ricetta.';
     ctx.fillText(pre, x + bw, y);
     const sx = x + bw + ctx.measureText(pre).width;
-    ctx.fillStyle = C.red; ctx.fillText(site, sx, y);
-    const sw = ctx.measureText(site).width;
-    ctx.fillRect(sx, y + mm(.6), sw, mm(.2));
-    ctx.fillStyle = C.muted; ctx.fillText(post, sx + sw, y);
+    ctx.fillStyle = C.ink; ctx.fillText(site, sx, y);
+    ctx.fillStyle = C.muted; ctx.fillText(post, sx + ctx.measureText(site).width, y);
     ctx.restore();
-    return /^https?:\/\//i.test(src) ? { src: [sx, y - pt(8), sw, pt(8) * 1.4], srcUrl: src } : {};
   }
 
   function newPage() {
@@ -208,8 +205,7 @@ const RecipePdf = (() => {
     y += mm(14); dbl(y);
     const top = y + mm(6);
     // Ingrediënten links, bereiding in twee kolommen rechts; zo nodig kleiner, en anders verder op een tweede bladzijde
-    const srcH = r.source ? mm(6) : 0;   // regel met de bron boven het vak met de QR-code
-    const promoTop = H - mm(36) - mm(5) - srcH;
+    const promoTop = H - mm(36) - mm(5);
     const ingX = mm(14), ingW = mm(56), stX = mm(77), stW = mm(56.5), stX2 = stX + stW + mm(6);
     let s = 1, ing, st, fIng, fSt;
     for (; s >= .7; s -= .03) {
@@ -224,7 +220,7 @@ const RecipePdf = (() => {
     fIng.placed.forEach(p => drawBlock(ctx, p.b, p.x, p.y, p.w, ing.fs, ing.lh, s));
     fSt.placed.forEach(p => drawBlock(ctx, p.b, p.x, p.y, p.w, st.fs, st.lh, s));
     const links = [{ page: 0, ...promo(ctx, url, from) }];
-    if (r.source) Object.assign(links[0], sourceLine(ctx, r.source, from, H - mm(36) - mm(5)));
+    if (r.source) sourceLine(ctx, r.source, from);
     // Wat niet paste: op volgende bladzijden in drie kolommen
     let restIng = fIng.rest, restSt = fSt.rest;
     while (restIng.length || restSt.length) {

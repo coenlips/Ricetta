@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.38.3 · 29 november 2026';
+const APP_VERSION = '1.38.4 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1816,7 +1816,14 @@ async function renderEdit(id) {
   view.querySelectorAll('.stat b input').forEach(i => { const fit = () => { i.style.width = `${Math.max(1, i.value.length) * 0.42 + 0.1}em`; }; i.addEventListener('input', fit); fit(); });
 
   // Tekstvakken groeien mee met de tekst (geen scrollen binnen een vakje)
-  const grow = t => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 3}px`; };
+  // Zonder het vak eerst in te klappen (dat liet de pagina verspringen en brak op iOS het verplaatsen van de cursor met de spatiebalk)
+  const grow = t => {
+    const want = () => `${t.scrollHeight + 3}px`;
+    if (t.scrollHeight > t.clientHeight) { t.style.height = want(); return; }   // groter worden kan direct
+    const y = scrollY, h = t.style.height; t.style.height = 'auto';
+    const nh = want(); t.style.height = nh === h ? h : nh;
+    if (scrollY !== y) scrollTo(0, y);
+  };
   view.querySelectorAll('textarea.grow').forEach(t => { t.addEventListener('input', () => grow(t)); requestAnimationFrame(() => grow(t)); });
   // Omschrijving: één alinea die afbreekt; Enter sluit het toetsenbord in plaats van een nieuwe regel
   // Ook de titel breekt af; Enter gaat door naar de omschrijving
@@ -1831,7 +1838,9 @@ async function renderEdit(id) {
     const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-h')) || 72;
     side.style.top = `${Math.min(top + 18, innerHeight - side.offsetHeight - 24)}px`;
   };
-  addEventListener('resize', function g() { if (!side.isConnected) return removeEventListener('resize', g); view.querySelectorAll('textarea.grow').forEach(grow); });
+  // Alleen opnieuw meten als de breedte verandert; iOS geeft ook 'resize' bij het toetsenbord en de adresbalk
+  let growW = innerWidth;
+  addEventListener('resize', function g() { if (!side.isConnected) return removeEventListener('resize', g); if (innerWidth === growW) return; growW = innerWidth; view.querySelectorAll('textarea.grow').forEach(grow); });
   addEventListener('resize', stick); requestAnimationFrame(stick);
   if (window.ResizeObserver) new ResizeObserver(() => stick()).observe(side);
 

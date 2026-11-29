@@ -358,37 +358,47 @@ const Shopping = (() => {
   // met de plus voeg je het toe, zodat je eerst kunt zien of het goed verstaan is.
   let rec = null, listening = false;
   const NUMS = { een: 1, 'één': 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12 };
-  function stopListening() { listening = false; try { rec && rec.stop(); } catch {} }
-  function listen(input, go, sync) {
+  // De elementen worden na elk toevoegen opnieuw getekend; daarom zoeken we het veld en de knop steeds op.
+  const micEls = () => ({ input: document.querySelector('#shopAdd [name=item]'), mic: document.querySelector('#shopMic'), clear: document.querySelector('#shopClear') });
+  function micUi(on) {
+    const { input, mic, clear } = micEls();
+    if (mic) { mic.classList.toggle('listening', on); mic.setAttribute('aria-label', on ? 'Stop met luisteren' : 'Inspreken'); mic.title = on ? 'Stop met luisteren' : 'Inspreken'; }
+    if (input) input.placeholder = on ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk';
+    if (input && clear) clear.hidden = !input.value;
+  }
+  // Weg van de boodschappen of de app op de achtergrond: microfoon uit
+  addEventListener('hashchange', () => { if (listening && location.hash !== '#/boodschappen') stopListening(); });
+  document.addEventListener('visibilitychange', () => { if (listening && document.hidden) stopListening(); });
+  function stopListening() { listening = false; const r = rec; rec = null; try { r && r.abort(); } catch {} micUi(false); }
+  // Blijft luisteren tot je op de microfoon tikt; na elk toevoegen begint een nieuwe opname voor het volgende item.
+  function listen() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {   // geen spraakherkenning in de browser: de microfoon van het toetsenbord kan het ook
-      input.focus();
+      micEls().input?.focus();
       toast('Tik op de microfoon op je toetsenbord om in te spreken');
       return;
     }
-    rec = new SR();
-    rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    listening = true; go.classList.add('listening'); go.setAttribute('aria-label', 'Stop met luisteren'); go.title = 'Stop met luisteren';
-    input.placeholder = 'Zeg wat je nodig hebt…';
-    rec.onresult = e => {
+    if (rec) { const old = rec; rec = null; try { old.abort(); } catch {} }
+    const me = rec = new SR();
+    me.lang = 'nl-NL'; me.interimResults = true; me.continuous = true; me.maxAlternatives = 1;
+    listening = true; micUi(true);
+    me.onresult = e => {
+      if (rec !== me) return;
       const t = [...e.results].map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
       // 'twee pakken melk' wordt '2 pakken melk', zodat hoeveelheden net zo werken als bij typen
       const n = t.replace(/^(een|één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf)\s+(?=\S)/i, (m, w) => NUMS[w.toLowerCase()] + ' ');
-      input.value = n ? n[0].toUpperCase() + n.slice(1) : '';
-      sync();
+      const { input } = micEls();
+      if (input) input.value = n ? n[0].toUpperCase() + n.slice(1) : '';
+      micUi(true);
     };
-    const end = () => {
-      listening = false; go.classList.remove('listening'); go.setAttribute('aria-label', 'Inspreken'); go.title = 'Inspreken';
-      input.placeholder = 'Voeg toe, bijv. 2 pakken melk';
-      sync();
-    };
-    rec.onend = end;
-    rec.onerror = e => {
-      end();
+    me.onend = () => { if (rec !== me) return; rec = null; listening = false; micUi(false); };
+    me.onerror = e => {
+      if (rec !== me) return;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Geen toegang tot de microfoon. Sta het toe in de instellingen, of gebruik de microfoon op je toetsenbord.');
-      else if (e.error === 'no-speech') toast('Ik hoorde niets. Probeer het nog eens.');
+      else if (e.error === 'no-speech') toast('Ik hoorde niets. Tik op de microfoon om het nog eens te proberen.');
+      if (e.error !== 'aborted') { rec = null; listening = false; micUi(false); }
     };
-    try { rec.start(); } catch { end(); }
+    try { me.start(); } catch { rec = null; listening = false; micUi(false); }
   }
 
   const CARDS_PLUS = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l8.5-2.5a1.3 1.3 0 0 1 1.6.9l.4 1.6"/><rect x="1.5" y="10" width="16" height="10" rx="2"/><path d="M17.5 13.2h-3.2a1.7 1.7 0 0 0 0 3.4h3.2"/><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';
@@ -616,9 +626,9 @@ const Shopping = (() => {
         <section class="shop">
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
-          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic" id="shopMic" aria-label="Inspreken" title="Inspreken">${MIC}</button></div>
+          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
-            <span class="shop-field"><input name="item" placeholder="Voeg toe, bijv. 2 pakken melk" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+            <span class="shop-field"><input name="item" placeholder="${listening ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
             <button class="btn small" aria-label="Toevoegen">+</button>
           </form>
           ${list.items.length ? '' : `<div class="empty"><h2>Nog niets nodig</h2><p>Voeg boodschappen toe, of tik in een recept op <strong>Op boodschappenlijst</strong>.</p></div>`}
@@ -636,15 +646,15 @@ const Shopping = (() => {
 
       const input = view.querySelector('[name=item]'), clearBtn = view.querySelector('#shopClear');
       input.addEventListener('input', () => { clearBtn.hidden = !input.value; });
-      clearBtn.onclick = () => { stopListening(); input.value = ''; clearBtn.hidden = true; input.focus({ preventScroll: true }); };
+      clearBtn.onclick = () => { input.value = ''; clearBtn.hidden = true; if (listening) listen(); else input.focus({ preventScroll: true }); };   // tijdens luisteren: opnieuw beginnen
       // Inspreken: de microfoon staat rechts naast het deel-icoon; de plus blijft altijd 'toevoegen'
       const mic = view.querySelector('#shopMic');
-      mic.onclick = () => listening ? stopListening() : listen(input, mic, () => { clearBtn.hidden = !input.value; });
+      mic.onclick = () => listening ? stopListening() : listen();
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();
-        stopListening();
         const v = input.value.trim();
         if (!v) return;
+        if (listening) listen();   // meteen verder luisteren voor het volgende item (nog binnen de tik, anders weigert iOS)
         v.split(/\n|;/).forEach(l => addOne(l));
         await save(); draw();
         view.querySelector('[name=item]').focus();

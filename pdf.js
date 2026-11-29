@@ -145,6 +145,25 @@ const RecipePdf = (() => {
     return { qr: [qx, qy, size] };
   }
 
+  // Bron van het recept, net boven het vak met de QR-code: "Recept van smulweb.nl · opgeslagen door Coen in Ricetta"
+  function sourceLine(ctx, src, from, yBox) {
+    let site = String(src); try { site = new URL(src).hostname.replace(/^www\./, ''); } catch { /* geen geldig adres: tekst zo laten */ }
+    const y = yBox - mm(2.4), x = mm(14);
+    ctx.save(); ctx.font = `500 ${pt(6.5)}px Oswald`; ctx.fillStyle = C.mustard;
+    spaced(ctx, 'BRON', x, y, pt(6.5) * .18);
+    const bw = spacedWidth(ctx, 'BRON', pt(6.5) * .18) + mm(2.5);
+    ctx.font = `400 ${pt(8)}px ${SANS}`; ctx.fillStyle = C.muted;
+    const pre = 'Dit recept komt van ', post = from ? ` en is door ${from} opgeslagen in Ricetta.` : ' en is opgeslagen in Ricetta.';
+    ctx.fillText(pre, x + bw, y);
+    const sx = x + bw + ctx.measureText(pre).width;
+    ctx.fillStyle = C.red; ctx.fillText(site, sx, y);
+    const sw = ctx.measureText(site).width;
+    ctx.fillRect(sx, y + mm(.6), sw, mm(.2));
+    ctx.fillStyle = C.muted; ctx.fillText(post, sx + sw, y);
+    ctx.restore();
+    return /^https?:\/\//i.test(src) ? { src: [sx, y - pt(8), sw, pt(8) * 1.4], srcUrl: src } : {};
+  }
+
   function newPage() {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
@@ -189,7 +208,8 @@ const RecipePdf = (() => {
     y += mm(14); dbl(y);
     const top = y + mm(6);
     // Ingrediënten links, bereiding in twee kolommen rechts; zo nodig kleiner, en anders verder op een tweede bladzijde
-    const promoTop = H - mm(36) - mm(5);
+    const srcH = r.source ? mm(6) : 0;   // regel met de bron boven het vak met de QR-code
+    const promoTop = H - mm(36) - mm(5) - srcH;
     const ingX = mm(14), ingW = mm(56), stX = mm(77), stW = mm(56.5), stX2 = stX + stW + mm(6);
     let s = 1, ing, st, fIng, fSt;
     for (; s >= .7; s -= .03) {
@@ -204,6 +224,7 @@ const RecipePdf = (() => {
     fIng.placed.forEach(p => drawBlock(ctx, p.b, p.x, p.y, p.w, ing.fs, ing.lh, s));
     fSt.placed.forEach(p => drawBlock(ctx, p.b, p.x, p.y, p.w, st.fs, st.lh, s));
     const links = [{ page: 0, ...promo(ctx, url, from) }];
+    if (r.source) Object.assign(links[0], sourceLine(ctx, r.source, from, H - mm(36) - mm(5)));
     // Wat niet paste: op volgende bladzijden in drie kolommen
     let restIng = fIng.rest, restSt = fSt.rest;
     while (restIng.length || restSt.length) {
@@ -229,24 +250,26 @@ const RecipePdf = (() => {
     const pw = 595.28, ph = 841.89, k = pw / W;
     const esc = s => String(s).replace(/[\\()]/g, m => '\\' + m).replace(/[^\x20-\x7e]/g, '');
     add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-    const n = pages.length, first = 4;   // 1 catalog, 2 pages, 3 info; per bladzijde: page, content, image (+ annot)
+    const n = pages.length, first = 4, per = 5;   // 1 catalog, 2 pages, 3 info; per bladzijde: page, content, image en twee links
     obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
-    obj(2, () => add(`<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${first + i * 4} 0 R`).join(' ')}] >>`));
+    obj(2, () => add(`<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${first + i * per} 0 R`).join(' ')}] >>`));
     obj(3, () => add(`<< /Title (${esc(title)}) /Creator (Ricetta) /Producer (Ricetta) >>`));
     pages.forEach((cv, i) => {
-      const pn = first + i * 4, cn = pn + 1, im = pn + 2, an = pn + 3;
-      const l = links.find(x => x.page === i);
-      obj(pn, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${im} 0 R >> >> /Contents ${cn} 0 R${l ? ` /Annots [${an} 0 R]` : ''} >>`));
+      const pn = first + i * per, cn = pn + 1, im = pn + 2;
+      // links op deze bladzijde: de QR-code (naar de deellink) en eventueel de bron van het recept
+      const ls = links.filter(x => x.page === i).flatMap(x => [x.qr && { r: [x.qr[0], x.qr[1], x.qr[2], x.qr[2]], u: url }, x.src && { r: x.src, u: x.srcUrl }]).filter(Boolean).slice(0, 2);
+      obj(pn, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${im} 0 R >> >> /Contents ${cn} 0 R${ls.length ? ` /Annots [${ls.map((_, j) => `${pn + 3 + j} 0 R`).join(' ')}]` : ''} >>`));
       const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im${i} Do Q`;
       obj(cn, () => { add(`<< /Length ${content.length} >>\nstream\n`); add(content); add('\nendstream'); });
       obj(im, () => { add(`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpgs[i].length} >>\nstream\n`); add(jpgs[i]); add('\nendstream'); });
-      obj(an, () => {
+      [0, 1].forEach(j => obj(pn + 3 + j, () => {
+        const l = ls[j];
         if (!l) { add('null'); return; }
-        const [x, y, s] = l.qr, x1 = x * k, y1 = ph - (y + s) * k, x2 = (x + s) * k, y2 = ph - y * k;
-        add(`<< /Type /Annot /Subtype /Link /Rect [${x1.toFixed(1)} ${y1.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}] /Border [0 0 0] /A << /S /URI /URI (${esc(url)}) >> >>`);
-      });
+        const [x, y, w, h] = l.r, x1 = x * k, y1 = ph - (y + h) * k, x2 = (x + w) * k, y2 = ph - y * k;
+        add(`<< /Type /Annot /Subtype /Link /Rect [${x1.toFixed(1)} ${y1.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}] /Border [0 0 0] /A << /S /URI /URI (${esc(l.u)}) >> >>`);
+      }));
     });
-    const total = first + n * 4, xref = size;
+    const total = first + n * per, xref = size;
     add(`xref\n0 ${total}\n0000000000 65535 f \n`);
     for (let i = 1; i < total; i++) add(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
     add(`trailer\n<< /Size ${total} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);

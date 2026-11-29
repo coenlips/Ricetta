@@ -120,7 +120,7 @@ const RecipePdf = (() => {
   }
 
   function promo(ctx, url, from) {
-    const x = mm(14), w = mm(182), h = mm(28), y = H - mm(8) - h;
+    const x = mm(14), w = mm(182), h = mm(28), y = H - mm(14) - h;   // ruimte eronder voor de bronregel
     ctx.fillStyle = C.paper; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = C.teal; ctx.lineWidth = mm(.3);
     ctx.strokeRect(x + mm(.15), y + mm(.15), w - mm(.3), h - mm(.3)); ctx.strokeRect(x + mm(.9), y + mm(.9), w - mm(1.8), h - mm(1.8));
@@ -148,7 +148,7 @@ const RecipePdf = (() => {
   // Bron van het recept, vlak onder het vak met de QR-code
   function sourceLine(ctx, src, from) {
     let site = String(src); try { site = new URL(src).hostname.replace(/^www\./, ''); } catch { /* geen geldig adres: tekst zo laten */ }
-    const y = H - mm(8) + mm(4.6), x = mm(14);
+    const y = H - mm(14) + mm(4.6), x = mm(14);
     ctx.save(); ctx.font = `500 ${pt(6.5)}px Oswald`; ctx.fillStyle = C.mustard;
     spaced(ctx, 'BRON', x, y, pt(6.5) * .18);
     const bw = spacedWidth(ctx, 'BRON', pt(6.5) * .18) + mm(2.5);
@@ -205,7 +205,7 @@ const RecipePdf = (() => {
     y += mm(14); dbl(y);
     const top = y + mm(6);
     // Ingrediënten links, bereiding in twee kolommen rechts; zo nodig kleiner, en anders verder op een tweede bladzijde
-    const promoTop = H - mm(36) - mm(5);
+    const promoTop = H - mm(42) - mm(5);
     const ingX = mm(14), ingW = mm(56), stX = mm(77), stW = mm(56.5), stX2 = stX + stW + mm(6);
     let s = 1, ing, st, fIng, fSt;
     for (; s >= .7; s -= .03) {

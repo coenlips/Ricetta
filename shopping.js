@@ -723,7 +723,7 @@ const Shopping = (() => {
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
-          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}${list.items.length ? `<button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="Sorteren op supermarktroute" title="Sorteren op supermarktroute">${ROUTE_ICON}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
+          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="${listening ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
             <button class="btn small" aria-label="Toevoegen">+</button>
@@ -750,8 +750,6 @@ const Shopping = (() => {
       clearBtn.onclick = () => { input.value = ''; clearBtn.hidden = true; if (listening) listen(); else input.focus({ preventScroll: true }); };   // tijdens luisteren: opnieuw beginnen
       // Inspreken: de microfoon staat rechts naast het deel-icoon; de plus blijft altijd 'toevoegen'
       const mic = view.querySelector('#shopMic');
-      const routeBtn = view.querySelector('#shopRoute');
-      if (routeBtn) routeBtn.onclick = () => { const on = !routeOn(); setRoute(on); draw(); toast(on ? 'Gesorteerd op supermarktroute' : 'Weer in je eigen volgorde'); };
       mic.onclick = () => { showAdd(true); listening ? stopListening() : listen(); };
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();
@@ -788,6 +786,12 @@ const Shopping = (() => {
       // Knopje om de klantkaarten in en uit te klappen, in de menubalk (voor het tandwiel)
       const acts = document.querySelector('#topActions');
       acts.querySelector('#cardToggle')?.remove();
+      // Sorteren op supermarktroute: net als filteren een weergave-keuze, dus in de menubalk
+      acts.querySelector('#shopRoute')?.remove();
+      if (list.items.length) {
+        acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="Sorteren op supermarktroute" title="Sorteren op supermarktroute">${ROUTE_ICON}</button>`);
+        acts.querySelector('#shopRoute').onclick = () => { const on = !routeOn(); setRoute(on); draw(); toast(on ? 'Gesorteerd op supermarktroute' : 'Weer in je eigen volgorde'); };
+      }
       if (!cards().length) {
         acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn card-toggle" id="cardToggle" aria-label="Klantkaart toevoegen" title="Klantkaart toevoegen">${CARDS_PLUS}</button>`);
         acts.querySelector('#cardToggle').onclick = () => editCard(null, draw);

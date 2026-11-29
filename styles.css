@@ -2841,3 +2841,6 @@ body.cook .topbar > * { position: relative; top: -2px; }   /* koksmuts op exact 
 .shop-fix .shop-add { max-height: 60px; overflow: hidden; transition: max-height .25s ease, opacity .2s ease, margin .25s ease; }
 .shop-fix.add-hidden .shop-add { max-height: 0; opacity: 0; margin-top: 0; margin-bottom: 0; pointer-events: none; }
 .shop:has(.loyal-wrap #cardRail) .shop-fix { top: calc(var(--topbar-h, 60px) - 2px + var(--lw-h, 0px)); }
+/* Routeknop in de menubalk, naast de klantkaarten (zelfde maat en kleur) */
+.topbar .shop-route { width: 48px; height: 48px; border-radius: 50%; color: var(--accent); }
+.topbar .shop-route svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

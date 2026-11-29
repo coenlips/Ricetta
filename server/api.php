@@ -497,12 +497,31 @@ function can_view(array $owner, int $viewerId): bool {
     return (bool) $st->fetchColumn();
 }
 
+// Alleen echte foto's: een data-URL van jpg, png of webp waarvan de inhoud ook echt zo'n afbeelding is.
+// Al het andere (svg, html, gewone links, kapotte of vermomde bestanden) wordt leeggemaakt.
+function real_image($v): string {
+    if (!is_string($v) || $v === '') return '';
+    if (!preg_match('#^data:image/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$#', $v, $m)) return '';
+    $bin = base64_decode($m[2], true);
+    if ($bin === false || strlen($bin) < 100) return '';
+    $info = @getimagesizefromstring($bin);
+    $ok = [IMAGETYPE_JPEG => 'jpeg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
+    if (!$info || !isset($ok[$info[2]]) || $info[0] < 1 || $info[1] < 1 || $info[0] > 8000 || $info[1] > 8000) return '';
+    return 'data:image/' . $ok[$info[2]] . ';base64,' . $m[2];
+}
+// Alle fotovelden van een recept controleren (foto en voorbeeldfoto's)
+function clean_recipe_images($r) {
+    if (!is_array($r)) return $r;
+    foreach (['photo', 'thumb', 'thumbS'] as $k) if (array_key_exists($k, $r)) $r[$k] = real_image($r[$k]);
+    return $r;
+}
+
 // Lichte versie van een recept: zonder grote foto, voorbeeldfoto's, eigen notities en koppelingen.
 // Wordt bij het opslaan apart bewaard (kolommen shared, meta, thumb, thumb_s).
 const LIGHT_V = 1;
 function light_cols($r): array {
     if (!is_array($r)) return [0, null, null, null];
-    $img = fn($v) => (is_string($v) && str_starts_with($v, 'data:image/')) ? $v : null;
+    $img = fn($v) => real_image($v) ?: null;
     $m = $r;
     unset($m['photo'], $m['thumb'], $m['thumbS'], $m['thumbV'], $m['links'], $m['favorite'], $m['_inboxId']);
     return [empty($r['shared']) ? 0 : 1, json_encode($m, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $img($r['thumb'] ?? null), $img($r['thumbS'] ?? null)];
@@ -1048,6 +1067,7 @@ switch ($action) {
         foreach ($rows as $r) {
             if (!is_array($r) || !isset($r['id']) || !is_string($r['id']) || strlen($r['id']) > 64) continue;
             $deleted = !empty($r['deleted']);
+            if (!$deleted && is_array($r['data'] ?? null)) $r['data'] = clean_recipe_images($r['data']);
             $st->execute([
                 $u['id'],
                 $r['id'],
@@ -1077,6 +1097,10 @@ switch ($action) {
         $r = http_get($url, 8 * 1024 * 1024, 'image/avif,image/webp,image/jpeg,image/png,image/*');
         $type = strtolower(explode(';', $r['type'])[0]);
         if ($r['status'] !== 200 || !str_starts_with($type, 'image/')) fail(502, 'De foto kon niet worden opgehaald.');
+        // Alleen echte foto's (geen svg of iets vermomds); de app verkleint ze daarna tot jpg
+        $info = @getimagesizefromstring($r['body']);
+        if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF, defined('IMAGETYPE_AVIF') ? IMAGETYPE_AVIF : -1], true)) fail(415, 'Dit is geen foto die Ricetta kan gebruiken.');
+        $type = $info['mime'];
         out(['data' => 'data:' . $type . ';base64,' . base64_encode($r['body'])]);
     }
 
@@ -1129,6 +1153,7 @@ switch ($action) {
         $r = $b['recipe'] ?? null;
         if (!is_array($r) || trim((string) ($r['title'] ?? '')) === '') fail(400, 'Geen recept ontvangen.');
         unset($r['links'], $r['favorite'], $r['shared'], $r['_inboxId']);
+        $r = clean_recipe_images($r);
         $msg = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($b['message'] ?? ''))), 0, 200);
         $data = ['kind' => 'recipe', 'from' => ['id' => (int) $u['id'], 'name' => $u['name']], 'message' => $msg, 'recipe' => $r, 'title' => $r['title']];
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -1294,6 +1319,7 @@ switch ($action) {
         $r = body()['recipe'] ?? null;
         if (!is_array($r) || empty($r['id']) || !is_string($r['id']) || trim((string) ($r['title'] ?? '')) === '') fail(400, 'Geen recept meegestuurd.');
         unset($r['links'], $r['favorite'], $r['notes'], $r['shared'], $r['_inboxId'], $r['thumb'], $r['thumbS'], $r['thumbV']);
+        $r = clean_recipe_images($r);
         $json = json_encode($r, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if (strlen($json) > 6 * 1024 * 1024) fail(413, 'Dit recept is te groot om te delen (de foto is erg groot).');
         $st = db()->prepare('SELECT token FROM recepten_links WHERE user_id = ? AND recipe_id = ? AND revoked = 0 LIMIT 1');

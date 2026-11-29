@@ -163,6 +163,10 @@ function db(): PDO {
     if (!has_column($pdo, 'recepten_users', 'is_test')) {
         $pdo->exec("ALTER TABLE recepten_users ADD COLUMN is_test TINYINT(1) NOT NULL DEFAULT 0");
     }
+    // Korte rondleiding na de eerste keer inloggen (ook bestaande gebruikers krijgen de vraag over delen één keer)
+    if (!has_column($pdo, 'recepten_users', 'onboarded')) {
+        $pdo->exec("ALTER TABLE recepten_users ADD COLUMN onboarded TINYINT(1) NOT NULL DEFAULT 0");
+    }
     // Foutmeldingen en ideeën van gebruikers (de beheerder ziet ze bij Instellingen → Wat is er nieuw)
     // Wachtwoord vergeten: eenmalige link per mail (alleen de hash van de code wordt bewaard, een uur geldig)
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_resets (
@@ -221,7 +225,7 @@ function temp_password(): string {
 }
 
 function user_out(array $u): array {
-    return ['id' => (int) $u['id'], 'name' => $u['name'], 'admin' => (bool) $u['is_admin'], 'mustChange' => (bool) $u['must_change'], 'test' => !empty($u['is_test'])];
+    return ['id' => (int) $u['id'], 'name' => $u['name'], 'admin' => (bool) $u['is_admin'], 'mustChange' => (bool) $u['must_change'], 'test' => !empty($u['is_test']), 'onboarded' => !empty($u['onboarded'])];
 }
 
 function new_token(int $userId): string {
@@ -283,8 +287,9 @@ function name_taken(string $name): bool {
 function create_user(string $name): array {
     if (name_taken($name)) fail(409, "Er is al iemand met de naam $name.");
     $pw = temp_password();
-    db()->prepare('INSERT INTO recepten_users (name, name_key, pw_hash, is_admin, must_change, share_key, created_at, last_seen)
-        VALUES (?, ?, ?, 0, 1, ?, ?, 0)')
+    // Nieuwe gebruikers delen standaard met iedereen in Ricetta (aan te passen bij Instellingen → Delen)
+    db()->prepare("INSERT INTO recepten_users (name, name_key, pw_hash, is_admin, must_change, share_key, created_at, last_seen, book_vis)
+        VALUES (?, ?, ?, 0, 1, ?, ?, 0, 'all')")
         ->execute([$name, name_key($name), password_hash($pw, PASSWORD_DEFAULT), bin2hex(random_bytes(16)), now_ms()]);
     return ['id' => (int) db()->lastInsertId(), 'name' => $name, 'password' => $pw];
 }
@@ -774,6 +779,12 @@ switch ($action) {
         db()->prepare('DELETE FROM recepten_tokens WHERE user_id = ?')->execute([$u['id']]);
         db()->prepare('DELETE FROM recepten_fails WHERE name_key = ?')->execute([$u['name_key']]);
         out(['ok' => true, 'name' => $u['name']]);
+    }
+
+    case 'onboarded': {
+        $u = require_user();
+        db()->prepare('UPDATE recepten_users SET onboarded = 1 WHERE id = ?')->execute([$u['id']]);
+        out(['ok' => true]);
     }
 
     case 'logout': {

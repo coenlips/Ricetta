@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.35.7 · 29 november 2026';
+const APP_VERSION = '1.36.0 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2583,6 +2583,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.36.0', date: '29 november 2026', sections: [{ items: [
+    'Na de eerste keer inloggen helpt een korte rondleiding je op weg: delen, kookwekker en de app op je beginscherm.',
+    'Nieuwe accounts delen hun recepten standaard met iedereen in Ricetta. Dat pas je aan bij Instellingen → Delen.',
+  ] }] },
   { v: '1.35.0', date: '29 november 2026', sections: [{ items: [
     'Een account maak je nu meteen zelf aan: je krijgt direct een mail met je inloggegevens, in een nieuw ontwerp.',
   ] }] },
@@ -2947,6 +2951,88 @@ function renderResetPassword(token) {
       if (location.hash.startsWith('#/reset')) location.replace('#/');
     } catch (err) { msg.textContent = err.message; btn.disabled = false; }
   };
+}
+
+/* ---------- Korte rondleiding na de eerste keer inloggen ----------
+   Nieuwe gebruikers: delen, kookwekker en (op de telefoon) op het beginscherm zetten.
+   Bestaande gebruikers krijgen alleen één keer de vraag over delen. Daarna onthoudt de server het (onboarded). */
+let onbBusy = false;
+function maybeOnboard() {
+  const u = Sync.status().user;
+  if (onbBusy || !loggedIn() || !u || u.mustChange || u.onboarded !== false || $('.ob')) return;
+  onbBusy = true;
+  const isNew = !state.recipes.some(r => !r.fromStarter) && !Sync.status().me?.recipes;
+  openOnboarding(u, isNew);
+}
+function openOnboarding(u, isNew) {
+  const steps = ['share', ...(isNew ? ['timer'] : []), ...(isNew && !isStandalone() && !isDesktop ? ['home'] : [])];
+  const pick = { share: 'all', timer: Timers.getMode() || 'app' };
+  const plusSq = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
+  const ov = document.createElement('div');
+  ov.className = 'ob'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Welkom bij Ricetta');
+  document.body.append(ov); document.body.classList.add('ob-open');
+  let i = 0;
+  const opt = (group, v, t, sub, tag = '') => `<button type="button" class="ob-opt${pick[group] === v ? ' on' : ''}" data-g="${group}" data-v="${v}" role="radio" aria-checked="${pick[group] === v}">
+    <span class="rd"></span><span><b>${t}${tag ? `<span class="ob-tag">${tag}</span>` : ''}</b><small>${sub}</small></span></button>`;
+  const draw = () => {
+    const k = steps[i], last = i === steps.length - 1;
+    const body = k === 'share' ? `
+        <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? `Welkom, ${esc(u.name)}` : 'Nieuw in Ricetta'}</p><h2>Wil je je recepten delen?</h2>
+        <p class="lead">Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.</p>
+        <div class="ob-opts" role="radiogroup">${opt('share', 'all', 'Iedereen in Ricetta', 'Al je recepten zijn voor alle gebruikers te zien.', 'Aanbevolen')}
+          ${opt('share', 'some', 'Alleen bepaalde mensen', 'Kies zelf met wie, bijvoorbeeld familie of vrienden.')}
+          ${opt('share', 'none', 'Niemand', 'Je recepten blijven alleen van jou. Je kunt later altijd nog delen.')}</div>
+        <p class="ob-note">Per recept kun je ook later nog kiezen of het zichtbaar is.</p>`
+      : k === 'timer' ? `
+        <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">Koken</p><h2>Waar gaat je kookwekker af?</h2>
+        <p class="lead">Bij een recept zet je met één tik een wekker, bijvoorbeeld "pasta 9 minuten".</p>
+        <div class="ob-opts" role="radiogroup">${opt('timer', 'app', 'In de app', 'Werkt meteen. Houd Ricetta open terwijl je kookt; je scherm blijft aan.', 'Aanbevolen')}
+          ${isIOS ? opt('timer', 'klok', 'In de Klok-app van je iPhone', 'Gaat ook af als Ricetta dicht is of je telefoon op slot zit. Vraagt één keer een kleine opdracht instellen.') : ''}</div>
+        <p class="ob-note">Dit pas je later aan bij Instellingen → Recepten &amp; koken.</p>`
+      : `
+        <div class="ob-ic">${ICONS.phone}</div><p class="ob-kick">Tot slot</p><h2>Zet Ricetta op je beginscherm</h2>
+        <p class="lead">Dan open je hem als een gewone app: schermvullend en ook zonder internet.</p>
+        <ol class="ob-steps">${isAndroid
+          ? `<li><span class="n">1</span><span>Tik in Chrome op het menu <b>⋮</b></span></li><li><span class="n">2</span><span>Kies <b>App installeren</b> of <b>Toevoegen aan startscherm</b></span></li>`
+          : `<li><span class="n">1</span><span>Tik in Safari onderin op <span class="k">${ICONS.share}</span> <b>Deel</b></span></li><li><span class="n">2</span><span>Kies <span class="k">${plusSq}</span> <b>Zet op beginscherm</b></span></li><li><span class="n">3</span><span>Tik rechtsboven op <b>Voeg toe</b></span></li>`}</ol>
+        <p class="ob-note">Al gedaan of later? Tik op Aan de slag.</p>`;
+    ov.innerHTML = `<div class="ob-card">
+      <div class="ob-top"><div class="ob-dots">${steps.length > 1 ? steps.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('') : ''}</div>
+        <button type="button" class="ob-skip">${last ? '' : 'Overslaan'}</button></div>
+      ${body}
+      <div class="ob-foot"><button type="button" class="btn ob-next">${last ? 'Aan de slag' : 'Volgende'}</button></div></div>`;
+    ov.querySelectorAll('.ob-opt').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.v; draw(); });
+    ov.querySelector('.ob-next').onclick = async () => { await apply(k); if (last) finish(); else { i++; draw(); } };
+    ov.querySelector('.ob-skip').onclick = async () => { await apply(k); finish(); };
+    ov.querySelector('.ob-next').focus({ preventScroll: true });
+  };
+  let after = null;
+  const apply = async k => {
+    if (k === 'share') {
+      await Sync.call('share_set', { visibility: pick.share }).catch(() => {});
+      setShareCache({ visibility: pick.share });
+      if (pick.share !== 'none' && !state.recipes.some(r => r.shared)) {
+        // al je recepten zichtbaar maken (per recept later nog aan te passen)
+        for (const r of state.recipes) await DB.put({ ...r, shared: true, updatedAt: Date.now() });
+        await loadRecipes(); ensureThumbs(); Sync.syncNow && Sync.syncNow();
+      }
+      if (pick.share === 'some') after = '#/settings/delen';
+    }
+    if (k === 'timer') {
+      Timers.setMode(pick.timer);
+      if (pick.timer === 'klok') after = after || '#/settings/koken/klok';
+    }
+  };
+  const finish = () => {
+    Sync.call('onboarded', {}).catch(() => {});
+    const s = Sync.status(); if (s.user) s.user.onboarded = true;
+    try { const sess = JSON.parse(localStorage.getItem('recepten-sync-session') || 'null'); if (sess?.user) { sess.user.onboarded = true; localStorage.setItem('recepten-sync-session', JSON.stringify(sess)); } } catch { /* */ }
+    ov.classList.add('out'); document.body.classList.remove('ob-open');
+    setTimeout(() => ov.remove(), 200);
+    onbBusy = false;
+    if (after) { if (after === '#/settings/delen') toast('Kies hier met wie je je recepten deelt'); location.hash = after; }
+  };
+  draw();
 }
 
 function openRequestSheet() {
@@ -4168,6 +4254,7 @@ async function route() {
   if (page === 'kookboek' && id && sub) return renderBookRecipe(+id, decodeURIComponent(sub));
   if (page === 'kookboek' && id) return renderBook(+id);
   if (!page) maybeAskEmail();
+  setTimeout(maybeOnboard, 600);
   if (!page || page === 'menus') state.fromMenu = null;   // terug in het overzicht: niet meer 'vanuit een menu'
   if (page === 'menus') return Menus.renderList(view);
   if (page === 'menu' && id && sub === 'bewerk') return Menus.renderEdit(view, decodeURIComponent(id));

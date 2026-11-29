@@ -98,7 +98,7 @@ const Sync = (() => {
     if (!configured() || !session) return null;
     const m = await api('me');
     write(LS.me, m);
-    session.user = { id: m.id, name: m.name, admin: m.admin, mustChange: m.mustChange };
+    session.user = { id: m.id, name: m.name, admin: m.admin, mustChange: m.mustChange, onboarded: m.onboarded };
     write(LS.session, session);
     notify();
     return m;

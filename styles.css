@@ -2662,7 +2662,8 @@ body.brand-head .topbar h1::before, .welcome-logo::before {
   margin-right: calc(.077em - .7em * 10 / 469);
   background: url(images/fork.png) center / contain no-repeat;
 }
-/* Vensters van onderen blijven boven het toetsenbord (iPhone): de achtergrond volgt het zichtbare deel van het scherm */
-.sheet-backdrop { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }
-.sheet { max-height: calc(var(--vv-h, 100dvh) - 12px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
-.sheet.tall { height: min(88dvh, calc(var(--vv-h, 100dvh) - 12px)); }
+/* Vensters van onderen blijven boven het toetsenbord (iPhone). De achtergrond blijft het hele scherm bedekken;
+   het venster loopt door tot onder het (doorzichtige) toetsenbord, met de inhoud erboven (--kb = hoogte van het toetsenbord). */
+.sheet { padding-bottom: calc(20px + var(--safe-bottom) + var(--kb, 0px)); max-height: calc(var(--vv-h, 100dvh) + var(--kb, 0px) - 12px);
+  overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; scroll-padding-bottom: calc(var(--kb, 0px) + 16px); }
+.sheet.tall { height: min(calc(88dvh + var(--kb, 0px)), calc(var(--vv-h, 100dvh) + var(--kb, 0px) - 12px)); }

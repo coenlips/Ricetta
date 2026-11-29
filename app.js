@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.35.1 · 29 november 2026';
+const APP_VERSION = '1.35.2 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4221,9 +4221,10 @@ Sync.onRemoteChange = async () => {
   const vv = window.visualViewport; if (!vv) return;
   const root = document.documentElement;
   const set = () => {
+    const h = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
     const kb = innerHeight - vv.height > 80;   // alleen als er echt een toetsenbord open is
-    root.style.setProperty('--vv-top', kb ? vv.offsetTop + 'px' : '0px');
-    root.style.setProperty('--vv-h', kb ? vv.height + 'px' : '100%');
+    root.style.setProperty('--kb', kb ? h + 'px' : '0px');
+    root.style.setProperty('--vv-h', kb ? vv.height + 'px' : '100dvh');
     const f = document.activeElement;
     if (kb && f && f.closest && f.closest('.sheet')) setTimeout(() => f.scrollIntoView({ block: 'nearest' }), 60);
   };

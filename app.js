@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.41.0 · 29 november 2026';
+const APP_VERSION = '1.41.1 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -922,7 +922,11 @@ const isWide = () => wideMQ.matches;
 // Hoogte van de kopbalk bijhouden, zodat de zoekbalk (iPad/laptop) er precies onder blijft staan
 new ResizeObserver(() => { const b = document.querySelector('body > .mr-bar'); document.documentElement.style.setProperty('--mb-h', (b ? b.getBoundingClientRect().height : 0) + 'px'); }).observe(document.body);
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--cs-h', e.target.getBoundingClientRect().height + 'px')).observe($('#cookSwitch'), { box: 'border-box' });
-new ResizeObserver(([e]) => document.documentElement.style.setProperty('--topbar-h', e.target.getBoundingClientRect().height + 'px')).observe($('.topbar'), { box: 'border-box' });
+new ResizeObserver(([e]) => {
+  const h = e.target.getBoundingClientRect().height + 'px', st = document.documentElement.style;
+  st.setProperty('--topbar-h', h);
+  if (!document.body.classList.contains('cook')) st.setProperty('--topbar-norm', h);   // de kookstand krijgt dezelfde hoogte als de rest
+}).observe($('.topbar'), { box: 'border-box' });
 wideMQ.addEventListener('change', () => { if (document.body.dataset.page === 'list') renderList(); if (document.body.dataset.page === 'book' && state.bookDraw) state.bookDraw(); });
 const colsMQ = [matchMedia('(min-width: 1000px)'), matchMedia('(min-width: 1380px)')];
 const magCols = () => colsMQ[1].matches ? 4 : colsMQ[0].matches ? 3 : 2;

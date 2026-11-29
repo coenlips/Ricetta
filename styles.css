@@ -2835,8 +2835,9 @@ body.cook .topbar > * { position: relative; top: -2px; }   /* koksmuts op exact 
 .shop-fix { position: sticky; z-index: 7; top: var(--topbar-h, 60px); margin: -12px -16px 0; padding: 12px 16px 6px; background: var(--bg); box-shadow: 0 8px 10px -8px rgba(40, 20, 10, .28); }
 .shop-fix .shop-add { margin-bottom: 4px; }
 @media (min-width: 900px) {
-  .shop-split:has(.dishes) > .shop-left > .shop-fix { top: 0; margin: 0 -12px; padding: 0 12px 6px; }
+  .shop-split:has(.dishes) > .shop-left > .shop-fix { top: 0 !important; margin: 0 -12px; padding: 0 12px 6px; }
 }
 /* Na het afstrepen schuift het invoerveld weg; omlaag trekken haalt het terug */
 .shop-fix .shop-add { max-height: 60px; overflow: hidden; transition: max-height .25s ease, opacity .2s ease, margin .25s ease; }
 .shop-fix.add-hidden .shop-add { max-height: 0; opacity: 0; margin-top: 0; margin-bottom: 0; pointer-events: none; }
+.shop:has(.loyal-wrap #cardRail) .shop-fix { top: calc(var(--topbar-h, 60px) - 2px + var(--lw-h, 0px)); }

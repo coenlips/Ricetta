@@ -742,6 +742,9 @@ const Shopping = (() => {
           </div>${dishesHtml()}</div>
         </section>`;
 
+      // Staan de klantkaarten vast bovenin, dan komt de kop met het invoerveld eronder te staan in plaats van eroverheen
+      const lw = view.querySelector('#loyalWrap');
+      if (lw && window.ResizeObserver) new ResizeObserver(() => view.style.setProperty('--lw-h', lw.getBoundingClientRect().height + 'px')).observe(lw);
       const input = view.querySelector('[name=item]'), clearBtn = view.querySelector('#shopClear');
       input.addEventListener('input', () => { clearBtn.hidden = !input.value; });
       clearBtn.onclick = () => { input.value = ''; clearBtn.hidden = true; if (listening) listen(); else input.focus({ preventScroll: true }); };   // tijdens luisteren: opnieuw beginnen

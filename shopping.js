@@ -368,16 +368,17 @@ const Shopping = (() => {
     }
     rec = new SR();
     rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    listening = true; go.classList.add('listening'); go.setAttribute('aria-label', 'Stop met luisteren');
+    listening = true; go.classList.add('listening'); go.setAttribute('aria-label', 'Stop met luisteren'); go.title = 'Stop met luisteren';
     input.placeholder = 'Zeg wat je nodig hebt…';
     rec.onresult = e => {
       const t = [...e.results].map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
       // 'twee pakken melk' wordt '2 pakken melk', zodat hoeveelheden net zo werken als bij typen
       const n = t.replace(/^(een|één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf)\s+(?=\S)/i, (m, w) => NUMS[w.toLowerCase()] + ' ');
       input.value = n ? n[0].toUpperCase() + n.slice(1) : '';
+      sync();
     };
     const end = () => {
-      listening = false; go.classList.remove('listening');
+      listening = false; go.classList.remove('listening'); go.setAttribute('aria-label', 'Inspreken'); go.title = 'Inspreken';
       input.placeholder = 'Voeg toe, bijv. 2 pakken melk';
       sync();
     };
@@ -615,10 +616,10 @@ const Shopping = (() => {
         <section class="shop">
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
-          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}</div>
+          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic" id="shopMic" aria-label="Inspreken" title="Inspreken">${MIC}</button></div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="Voeg toe, bijv. 2 pakken melk" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
-            <button class="btn small shop-go mic" id="shopGo" aria-label="Inspreken" title="Inspreken"><span class="go-plus" aria-hidden="true">+</span>${MIC}</button>
+            <button class="btn small" aria-label="Toevoegen">+</button>
           </form>
           ${list.items.length ? '' : `<div class="empty"><h2>Nog niets nodig</h2><p>Voeg boodschappen toe, of tik in een recept op <strong>Op boodschappenlijst</strong>.</p></div>`}
           ${todo.length ? `<ul class="shop-list">${todo.map(row).join('')}</ul>` : ''}
@@ -634,17 +635,11 @@ const Shopping = (() => {
         </section>`;
 
       const input = view.querySelector('[name=item]'), clearBtn = view.querySelector('#shopClear');
-      // Leeg veld: de knop is een microfoon (inspreken); zodra er tekst staat wordt het een plus (toevoegen)
-      const go = view.querySelector('#shopGo');
-      const sync = () => { const mic = !input.value.trim(); clearBtn.hidden = !input.value; go.classList.toggle('mic', mic); go.setAttribute('aria-label', mic ? 'Inspreken' : 'Toevoegen'); go.title = mic ? 'Inspreken' : 'Toevoegen'; };
-      input.addEventListener('input', sync);
-      clearBtn.onclick = () => { stopListening(); input.value = ''; sync(); input.focus({ preventScroll: true }); };
-      go.addEventListener('click', e => {
-        if (!go.classList.contains('mic') && !listening) return;   // gewone plus: het formulier voegt toe
-        e.preventDefault();
-        if (listening) { stopListening(); return; }
-        listen(input, go, sync);
-      });
+      input.addEventListener('input', () => { clearBtn.hidden = !input.value; });
+      clearBtn.onclick = () => { stopListening(); input.value = ''; clearBtn.hidden = true; input.focus({ preventScroll: true }); };
+      // Inspreken: de microfoon staat rechts naast het deel-icoon; de plus blijft altijd 'toevoegen'
+      const mic = view.querySelector('#shopMic');
+      mic.onclick = () => listening ? stopListening() : listen(input, mic, () => { clearBtn.hidden = !input.value; });
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();
         stopListening();

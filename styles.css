@@ -2766,11 +2766,9 @@ body.cook .ing-ref { background: linear-gradient(transparent 60%, rgb(95 163 160
 .ed .ed-text:focus, .ed textarea.grow:not(.plain):focus { border-color: var(--accent); }
 .ed .ed-text.empty::before { content: attr(data-placeholder); color: var(--muted); opacity: .75; pointer-events: none; white-space: pre-wrap; }
 
-/* Boodschappen: microfoon (leeg veld) of plus (tekst) */
-.shop-add .shop-go { position: relative; flex: none; width: 56px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-.shop-go .go-mic { display: none; width: 22px; height: 22px; }
-.shop-go.mic .go-plus { display: none; }
-.shop-go.mic .go-mic { display: block; }
-.shop-go.listening::after { content: ''; position: absolute; inset: -4px; border: 2px solid var(--accent); border-radius: inherit; animation: mic-pulse 1.2s ease-out infinite; pointer-events: none; }
-@keyframes mic-pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.25); } }
-@media (prefers-reduced-motion: reduce) { .shop-go.listening::after { animation: none; } }
+/* Boodschappen: microfoon naast het deel-icoon; tijdens luisteren een pulserende lichtrode stip erachter */
+.shop-mic { position: relative; isolation: isolate; }
+.shop-title-row .shop-share + .shop-mic { margin-left: -8px; }
+.shop-mic.listening::before { content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: 50%; background: rgb(198 45 31 / .2); animation: mic-dot 1.3s ease-in-out infinite; }
+@keyframes mic-dot { 0%, 100% { transform: scale(.75); opacity: .55; } 50% { transform: scale(1.1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .shop-mic.listening::before { animation: none; } }

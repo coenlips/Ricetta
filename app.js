@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.38.5 · 29 november 2026';
+const APP_VERSION = '1.38.6 · 29 november 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1749,7 +1749,7 @@ async function renderEdit(id) {
             <p class="hint">Eén per regel. Begin met <code>#</code> voor een kopje.</p>
           </section>
           <section class="ed-sec"><h3>Bereiding</h3>
-            <textarea name="steps" class="grow" rows="6" aria-label="Bereiding" placeholder="Verwarm de oven voor op 180 °C.&#10;Meng de bloem met de eieren.&#10;# Voor de saus&#10;Smelt de boter in een pan.">${esc(r.steps)}</textarea>
+            <textarea name="bereiding" class="grow" rows="6" autocomplete="off" aria-label="Bereiding" placeholder="Verwarm de oven voor.&#10;Meng de bloem met de eieren.&#10;# Voor de saus&#10;Smelt de boter in een pan.">${esc(r.steps)}</textarea>
             <p class="hint">Eén stap per regel. Begin met <code>#</code> voor een kopje.</p>
           </section>
         </div>
@@ -1953,7 +1953,7 @@ async function renderEdit(id) {
       prepTime: parseInt(d.prepTime, 10) || '',
       cookTime: parseInt(d.cookTime, 10) || '',
       ingredients: d.ingredients.trim(),
-      steps: d.steps.trim(),
+      steps: d.bereiding.trim(),
       notes: d.notes.trim(),
       tags: d.tags.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean),
       links: links.filter(l => recipeById(l.id)),

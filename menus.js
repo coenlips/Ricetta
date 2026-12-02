@@ -188,7 +188,7 @@ const Menus = (() => {
           <p>${[`${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}`, `${dishes.length} ${dishes.length === 1 ? 'gerecht' : 'gerechten'}`, courses.length ? `${courses.length} ${courses.length === 1 ? 'gang' : 'gangen'}` : ''].filter(Boolean).join(' · ')}</p></div>
           <div class="mm-acts">
             <button class="icon-btn" id="mkShop" aria-label="Boodschappen op de lijst zetten" title="Boodschappen op de lijst"${dishes.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
-            <button class="icon-btn" id="mkPdf" aria-label="Menukaart delen" title="Menukaart delen (pdf)"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
+            <button class="icon-btn" id="mkPdf" aria-label="Menu als pdf" title="Menu als pdf (menukaart, met of zonder recepten)"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
             <button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="Menu aanpassen" title="Menu aanpassen">${ICONS.edit}</button>
           </div></div>
         ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(c)}</h3><div class="mm-grid">${dishes.filter(d => d.course === c).map(d => `
@@ -229,7 +229,7 @@ const Menus = (() => {
     const timeOf = r => formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
     view.innerHTML = `<section class="mx-wide">
       <div class="crumb-row crumb-top">${crumbHtml("Menu's")}<span class="crumb-acts">
-        <button class="icon-btn" id="mkPdf" aria-label="Menukaart delen" title="Menukaart delen (pdf)"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
+        <button class="icon-btn" id="mkPdf" aria-label="Menu als pdf" title="Menu als pdf (menukaart, met of zonder recepten)"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
         <button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="Menu aanpassen" title="Menu aanpassen">${ICONS.edit}</button></span></div>
       <div class="mk-wrap"><div class="mk mk-${kind}">${DECOR[kind] ? DECOR[kind]('l') + DECOR[kind]('r') : ''}
         <div class="mk-kicker">Menu</div>
@@ -313,20 +313,50 @@ const Menus = (() => {
 
   async function openPdf(m, dishes, courses) {
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>Menukaart</h3><button class="text-btn" data-close>Sluit</button></div>
-      <div id="pdfBody">${loaderHtml('Menukaart maken…')}</div>`, 'Menukaart');
-    try {
-      const blob = await RecipePdf.menu({ ...m, dateText: fmtDate(m.date) }, courses.map(c => ({ course: c, dishes: dishes.filter(d => d.course === c).map(d => ({ ...d.r, _ph: placeholder(d.r.id) })) })));
-      const name = `menu-${(m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase()}.pdf`;
+      <div class="sheet-head"><h3>Menu als pdf</h3><button class="text-btn" data-close>Sluit</button></div>
+      <div id="pdfBody">
+        <p class="acc-sheet-text">Wat wil je in de pdf?</p>
+        <button class="btn" id="pdfBook">${ICONS.pdf} Menukaart met alle recepten</button>
+        <button class="btn ghost" id="pdfCard">${ICONS.pdf} Alleen de menukaart</button>
+        <p class="small-note">De recepten staan erin voor ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}, zoals in het menu.</p>
+      </div>`, 'Menu als pdf');
+    const groups = () => courses.map(c => ({ course: c, dishes: dishes.filter(d => d.course === c).map(d => ({ ...d.r, _ph: placeholder(d.r.id) })) }));
+    const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
+    const ready = (blob, name, text) => {
       const file = new File([blob], name, { type: 'application/pdf' }), href = URL.createObjectURL(blob);
       if (!s.el.isConnected) return;
       s.$('#pdfBody').innerHTML = `
-        <p class="acc-sheet-text">De menukaart van <strong>${esc(m.title)}</strong> is klaar. Print hem voor op tafel of stuur hem naar je gasten.</p>
+        <p class="acc-sheet-text">${text}</p>
         ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} Delen…</button>` : ''}
-        <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${ICONS.pdf} Menukaart bekijken of bewaren</a>`;
+        <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${ICONS.pdf} Pdf bekijken of bewaren</a>`;
       const send = s.$('#pdfSend');
       if (send) send.onclick = async () => { try { await navigator.share({ files: [file], title: m.title }); s.close(); } catch { /* geannuleerd */ } };
-    } catch (err) { if (s.el.isConnected) s.$('#pdfBody').innerHTML = `<p class="sync-msg">${esc(err.message)}</p>`; }
+    };
+    const fail = err => { if (s.el.isConnected) s.$('#pdfBody').innerHTML = `<p class="sync-msg">${esc(err.message)}</p>`; };
+    s.$('#pdfCard').onclick = async () => {
+      s.$('#pdfBody').innerHTML = loaderHtml('Menukaart maken…');
+      try { ready(await RecipePdf.menu({ ...m, dateText: fmtDate(m.date) }, groups()), `menu-${slug}.pdf`, `De menukaart van <strong>${esc(m.title)}</strong> is klaar. Print hem voor op tafel of stuur hem naar je gasten.`); } catch (err) { fail(err); }
+    };
+    s.$('#pdfBook').onclick = async () => {
+      s.$('#pdfBody').innerHTML = `<div id="pdfWait">${loaderHtml('Pdf maken…')}</div>`;
+      try {
+        // Ingrediënten omgerekend naar het aantal personen van het menu (het recept zelf blijft zoals het is)
+        const tmp = document.createElement('div');
+        const scaled = r => { const base = Math.max(1, +r.servings || 1), f = (+m.persons || base) / base;
+          if (f === 1) return r;
+          const ing = String(r.ingredients || '').split('\n').map(l => { if (/^\s*#/.test(l) || !l.trim()) return l; tmp.innerHTML = scaleLine(l.trim(), f); return tmp.textContent; }).join('\n');
+          return { ...r, servings: +m.persons, ingredients: ing }; };
+        const list = courses.flatMap(c => dishes.filter(d => d.course === c).map(d => d.r));
+        // Per recept een deellink voor de QR-code (ingelogd); anders verwijst de code naar Ricetta zelf
+        const urls = {};
+        if (loggedIn()) await Promise.all(list.map(async r => { try { const { token } = await Sync.call('link_create', { recipe: r }); urls[r.id] = `${APP_URL()}#/deel/${token}`; } catch { /* dan de app zelf */ } }));
+        const blob = await RecipePdf.book({ ...m, dateText: fmtDate(m.date) }, groups(), list.map(scaled), {
+          from: Sync.status().user?.name || '', urlOf: r => urls[r.id] || APP_URL(), placeholderOf: r => placeholder(r.id),
+          onStep: (i, n) => { const w = s.$('#pdfWait'); if (w) w.innerHTML = loaderHtml(`Recept ${i} van ${n}…`); },
+        });
+        ready(blob, `menu-${slug}-recepten.pdf`, `De pdf van <strong>${esc(m.title)}</strong> is klaar: de menukaart met alle ${list.length} recepten (${Math.max(1, Math.round(blob.size / 1024))} kB).`);
+      } catch (err) { fail(err); }
+    };
   }
 
   /* ---------- Samenstellen ---------- */

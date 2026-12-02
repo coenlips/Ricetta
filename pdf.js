@@ -253,7 +253,7 @@ const RecipePdf = (() => {
     pages.forEach((cv, i) => {
       const pn = first + i * per, cn = pn + 1, im = pn + 2;
       // links op deze bladzijde: de QR-code (naar de deellink) en eventueel de bron van het recept
-      const ls = links.filter(x => x.page === i).flatMap(x => [x.qr && { r: [x.qr[0], x.qr[1], x.qr[2], x.qr[2]], u: url }, x.src && { r: x.src, u: x.srcUrl }]).filter(Boolean).slice(0, 2);
+      const ls = links.filter(x => x.page === i).flatMap(x => [x.qr && { r: [x.qr[0], x.qr[1], x.qr[2], x.qr[2]], u: x.url || url }, x.src && { r: x.src, u: x.srcUrl }]).filter(Boolean).slice(0, 2);
       obj(pn, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${im} 0 R >> >> /Contents ${cn} 0 R${ls.length ? ` /Annots [${ls.map((_, j) => `${pn + 3 + j} 0 R`).join(' ')}]` : ''} >>`));
       const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im${i} Do Q`;
       obj(cn, () => { add(`<< /Length ${content.length} >>\nstream\n`); add(content); add('\nendstream'); });
@@ -294,7 +294,7 @@ const RecipePdf = (() => {
     ctx.fillStyle = '#fff'; [[55, 34, 2], [61, 40, 2], [56, 44, 1.6]].forEach(([cx, cy, r]) => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); });
     ctx.restore();
   }
-  async function menu(m, groups) {
+  async function menuCanvas(m, groups) {
     await Promise.all([...['400 40px "Bebas Neue"', '500 20px Oswald'].map(f => document.fonts.load(f).catch(() => {})), loadFork()]);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
@@ -346,8 +346,21 @@ const RecipePdf = (() => {
     }
     orn(cy0 + ch - mm(22));
     wordmark(ctx, W / 2, cy0 + ch - mm(12), pt(14), 'center');
-    return toPdf([cv], [], '', m.title || 'Menu');
+    return cv;
+  }
+  async function menu(m, groups) { return toPdf([await menuCanvas(m, groups)], [], '', m.title || 'Menu'); }
+  // Menukaart met daarachter alle volledige recepten, in één pdf
+  async function book(m, groups, recipes, { from, urlOf, placeholderOf, onStep }) {
+    const pages = [await menuCanvas(m, groups)], links = [];
+    for (const [i, r] of recipes.entries()) {
+      onStep && onStep(i + 1, recipes.length);
+      const url = urlOf(r);
+      const out = await render(r, { url, from, placeholder: placeholderOf(r) });
+      out.links.forEach(l => links.push({ ...l, page: l.page + pages.length, url }));
+      pages.push(...out.pages);
+    }
+    return toPdf(pages, links, '', m.title || 'Menu');
   }
 
-  return { make, render, menu };
+  return { make, render, menu, book };
 })();

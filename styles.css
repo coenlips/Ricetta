@@ -2972,8 +2972,8 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 .open-error pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--bg); padding: 10px; border-radius: 4px; margin: 12px 0 16px; }
 .trace-box { position: fixed; z-index: 95; left: 12px; right: 12px; top: calc(var(--safe-top, 0px) + 60px); margin: 0; max-height: 75vh; overflow: auto; box-shadow: 0 18px 40px -12px rgb(40 20 10 / .45); }
 
-/* Wekker gaat af: het scherm knippert (rode gloed over alles), tot de wekker gestopt is. Tikken blijft gewoon werken. */
-body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89; pointer-events: none; background: var(--accent); animation: timer-flash 1s steps(1, end) infinite; }
-@keyframes timer-flash { 0% { opacity: .38; } 50% { opacity: 0; } }
+/* Wekker gaat af: het scherm knippert wit (bijna dekkend), tot de wekker gestopt is. Een tik ergens stopt hem. */
+body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89; pointer-events: none; background: #fff; animation: timer-flash 1s steps(1, end) infinite; }
+@keyframes timer-flash { 0% { opacity: .92; } 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.timer-ringing::after { animation: timer-glow 2s ease-in-out infinite; } }
-@keyframes timer-glow { 0%, 100% { opacity: .08; } 50% { opacity: .25; } }
+@keyframes timer-glow { 0%, 100% { opacity: .2; } 50% { opacity: .85; } }

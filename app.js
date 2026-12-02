@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.44.1 · 2 december 2026';
+const APP_VERSION = '1.44.2 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4516,6 +4516,37 @@ async function route() {
     lastY = y;
   }, { passive: true });
   addEventListener('hashchange', () => { document.body.classList.remove('tabs-hidden'); lastY = 0; });
+}
+
+// Naar beneden scrollen: open filters en klantkaarten schuiven uit beeld. Terug bovenaan komen ze weer tevoorschijn.
+// Je eigen keuze (open of dicht) blijft bewaard; dit is alleen tijdelijk tijdens het scrollen.
+{
+  let auto = new Set(), anchor = 0;
+  const flip = id => {
+    document.getElementById(id)?.click();
+    if (id === 'filterToggle') try { localStorage.setItem('ricetta-filters-open2', '1'); } catch {}   // de bewaarde keuze niet veranderen
+  };
+  document.addEventListener('scroll', e => {
+    const t = e.target === document ? document.scrollingElement : e.target;
+    if (!t || t.scrollHeight <= t.clientHeight) return;
+    const y = t.scrollTop;
+    if (y <= 4) { auto.forEach(flip); auto.clear(); anchor = 0; return; }
+    if (y < anchor) { anchor = y; return; }
+    if (y - anchor < 30) return;
+    anchor = y;
+    const a = document.activeElement;
+    for (const id of ['filterToggle', 'cardToggle']) {
+      const btn = document.getElementById(id);
+      if (!btn || btn.getAttribute('aria-expanded') !== 'true' || auto.has(id)) continue;
+      if (id === 'filterToggle' && a && a.matches('input') && a.closest('.list-head')) continue;   // aan het zoeken: laten staan
+      auto.add(id); flip(id);
+    }
+  }, { passive: true, capture: true });
+  addEventListener('hashchange', () => {
+    // weggescrolde klantkaarten: op de telefoon de bewaarde keuze weer op open zetten
+    if (auto.has('cardToggle') && !WIDE_MQ.matches) try { localStorage.setItem('ricetta-cards-hidden', '0'); } catch {}
+    auto.clear(); anchor = 0;
+  });
 }
 
 // Inzoomen met twee vingers blokkeren (iOS negeert user-scalable=no soms).

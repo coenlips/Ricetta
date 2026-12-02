@@ -2869,13 +2869,13 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   .shop-field input { padding-right: 44px; }
 
   /* iPhone: het invoerveld staat onderaan, net boven de tabbalk; scrollen laat het verdwijnen en terugkomen */
-  .shop-fix .shop-add { position: fixed; z-index: 35; left: 0; right: 0; bottom: var(--tb-h, 72px); margin: 0; padding: 10px 16px; background: var(--bg);
-    box-shadow: 0 -8px 10px -8px rgba(40, 20, 10, .28); max-height: none; overflow: visible; opacity: 1; transition: transform .25s ease, bottom .25s ease; }
+  .shop-fix .shop-add { position: fixed; z-index: 35; left: 0; right: 0; bottom: var(--tb-h, 72px); margin: 0; padding: 10px 16px; background: transparent;
+    box-shadow: none; pointer-events: none; max-height: none; overflow: visible; opacity: 1; transition: transform .25s ease, bottom .25s ease; }
   body.tabs-hidden .shop-fix .shop-add { bottom: var(--safe-bottom, 0px); }
   .shop-fix.add-hidden .shop-add { max-height: none; opacity: 1; margin: 0; transform: translateY(calc(100% + var(--tb-h, 72px) + 24px)); }
   body.shop-typing .shop-fix .shop-add { bottom: var(--kb-add, 0px); transform: none; transition: none; }
   /* typen: geen achtergrond of schaduw om veld en knop (zwevend boven het toetsenbord); tabbalk weg */
-  body.shop-typing .shop-fix .shop-add { background: transparent; box-shadow: none; }
+  .shop-fix .shop-add > * { pointer-events: auto; }   /* geen achtergrond: alleen veld en knop zijn aan te tikken, de lijst erachter ook */
   body.shop-typing .tabbar { visibility: hidden; }
   .shop-fix, .shop-fix.add-hidden { padding-bottom: 6px; }
   body[data-page=shop].has-tabbar main { padding-bottom: calc(170px + var(--safe-bottom, 0px)) !important; }

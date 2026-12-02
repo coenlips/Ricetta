@@ -734,12 +734,10 @@ const Shopping = (() => {
       const f = document.querySelector('.shop-fix .shop-add'); if (!f) return;
       const focused = document.activeElement?.matches?.('#shopAdd input');
       const h = vv && focused ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
-      // Twee soorten iPhone-gedrag: het toetsenbord ligt óver de pagina (h = hoogte toetsenbord), of de pagina
-      // zelf wordt kleiner (h ≈ 0, zoals in de app op het beginscherm). In dat laatste geval zweeft de balk met
-      // pijltjes en vinkje van iOS nog ín de pagina; het veld komt er dan net boven, met een egale achtergrond erachter.
-      const iosBar = focused && h <= 80 && /iP(hone|ad|od)/.test(navigator.userAgent);
+      // Het toetsenbord ligt óver de pagina (h = hoogte toetsenbord), of de pagina zelf houdt op boven het toetsenbord
+      // en de balk met pijltjes (h ≈ 0, zoals in de app op het beginscherm). Het veld staat steeds onderaan wat zichtbaar is;
+      // eronder (achter die balk en langs de ronde hoeken van het toetsenbord) een egale achtergrond.
       f.style.setProperty('--kb-add', h > 80 ? h + 'px' : '0px');
-      f.style.setProperty('--kb-bar', iosBar ? '58px' : '0px');
       document.body.classList.toggle('shop-typing', !!focused);
     };
     if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }

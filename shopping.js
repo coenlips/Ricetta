@@ -718,7 +718,19 @@ const Shopping = (() => {
       if (startY === null || startTop > 0 || e.touches[0].clientY - startY < 40) return;
       startY = null;   // bovenaan omlaag trekken: klantkaarten open, en nog een keer trekken: weer dicht
       if (addHidden) showAdd(true);
-      if (cards().length) document.querySelector('#cardToggle')?.click();
+      if (!cards().length) return;
+      if (cardsHidden()) { document.querySelector('#cardToggle')?.click(); return; }   // openen mag meteen
+      pullClose = true;   // dichtklappen pas na loslaten, als de pagina is teruggeveerd (anders schuiven ze zichtbaar weg)
+    }, { passive: true });
+    let pullClose = false;
+    document.addEventListener('touchend', () => {
+      if (!pullClose) return;
+      pullClose = false;
+      const wait = Date.now(), go = () => {
+        if (Math.abs(y()) > 0.5 && Date.now() - wait < 900) return requestAnimationFrame(go);   // nog aan het terugveren (iOS: negatief)
+        setTimeout(() => { if (!cardsHidden()) document.querySelector('#cardToggle')?.click(); }, 120);
+      };
+      requestAnimationFrame(go);
     }, { passive: true });
     // Scrollen met het toetsenbord open: toetsenbord dicht (anders staan veld en tabbalk midden in beeld)
     let kbY = null;

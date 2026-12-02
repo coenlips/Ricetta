@@ -2870,8 +2870,8 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 
   /* iPhone: het invoerveld staat onderaan, net boven de tabbalk; scrollen laat het verdwijnen en terugkomen */
   .shop-fix .shop-add { position: fixed; z-index: 35; left: 0; right: 0; bottom: var(--tb-h, 72px); margin: 0; padding: 10px 16px 16px; background: transparent;
-    box-shadow: none; pointer-events: none; max-height: none; overflow: visible; opacity: 1; transition: transform .25s ease, bottom .25s ease; }
-  body.tabs-hidden .shop-fix .shop-add { bottom: var(--safe-bottom, 0px); }
+    box-shadow: none; pointer-events: none; max-height: none; overflow: visible; opacity: 1; transition: transform .25s ease, bottom .25s ease, padding-bottom .25s ease; }
+  body.tabs-hidden .shop-fix .shop-add { bottom: max(var(--safe-bottom, 0px), 12px); padding-bottom: 0; }   /* tabbalk weg: wat lager */
   .shop-fix.add-hidden .shop-add { max-height: none; opacity: 1; margin: 0; transform: translateY(calc(100% + var(--tb-h, 72px) + 24px)); }
   body.shop-typing .shop-fix .shop-add { bottom: var(--kb-add, 0px); transform: none; transition: none; }
   /* typen: geen achtergrond of schaduw om veld en knop (zwevend boven het toetsenbord); tabbalk weg */
@@ -2908,7 +2908,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 @media (max-width: 699px) {
   /* zelfde plek als de plusknop bij de boodschappen: 16px van de rand en 16px boven de tabbalk */
   body.has-tabbar .fab { right: 16px; bottom: calc(var(--tb-h, 72px) + 16px); }
-  body.has-tabbar.tabs-hidden .fab { transform: translateY(calc(var(--tb-h, 72px) - var(--safe-bottom, 0px))); }
+  body.has-tabbar.tabs-hidden .fab { transform: translateY(calc(var(--tb-h, 72px) + 16px - max(var(--safe-bottom, 0px), 12px))); }
 }
 
 /* iPhone: na naar beneden scrollen schuift de bovenbalk weg (samen met de tabbalk). De rode markies blijft staan,

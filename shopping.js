@@ -727,8 +727,8 @@ const Shopping = (() => {
       if (!pullClose) return;
       pullClose = false;
       const wait = Date.now(), go = () => {
-        if (Math.abs(y()) > 0.5 && Date.now() - wait < 900) return requestAnimationFrame(go);   // nog aan het terugveren (iOS: negatief)
-        setTimeout(() => { if (!cardsHidden()) document.querySelector('#cardToggle')?.click(); }, 120);
+        if (y() < -12 && Date.now() - wait < 350) return requestAnimationFrame(go);   // nog ver teruggeveerd (iOS: negatief); niet langer wachten dan nodig
+        if (!cardsHidden()) document.querySelector('#cardToggle')?.click();
       };
       requestAnimationFrame(go);
     }, { passive: true });

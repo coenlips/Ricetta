@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.44.16 · 2 december 2026';
+const APP_VERSION = '1.44.17 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2262,6 +2262,7 @@ function stPage(k, sub) {
       ...(standalone ? [stRow({ icon: ICONS.check, t: 'Op je beginscherm', sub: 'Ricetta is als app geïnstalleerd', tag: 'div', right: '' })]
         : [stRow({ icon: ICONS.phone, t: 'Op je beginscherm zetten', sub: 'Ricetta openen als een gewone app', href: '#/settings/app/beginscherm' })]),
       stRow({ icon: ICONS.news, t: 'Wat is er nieuw', sub: `Versie ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
+      stRow({ icon: ICONS.shared, t: 'Over Ricetta', sub: 'Wat de app allemaal kan, om te delen met anderen', href: '/over/' }),
       stRow({ icon: ST_ICONS.shield, t: 'Privacy', sub: 'Welke gegevens Ricetta bewaart en waarom', href: '#/settings/app/privacy' }),
       ...(loggedIn() ? [stRow({ icon: ICONS.bug, t: 'Fout melden of idee insturen', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })] : []),
     ])}
@@ -2691,6 +2692,7 @@ function renderWelcome() {
         <button class="btn ghost" id="requestBtn">Gratis account aanmaken</button>
       </div>
       <p class="acc-note"><button class="link" id="tryBtn">Eerst zonder account proberen</button></p>
+      <p class="acc-note"><a class="link" href="/over/">Meer over Ricetta</a></p>
       <p class="acc-note pv-link"><button type="button" class="link" data-privacy>Privacy</button></p>
       </div>
     </section>`;

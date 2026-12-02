@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.5 · 2 december 2026';
+const APP_VERSION = '1.47.6 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4488,15 +4488,21 @@ async function route() {
   const backY = prevHash && prevHash.startsWith('#/r/') && page !== 'r' ? state.scrollPos[hash] || 0 : 0;
   window.scrollTo(0, 0);
   if (backY > 0) {
+    // Onzichtbaar terugzetten: het scherm blijft even leeg tot het op de oude plek staat (geen trillen of springen),
+    // en tabbalk/kopbalk reageren niet op dit scrollen.
     const seq = routeSeq, t0 = Date.now();
-    let touched = false;
+    let touched = false, stable = 0;
     const stop = () => { touched = true; };
     addEventListener('touchstart', stop, { once: true, passive: true }); addEventListener('wheel', stop, { once: true, passive: true });
-    // Steeds terugzetten tot het scherm klaar is met opbouwen (max. 1,5 s), behalve als je zelf al scrolt
+    document.body.classList.add('restoring');
+    const done = () => document.body.classList.remove('restoring');
     const go = () => {
-      if (seq !== routeSeq || touched) return;
-      if (Math.abs(scrollY - backY) > 2) window.scrollTo(0, backY);
-      if (Date.now() - t0 < 1500) requestAnimationFrame(go);
+      if (seq !== routeSeq || touched) return done();
+      const fits = document.documentElement.scrollHeight - innerHeight >= backY - 2;
+      if (fits && Math.abs(scrollY - backY) > 2) { window.scrollTo(0, backY); stable = 0; }
+      else if (fits) stable++;
+      if (stable >= 3 || Date.now() - t0 > 1200) { if (!fits) window.scrollTo(0, backY); return requestAnimationFrame(done); }
+      requestAnimationFrame(go);
     };
     requestAnimationFrame(go);
   }
@@ -4551,7 +4557,7 @@ async function route() {
   const dir = d => document.dispatchEvent(new CustomEvent('scrolldir', { detail: d }));
   addEventListener('scroll', () => {
     const y = scrollY, d = y - lastY;
-    if (!small.matches || !document.body.classList.contains('has-tabbar')) { lastY = y; return; }
+    if (!small.matches || !document.body.classList.contains('has-tabbar') || document.body.classList.contains('restoring')) { lastY = y; return; }
     if (y <= 40) { document.body.classList.remove('tabs-hidden'); lastY = y; dir('up'); return; }
     if (Math.abs(d) < 10) return;
     const atEnd = y + innerHeight >= document.documentElement.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
@@ -4597,6 +4603,7 @@ const ScrollFold = (() => {
     const y = t.scrollTop;
     if (lastTop.get(t) === y) return;   // alleen zijwaarts geschoven
     lastTop.set(t, y);
+    if (document.body.classList.contains('restoring')) { lo = hi = y; return; }   // scherm wordt teruggezet, geen echte scrollbeweging
     lo = Math.min(lo, y); hi = Math.max(hi, y);
     const atEnd = y + t.clientHeight >= t.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
     if (y <= 4) { set(false); lo = hi = y; }

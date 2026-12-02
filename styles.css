@@ -2961,3 +2961,6 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   /* naast het logo is de titel even breed als zijn tekst, zodat de wekker er direct naast staat */
   body:has(.topbar .timer-tray .timer) .topbar h1 { flex: 0 1 auto !important; margin-right: 0 !important; }
 }
+
+/* Terug uit een recept: even onzichtbaar tot het overzicht weer op de oude plek staat (niet trillen) */
+body.restoring #view { opacity: 0; animation: none !important; transition: none !important; }

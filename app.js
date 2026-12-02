@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.44.25 · 2 december 2026';
+const APP_VERSION = '1.44.26 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -645,7 +645,15 @@ function renderList() {
 // Dan blijft het staan en wordt het van onderaf dichtgeschoven, als een rolgordijn.
 function foldFilters(head, open, { clip = false, also = [] } = {}) {
   const els = [head];
-  for (let n = head.nextElementSibling; n; n = n.nextElementSibling) els.push(n);
+  // Een blok met een vast (fixed) onderdeel erin, zoals het invoerveld van de boodschappen op de iPhone, niet als
+  // geheel verschuiven: dan zou dat vaste onderdeel even meeschuiven of verdwijnen. Alleen de andere delen schuiven mee.
+  const fixed = [...document.querySelectorAll('.shop-fix .shop-add')].filter(el => getComputedStyle(el).position === 'fixed');
+  const add = n => {
+    if (fixed.includes(n)) return;
+    if (!fixed.some(f => n.contains(f))) { els.push(n); return; }
+    [...n.children].forEach(add);   // alleen de delen naast het vaste onderdeel
+  };
+  for (let n = head.nextElementSibling; n; n = n.nextElementSibling) add(n);
   els.push(...also.filter(Boolean));
   // halverwege een animatie omgedraaid? dan verder vanaf waar het menu nu is
   const probe = clip ? els[1] : head;

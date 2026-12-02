@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.10 · 2 december 2026';
+const APP_VERSION = '1.47.11 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4661,7 +4661,14 @@ window.addEventListener('hashchange', () => {
     // Scherm kon niet worden getekend: blijf staan waar je was en laat zien wat er misging
     state.pendingTop = null; state.pendingBack = null;
     console.error(err);
-    toast('Dit kon niet worden geopend: ' + (err && err.message || err));
+    const msg = (err && err.message) || String(err);
+    const where = ((err && err.stack) || '').split('\n').slice(0, 4).map(l => l.trim().replace(/https?:\/\/[^/]+\//g, '')).join('\n');
+    view.innerHTML = `<div class="open-error">
+      <h2>Dit kon niet worden geopend</h2>
+      <p>Er ging iets mis bij het tekenen van dit scherm. Maak een screenshot van deze melding, dan kan het worden opgelost.</p>
+      <pre>${esc(location.hash)}\n${esc(msg)}\n${esc(where)}\nversie ${esc(APP_VERSION)}</pre>
+      <a class="btn ghost" href="#/">Terug naar je recepten</a></div>`;
+    window.scrollTo(0, 0);
   });
 });
 // Zodra het nieuwe scherm in #view komt (nog vóór het getekend wordt): meteen naar boven, als dat de bedoeling is

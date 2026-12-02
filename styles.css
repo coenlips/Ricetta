@@ -2962,3 +2962,8 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   body:has(.topbar .timer-tray .timer) .topbar h1 { flex: 0 1 auto !important; margin-right: 0 !important; }
 }
 
+
+/* Melding als een scherm (bijv. een recept) niet getekend kon worden */
+.open-error { max-width: 560px; margin: 24px auto; padding: 20px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 6px; }
+.open-error h2 { font: 400 30px/1 var(--font-title); margin: 0 0 10px; color: var(--accent); }
+.open-error pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--bg); padding: 10px; border-radius: 4px; margin: 12px 0 16px; }

@@ -2899,3 +2899,14 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 .shop-add input { border-radius: 999px; padding-left: 18px; }
 .shop-add .btn.small { flex: none; align-self: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 .shop-add .btn.small svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }   /* getekend plusteken: precies in het midden */
+
+/* De drie ronde plusknoppen (Recepten, Menu's, Boodschappen) even groot, en op de iPhone op precies dezelfde plek */
+.fab { width: 54px; height: 54px; }
+.fab[data-mode] svg { width: 31px; height: 31px; }
+.shop-add .btn.small { width: 54px; height: 54px; }
+.shop-add .btn.small svg { width: 24px; height: 24px; }
+@media (max-width: 699px) {
+  /* zelfde plek als de plusknop bij de boodschappen: 16px van de rand, 10px boven de tabbalk */
+  body.has-tabbar .fab { right: 16px; bottom: calc(var(--tb-h, 72px) + 10px); }
+  body.has-tabbar.tabs-hidden .fab { transform: translateY(calc(var(--tb-h, 72px) - var(--safe-bottom, 0px))); }
+}

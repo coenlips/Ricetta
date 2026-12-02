@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.2 · 2 december 2026';
+const APP_VERSION = '1.47.3 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1281,6 +1281,9 @@ const COOK_FS = [0.8, 0.9, 1, 1.15, 1.3, 1.5], COOK_FS_KEY = 'ricetta-cook-fs';
 // Kookstand: wekker met plusje links van de koksmuts
 { const t = document.createElement('button'); t.className = 'icon-btn cook-timer'; t.id = 'cookTimer'; t.setAttribute('aria-label', 'Kookwekker zetten'); t.title = 'Kookwekker zetten';
   t.innerHTML = ICONS.timerPlus; t.onclick = () => Timers.openSheet(document.querySelector('.detail-title')?.textContent || ''); $('#cookOff').before(t); }
+// Buiten de kookstand: wekker rechts naast het logo (alleen bij een recept)
+{ const t = document.createElement('button'); t.className = 'icon-btn top-timer'; t.id = 'topTimer'; t.setAttribute('aria-label', 'Kookwekker zetten'); t.title = 'Kookwekker zetten';
+  t.innerHTML = ICONS.timerPlus; t.onclick = () => Timers.openSheet(document.querySelector('.detail-title')?.textContent || ''); $('#title').after(t); }
 // iPad/laptop: kruisje helemaal rechts om de kookstand te verlaten (in plaats van het pijltje links)
 { const x = document.createElement('button'); x.className = 'icon-btn cook-close'; x.id = 'cookClose'; x.setAttribute('aria-label', 'Kookstand sluiten'); x.title = 'Kookstand sluiten';
   x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>'; x.onclick = () => setCookMode(false); $('#cookOff').after(x); }

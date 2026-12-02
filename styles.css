@@ -2974,6 +2974,6 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 
 /* Wekker gaat af: het scherm knippert wit (bijna dekkend), tot de wekker gestopt is. Een tik ergens stopt hem. */
 body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89; pointer-events: none; background: #fff; animation: timer-flash 1s steps(1, end) infinite; }
-@keyframes timer-flash { 0% { opacity: .92; } 50% { opacity: 0; } }
+@keyframes timer-flash { 0% { opacity: .85; } 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.timer-ringing::after { animation: timer-glow 2s ease-in-out infinite; } }
 @keyframes timer-glow { 0%, 100% { opacity: .2; } 50% { opacity: .85; } }

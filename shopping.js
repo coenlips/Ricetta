@@ -765,7 +765,7 @@ const Shopping = (() => {
           <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="${listening ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></span>
-            <button class="btn small" aria-label="Toevoegen">+</button>
+            <button class="btn small" aria-label="Toevoegen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           </form>
           </div>
           ${list.items.length ? '' : `<div class="empty"><h2>Nog niets nodig</h2><p>Voeg boodschappen toe, of tik in een recept op <strong>Op boodschappenlijst</strong>.</p></div>`}

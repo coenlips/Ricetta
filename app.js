@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.6 · 2 december 2026';
+const APP_VERSION = '1.47.7 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4496,15 +4496,21 @@ async function route() {
     addEventListener('touchstart', stop, { once: true, passive: true }); addEventListener('wheel', stop, { once: true, passive: true });
     document.body.classList.add('restoring');
     const done = () => document.body.classList.remove('restoring');
+    // Zodra het overzicht lang genoeg is: meteen op de plek zetten en tonen; daarna nog even bijsturen als de lijst nog groeit
+    let lastH = -1;
+    const before = $('#view').firstElementChild;   // het oude scherm (recept); pas iets doen als het nieuwe er staat
+    const put = () => { state.quietScrollUntil = Date.now() + 250; window.scrollTo(0, backY); };
     const go = () => {
       if (seq !== routeSeq || touched) return done();
-      const fits = document.documentElement.scrollHeight - innerHeight >= backY - 2;
-      if (fits && Math.abs(scrollY - backY) > 2) { window.scrollTo(0, backY); stable = 0; }
-      else if (fits) stable++;
-      if (stable >= 3 || Date.now() - t0 > 1200) { if (!fits) window.scrollTo(0, backY); return requestAnimationFrame(done); }
+      if ($('#view').firstElementChild === before && Date.now() - t0 < 1200) return requestAnimationFrame(go);
+      const h = document.documentElement.scrollHeight, fits = h - innerHeight >= backY - 2;
+      if (fits && Math.abs(scrollY - backY) > 2) put();
+      if (fits && h === lastH && Math.abs(scrollY - backY) <= 2) { done(); stable++; }   // pas tonen als hij echt op de plek staat en de lengte gelijk bleef
+      lastH = h;
+      if (stable >= 20 || Date.now() - t0 > 1200) { if (!fits) put(); return done(); }
       requestAnimationFrame(go);
     };
-    requestAnimationFrame(go);
+    setTimeout(go, 0);   // direct na het tekenen van het overzicht, niet pas een beeldje later
   }
 
   if (page !== 'r' && state.cookMode) setCookMode(false);
@@ -4557,7 +4563,7 @@ async function route() {
   const dir = d => document.dispatchEvent(new CustomEvent('scrolldir', { detail: d }));
   addEventListener('scroll', () => {
     const y = scrollY, d = y - lastY;
-    if (!small.matches || !document.body.classList.contains('has-tabbar') || document.body.classList.contains('restoring')) { lastY = y; return; }
+    if (!small.matches || !document.body.classList.contains('has-tabbar') || document.body.classList.contains('restoring') || Date.now() < (state.quietScrollUntil || 0)) { lastY = y; return; }
     if (y <= 40) { document.body.classList.remove('tabs-hidden'); lastY = y; dir('up'); return; }
     if (Math.abs(d) < 10) return;
     const atEnd = y + innerHeight >= document.documentElement.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
@@ -4603,7 +4609,7 @@ const ScrollFold = (() => {
     const y = t.scrollTop;
     if (lastTop.get(t) === y) return;   // alleen zijwaarts geschoven
     lastTop.set(t, y);
-    if (document.body.classList.contains('restoring')) { lo = hi = y; return; }   // scherm wordt teruggezet, geen echte scrollbeweging
+    if (document.body.classList.contains('restoring') || Date.now() < (state.quietScrollUntil || 0)) { lo = hi = y; return; }   // scherm wordt teruggezet, geen echte scrollbeweging
     lo = Math.min(lo, y); hi = Math.max(hi, y);
     const atEnd = y + t.clientHeight >= t.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
     if (y <= 4) { set(false); lo = hi = y; }

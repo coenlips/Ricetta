@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.42.8 · 29 november 2026';
+const APP_VERSION = '1.43.0 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -485,7 +485,10 @@ function updateTabs(page, sub) {
   document.body.classList.toggle('brand-head', brand);
   if (brand) { $('#title').textContent = 'Ricetta'; $('#title').classList.remove('title-hidden'); }
   if (typeof Menus === 'undefined' || typeof Shopping === 'undefined') return;
-  const tabs = [['recepten', '#/', ICONS.pot, 'Recepten'], ['menus', '#/menus', Menus.MENU_ICON, "Menu's"],
+  // Tabblad Recepten onthoudt het open recept: eerst terug naar dat recept, nog een keer tikken gaat naar het overzicht
+  if (cur === 'recepten') state.recipeTabHash = page === 'r' ? location.hash : null;
+  const recHref = cur !== 'recepten' && state.recipeTabHash ? state.recipeTabHash : '#/';
+  const tabs = [['recepten', recHref, ICONS.pot, 'Recepten'], ['menus', '#/menus', Menus.MENU_ICON, "Menu's"],
     ['boodschappen', '#/boodschappen', ICONS.basket, 'Boodschappen'], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.shared, 'Gedeeld']] : [])];
   // In de menubalk op iPad en laptop heet het eerste tabblad 'Jouw recepten'; onderin op de iPhone blijft het 'Recepten'
   const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? 'Jouw recepten' : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');

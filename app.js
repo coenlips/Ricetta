@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.1 · 2 december 2026';
+const APP_VERSION = '1.47.2 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -528,7 +528,8 @@ $('#closeBtn').addEventListener('click', () => {
 });
 
 // Recept bovenaan omlaag trekken en loslaten: terug naar het vorige scherm (net als de terugknop:
-// naar het overzicht, of vanuit een menu terug naar dat menu). Ook in een kookboek van iemand anders. Niet in de kookstand.
+// naar het overzicht, of vanuit een menu terug naar dat menu). Ook in een kookboek van iemand anders.
+// In de kookstand: terug naar het gewone receptscherm (ook net als de terugknop).
 {
   const PULL = 90;
   let y0 = null, x0 = 0, armed = false;
@@ -537,15 +538,20 @@ $('#closeBtn').addEventListener('click', () => {
   chip.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Terug</span>';
   document.body.append(chip);
   const show = (p, on) => { chip.style.opacity = p; chip.classList.toggle('on', on); };
-  const ok = e => ['detail', 'book'].includes(document.body.dataset.page) && !state.cookMode && !document.querySelector('.sheet-backdrop')
+  const ok = e => ['detail', 'book'].includes(document.body.dataset.page) && !document.querySelector('.sheet-backdrop')
     && !e.target.closest('input, textarea, [contenteditable], .mr-rail, .ed-text');
+  // staat alles waarin je trekt bovenaan? (ook een kolom die zelf scrolt, zoals in de kookstand op de iPad)
+  let box = null;
+  const scroller = el => { for (; el && el !== document.body; el = el.parentElement) { const o = getComputedStyle(el).overflowY; if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight + 2) return el; } return null; };
+  const atTop = () => scrollY <= 0 && (!box || box.scrollTop <= 0);
   document.addEventListener('touchstart', e => {
-    y0 = e.touches.length === 1 && ok(e) && scrollY <= 0 ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; armed = false;
+    box = e.touches.length === 1 ? scroller(e.target) : null;
+    y0 = e.touches.length === 1 && ok(e) && atTop() ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; armed = false;
   }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (y0 === null) return;
     const dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
-    if (dx > Math.abs(dy) || scrollY > 0) { y0 = null; show(0, false); return; }   // zijwaarts vegen of toch scrollen
+    if (dx > Math.abs(dy) || !atTop()) { y0 = null; show(0, false); return; }   // zijwaarts vegen of toch scrollen
     armed = dy >= PULL;
     show(Math.max(0, Math.min(1, (dy - 20) / (PULL - 20))), armed);
   }, { passive: true });

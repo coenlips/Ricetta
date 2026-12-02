@@ -2904,7 +2904,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 .fab { width: 54px; height: 54px; }
 .fab[data-mode] svg { width: 31px; height: 31px; }
 .shop-add .btn.small { width: 54px; height: 54px; }
-.shop-add .btn.small svg { width: 24px; height: 24px; }
+.shop-add .btn.small svg { width: 31px; height: 31px; stroke-width: 1.9; stroke-linejoin: round; }   /* mandje met plus: zelfde maat en lijndikte als de andere twee */
 @media (max-width: 699px) {
   /* zelfde plek als de plusknop bij de boodschappen: 16px van de rand, 10px boven de tabbalk */
   body.has-tabbar .fab { right: 16px; bottom: calc(var(--tb-h, 72px) + 10px); }

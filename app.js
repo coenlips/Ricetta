@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.8 · 2 december 2026';
+const APP_VERSION = '1.47.9 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4495,7 +4495,9 @@ async function route() {
   state.scrollPos = state.scrollPos || {};
   if (prevHash) state.scrollPos[prevHash] = scrollY;
   const backY = prevHash && prevHash.startsWith('#/r/') && page !== 'r' ? state.scrollPos[hash] || 0 : 0;
-  window.scrollTo(0, 0);
+  // Bij een schermwissel via een link pas naar boven als het nieuwe scherm er staat (zie hashchange);
+  // anders zie je het oude scherm (bijv. het overzicht) eerst even naar boven schieten.
+  if (state.viaHash) { state.viaHash = false; state.pendingTop = { hash, y: scrollY }; } else window.scrollTo(0, 0);
   state.pendingBack = backY > 0 ? { hash, y: backY } : null;   // wordt direct na het tekenen teruggezet (zie hashchange)
 
   if (page !== 'r' && state.cookMode) setCookMode(false);
@@ -4640,7 +4642,10 @@ document.addEventListener('click', e => {
 // Terug uit een recept: zodra het scherm getekend is (nog vóór het in beeld komt) meteen op de oude plek zetten.
 // Het overzicht wordt in één keer opgebouwd, dus dan is er geen beeldje bovenaan en geen trillen.
 function restoreBack() {
+  const pt = state.pendingTop; state.pendingTop = null;
   const pb = state.pendingBack; state.pendingBack = null;
+  // nieuw scherm (geen terug-plek): naar boven
+  if (!pb && pt && pt.hash === location.hash) { state.quietScrollUntil = Date.now() + 250; window.scrollTo(0, 0); }
   if (!pb || pb.hash !== location.hash) return;
   state.quietScrollUntil = Date.now() + 400;   // tabbalk en kopbalk reageren hier niet op
   window.scrollTo(0, pb.y);
@@ -4650,7 +4655,13 @@ function restoreBack() {
   const fix = () => { if (touched || location.hash !== pb.hash || Date.now() - t0 > 500) return; if (Math.abs(scrollY - pb.y) > 2 && document.documentElement.scrollHeight - innerHeight >= pb.y) { state.quietScrollUntil = Date.now() + 250; window.scrollTo(0, pb.y); } requestAnimationFrame(fix); };
   requestAnimationFrame(fix);
 }
-window.addEventListener('hashchange', () => { state.navigated = true; Promise.resolve(route()).then(restoreBack, restoreBack); });
+window.addEventListener('hashchange', () => { state.navigated = true; state.viaHash = true; Promise.resolve(route()).then(restoreBack, restoreBack); });
+// Zodra het nieuwe scherm in #view komt (nog vóór het getekend wordt): meteen naar boven, als dat de bedoeling is
+new MutationObserver(() => {
+  const pt = state.pendingTop;
+  if (!pt || state.pendingBack || pt.hash !== location.hash) return;
+  state.pendingTop = null; state.quietScrollUntil = Date.now() + 250; window.scrollTo(0, 0);
+}).observe(view, { childList: true });
 // Tabblad Recepten vanuit een menu-recept: verlaat het menu, zodat je echt in Recepten uitkomt
 for (const el of [$('#tabbar'), $('#topTabs')]) el.addEventListener('click', e => {
   const a = e.target.closest('a[data-tab="recepten"]');

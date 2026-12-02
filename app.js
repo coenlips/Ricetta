@@ -3609,17 +3609,28 @@ function bindMenuRail(view, r) {
   const rail = view.querySelector('#mrRail'); if (!rail) return;
   placeMenuBar();
   const cards = [...rail.querySelectorAll('.mr-card')], on = rail.querySelector('.mr-card.on');
-  const center = el => el.offsetLeft - (rail.clientWidth - el.offsetWidth) / 2;
-  rail.scrollLeft = center(on);
+  // Links uitgelijnd: het open recept staat altijd vooraan, dus de foto's staan steeds op dezelfde plek.
+  // Rechts genoeg ruimte zodat ook het laatste recept vooraan kan staan.
+  const pad = parseFloat(getComputedStyle(rail).paddingLeft) || 0;
+  const last = cards[cards.length - 1];
+  const end = document.createElement('span'); end.className = 'mr-end'; end.setAttribute('aria-hidden', 'true');
+  const fit = () => { end.style.flex = `0 0 ${Math.max(0, rail.clientWidth - 2 * pad - last.offsetWidth - 10)}px`; };
+  fit(); rail.append(end);
+  if (window.ResizeObserver) new ResizeObserver(() => { fit(); rail.scrollLeft = left(rail.querySelector('.mr-card.on')); }).observe(rail);   // bijv. kookstand aan/uit
+  const left = el => el.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft - pad;   // los van welke ouder 'positioned' is
+  rail.scrollLeft = left(on);
   const open = el => { if (!el || el.dataset.id === r.id) return; state.fromMenuCourse = el.dataset.course; state.backStack = []; location.hash = '#/r/' + encodeURIComponent(el.dataset.id); };
-  const nearest = () => { const mid = rail.scrollLeft + rail.clientWidth / 2; return cards.reduce((a, b) => Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) ? b : a); };
-  let t, touching = false;
-  rail.addEventListener('touchstart', () => { touching = true; }, { passive: true });
+  const nearest = () => cards.reduce((a, b) => Math.abs(left(b) - rail.scrollLeft) < Math.abs(left(a) - rail.scrollLeft) ? b : a);
+  // Alleen een veeg van de gebruiker opent een ander recept (niet het plaatsen van de strook zelf)
+  let t, touching = false, user = false;
+  rail.addEventListener('touchstart', () => { touching = true; user = true; }, { passive: true });
   rail.addEventListener('touchend', () => { touching = false; }, { passive: true });
+  ['wheel', 'pointerdown', 'keydown'].forEach(ev => rail.addEventListener(ev, () => { user = true; }, { passive: true }));
   rail.addEventListener('scroll', () => {
     clearTimeout(t);
     const n = nearest(); cards.forEach(c => c.classList.toggle('near', c === n));
-    t = setTimeout(function settle() { if (touching) { t = setTimeout(settle, 120); return; } open(nearest()); }, 180);
+    if (!user) return;
+    t = setTimeout(function settle() { if (!rail.isConnected) return; if (touching) { t = setTimeout(settle, 120); return; } open(nearest()); }, 180);
   }, { passive: true });
   cards.forEach(c => c.onclick = () => { clearTimeout(t); open(c); });   // tikken opent meteen (op de iPad passen vaak alle recepten al in beeld)
 }

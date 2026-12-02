@@ -739,16 +739,8 @@ const Shopping = (() => {
       // eronder (achter die balk en langs de ronde hoeken van het toetsenbord) een egale achtergrond.
       f.style.setProperty('--kb-add', h > 80 ? h + 'px' : '0px');
       document.body.classList.toggle('shop-typing', !!focused);
-      // iOS laat onder de verkleinde pagina (achter de balk met pijltjes) gewoon de lijst zien, en tekent daar geen
-      // vaste elementen. Daarom daar een gewone strook in de pagina zelf, precies onder het zichtbare deel.
-      let sh = document.getElementById('kbShield');
-      if (focused && h <= 80 && small()) {
-        if (!sh) { sh = document.createElement('div'); sh.id = 'kbShield'; sh.className = 'kb-shield'; document.body.append(sh); }
-        sh.style.top = (scrollY + (vv ? vv.height + vv.offsetTop : innerHeight)) + 'px';
-      } else sh?.remove();
     };
     if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
-    addEventListener('scroll', () => { if (document.getElementById('kbShield')) kb(); }, { passive: true });
     document.addEventListener('focusin', () => setTimeout(kb, 50)); document.addEventListener('focusout', () => setTimeout(kb, 50));
   }
   async function render(view) {

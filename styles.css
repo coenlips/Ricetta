@@ -2879,8 +2879,8 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   body.tabs-hidden .shop-fix .shop-add { bottom: var(--safe-bottom, 0px); }
   .shop-fix.add-hidden .shop-add { max-height: none; opacity: 1; margin: 0; transform: translateY(calc(100% + var(--tb-h, 72px) + 24px)); }
   body.shop-typing .shop-fix .shop-add { bottom: var(--kb-add, 0px); transform: none; transition: none; }
-  /* typen: egale achtergrond van het veld tot onderaan (achter de balk van iOS boven het toetsenbord); tabbalk weg */
-  body.shop-typing .shop-fix .shop-add::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bg); }
+  /* typen: geen achtergrond of schaduw om veld en knop (zwevend boven het toetsenbord); tabbalk weg */
+  body.shop-typing .shop-fix .shop-add { background: transparent; box-shadow: none; }
   body.shop-typing .tabbar { visibility: hidden; }
   .shop-fix, .shop-fix.add-hidden { padding-bottom: 6px; }
   body[data-page=shop].has-tabbar main { padding-bottom: calc(170px + var(--safe-bottom, 0px)) !important; }
@@ -2897,6 +2897,3 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 .list-head, .loyal-wrap { transition: transform .25s ease, visibility 0s 0s; }
 .list-head.scroll-away, .loyal-wrap.scroll-away { transform: translateY(calc(-100% - 24px)); visibility: hidden; pointer-events: none;
   transition: transform .25s ease, visibility 0s .25s; }
-
-/* iPhone, typen in de boodschappen: egale strook onder het zichtbare deel (achter de balk boven het toetsenbord) */
-.kb-shield { position: absolute; left: 0; right: 0; height: 70vh; z-index: 34; background: var(--bg); pointer-events: none; }

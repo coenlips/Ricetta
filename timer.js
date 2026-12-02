@@ -30,12 +30,20 @@ const Timers = (() => {
 
   /* ---------- Geluid ---------- */
 
-  // iOS staat geluid pas toe na een tik; daarom wordt dit bij elke tik opnieuw geprobeerd.
+  // iOS staat geluid pas toe na een tik; daarom gebeurt dit bij het zetten of bedienen van een wekker.
+  // Daarna gaat het geluid meteen weer in de pauzestand: een actief geluid stopt op de iPhone
+  // de muziek of radio die al speelt (bijv. via de auto). Alleen als de wekker afgaat klinkt er iets.
   function unlockAudio() {
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      if (audio.state !== 'running') audio.resume();
+      if (audio.state !== 'running') audio.resume().then(quiet, () => {});
+      else quiet();
     } catch { /* geen geluid mogelijk */ }
+  }
+  let quietTimer = null;
+  function quiet() {
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => { if (audio && !alarmLoop && audio.state === 'running') audio.suspend().catch(() => {}); }, 400);
   }
 
   function beep(at, freq) {
@@ -65,6 +73,7 @@ const Timers = (() => {
     } else if (!ringing && alarmLoop) {
       clearInterval(alarmLoop);
       alarmLoop = null;
+      quiet();
     }
   }
 
@@ -170,9 +179,11 @@ const Timers = (() => {
     ({ pause: togglePause, plus: addMinute, stop })[btn.dataset.act](id);
   });
 
-  // Elke tik ergens in de app mag het geluid ontgrendelen (nodig na terugkomen).
-  document.addEventListener('touchend', unlockAudio, { passive: true });
-  document.addEventListener('click', unlockAudio);
+  // Loopt er een wekker, dan mag elke tik het geluid opnieuw ontgrendelen (nodig na terugkomen).
+  // Zonder wekker niet: dan blijft je muziek of radio gewoon spelen.
+  const tapUnlock = () => { if (timers.length) unlockAudio(); };
+  document.addEventListener('touchend', tapUnlock, { passive: true });
+  document.addEventListener('click', tapUnlock);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { render(); updateAlarm(); }
   });

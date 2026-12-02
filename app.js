@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.44.0 · 2 december 2026';
+const APP_VERSION = '1.44.1 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -491,7 +491,7 @@ function updateTabs(page, sub) {
   const tabs = [['recepten', recHref, ICONS.pot, 'Recepten'], ['menus', '#/menus', Menus.MENU_ICON, "Menu's"],
     ['boodschappen', '#/boodschappen', ICONS.basket, 'Boodschappen'], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.shared, 'Gedeeld']] : [])];
   // In de menubalk op iPad en laptop heet het eerste tabblad 'Jouw recepten'; onderin op de iPhone blijft het 'Recepten'
-  const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? 'Jouw recepten' : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
+  const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? 'Jouw recepten' : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
   for (const el of [$('#tabbar'), $('#topTabs')]) { el.hidden = !show; if (show) el.innerHTML = html(el.id === 'topTabs'); el.style.setProperty('--tabs', tabs.length); }
   document.body.classList.toggle('has-tabbar', show);
   // de plusknop alleen bij je recepten
@@ -4549,6 +4549,13 @@ document.addEventListener('click', e => {
 });
 
 window.addEventListener('hashchange', () => { state.navigated = true; route(); });
+// Tabblad Recepten vanuit een menu-recept: verlaat het menu, zodat je echt in Recepten uitkomt
+for (const el of [$('#tabbar'), $('#topTabs')]) el.addEventListener('click', e => {
+  const a = e.target.closest('a[data-tab="recepten"]');
+  if (!a || !state.fromMenu) return;
+  state.fromMenu = null; state.fromMenuDishes = null; state.fromMenuPersons = 0;
+  if (a.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
+});
 
 // Als er recepten van een ander toestel binnenkomen: lijst bijwerken
 Sync.onRemoteChange = async () => {

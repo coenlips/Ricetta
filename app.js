@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.11 · 2 december 2026';
+const APP_VERSION = '1.47.12 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -84,7 +84,15 @@ const coursesOf = r => courseList().filter(c => (r.courses || []).includes(c));
 // r.links = [{ id, kind }] met kind 'part' (onderdeel, bijv. pizzadeeg) of 'with' (lekker met).
 // Koppel je A aan B, dan ziet B dat vanzelf ('Gebruikt in' of 'Lekker met').
 const LINK_KINDS = { part: 'Onderdeel', with: 'Lekker met' };
-const recipeById = id => state.recipes.find(x => x.id === id);
+const recipeById = id => state.recipes.find(x => x.id === id) || state.recipes.find(x => String(x.id) === String(id));
+// Recept ophalen op id. Oudere recepten (bijv. van de server of een import) kunnen een getal als id hebben,
+// terwijl het adres altijd tekst is: dan ook op het getal zoeken.
+async function getRecipe(id) {
+  const r = await DB.get(id);
+  if (r) return r;
+  if (/^\d+(\.\d+)?$/.test(String(id))) { const n = await DB.get(Number(id)); if (n) return n; }
+  return recipeById(id) || null;
+}
 const linksOf = r => (Array.isArray(r.links) ? r.links : [])
   .filter(l => l && LINK_KINDS[l.kind] && l.id !== r.id && recipeById(l.id));
 function relatedOf(r) {
@@ -1316,8 +1324,8 @@ function switchCookTab(tab) {
 function swipeNeighbour(id, dir) {
   const r = recipeById(id); if (!r) return null;
   const menu = menuList(r);
-  const ids = menu ? menu.map(d => d.id) : (state.listOrder && state.listOrder.includes(id) ? state.listOrder : state.recipes.map(x => x.id));
-  const i = ids.indexOf(id), j = i + dir;
+  const ids = menu ? menu.map(d => d.id) : (state.listOrder && state.listOrder.some(x => String(x) === String(id)) ? state.listOrder : state.recipes.map(x => x.id));
+  const i = ids.findIndex(x => String(x) === String(id)), j = i + dir;   // id kan ook een getal zijn
   if (i < 0 || j < 0 || j >= ids.length) return null;
   return { id: ids[j], course: menu ? menu[j].course : '' };
 }
@@ -1420,9 +1428,9 @@ document.addEventListener('click', e => {
 async function renderDetail(id, opts = {}) {
   const seq = routeSeq;
   const foreign = !!opts.recipe;
-  const r = foreign ? opts.recipe : await DB.get(id);
+  const r = foreign ? opts.recipe : await getRecipe(id);
   if (isStale(seq)) return;
-  if (!r) { location.hash = '#/'; return; }
+  if (!r) throw new Error(`Recept niet gevonden (id ${JSON.stringify(id)}, ${state.recipes.length} recepten geladen)`);   // melding in beeld i.p.v. stil terug
   if (foreign) document.body.dataset.page = 'detail';
 
   const base = Math.max(1, +r.servings || 1);
@@ -1784,7 +1792,7 @@ async function renderEdit(id) {
   const seq = routeSeq;
   // Een geïmporteerd recept (state.draft) opent hier eerst, zodat je het kunt nakijken
   const draft = !id && state.draft; state.draft = null;
-  const r = id ? await DB.get(id) : {
+  const r = id ? await getRecipe(id) : {
     id: uid(), title: '', description: '', categories: [], tags: [], servings: 4,
     prepTime: '', cookTime: '', ingredients: '', steps: '', notes: '', photo: '', favorite: false,
     ...(draft || {}),
@@ -3655,7 +3663,7 @@ function servPref(id, n) {
   try { localStorage.setItem(SERV_KEY, JSON.stringify(m)); } catch { /* geen opslag */ }
 }
 // Recept vanuit een menu: bovenin de menunaam en een strook met de recepten, net als de klantkaarten; vegen naar een ander recept opent dat recept
-const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => d.id === r.id) ? l : null; };
+const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => String(d.id) === String(r.id)) ? l : null; };
 function menuRailHtml(r) {
   const list = menuList(r); if (!list) return '';
   return `<div class="mr-bar"><a class="mr-menu" href="#/menu/${encodeURIComponent(state.fromMenu)}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || 'Menu')}</b></a><div class="mr-rail" id="mrRail" aria-label="Recepten van ${esc(state.fromMenuTitle || 'het menu')}">${list.map((d, i) => { const x = recipeById(d.id);

@@ -720,15 +720,28 @@ const Shopping = (() => {
       if (addHidden) showAdd(true);
       if (cards().length && cardsHidden()) document.querySelector('#cardToggle')?.click();
     }, { passive: true });
+    // Scrollen met het toetsenbord open: toetsenbord dicht (anders staan veld en tabbalk midden in beeld)
+    let kbY = null;
+    document.addEventListener('touchstart', e => { kbY = here() && document.activeElement?.matches?.('#shopAdd input') && !e.target.closest('.shop-add') ? e.touches[0].clientY : null; }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (kbY === null || Math.abs(e.touches[0].clientY - kbY) < 12) return;
+      kbY = null;
+      if (!listening) document.activeElement.blur();
+    }, { passive: true });
     // iPhone: het invoerveld staat onderaan; met het toetsenbord open schuift het mee naar boven
     const vv = window.visualViewport;
-    // iPhone: zodra je typt springt het veld naar boven, onder de bovenbalk (los van het toetsenbord)
     const kb = () => {
-      const focused = !!document.activeElement?.matches?.('#shopAdd input');
-      document.body.classList.toggle('shop-typing', focused && small());
+      const f = document.querySelector('.shop-fix .shop-add'); if (!f) return;
+      const focused = document.activeElement?.matches?.('#shopAdd input');
+      const h = vv && focused ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+      // Het toetsenbord ligt óver de pagina (h = hoogte toetsenbord), of de pagina zelf houdt op boven het toetsenbord
+      // en de balk met pijltjes (h ≈ 0, zoals in de app op het beginscherm). Het veld staat steeds onderaan wat zichtbaar is;
+      // eronder (achter die balk en langs de ronde hoeken van het toetsenbord) een egale achtergrond.
+      f.style.setProperty('--kb-add', h > 80 ? h + 'px' : '0px');
+      document.body.classList.toggle('shop-typing', !!focused);
     };
     if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
-    document.addEventListener('focusin', kb); document.addEventListener('focusout', () => setTimeout(kb, 50));
+    document.addEventListener('focusin', () => setTimeout(kb, 50)); document.addEventListener('focusout', () => setTimeout(kb, 50));
   }
   async function render(view) {
     clearTimeout(moveTimer);

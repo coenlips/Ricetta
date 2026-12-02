@@ -703,7 +703,7 @@ const Shopping = (() => {
       const typing = document.activeElement?.matches?.('#shopAdd input');
       addHidden = !!document.querySelector('.shop-fix')?.classList.contains('add-hidden');   // wat er echt in beeld staat (de lijst kan net opnieuw zijn opgebouwd)
       if (e.detail === 'up' && addHidden && Date.now() - hiddenAt > 500) showAdd(true);   // terug naar boven (niet door het wegschuiven zelf)
-      else if (e.detail === 'down' && small() && !addHidden && !typing && !listening) showAdd(false);
+      // naar beneden: het veld blijft staan; verdwijnt de tabbalk, dan zakt het veld mee naar onderen (zie styles.css)
     });
     // iPad met een eigen scrollende kolom: daar verdwijnt het veld niet, alleen terughalen na afstrepen
     document.addEventListener('scroll', e => {

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.4 · 2 december 2026';
+const APP_VERSION = '1.47.5 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4477,11 +4477,29 @@ async function route() {
   routeSeq++;
   const hash = location.hash || '#/';
   // Onthoud vanaf welk scherm je de instellingen opende (voor het tandwiel in de instellingen)
+  const prevHash = state.curHash;
   { const prev = state.curHash, inSt = h => /^#\/(settings|gebruikers)(\/|$)/.test(h || '');
     if (inSt(hash) && prev && !inSt(prev)) state.settingsFrom = prev;
     state.curHash = hash; }
   const [, page, id, sub] = hash.split('/');
+  // Scrollplek per scherm onthouden; terug uit een recept (terugknop, omlaag trekken, tabblad): weer op die plek
+  state.scrollPos = state.scrollPos || {};
+  if (prevHash) state.scrollPos[prevHash] = scrollY;
+  const backY = prevHash && prevHash.startsWith('#/r/') && page !== 'r' ? state.scrollPos[hash] || 0 : 0;
   window.scrollTo(0, 0);
+  if (backY > 0) {
+    const seq = routeSeq, t0 = Date.now();
+    let touched = false;
+    const stop = () => { touched = true; };
+    addEventListener('touchstart', stop, { once: true, passive: true }); addEventListener('wheel', stop, { once: true, passive: true });
+    // Steeds terugzetten tot het scherm klaar is met opbouwen (max. 1,5 s), behalve als je zelf al scrolt
+    const go = () => {
+      if (seq !== routeSeq || touched) return;
+      if (Math.abs(scrollY - backY) > 2) window.scrollTo(0, backY);
+      if (Date.now() - t0 < 1500) requestAnimationFrame(go);
+    };
+    requestAnimationFrame(go);
+  }
 
   if (page !== 'r' && state.cookMode) setCookMode(false);
   if (page !== 'r') state.backStack = [];

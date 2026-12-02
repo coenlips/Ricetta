@@ -2897,3 +2897,6 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 .list-head, .loyal-wrap { transition: transform .25s ease, visibility 0s 0s; }
 .list-head.scroll-away, .loyal-wrap.scroll-away { transform: translateY(calc(-100% - 24px)); visibility: hidden; pointer-events: none;
   transition: transform .25s ease, visibility 0s .25s; }
+
+/* iPhone, typen in de boodschappen: egale strook onder het zichtbare deel (achter de balk boven het toetsenbord) */
+.kb-shield { position: absolute; left: 0; right: 0; height: 70vh; z-index: 34; background: var(--bg); pointer-events: none; }

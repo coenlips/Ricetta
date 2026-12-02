@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.46.0 · 2 december 2026';
+const APP_VERSION = '1.46.1 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -528,7 +528,7 @@ $('#closeBtn').addEventListener('click', () => {
 });
 
 // Recept bovenaan omlaag trekken en loslaten: terug naar het vorige scherm (net als de terugknop:
-// naar het overzicht, of vanuit een menu terug naar dat menu). Niet in de kookstand.
+// naar het overzicht, of vanuit een menu terug naar dat menu). Ook in een kookboek van iemand anders. Niet in de kookstand.
 {
   const PULL = 90;
   let y0 = null, x0 = 0, armed = false;
@@ -537,7 +537,7 @@ $('#closeBtn').addEventListener('click', () => {
   chip.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Terug</span>';
   document.body.append(chip);
   const show = (p, on) => { chip.style.opacity = p; chip.classList.toggle('on', on); };
-  const ok = e => document.body.dataset.page === 'detail' && !state.cookMode && !document.querySelector('.sheet-backdrop')
+  const ok = e => ['detail', 'book'].includes(document.body.dataset.page) && !state.cookMode && !document.querySelector('.sheet-backdrop')
     && !e.target.closest('input, textarea, [contenteditable], .mr-rail, .ed-text');
   document.addEventListener('touchstart', e => {
     y0 = e.touches.length === 1 && ok(e) && scrollY <= 0 ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; armed = false;
@@ -2776,7 +2776,7 @@ function renderSetPassword() {
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
   { v: '1.46.0', date: '2 december 2026', sections: [{ items: [
-    'Trek een recept bovenaan omlaag en laat los om terug te gaan: naar je overzicht, of terug naar het menu waar je vandaan kwam.',
+    'Trek een recept bovenaan omlaag en laat los om terug te gaan: naar je overzicht, of terug naar het menu waar je vandaan kwam. Dat werkt ook in het kookboek van iemand anders.',
   ] }] },
   { v: '1.45.0', date: '2 december 2026', sections: [{ items: [
     'iPhone: bij naar beneden scrollen schuift de bovenbalk weg, zodat je meer van je recepten en boodschappen ziet. Scrol een stukje terug en hij is er weer.',

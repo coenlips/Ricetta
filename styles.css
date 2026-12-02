@@ -2888,3 +2888,9 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 
 /* Bovenbalk: alle iconen op dezelfde hoogte (knoppen van verschillende grootte netjes gecentreerd) */
 .topbar-actions { align-items: center; align-self: center; }
+
+/* Filters en klantkaarten schuiven bij naar beneden scrollen achter de bovenbalk weg en komen bij terugscrollen terug.
+   Alleen in beeld (transform): de pagina verandert niet van lengte, dus er verspringt niets. */
+.list-head, .loyal-wrap { transition: transform .25s ease, visibility 0s 0s; }
+.list-head.scroll-away, .loyal-wrap.scroll-away { transform: translateY(calc(-100% - 24px)); visibility: hidden; pointer-events: none;
+  transition: transform .25s ease, visibility 0s .25s; }

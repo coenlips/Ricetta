@@ -686,9 +686,10 @@ const Shopping = (() => {
   // omlaag trekken of terug naar boven scrollen haalt het weer tevoorschijn.
   let addHidden = false, hiddenAt = 0;
   const small = () => innerWidth < 700;
-  function showAdd(on) {
+  // tick: verborgen door afstrepen; dan telt een verschuiving van de lijst direct daarna niet als terugscrollen
+  function showAdd(on, tick) {
     if (!on && !small()) on = true;
-    addHidden = !on; if (!on) hiddenAt = Date.now();
+    addHidden = !on; hiddenAt = !on && tick ? Date.now() : 0;
     document.querySelector('.shop-fix')?.classList.toggle('add-hidden', !on);
   }
   {
@@ -696,14 +697,20 @@ const Shopping = (() => {
     let lastY = 0, startY = null, startTop = 0;
     const y = () => { const l = scroller(); return l ? l.scrollTop : scrollY; };
     const here = () => location.hash === '#/boodschappen';
-    document.addEventListener('scroll', () => {
+    // iPhone: het invoerveld volgt de tabbalk (die geeft de scrollrichting door), zodat ze precies tegelijk bewegen
+    document.addEventListener('scrolldir', e => {
       if (!here()) return;
-      const now = y(), d = now - lastY;
-      if (ScrollFold.busy()) { lastY = now; return; }   // klantkaarten klappen in of uit: de pagina verschuift zelf
-      if (Math.abs(d) < 10) return;
       const typing = document.activeElement?.matches?.('#shopAdd input');
-      if (d < 0 && addHidden && Date.now() - hiddenAt > 500) showAdd(true);   // terug naar boven scrollen (niet door het wegschuiven zelf)
-      else if (d > 0 && small() && !addHidden && !typing && !listening && now > 40) showAdd(false);   // iPhone: verder naar beneden, veld weg (net als de tabbalk)
+      addHidden = !!document.querySelector('.shop-fix')?.classList.contains('add-hidden');   // wat er echt in beeld staat (de lijst kan net opnieuw zijn opgebouwd)
+      if (e.detail === 'up' && addHidden && Date.now() - hiddenAt > 500) showAdd(true);   // terug naar boven (niet door het wegschuiven zelf)
+      else if (e.detail === 'down' && small() && !addHidden && !typing && !listening) showAdd(false);
+    });
+    // iPad met een eigen scrollende kolom: daar verdwijnt het veld niet, alleen terughalen na afstrepen
+    document.addEventListener('scroll', e => {
+      if (!here() || small() || e.target === document) return;
+      const now = y(), d = now - lastY;
+      if (Math.abs(d) < 10) return;
+      if (d < 0 && addHidden && Date.now() - hiddenAt > 500) showAdd(true);
       lastY = now;
     }, { passive: true, capture: true });
     document.addEventListener('touchstart', e => { if (here()) { startY = e.touches[0].clientY; startTop = y(); } else startY = null; }, { passive: true });
@@ -741,7 +748,7 @@ const Shopping = (() => {
         </li>`;
       view.innerHTML = `
         <section class="shop">
-          <div class="loyal-wrap${cards().length && (cardsHidden() || ScrollFold.hidden('cardToggle')) ? ' closed' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
+          <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${ScrollFold.hidden('cardToggle') ? ' scroll-away' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
           <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
@@ -795,7 +802,7 @@ const Shopping = (() => {
           // pas na een korte pauze schuift alles naar de juiste plek. Elke tik geeft weer even uitstel.
           item.checked = !item.checked;
           li.classList.toggle('done', item.checked);
-          if (item.checked && small() && !listening && document.activeElement !== input) showAdd(false);   // iPad/laptop: genoeg ruimte, veld blijft staan
+          if (item.checked && small() && !listening && document.activeElement !== input) showAdd(false, true);   // iPad/laptop: genoeg ruimte, veld blijft staan
           li.classList.add('just');
           await save();
           clearTimeout(moveTimer);

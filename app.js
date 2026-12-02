@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.44.7 · 2 december 2026';
+const APP_VERSION = '1.44.8 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4505,15 +4505,16 @@ async function route() {
   let lastY = scrollY;
   const tb = $('#tabbar');
   if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tb-h', tb.getBoundingClientRect().height + 'px')).observe(tb);
+  // Het invoerveld van de boodschappen luistert mee (event 'scrolldir'), zodat het precies tegelijk beweegt
+  const dir = d => document.dispatchEvent(new CustomEvent('scrolldir', { detail: d }));
   addEventListener('scroll', () => {
     const y = scrollY, d = y - lastY;
     if (!small.matches || !document.body.classList.contains('has-tabbar')) { lastY = y; return; }
-    if (y <= 40) { document.body.classList.remove('tabs-hidden'); lastY = y; return; }
-    if (ScrollFold.busy()) { lastY = y; return; }   // filters of klantkaarten klappen in of uit: de pagina verschuift zelf
+    if (y <= 40) { document.body.classList.remove('tabs-hidden'); lastY = y; dir('up'); return; }
     if (Math.abs(d) < 10) return;
     const atEnd = y + innerHeight >= document.documentElement.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
-    if (d > 0) document.body.classList.add('tabs-hidden');
-    else if (!atEnd) document.body.classList.remove('tabs-hidden');
+    if (d > 0) { document.body.classList.add('tabs-hidden'); dir('down'); }
+    else if (!atEnd) { document.body.classList.remove('tabs-hidden'); dir('up'); }
     lastY = y;
   }, { passive: true });
   addEventListener('hashchange', () => { document.body.classList.remove('tabs-hidden'); lastY = 0; });
@@ -4523,49 +4524,47 @@ async function route() {
 // terugscrollen haalt ze weer tevoorschijn. Alleen als hun knop in de bovenbalk aan staat;
 // de knop zelf blijft aan. Staat de knop uit, dan gebeurt er niets.
 const ScrollFold = (() => {
+  // Wegschuiven gebeurt alleen in beeld (achter de bovenbalk langs): de pagina verandert niet van lengte,
+  // zodat er niets verspringt en tabbalk en invoerveld gewoon op het scrollen blijven reageren.
   const BTNS = ['filterToggle', 'cardToggle'];
   const folded = new Set();
-  const panelOf = btn => btn.id === 'cardToggle' ? document.getElementById('loyalWrap') : document.getElementById(btn.getAttribute('aria-controls'));
-  const isOn = btn => btn && btn.getAttribute('aria-expanded') === 'true';
-  let lo = 0, hi = 0, quietUntil = 0;
+  const panelOf = id => { const btn = document.getElementById(id); return id === 'cardToggle' ? document.getElementById('loyalWrap') : btn && document.getElementById(btn.getAttribute('aria-controls')); };
+  const isOn = id => document.getElementById(id)?.getAttribute('aria-expanded') === 'true';
+  // de plek van het menu in de pagina is al voorbij de bovenbalk gescrold (anders zou er een leeg gat achterblijven)
+  const pastSlot = panel => { const n = panel.nextElementSibling, top = document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
+    return n ? n.getBoundingClientRect().top < top + 4 : true; };
+  const apply = id => { const p = panelOf(id); if (p) p.classList.toggle('scroll-away', folded.has(id)); };
+  let lo = 0, hi = 0;
   const lastTop = new WeakMap();
-  let topTimer = null;
   const set = hide => {
     for (const id of BTNS) {
-      const btn = document.getElementById(id), panel = btn && panelOf(btn);
-      if (!isOn(btn) || !panel || panel.classList.contains('none')) { folded.delete(id); continue; }
+      const panel = panelOf(id);
+      if (!isOn(id) || !panel || panel.classList.contains('none') || panel.classList.contains('closed')) { folded.delete(id); panel?.classList.remove('scroll-away'); continue; }
       if (hide === folded.has(id)) continue;
       const a = document.activeElement;
-      if (hide && a && a.matches('input') && panel.contains(a)) continue;   // aan het zoeken: laten staan
+      if (hide && (a && a.matches('input') && panel.contains(a) || !pastSlot(panel))) continue;   // aan het zoeken, of nog bovenaan
       hide ? folded.add(id) : folded.delete(id);
-      foldFilters(panel, !hide);
-      quietUntil = Date.now() + 450;   // het in- en uitklappen verschuift de pagina zelf ook even
+      apply(id);
     }
   };
   document.addEventListener('scroll', e => {
     const t = e.target === document ? document.scrollingElement : e.target;
-    // alleen de echte schermscroll (of een kolom die zelf scrolt); zijwaartse stroken, pop-ups en verborgen binnenkanten tellen niet
+    // alleen de echte schermscroll (of een kolom die zelf scrolt); zijwaartse stroken en pop-ups tellen niet
     if (!t || t.scrollHeight <= t.clientHeight + 2) return;
     if (t !== document.scrollingElement && (!/auto|scroll/.test(getComputedStyle(t).overflowY) || t.closest('.sheet, dialog, .sheet-backdrop'))) return;
     const y = t.scrollTop;
-    const prev = lastTop.get(t);
-    if (prev === y) return;   // alleen zijwaarts geschoven
+    if (lastTop.get(t) === y) return;   // alleen zijwaarts geschoven
     lastTop.set(t, y);
-    if (y <= 4) {
-      // in één klap naar boven kan ook komen doordat het scherm even opnieuw wordt opgebouwd: even afwachten
-      if (prev > 40) { clearTimeout(topTimer); topTimer = setTimeout(() => { if (t.scrollTop <= 4) { set(false); lo = hi = 0; } }, 150); return; }
-      set(false); lo = hi = y; return;
-    }
-    if (Date.now() < quietUntil) { lo = hi = y; return; }
     lo = Math.min(lo, y); hi = Math.max(hi, y);
     const atEnd = y + t.clientHeight >= t.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
-    if (y - lo > 30) { set(true); lo = hi = y; }
-    else if (hi - y > 30 && !atEnd) { set(false); lo = hi = y; }
+    if (y <= 4) { set(false); lo = hi = y; }
+    else if (y - lo > 12) { set(true); lo = hi = y; }
+    else if (hi - y > 12 && !atEnd) { set(false); lo = hi = y; }
   }, { passive: true, capture: true });
-  // knop uitgezet of scherm opnieuw opgebouwd: niet meer als weggescrold onthouden
-  document.addEventListener('click', e => { const b = e.target.closest?.('#filterToggle, #cardToggle'); if (b) folded.delete(b.id); }, true);
+  // knop aan- of uitgezet: niet meer als weggescrold onthouden
+  document.addEventListener('click', e => { const b = e.target.closest?.('#filterToggle, #cardToggle'); if (b) { folded.delete(b.id); panelOf(b.id)?.classList.remove('scroll-away'); } }, true);
   addEventListener('hashchange', () => { folded.clear(); lo = hi = 0; });
-  return { hidden: id => folded.has(id), busy: () => Date.now() < quietUntil };
+  return { hidden: id => folded.has(id), busy: () => false };
 })();
 
 // Inzoomen met twee vingers blokkeren (iOS negeert user-scalable=no soms).

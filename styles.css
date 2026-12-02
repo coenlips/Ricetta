@@ -2878,7 +2878,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   .shop-fix .shop-add > * { pointer-events: auto; }   /* geen achtergrond: alleen veld en knop zijn aan te tikken, de lijst erachter ook */
   body.shop-typing .tabbar { visibility: hidden; }
   .shop-fix, .shop-fix.add-hidden { padding-bottom: 6px; }
-  body[data-page=shop].has-tabbar main { padding-bottom: calc(170px + var(--safe-bottom, 0px)) !important; }
+  body[data-page=shop].has-tabbar main { padding-bottom: 8px !important; }   /* onderaan nog net wat lucht tussen "Hele lijst leegmaken" en het invoerveld (met de tabbalk weg) */
 }
 
 /* Inlogscherm: 'gratis' extra duidelijk */

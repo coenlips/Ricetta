@@ -2952,7 +2952,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   .topbar .timer-tray { bottom: auto !important; left: auto !important; right: auto !important; }
   .topbar .timer-tray .timer { border-radius: 999px; padding: 0 2px 0 0; gap: 0; box-shadow: none; height: 34px; }
   .topbar .timer-tray .timer:nth-child(n+3) { display: none; }   /* meer dan twee: alleen de eerste twee */
-  .topbar .timer-tray .timer-main { padding: 0 6px 0 12px; }
+  .topbar .timer-tray .timer-main { padding: 0 6px 0 12px; flex: none; width: 76px; box-sizing: border-box; text-align: center; }   /* vaste breedte: past tot en met 3:00:00 */
   .topbar .timer-tray .timer-label, .topbar .timer-tray .timer-btn[data-act=plus] { display: none; }
   .topbar .timer-tray .timer-time { font-size: 17px; line-height: 34px; }
   .topbar .timer-tray .timer-btn { min-width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 15px; }

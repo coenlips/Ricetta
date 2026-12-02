@@ -138,6 +138,14 @@ const Timers = (() => {
   tray.className = 'timer-tray';
   tray.setAttribute('aria-live', 'polite');
   document.body.appendChild(tray);
+  // iPhone: de wekker staat klein in de kopbalk (na het logo; in de kookstand is het logo weg en staat hij links)
+  const small = matchMedia('(max-width: 699px)');
+  const place = () => {
+    const title = document.getElementById('title');
+    if (small.matches && title) { if (tray.previousElementSibling !== title) title.after(tray); }
+    else if (tray.parentElement !== document.body) document.body.appendChild(tray);
+  };
+  place(); small.addEventListener('change', place);
 
   function render() {
     tray.innerHTML = timers.map(t => {

@@ -2941,16 +2941,23 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 .acc-pop .acc-ver { display: block; text-align: center; margin: 2px -18px 0; padding: 10px 18px 6px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 13px; text-decoration: none; }
 .acc-pop .acc-ver:active { color: var(--accent); }
 
-/* Wekker in de kopbalk: buiten de kookstand rechts naast het logo (bij een recept),
-   in de kookstand op de iPhone klein op de plek van het terugpijltje (dat is weg; terug gaat met omlaag trekken of de koksmuts) */
-.top-timer { display: none; flex: none; margin: 0 0 0 6px; color: var(--accent); }
-.top-timer svg { width: 24px; height: 24px; }
-body[data-page=detail]:not(.cook) .top-timer { display: grid; }
+/* iPhone kookstand: geen terugpijl meer (terug met omlaag trekken of de koksmuts) */
+@media (max-width: 699px) { body.cook #backBtn { display: none !important; } }
+
+/* iPhone: een lopende kookwekker staat klein in de kopbalk: rechts naast het logo, en in de kookstand links
+   (op de plek van het oude terugpijltje). Tik op de tijd = pauze/verder, × = stoppen. */
 @media (max-width: 699px) {
-  body.cook #backBtn { display: none !important; }
-  #cookTabs #cookTimer { order: -1; margin-right: auto; width: 34px; height: 34px; }
-  #cookTabs #cookTimer svg { width: 20px; height: 20px; }
+  .topbar .timer-tray { position: static; flex: none; display: flex; gap: 6px; margin: 0 auto 0 4px; pointer-events: auto; z-index: auto; }
+  body.cook .topbar .timer-tray { margin-left: 0; top: -2px; }   /* niet de oude plek onder de balk; zelfde hoogte als de koksmuts */
+  .topbar .timer-tray { bottom: auto !important; left: auto !important; right: auto !important; }
+  .topbar .timer-tray .timer { border-radius: 999px; padding: 0 2px 0 0; gap: 0; box-shadow: none; height: 34px; }
+  .topbar .timer-tray .timer:nth-child(n+3) { display: none; }   /* meer dan twee: alleen de eerste twee */
+  .topbar .timer-tray .timer-main { padding: 0 6px 0 12px; }
+  .topbar .timer-tray .timer-label, .topbar .timer-tray .timer-btn[data-act=plus] { display: none; }
+  .topbar .timer-tray .timer-time { font-size: 17px; line-height: 34px; }
+  .topbar .timer-tray .timer-btn { min-width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 15px; }
+  .topbar .timer-tray .timer::before { height: 2px; }
+  body.has-timers { padding-bottom: calc(96px + var(--safe-bottom)); }
+  /* naast het logo is de titel even breed als zijn tekst, zodat de wekker er direct naast staat */
+  body:has(.topbar .timer-tray .timer) .topbar h1 { flex: 0 1 auto !important; margin-right: 0 !important; }
 }
-/* logo houdt zijn eigen breedte, de wekker sluit er direct op aan en duwt de rest naar rechts */
-body[data-page=detail]:not(.cook) .topbar h1 { flex: 0 1 auto !important; margin-right: 0 !important; }
-body[data-page=detail]:not(.cook) .top-timer { margin-right: auto; }

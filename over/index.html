@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ricetta – gratis receptenapp voor recepten, menu's en boodschappen</title>
+  <meta name="description" content="Ricetta is een gratis Nederlandse receptenapp zonder advertenties. Bewaar recepten van elke website, kook met de kookstand en timers, stel menu's samen en houd een slimme boodschappenlijst bij.">
+  <link rel="canonical" href="https://ricetta-app.nl/over/">
+  <meta name="theme-color" content="#f7f2e8">
+  <link rel="icon" type="image/png" href="../icons/favicon-32-v.png">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon-v.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Ricetta">
+  <meta property="og:locale" content="nl_NL">
+  <meta property="og:url" content="https://ricetta-app.nl/over/">
+  <meta property="og:title" content="Ricetta – gratis receptenapp zonder advertenties">
+  <meta property="og:description" content="Recepten bewaren van elke website, koken met timers, menu's samenstellen en een slimme boodschappenlijst. Gratis, zonder advertenties.">
+  <meta property="og:image" content="https://ricetta-app.nl/over/img/recept.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[
+    {"@type":"WebApplication","name":"Ricetta","url":"https://ricetta-app.nl/","applicationCategory":"LifestyleApplication","operatingSystem":"iOS, Android, Windows, macOS","inLanguage":"nl",
+     "description":"Gratis receptenapp zonder advertenties: recepten bewaren van elke website, kookstand met timers, menu's samenstellen en een slimme boodschappenlijst.",
+     "offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"screenshot":"https://ricetta-app.nl/over/img/recept.jpg"},
+    {"@type":"FAQPage","mainEntity":[
+      {"@type":"Question","name":"Wat kost Ricetta?","acceptedAnswer":{"@type":"Answer","text":"Niets. Ricetta is helemaal gratis, ook met een account, en er staan geen advertenties in."}},
+      {"@type":"Question","name":"Moet ik iets downloaden uit de App Store?","acceptedAnswer":{"@type":"Answer","text":"Nee. Ricetta is een web-app: je opent ricetta-app.nl in je browser en zet de app met 'Zet op beginscherm' op je telefoon of tablet. Daarna werkt hij als een gewone app, ook zonder internet."}},
+      {"@type":"Question","name":"Heb ik een account nodig?","acceptedAnswer":{"@type":"Answer","text":"Je kunt meteen beginnen zonder account. Met een gratis account worden je recepten bewaard en gesynchroniseerd tussen je telefoon, tablet en computer, en kun je recepten delen met anderen."}},
+      {"@type":"Question","name":"Van welke websites kan ik recepten bewaren?","acceptedAnswer":{"@type":"Answer","text":"Van vrijwel elke receptenwebsite. Plak de link en Ricetta haalt de titel, foto, ingrediënten en bereiding op. Je kunt een recept ook zelf intypen of een foto toevoegen."}},
+      {"@type":"Question","name":"Werkt Ricetta ook offline?","acceptedAnswer":{"@type":"Answer","text":"Ja. Je recepten, menu's en boodschappenlijst staan op je eigen toestel, dus in de keuken of de supermarkt heb je geen internet nodig."}}
+    ]}
+  ]}
+  </script>
+  <style>
+    @font-face { font-family: 'Bebas Neue'; font-weight: 400; font-display: swap; src: url(../fonts/bebas-neue-400.woff2) format('woff2'); }
+    @font-face { font-family: 'Oswald'; font-weight: 500; font-display: swap; src: url(../fonts/oswald-500.woff2) format('woff2'); }
+    :root {
+      --bg: #f7f2e8; --surface: #fffdf8; --text: #2b1d14; --muted: #7a6656; --line: #e4d9c6;
+      --accent: #c62d1f; --accent-dark: #8e1a12; --accent-soft: #f2ddd6; --teal: #5fa3a0; --mustard: #a8821f;
+      --title: 'Bebas Neue', 'Oswald', Impact, sans-serif; --label: 'Oswald', 'Arial Narrow', sans-serif;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    a { color: var(--accent); }
+    img { max-width: 100%; display: block; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+    /* kop: dezelfde rode blokjesrand en lijnen als in de app */
+    .stripe { height: 14px; background: repeating-linear-gradient(90deg, var(--accent) 0 18px, transparent 18px 36px); }
+    header.top { border-bottom: 1px solid var(--line); box-shadow: 0 3px 0 -1px var(--bg), 0 4px 0 -1px var(--teal); }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 12px; }
+    .logo { display: flex; align-items: center; gap: 6px; text-decoration: none; color: var(--accent); font: 40px/1 var(--title); letter-spacing: .02em; }
+    .logo img { height: 34px; width: auto; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 4px; background: var(--accent); color: #fff; text-decoration: none; font: 500 16px/1 var(--label); letter-spacing: .08em; text-transform: uppercase; border: 2px solid var(--accent); }
+    .btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+    .btn.ghost { background: transparent; color: var(--accent); }
+    .btn.ghost:hover { background: var(--accent-soft); }
+    .top .btn { padding: 10px 16px; font-size: 14px; }
+
+    .eyebrow { font: 500 14px/1.2 var(--label); letter-spacing: .18em; text-transform: uppercase; color: var(--mustard); margin: 0 0 10px; }
+    h1, h2, h3 { font-family: var(--title); font-weight: 400; line-height: .95; letter-spacing: .01em; margin: 0; }
+    h1 { font-size: clamp(52px, 9vw, 96px); }
+    h1 em { font-style: normal; color: var(--accent); }
+    h2 { font-size: clamp(40px, 6vw, 60px); }
+    h3 { font-size: 30px; }
+    .lead { font-size: 20px; color: var(--muted); max-width: 34em; }
+
+    /* telefoon met schermafbeelding */
+    .phone { width: 260px; flex: none; border-radius: 34px; padding: 9px; background: #2b1d14; box-shadow: 0 24px 40px -18px rgba(40, 20, 10, .55); }
+    .phone img { border-radius: 26px; width: 100%; height: auto; aspect-ratio: 390 / 664; object-fit: cover; object-position: top; }
+    .phone.tilt { transform: rotate(-3deg); }
+    .phone.tilt-r { transform: rotate(3deg); }
+
+    .hero { padding: 56px 0 40px; }
+    .hero .wrap { display: flex; align-items: center; gap: 48px; }
+    .hero .txt { flex: 1; }
+    .hero .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 14px; }
+    .free { display: inline-block; padding: 3px 10px; border-radius: 3px; background: var(--accent); color: #fff; font: 500 13px/1.4 var(--label); letter-spacing: .12em; text-transform: uppercase; vertical-align: middle; }
+    .checks { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font: 500 15px/1.4 var(--label); letter-spacing: .08em; text-transform: uppercase; color: var(--text); }
+    .checks li::before { content: '✓ '; color: var(--accent); }
+
+    /* functies: om en om tekst en telefoon */
+    section.feat { padding: 56px 0; border-top: 1.5px dashed var(--line); }
+    section.feat .wrap { display: flex; align-items: center; gap: 56px; }
+    section.feat:nth-of-type(even) .wrap { flex-direction: row-reverse; }
+    section.feat .txt { flex: 1; }
+    section.feat p { margin: 16px 0 0; }
+    section.feat ul { margin: 14px 0 0; padding-left: 1.1em; }
+    section.feat li { margin: 4px 0; }
+    section.feat li::marker { color: var(--accent); }
+
+    .band { background: var(--surface); border-top: 1.5px solid var(--teal); border-bottom: 1.5px solid var(--teal); padding: 56px 0; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 28px; }
+    .step { border-top: 3px solid var(--accent); padding-top: 14px; }
+    .step h3 { font-size: 26px; margin-bottom: 8px; }
+    .step p { margin: 0; color: var(--muted); font-size: 16px; }
+
+    .faq { padding: 56px 0; }
+    .faq details { border-bottom: 1.5px dashed var(--line); padding: 16px 0; }
+    .faq summary { cursor: pointer; list-style: none; font: 500 20px/1.3 var(--label); letter-spacing: .03em; display: flex; justify-content: space-between; gap: 16px; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: '+'; color: var(--accent); font-size: 26px; line-height: 1; }
+    .faq details[open] summary::after { content: '–'; }
+    .faq details p { margin: 10px 0 0; color: var(--muted); }
+
+    .end { text-align: center; padding: 56px 0 70px; }
+    .end .btn { margin-top: 22px; }
+    footer { border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--muted); font-size: 14px; }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+    @media (max-width: 760px) {
+      .hero { padding-top: 32px; }
+      .hero .wrap, section.feat .wrap, section.feat:nth-of-type(even) .wrap { flex-direction: column; align-items: flex-start; gap: 32px; }
+      .phone { width: 230px; align-self: center; }
+      .steps { grid-template-columns: 1fr; gap: 22px; }
+      .lead { font-size: 18px; }
+      .top .btn span { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stripe" aria-hidden="true"></div>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="./" aria-label="Ricetta"><img src="../images/fork.png" alt="">Ricetta</a>
+      <a class="btn" href="/">Open <span>de app</span></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Receptenapp · <span class="free">Gratis</span></p>
+          <h1>Al je recepten, menu's en <em>boodschappen</em> op één plek</h1>
+          <p class="lead">Ricetta bewaart je recepten van elke website, helpt je in de keuken met een kookstand en timers, en maakt van je menu met één tik een boodschappenlijst.</p>
+          <div class="cta">
+            <a class="btn" href="/">Begin gratis</a>
+            <a class="btn ghost" href="#installeren">Zet op je telefoon</a>
+          </div>
+          <ul class="checks"><li>Gratis</li><li>Geen advertenties</li><li>Werkt offline</li><li>iPhone, Android en computer</li></ul>
+        </div>
+        <div class="phone tilt-r"><img src="img/recepten.jpg" width="390" height="664" alt="Overzicht van recepten in Ricetta met foto's, gangen en bereidingstijd"></div>
+      </div>
+    </section>
+
+    <section class="feat" id="recepten">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Recepten bewaren</p>
+          <h2>Elk recept, van elke website</h2>
+          <p>Plak de link van een recept en Ricetta haalt de titel, foto, ingrediënten en bereiding voor je op. Zonder reclame en lappen tekst eromheen. Je kunt een recept natuurlijk ook zelf intypen.</p>
+          <ul>
+            <li>Zoek en filter op gang, keuken, favoriet, vegetarisch of vegan</li>
+            <li>Reken porties om; Ricetta onthoudt per recept hoeveel je er maakt</li>
+            <li>Koppel recepten, zoals een saus die bij een hoofdgerecht hoort</li>
+          </ul>
+        </div>
+        <div class="phone tilt"><img src="img/recept.jpg" width="390" height="664" loading="lazy" alt="Een recept voor ragù alla bolognese in Ricetta"></div>
+      </div>
+    </section>
+
+    <section class="feat" id="koken">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Kookstand</p>
+          <h2>Koken zonder gedoe</h2>
+          <p>In de kookstand blijft je scherm aan en staan ingrediënten en bereiding groot in beeld. Vink af wat je al gebruikt hebt, en zet met één tik een kookwekker vanuit de bereiding.</p>
+          <ul>
+            <li>Meerdere kookwekkers tegelijk</li>
+            <li>Veeg tussen ingrediënten, bereiding en het volgende recept</li>
+            <li>Grote letters, handig op het aanrecht</li>
+          </ul>
+        </div>
+        <div class="phone tilt-r"><img src="img/kookstand.jpg" width="390" height="664" loading="lazy" alt="De kookstand van Ricetta met afvinkbare ingrediënten"></div>
+      </div>
+    </section>
+
+    <section class="feat" id="menus">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Menu's</p>
+          <h2>Een diner in een paar tikken</h2>
+          <p>Stel een menu samen met voorgerecht, hoofdgerecht en nagerecht, kies voor hoeveel personen, en Ricetta rekent alle recepten om.</p>
+          <ul>
+            <li>Mooie menukaart als pdf, of één pdf met alle recepten erbij</li>
+            <li>Schakel tijdens het koken snel tussen de recepten van je menu</li>
+            <li>Zet alle ingrediënten in één keer op je boodschappenlijst</li>
+          </ul>
+        </div>
+        <div class="phone tilt"><img src="img/menu.jpg" width="390" height="664" loading="lazy" alt="Een menu voor een Italiaanse avond in Ricetta"></div>
+      </div>
+    </section>
+
+    <section class="feat" id="boodschappen">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Boodschappenlijst</p>
+          <h2>Slim boodschappen doen</h2>
+          <p>Ingrediënten uit je recepten komen met één tik op je lijst, en dubbele producten worden samengevoegd. In de winkel loop je de lijst af in de volgorde van de supermarkt.</p>
+          <ul>
+            <li>Gesorteerd op afdeling, in je eigen looproute</li>
+            <li>Inspreken in plaats van typen</li>
+            <li>Je klantkaarten met streepjescode altijd bij de hand</li>
+            <li>Deel je lijst met je huisgenoten</li>
+          </ul>
+        </div>
+        <div class="phone tilt-r"><img src="img/boodschappen.jpg" width="390" height="664" loading="lazy" alt="Een boodschappenlijst in Ricetta, gesorteerd op afdeling"></div>
+      </div>
+    </section>
+
+    <section class="band" id="installeren">
+      <div class="wrap">
+        <p class="eyebrow">Installeren</p>
+        <h2>Zet Ricetta op je beginscherm</h2>
+        <p class="lead">Ricetta komt niet uit de App Store: het is een web-app. Je installeert hem in een paar seconden, en daarna werkt hij als een gewone app, ook zonder internet.</p>
+        <div class="steps">
+          <div class="step"><h3>iPhone en iPad</h3><p>Open <a href="/">ricetta-app.nl</a> in Safari, tik op het deelicoon en kies <b>Zet op beginscherm</b>.</p></div>
+          <div class="step"><h3>Android</h3><p>Open <a href="/">ricetta-app.nl</a> in Chrome, tik op het menu met drie puntjes en kies <b>App installeren</b>.</p></div>
+          <div class="step"><h3>Computer</h3><p>Open <a href="/">ricetta-app.nl</a> in Chrome of Edge en klik in de adresbalk op het installeericoon. Of gebruik hem gewoon in je browser.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq" id="vragen">
+      <div class="wrap">
+        <p class="eyebrow">Veelgestelde vragen</p>
+        <h2>Goed om te weten</h2>
+        <details><summary>Wat kost Ricetta?</summary><p>Niets. Ricetta is helemaal gratis, ook met een account, en er staan geen advertenties in.</p></details>
+        <details><summary>Moet ik iets downloaden uit de App Store?</summary><p>Nee. Ricetta is een web-app: je opent ricetta-app.nl in je browser en zet de app met ‘Zet op beginscherm’ op je telefoon of tablet. Daarna werkt hij als een gewone app, ook zonder internet.</p></details>
+        <details><summary>Heb ik een account nodig?</summary><p>Je kunt meteen beginnen zonder account. Met een gratis account worden je recepten bewaard en gesynchroniseerd tussen je telefoon, tablet en computer, en kun je recepten delen met anderen.</p></details>
+        <details><summary>Van welke websites kan ik recepten bewaren?</summary><p>Van vrijwel elke receptenwebsite. Plak de link en Ricetta haalt de titel, foto, ingrediënten en bereiding op. Je kunt een recept ook zelf intypen of een foto toevoegen.</p></details>
+        <details><summary>Werkt Ricetta ook offline?</summary><p>Ja. Je recepten, menu's en boodschappenlijst staan op je eigen toestel, dus in de keuken of de supermarkt heb je geen internet nodig.</p></details>
+      </div>
+    </section>
+
+    <section class="end">
+      <div class="wrap">
+        <h2>Klaar om te koken?</h2>
+        <a class="btn" href="/">Begin gratis met Ricetta</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap"><span>Ricetta · gratis receptenapp</span><a href="/">ricetta-app.nl</a></div>
+  </footer>
+</body>
+</html>

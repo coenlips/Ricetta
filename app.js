@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.12 · 2 december 2026';
+const APP_VERSION = '1.47.13 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -13,6 +13,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
 }[c]));
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+// Controle bij het openen van een recept: korte technische stappen (geen inhoud), voor als openen niet lukt
+const Trace = { t0: 0, log: [], start(s) { this.t0 = performance.now(); this.log = []; this.add(s); },
+  add(s) { this.log.push(`${Math.round(performance.now() - this.t0)}ms ${s}`); if (this.log.length > 40) this.log.shift(); } };
+addEventListener('error', e => Trace.add('fout: ' + (e.message || e)));
+addEventListener('unhandledrejection', e => Trace.add('fout (async): ' + ((e.reason && e.reason.message) || e.reason)));
 
 const ICONS = {
   bug: '<svg viewBox="0 0 24 24"><path d="M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0z"/><path d="M12 9v9M4 13h4M16 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2M10 5 9 3M14 5l1-2"/></svg>',
@@ -1428,8 +1433,10 @@ document.addEventListener('click', e => {
 async function renderDetail(id, opts = {}) {
   const seq = routeSeq;
   const foreign = !!opts.recipe;
+  Trace.add(`zoeken id=${JSON.stringify(id)}`);
   const r = foreign ? opts.recipe : await getRecipe(id);
-  if (isStale(seq)) return;
+  Trace.add(`gevonden: ${r ? 'ja, id-type ' + typeof r.id : 'nee'}`);
+  if (isStale(seq)) { Trace.add(`afgebroken: nieuwer scherm (${seq} → ${routeSeq})`); return; }
   if (!r) throw new Error(`Recept niet gevonden (id ${JSON.stringify(id)}, ${state.recipes.length} recepten geladen)`);   // melding in beeld i.p.v. stil terug
   if (foreign) document.body.dataset.page = 'detail';
 
@@ -1470,6 +1477,7 @@ async function renderDetail(id, opts = {}) {
     const factor = servings / base;
     // scrollplek van de kolommen (kookstand iPad/laptop) bewaren bij opnieuw tekenen
     const keepScroll = ['.part-ingr', '.part-steps'].map(s => view.querySelector(s)?.scrollTop || 0);
+    Trace.add('tekenen');
     view.innerHTML = `${mrRail}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
@@ -1634,9 +1642,11 @@ async function renderDetail(id, opts = {}) {
     if ($('#discardCopy')) $('#discardCopy').onclick = () => opts.onDiscard();
     $('#copyBtn').onclick = () => openShopSheet(r, ingr, done, factor);
     markStepIngredients(view, ingr);
+    Trace.add('getekend');
   }
 
   draw();
+  Trace.add('klaar');
 }
 
 // Mandje bij een recept: venster met alle ingrediënten om op de boodschappenlijst te zetten.
@@ -4499,6 +4509,7 @@ async function route() {
     if (inSt(hash) && prev && !inSt(prev)) state.settingsFrom = prev;
     state.curHash = hash; }
   const [, page, id, sub] = hash.split('/');
+  if (page === 'r') Trace.add(`route start ${hash}`);
   // Scrollplek per scherm onthouden; terug uit een recept (terugknop, omlaag trekken, tabblad): weer op die plek
   state.scrollPos = state.scrollPos || {};
   if (prevHash) state.scrollPos[prevHash] = scrollY;
@@ -4526,6 +4537,7 @@ async function route() {
   if (gate) return gate();
   if (!/^(deel)$/.test(page || '')) { try { if (sessionStorage.getItem(PENDING_LINK)) setTimeout(importPendingLink, 300); } catch { /* */ } }
 
+  if (page === 'r') Trace.add(`route: ${gate ? 'poort' : 'ok'}, seq ${routeSeq}`);
   if (page === 'r' && id) { const d = state.swipeDir; state.swipeDir = 0; const out = renderDetail(decodeURIComponent(id)); if (d) { const v = $('#view'); v.classList.remove('swipe-in-l', 'swipe-in-r'); void v.offsetWidth; v.classList.add(d > 0 ? 'swipe-in-l' : 'swipe-in-r'); } return out; }
   if (page === 'edit' && id) return renderEdit(decodeURIComponent(id));
   if (page === 'new') return renderEdit(null);
@@ -4664,6 +4676,21 @@ function restoreBack() {
   requestAnimationFrame(fix);
 }
 window.addEventListener('hashchange', () => {
+  // Recept openen: na 2 s nog niet in beeld? Dan de stappen laten zien (zodat we zien waar het blijft hangen)
+  if (/^#\/r\//.test(location.hash)) {
+    const h = location.hash; Trace.start('open ' + h);
+    setTimeout(() => {
+      if (location.hash !== h || view.querySelector('.detail-title')) return;
+      const id = decodeURIComponent(h.split('/')[2] || '');
+      const same = state.recipes.filter(x => String(x.id) === id).map(x => typeof x.id + ':' + JSON.stringify(x.id));
+      const box = document.createElement('div'); box.className = 'open-error trace-box';
+      box.innerHTML = `<h2>Recept opent niet</h2><p>Maak een screenshot hiervan. Er staat geen inhoud van je recept in, alleen technische stappen.</p>
+        <pre>${esc([h, 'pagina: ' + document.body.dataset.page, 'in lijst: ' + (same.join(', ') || 'geen'), 'versie ' + APP_VERSION, '', ...Trace.log].join('\n'))}</pre>
+        <button class="btn ghost" type="button">Sluiten</button>`;
+      box.querySelector('button').onclick = () => box.remove();
+      document.body.append(box);
+    }, 2000);
+  }
   state.navigated = true; state.viaHash = true;
   Promise.resolve(route()).then(restoreBack, err => {
     // Scherm kon niet worden getekend: blijf staan waar je was en laat zien wat er misging

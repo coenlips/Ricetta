@@ -2955,7 +2955,10 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   .topbar .timer-tray .timer-main { padding: 0 6px 0 12px; flex: none; width: 76px; box-sizing: border-box; text-align: center; }   /* vaste breedte: past tot en met 3:00:00 */
   .topbar .timer-tray .timer-label, .topbar .timer-tray .timer-btn[data-act=plus] { display: none; }
   .topbar .timer-tray .timer-time { font-size: 17px; line-height: 34px; }
-  .topbar .timer-tray .timer-btn { min-width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 15px; }
+  .topbar .timer-tray .timer-btn { min-width: 28px; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 15px; flex: none; }
+  /* ook als hij afgaat een kruisje (in plaats van het woord Stop), zodat de wekker even breed blijft */
+  .topbar .timer-tray .timer-btn[data-act=stop] { font-size: 0; }
+  .topbar .timer-tray .timer-btn[data-act=stop]::after { content: '×'; font-size: 15px; }
   .topbar .timer-tray .timer::before { height: 2px; }
   body.has-timers { padding-bottom: calc(96px + var(--safe-bottom)); }
   /* naast het logo is de titel even breed als zijn tekst, zodat de wekker er direct naast staat */
@@ -2968,3 +2971,9 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 .open-error h2 { font: 400 30px/1 var(--font-title); margin: 0 0 10px; color: var(--accent); }
 .open-error pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--bg); padding: 10px; border-radius: 4px; margin: 12px 0 16px; }
 .trace-box { position: fixed; z-index: 95; left: 12px; right: 12px; top: calc(var(--safe-top, 0px) + 60px); margin: 0; max-height: 75vh; overflow: auto; box-shadow: 0 18px 40px -12px rgb(40 20 10 / .45); }
+
+/* Wekker gaat af: het scherm knippert (rode gloed over alles), tot de wekker gestopt is. Tikken blijft gewoon werken. */
+body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89; pointer-events: none; background: var(--accent); animation: timer-flash 1s steps(1, end) infinite; }
+@keyframes timer-flash { 0% { opacity: .38; } 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.timer-ringing::after { animation: timer-glow 2s ease-in-out infinite; } }
+@keyframes timer-glow { 0%, 100% { opacity: .08; } 50% { opacity: .25; } }

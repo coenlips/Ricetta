@@ -67,6 +67,8 @@ const Timers = (() => {
 
   function updateAlarm() {
     const ringing = timers.some(isDone);
+    // Wekker gaat af: het hele scherm knippert tot je hem stopt (ook goed te zien als het geluid uit staat)
+    document.body.classList.toggle('timer-ringing', ringing);
     if (ringing && !alarmLoop) {
       ring();
       alarmLoop = setInterval(ring, 1500);

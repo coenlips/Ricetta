@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.14 · 2 december 2026';
+const APP_VERSION = '1.47.15 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -600,7 +600,7 @@ $('#closeBtn').addEventListener('click', () => {
     const wait = () => {
       const y = Math.round((box ? box.scrollTop : 0) + scrollY);
       same = y === last ? same + 1 : 0; last = y;
-      if ((y === 0 && same >= 1) || Date.now() - t0 > 450) return $('#backBtn').click();
+      if (y > -40 || Date.now() - t0 > 180) return $('#backBtn').click();   // bijna terug (of na 0,18 s): meteen door
       requestAnimationFrame(wait);
     };
     requestAnimationFrame(wait);

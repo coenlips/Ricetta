@@ -181,6 +181,13 @@ const Timers = (() => {
     updateAlarm();
   }
 
+  // Wekker gaat af: één tik ergens op het scherm stopt hem (en doet verder niets, dus je opent niet per ongeluk iets)
+  document.addEventListener('click', e => {
+    if (!timers.some(isDone)) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    timers.filter(isDone).forEach(t => stop(t.id));
+  }, true);
+
   tray.addEventListener('click', e => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;

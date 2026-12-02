@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.44.17 · 2 december 2026';
+const APP_VERSION = '1.44.18 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1686,19 +1686,15 @@ function recipeAsText(r, servings, factor) {
 }
 
 // Bovenaan de gedeelde tekst: de deellink (als die er is) en een klein reclamezinnetje voor Ricetta
-// Adres voor deellinks: het eigen domein (config.js → publicUrl) als dat bereikbaar is, anders het huidige adres
-let publicBase = `${location.origin}${location.pathname}`;
+// Adres voor deellinks en QR-codes: het vaste adres uit config.js (publicUrl), anders het huidige adres
+const publicBase = (typeof SYNC_CONFIG !== 'undefined' && SYNC_CONFIG.publicUrl) || `${location.origin}${location.pathname}`;
 const APP_URL = () => publicBase;
-const checkPublicUrl = () => Move.target && Move.target !== publicBase
-  ? Move.live().then(ok => { if (ok) publicBase = Move.target; })
-  : Promise.resolve();
 const shortUrl = u => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 function shareIntro(link) {
   const pitch = 'Ricetta, de receptenapp met kookstand, timers en een slimme boodschappenlijst';
   return `${link ? `🍝 Open dit recept direct in ${pitch}:\n${link}` : `🍝 Gedeeld met ${pitch}: ${shortUrl(APP_URL())}`}\n\n────────────`;
 }
 async function shareRecipe(r, servings, factor, link = '') {
-  await checkPublicUrl();
   const text = `${shareIntro(link)}\n\n${recipeAsText(r, servings, factor)}`;
   if (navigator.share) {
     try { await navigator.share({ title: r.title, text }); } catch { /* geannuleerd */ }
@@ -2929,7 +2925,6 @@ function maybeShowNews() {
   if (!c) return;
   try { if (localStorage.getItem(NEWS_SEEN) === c.v) return; localStorage.setItem(NEWS_SEEN, c.v); } catch { return; }
   setTimeout(() => {
-    if (document.querySelector('.move-backdrop')) return;   // de verhuismelding gaat voor
     const s = openAccSheet(`
       <div class="sheet-head"><h3>${c.title}</h3><button class="text-btn" data-close>Sluit</button></div>
       <div class="news">${changeHtml(c)}</div>
@@ -2937,54 +2932,6 @@ function maybeShowNews() {
       <p class="small-note news-later">Dit overzicht vind je later terug bij <span class="nowrap">Instellingen → App → Wat is er nieuw.</span></p>`, c.title);
     s.el.classList.add('news-sheet');
   }, 600);
-}
-
-/* ---------- Verhuizing naar een nieuw adres ---------- */
-
-const homescreenSteps = (here = false) => `<ol class="howto">
-    <li><b>iPhone en iPad:</b> ${here ? 'tik in Safari' : `open ${esc(Move.host)} in Safari, tik`} op <strong>Deel</strong> en kies <strong>Zet op beginscherm</strong>.</li>
-    <li><b>Android:</b> ${here ? 'tik in Chrome' : 'open het in Chrome, tik'} op <strong>⋮</strong> en kies <strong>Toevoegen aan startscherm</strong>.</li>
-    <li>Haal daarna het oude Ricetta-icoon weg: houd het ingedrukt en kies <strong>Verwijder app</strong>.</li>
-  </ol>`;
-
-let moveChecked = false;
-async function maybeShowMove() {
-  if (moveChecked) return;
-  moveChecked = true;
-  if (Move.arrived) return setTimeout(showMovedIn, 500);
-  if (!Move.isOld() || !(await Move.live())) return;
-  const acc = loggedIn(), trying = !acc && tryMode();
-  const s = openAccSheet(`
-    <div class="sheet-head"><h3>Ricetta verhuist</h3><button class="text-btn" data-close>Later</button></div>
-    <div class="move-sheet">
-      <p class="move-lead">Ricetta heeft een nieuw adres: <b>${esc(Move.host)}</b>. Op dit oude adres krijg je geen nieuwe versies meer.</p>
-      ${acc ? `<p>Tik op de knop: je gaat naar het nieuwe adres en bent daar meteen ingelogd. Je recepten, menu’s en boodschappen gaan mee.</p>`
-        : trying ? `<p><b>Je gebruikt Ricetta zonder account.</b> Je recepten staan alleen op dit toestel en gaan niet vanzelf mee. Maak eerst een back-up en zet die op het nieuwe adres terug via Instellingen → Toevoegen & importeren.</p>
-          <button class="btn ghost" id="moveBackup">Back-up maken</button>` : ''}
-      <a class="btn move-go" id="moveGo" href="${esc(Move.target)}" target="_blank" rel="noopener">Naar ${esc(Move.host)}</a>
-      <p class="tm-q">Daarna: zet Ricetta opnieuw op je beginscherm</p>
-      ${homescreenSteps()}
-      <p class="small-note">Moet je op het nieuwe beginscherm-icoon toch nog inloggen? Gebruik dan je gewone naam en wachtwoord.</p>
-    </div>`, 'Ricetta verhuist');
-  document.querySelectorAll('.news-sheet').forEach(x => x.remove());
-  s.el.classList.add('move-backdrop');
-  s.$('#moveBackup')?.addEventListener('click', exportBackup);
-  // Laatste wijzigingen alvast naar de server; de knop krijgt de login mee (vers bij elke tik)
-  if (acc) Sync.syncNow().catch(() => {});
-  const go = s.$('#moveGo'), fresh = () => { go.href = Move.handoffUrl(); };
-  fresh();
-  ['pointerdown', 'focus'].forEach(ev => go.addEventListener(ev, fresh));
-}
-
-function showMovedIn() {
-  const acc = loggedIn();
-  openAccSheet(`
-    <div class="sheet-head"><h3>Welkom op ${esc(Move.host)}</h3><button class="text-btn" data-close>Sluit</button></div>
-    <div class="move-sheet">
-      <p class="move-lead">${acc ? 'Je bent ingelogd en je recepten worden opgehaald.' : 'Ricetta draait nu op het nieuwe adres.'}</p>
-      <p class="tm-q">Zet Ricetta op je beginscherm</p>
-      ${homescreenSteps(true)}
-    </div>`, 'Welkom op het nieuwe adres');
 }
 
 function openAccSheet(html, label) {
@@ -3597,7 +3544,6 @@ function accBtnHtml(onSettings) {
 const ACC_OUT = '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>';
 // Ricetta aanbevelen: een aanprijzend berichtje via WhatsApp, Berichten, mail enz.
 async function tellFriends() {
-  await checkPublicUrl();
   const url = APP_URL();
   const text = `Ken jij Ricetta al? 🍝\n\n`
     + `Al mijn recepten op één plek, en het is gewoon leuk om te gebruiken:\n`
@@ -3898,8 +3844,7 @@ async function openPdfSheet(r) {
     <div id="pdfBody">${loaderHtml('Pdf maken…')}</div>`, 'Pdf maken');
   try {
     const { token } = await Sync.call('link_create', { recipe: r });
-    await checkPublicUrl();
-    const url = `${APP_URL()}#/deel/${token}`;
+      const url = `${APP_URL()}#/deel/${token}`;
     const blob = await RecipePdf.make(r, { url, from: Sync.status().user?.name || '', placeholder: placeholder(r.id) });
     const name = `${(r.title || 'recept').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'recept'}.pdf`;
     const file = new File([blob], name, { type: 'application/pdf' });
@@ -3974,19 +3919,18 @@ async function openShareSheet(r, servings, factor) {
   // Delen als tekst, met de deellink erin. Bestaat die link nog niet, dan eerst maken en daarna
   // nog één tik (de iPhone staat delen alleen direct na een tik toe).
   let shareLink = '';
-  checkPublicUrl();
   const linkOf = token => `${APP_URL()}#/deel/${token}`;
   s.$('#sysShare').onclick = async () => {
     const btn = s.$('#sysShare');
     if (shareLink) { s.close(); shareRecipe(r, servings, factor, shareLink); return; }
     btn.disabled = true; btn.textContent = 'Link maken…';
-    try { const { token } = await Sync.call('link_create', { recipe: r }); await checkPublicUrl(); shareLink = linkOf(token); }
+    try { const { token } = await Sync.call('link_create', { recipe: r }); shareLink = linkOf(token); }
     catch { s.close(); shareRecipe(r, servings, factor); return; }   // geen link (bijv. oude server): gewoon de tekst
     btn.disabled = false; btn.innerHTML = `${ICONS.share} Klaar: tik om te delen`;
     btn.classList.remove('ghost');
   };
   s.$('#pdfShare').onclick = () => { s.close(); openPdfSheet(r); };
-  Promise.all([Sync.call('link_status', { id: r.id }), checkPublicUrl()]).then(([st]) => {
+  Sync.call('link_status', { id: r.id }).then(st => {
     if (!st.token || !s.el.isConnected) return;
     shareLink = linkOf(st.token);
     const p = s.$('#pdfLink'); p.hidden = false;
@@ -4478,7 +4422,6 @@ async function route() {
   if (gate) return gate();
   if (!/^(deel)$/.test(page || '')) { try { if (sessionStorage.getItem(PENDING_LINK)) setTimeout(importPendingLink, 300); } catch { /* */ } }
 
-  maybeShowMove();   // de 'Nieuw in Ricetta'-popup bij openen is uitgezet; het overzicht staat bij Instellingen
   if (page === 'r' && id) { const d = state.swipeDir; state.swipeDir = 0; const out = renderDetail(decodeURIComponent(id)); if (d) { const v = $('#view'); v.classList.remove('swipe-in-l', 'swipe-in-r'); void v.offsetWidth; v.classList.add(d > 0 ? 'swipe-in-l' : 'swipe-in-r'); } return out; }
   if (page === 'edit' && id) return renderEdit(decodeURIComponent(id));
   if (page === 'new') return renderEdit(null);

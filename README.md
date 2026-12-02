@@ -58,3 +58,12 @@ Open daarna http://localhost:8000.
 | `sw.js` | Service worker voor offline gebruik |
 | `manifest.webmanifest`, `icons/` | App-naam en iconen |
 | `fonts/` | Lettertypes Bebas Neue en Oswald (SIL Open Font License, zie de licentiebestanden) |
+
+## Automatische tests
+
+In `tests/` staan tests die de app openen in een nagebootste iPhone en iPad (Playwright) en de belangrijkste
+dingen nalopen: recepten openen en terug naar je plek, vegen, omlaag trekken, kookstand, boodschappen,
+klantkaarten, de plusknoppen, de wekker en de bestanden van de service worker.
+
+- GitHub draait ze bij elke wijziging (tabblad **Actions → Tests**).
+- Zelf draaien: `cd tests && npm install && npx playwright install chromium && npm test`

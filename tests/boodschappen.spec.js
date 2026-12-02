@@ -1,0 +1,77 @@
+// Boodschappen, plusknoppen en wekker.
+const { test, expect } = require('@playwright/test');
+const { openApp, scrollTo, noErrors } = require('./helpers');
+
+async function fillShop(page, n = 25) {
+  await page.evaluate(() => { location.hash = '#/boodschappen'; });
+  await page.waitForSelector('#shopAdd');
+  for (let i = 0; i < n; i++) { await page.fill('[name=item]', 'artikel ' + i); await page.press('[name=item]', 'Enter'); }
+  await page.waitForTimeout(1300);
+  await page.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
+  await page.waitForTimeout(300);
+}
+
+test('invoerveld blijft altijd in beeld en zakt mee als de tabbalk wegschuift', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await fillShop(page);
+  const field = () => page.evaluate(() => { const a = document.querySelector('.shop-add input').getBoundingClientRect(); return { top: a.top, bottom: a.bottom, vh: innerHeight }; });
+  const before = await field();
+  await scrollTo(page, 400);
+  const after = await field();
+  expect(after.bottom).toBeLessThanOrEqual(after.vh);
+  expect(after.top).toBeGreaterThan(before.top);
+  await page.locator('.shop-item').nth(5).click(); await page.waitForTimeout(400);
+  expect(await page.evaluate(() => document.querySelector('.shop-fix').classList.contains('add-hidden'))).toBe(false);
+  noErrors(errors);
+});
+
+test('klantkaarten: omlaag trekken klapt ze open en weer dicht', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2, cards: true });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd'); await page.waitForTimeout(400);
+  if (await page.getAttribute('#cardToggle', 'aria-expanded') === 'true') { await page.click('#cardToggle'); await page.waitForTimeout(400); }
+  const pull = () => page.evaluate(() => { const el = document.querySelector('.shop'); const t = y => new Touch({ identifier: 1, target: el, clientX: 150, clientY: y });
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(250)], bubbles: true })); el.dispatchEvent(new TouchEvent('touchmove', { touches: [t(320)], bubbles: true }));
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t(320)], bubbles: true })); });
+  await pull(); await page.waitForTimeout(500);
+  expect(await page.getAttribute('#cardToggle', 'aria-expanded')).toBe('true');
+  await pull(); await page.waitForTimeout(500);
+  expect(await page.getAttribute('#cardToggle', 'aria-expanded')).toBe('false');
+  noErrors(errors);
+});
+
+test('de drie ronde plusknoppen zijn even groot en staan op dezelfde plek', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  const box = sel => page.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }, sel);
+  const a = await box('#addBtn');
+  await page.evaluate(() => { location.hash = '#/menus'; }); await page.waitForTimeout(600);
+  const b = await box('#addBtn');
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd'); await page.waitForTimeout(600);
+  const c = await box('.shop-add .btn.small');
+  expect(b).toEqual(a); expect(c).toEqual(a);
+  noErrors(errors);
+});
+
+test('wekker: staat in de kopbalk, scherm knippert als hij afgaat, één tik stopt hem zonder iets te openen', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 3 });
+  await page.evaluate(() => { Timers.start(0.02, 'A'); Timers.start(5, 'B'); });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.querySelector('.timer-tray').parentElement.classList.contains('topbar'))).toBe(true);
+  await page.waitForTimeout(1600);
+  expect(await page.evaluate(() => document.body.classList.contains('timer-ringing'))).toBe(true);
+  const width = await page.evaluate(() => document.querySelector('.timer').getBoundingClientRect().width);
+  expect(width).toBeLessThan(120);
+  await page.locator('#cards li a').first().tap(); await page.waitForTimeout(400);
+  expect(await page.evaluate(() => document.body.classList.contains('timer-ringing'))).toBe(false);
+  expect(await page.evaluate(() => location.hash)).toBe('#/');
+  expect(await page.evaluate(() => document.querySelectorAll('.timer').length)).toBe(1);
+  noErrors(errors);
+});
+
+test('alle hoofdschermen openen zonder fouten', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 3, menu: true, cards: true });
+  for (const h of ['#/', '#/menus', '#/menu/__menu-t', '#/boodschappen', '#/settings', '#/settings/app', '#/r/x1', '#/edit/x1', '#/new']) {
+    await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(500);
+    expect(await page.$('.open-error'), 'foutmelding op ' + h).toBeNull();
+  }
+  noErrors(errors);
+});

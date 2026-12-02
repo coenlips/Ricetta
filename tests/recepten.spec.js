@@ -1,0 +1,114 @@
+// Recepten: openen, terug naar je plek, vegen, omlaag trekken, kookstand.
+const { test, expect } = require('@playwright/test');
+const { openApp, scrollTo, pullDown, swipe, title, hash, noErrors } = require('./helpers');
+
+test('recept openen vanuit een gescrold overzicht: overzicht springt niet eerst naar boven', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => window.scrollTo(0, 900)); await page.waitForTimeout(300);
+  const frames = await page.evaluate(async () => {
+    const out = [], t0 = performance.now();
+    [...document.querySelectorAll('#cards li a')].find(a => a.getBoundingClientRect().top > 200).click();
+    await new Promise(res => { const f = () => { out.push({ list: !!document.querySelector('#cards'), y: Math.round(scrollY) }); performance.now() - t0 < 700 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+    return out;
+  });
+  expect(frames.filter(f => f.list && f.y < 100), 'overzicht bovenaan te zien').toEqual([]);
+  expect(await title(page)).toBeTruthy();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  noErrors(errors);
+});
+
+test('terug uit een recept: overzicht weer op dezelfde plek, zonder tussenstap', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => window.scrollTo(0, 900)); await page.waitForTimeout(300);
+  await page.evaluate(() => [...document.querySelectorAll('#cards li a')].find(a => a.getBoundingClientRect().top > 200).click());
+  await page.waitForTimeout(600);
+  const frames = await page.evaluate(async () => {
+    const out = [], t0 = performance.now();
+    document.querySelector('#backBtn').click();
+    await new Promise(res => { const f = () => { if (document.querySelector('#cards')) out.push(Math.round(scrollY)); performance.now() - t0 < 1000 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+    return [...new Set(out)];
+  });
+  expect(frames).toEqual([900]);
+  expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(false);
+  noErrors(errors);
+});
+
+test('recept uit een menu: terug naar het menu, op dezelfde plek', async ({ page }) => {
+  const errors = await openApp(page, { menu: true });
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForTimeout(800);
+  await page.evaluate(() => window.scrollTo(0, 500)); await page.waitForTimeout(300);
+  await page.evaluate(() => [...document.querySelectorAll('.mm-dish')].find(d => d.getBoundingClientRect().top > 150).click());
+  await page.waitForTimeout(700);
+  expect(await hash(page)).toMatch(/^#\/r\//);
+  await pullDown(page); await page.waitForTimeout(1200);
+  expect(await hash(page)).toBe('#/menu/__menu-t');
+  expect(await page.evaluate(() => scrollY)).toBe(500);
+  noErrors(errors);
+});
+
+test('omlaag trekken: kort trekken doet niets, ver trekken gaat terug', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => { location.hash = '#/r/x3'; }); await page.waitForTimeout(600);
+  await pullDown(page, 40); await page.waitForTimeout(500);
+  expect(await hash(page)).toBe('#/r/x3');
+  await pullDown(page, 120); await page.waitForTimeout(900);
+  expect(await hash(page)).toBe('#/');
+  noErrors(errors);
+});
+
+test('vegen tussen recepten in de volgorde van het overzicht', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => { location.hash = '#/r/x5'; }); await page.waitForTimeout(600);
+  await swipe(page, -120); await page.waitForTimeout(600);
+  expect(await title(page)).toBe('Recept 06');
+  await swipe(page, 120); await page.waitForTimeout(600);
+  expect(await title(page)).toBe('Recept 05');
+  noErrors(errors);
+});
+
+test('dubbel tikken zet de kookstand aan; omlaag trekken in de kookstand zet hem uit', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => { location.hash = '#/r/x2'; }); await page.waitForTimeout(600);
+  const li = page.locator('.ingredients li[data-i]').nth(1);
+  await li.tap(); await page.waitForTimeout(500);
+  expect(await page.evaluate(() => !!state.cookMode)).toBe(false);
+  await li.tap(); await page.waitForTimeout(80); await li.tap(); await page.waitForTimeout(400);
+  expect(await page.evaluate(() => !!state.cookMode)).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);   // trekken werkt alleen bovenaan
+  await pullDown(page); await page.waitForTimeout(900);
+  expect(await page.evaluate(() => !!state.cookMode)).toBe(false);
+  expect(await hash(page)).toBe('#/r/x2');
+  noErrors(errors);
+});
+
+test('recept met een getal of een lege code als id opent gewoon', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 3 });
+  await page.evaluate(async () => {
+    const base = (await DB.all()).find(r => r.title && !r.type);
+    await DB.put({ ...base, id: 12345, title: 'Getal-recept' });
+    const db = await new Promise(r => { const q = indexedDB.open('recepten', 1); q.onsuccess = () => r(q.result); });
+    await new Promise(r => { const t = db.transaction('recipes', 'readwrite'); t.objectStore('recipes').put({ ...base, id: '', title: 'Leeg-recept' }); t.oncomplete = r; });
+    await loadRecipes(); renderList();
+  });
+  for (const name of ['Getal-recept', 'Leeg-recept']) {
+    await page.evaluate(() => { location.hash = '#/'; }); await page.waitForTimeout(500);
+    await page.evaluate(n => [...document.querySelectorAll('#cards li a')].find(a => a.textContent.includes(n)).click(), name);
+    await page.waitForTimeout(700);
+    expect(await title(page)).toBe(name);
+  }
+  expect(await page.$('.trace-box')).toBeNull();
+  noErrors(errors);
+});
+
+test('bovenbalk en tabbalk: weg bij naar beneden scrollen, terug bij terugscrollen en bij een ander scherm', async ({ page }) => {
+  const errors = await openApp(page);
+  await scrollTo(page, 600);
+  expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(true);
+  await scrollTo(page, 540, 15);
+  expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(false);
+  await scrollTo(page, 900);
+  await page.evaluate(() => [...document.querySelectorAll('#cards li a')].find(a => a.getBoundingClientRect().top > 250).click());
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(false);
+  noErrors(errors);
+});

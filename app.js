@@ -696,6 +696,7 @@ function renderCards() {
     return [r.title, ...coursesOf(r), ...catsOf(r), r.ingredients, (r.tags || []).join(' '), dietWords].join(' ').toLowerCase().includes(q);
   });
 
+  state.listOrder = list.map(r => r.id);   // volgorde voor het vegen tussen recepten
   const el = $('#cards');
   if (!el) return;
   if (!state.recipes.length) {
@@ -1234,23 +1235,45 @@ function switchCookTab(tab) {
   requestAnimationFrame(() => window.scrollTo(0, Math.min(y, document.documentElement.scrollHeight - innerHeight)));
 }
 
-// Kookstand (iPhone, iPad staand): vegen wisselt tussen ingrediënten en bereiding.
-// Alleen een duidelijke horizontale veeg telt; niet vanaf de schermrand (daar ga je soms terug).
+// Vegen over het hele scherm bij een recept:
+// - naar het volgende/vorige recept (vanuit een menu: de recepten van dat menu; anders je receptenlijst, met het filter van dat moment);
+// - in de kookstand met de knoppen Ingrediënten/Bereiding (iPhone, iPad staand) eerst tussen die twee, daarna door naar het volgende recept.
+// Alleen een duidelijke horizontale veeg telt; niet vanaf de schermrand en niet in een strook die zelf opzij scrolt.
+function swipeNeighbour(id, dir) {
+  const r = recipeById(id); if (!r) return null;
+  const menu = menuList(r);
+  const ids = menu ? menu.map(d => d.id) : (state.listOrder && state.listOrder.includes(id) ? state.listOrder : state.recipes.map(x => x.id));
+  const i = ids.indexOf(id), j = i + dir;
+  if (i < 0 || j < 0 || j >= ids.length) return null;
+  return { id: ids[j], course: menu ? menu[j].course : '' };
+}
 { let sx = null, sy = 0, st = 0;
-  const can = () => state.cookMode && !$('#cookSwitch').hidden && getComputedStyle($('#cookSwitch')).display !== 'none' && !document.querySelector('.sheet-backdrop');
+  const onRecipe = () => /^#\/r\//.test(location.hash) && !document.querySelector('.sheet-backdrop, #mrPop');
+  const hasSwitch = () => state.cookMode && !$('#cookSwitch').hidden && getComputedStyle($('#cookSwitch')).display !== 'none';
   document.addEventListener('touchstart', e => {
     const t = e.touches[0];
-    sx = e.touches.length === 1 && can() && !e.target.closest('.mr-rail') && t.clientX > 24 && t.clientX < innerWidth - 24 ? t.clientX : null; sy = t.clientY; st = Date.now();
+    const skip = e.target.closest('.mr-rail, .chips, .ing-pop, input, textarea, select, [contenteditable], .timer-tray, .stepper, .cook-serv');
+    sx = e.touches.length === 1 && onRecipe() && !skip && t.clientX > 24 && t.clientX < innerWidth - 24 ? t.clientX : null; sy = t.clientY; st = Date.now();
   }, { passive: true });
   document.addEventListener('touchend', e => {
     if (sx === null) return;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
     if (Date.now() - st > 700 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-    const tab = dx < 0 ? 'steps' : 'ingr';
-    if (state.cookTab === tab) return;
-    switchCookTab(tab);
-    const box = document.querySelector(tab === 'steps' ? '.part-steps' : '.part-ingr');
-    if (box) { box.classList.remove('swipe-in-l', 'swipe-in-r'); void box.offsetWidth; box.classList.add(dx < 0 ? 'swipe-in-l' : 'swipe-in-r'); }
+    const dir = dx < 0 ? 1 : -1;   // naar links vegen = volgende
+    const slide = el => { if (el) { el.classList.remove('swipe-in-l', 'swipe-in-r'); void el.offsetWidth; el.classList.add(dir > 0 ? 'swipe-in-l' : 'swipe-in-r'); } };
+    if (hasSwitch()) {
+      const tab = dir > 0 ? 'steps' : 'ingr';
+      if (state.cookTab !== tab) { switchCookTab(tab); slide(document.querySelector(tab === 'steps' ? '.part-steps' : '.part-ingr')); return; }
+    }
+    const id = decodeURIComponent(location.hash.split('/')[2] || '');
+    const next = swipeNeighbour(id, dir);
+    if (!next) { slide($('#view')); return; }
+    if (next.course) state.fromMenuCourse = next.course;
+    state.backStack = [];
+    const hash = '#/r/' + encodeURIComponent(next.id);
+    if (state.cookMode) { state.cookTab = dir > 0 ? 'ingr' : 'steps'; state.cookTabFor = hash; showCookTab(state.cookTab); }
+    state.swipeDir = dir;
+    location.hash = hash;
   }, { passive: true });
 }
 
@@ -4447,7 +4470,7 @@ async function route() {
   if (!/^(deel)$/.test(page || '')) { try { if (sessionStorage.getItem(PENDING_LINK)) setTimeout(importPendingLink, 300); } catch { /* */ } }
 
   maybeShowMove();   // de 'Nieuw in Ricetta'-popup bij openen is uitgezet; het overzicht staat bij Instellingen
-  if (page === 'r' && id) return renderDetail(decodeURIComponent(id));
+  if (page === 'r' && id) { const d = state.swipeDir; state.swipeDir = 0; const out = renderDetail(decodeURIComponent(id)); if (d) { const v = $('#view'); v.classList.remove('swipe-in-l', 'swipe-in-r'); void v.offsetWidth; v.classList.add(d > 0 ? 'swipe-in-l' : 'swipe-in-r'); } return out; }
   if (page === 'edit' && id) return renderEdit(decodeURIComponent(id));
   if (page === 'new') return renderEdit(null);
   if (page === 'settings') return renderSettings(id || '', sub || '');

@@ -2769,7 +2769,8 @@ body.cook .ing-ref { background: linear-gradient(transparent 60%, rgb(95 163 160
 /* Boodschappen: microfoon naast het deel-icoon; tijdens luisteren een pulserende lichtrode stip erachter */
 .shop-mic { position: relative; isolation: isolate; }
 .shop-title-row .shop-share + .shop-mic { margin-left: -8px; }
-.shop-mic.listening::before { content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: 50%; background: rgb(198 45 31 / .2); animation: mic-dot 1.3s ease-in-out infinite; }
+.shop-mic.listening::before { content: ''; position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; z-index: -1; border-radius: 50%;   /* altijd een rond rondje, ook als de knop niet vierkant is */
+  background: rgb(198 45 31 / .2); animation: mic-dot 1.3s ease-in-out infinite; }
 @keyframes mic-dot { 0%, 100% { transform: scale(.75); opacity: .55; } 50% { transform: scale(1.1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .shop-mic.listening::before { animation: none; } }
 
@@ -2868,7 +2869,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   .shop-fix .title-mic { display: none; }
   .shop-field .field-mic { display: grid; place-items: center; position: absolute; right: 2px; top: 0; bottom: 0; width: 40px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; isolation: isolate; }
   .shop-field .field-mic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .shop-field .field-mic.listening::before { inset: 6px 4px; }
+  .shop-field .field-mic.listening::before { width: 32px; height: 32px; margin: -16px 0 0 -16px; }
   .shop-field.has-text .field-mic { display: none; }
   .shop-field input { padding-right: 44px; }
 

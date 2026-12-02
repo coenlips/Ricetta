@@ -1923,7 +1923,9 @@ body.cook .crumb-back { display: none !important; }
 @media (min-width: 700px) { body.brand-head .topbar h1 { font-size: 80px; line-height: .95; background-size: 125% 100%; } }
 /* Bewaar-balk bij recepten van anderen boven de tabbladen (iPhone) */
 @media (max-width: 699px) {
-  body.has-tabbar .save-bar { bottom: calc(66px + var(--safe-bottom, 0px)); padding-bottom: 12px; box-shadow: none; }
+  body.has-tabbar .save-bar { bottom: var(--tb-h, 72px); padding-bottom: 12px; box-shadow: none; transition: bottom .25s ease, padding-bottom .25s ease; }
+  /* tabbalk weggeschoven: de bewaarknop zakt mee naar onderen */
+  body.has-tabbar.tabs-hidden .save-bar { bottom: 0; padding-bottom: max(var(--safe-bottom, 0px), 12px); }
   body.has-tabbar:has(.save-bar) main { padding-bottom: calc(170px + var(--safe-bottom, 0px)) !important; }
 }
 

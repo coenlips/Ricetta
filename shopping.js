@@ -685,6 +685,7 @@ const Shopping = (() => {
   // Tijdens het boodschappen doen: na het afstrepen verdwijnt het invoerveld (meer ruimte voor de lijst);
   // omlaag trekken of terug naar boven scrollen haalt het weer tevoorschijn.
   let addHidden = false, hiddenAt = 0;
+  let foldBehind = false;   // volgende keer dichtklappen: kaarten blijven staan, de lijst schuift eroverheen
   const small = () => innerWidth < 700;
   // tick: verborgen door afstrepen; dan telt een verschuiving van de lijst direct daarna niet als terugscrollen
   function showAdd(on, tick) {
@@ -723,14 +724,14 @@ const Shopping = (() => {
       pullClose = true;   // dichtklappen pas na loslaten, als de pagina is teruggeveerd (anders schuiven ze zichtbaar weg)
     }, { passive: true });
     let pullClose = false;
+    // Dichtklappen na omlaag trekken: meteen bij loslaten, maar de kaarten blijven op hun plek en de lijst schuift
+    // eroverheen (als een rolgordijn). Zo schuiven ze niet zichtbaar langs de bovenkant tijdens het terugveren.
     document.addEventListener('touchend', () => {
       if (!pullClose) return;
       pullClose = false;
-      const wait = Date.now(), go = () => {
-        if (y() < -12 && Date.now() - wait < 350) return requestAnimationFrame(go);   // nog ver teruggeveerd (iOS: negatief); niet langer wachten dan nodig
-        if (!cardsHidden()) document.querySelector('#cardToggle')?.click();
-      };
-      requestAnimationFrame(go);
+      if (cardsHidden()) return;
+      foldBehind = true;
+      document.querySelector('#cardToggle')?.click();
     }, { passive: true });
     // Scrollen met het toetsenbord open: toetsenbord dicht (anders staan veld en tabbalk midden in beeld)
     let kbY = null;
@@ -855,7 +856,8 @@ const Shopping = (() => {
           btn.classList.toggle('on', open);
           btn.setAttribute('aria-expanded', open);
           btn.setAttribute('aria-label', open ? 'Klantkaarten verbergen' : 'Klantkaarten tonen');
-          foldFilters(view.querySelector('#loyalWrap'), open);
+          foldFilters(view.querySelector('#loyalWrap'), open, { clip: foldBehind && !open });
+          foldBehind = false;
         };
       }
       on('#clearDone', async () => { list.items = list.items.filter(i => !i.checked); await save(); draw(); });

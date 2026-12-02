@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.16 · 2 december 2026';
+const APP_VERSION = '1.47.17 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4599,7 +4599,9 @@ async function route() {
     else if (!atEnd) { document.body.classList.remove('tabs-hidden'); dir('up'); }
     lastY = y;
   }, { passive: true });
-  addEventListener('hashchange', () => { document.body.classList.remove('tabs-hidden'); lastY = 0; });
+  // Ander scherm: balken weer tonen. lastY op de huidige plek, anders telt het naar boven zetten van het nieuwe
+  // scherm (of het verspringen ervan) als naar beneden scrollen en schuiven de balken meteen weer weg.
+  addEventListener('hashchange', () => { document.body.classList.remove('tabs-hidden'); lastY = scrollY; state.quietScrollUntil = Date.now() + 500; });
 }
 
 // Filters en klantkaarten schuiven mee met scrollen, net als de tabbalk: naar beneden verdwijnen ze,
@@ -4686,7 +4688,7 @@ function restoreBack() {
   const pt = state.pendingTop; state.pendingTop = null;
   const pb = state.pendingBack; state.pendingBack = null;
   // nieuw scherm (geen terug-plek): naar boven
-  if (!pb && pt && pt.hash === location.hash) { state.quietScrollUntil = Date.now() + 250; window.scrollTo(0, 0); }
+  if (!pb && pt && pt.hash === location.hash) { state.quietScrollUntil = Date.now() + 250; window.scrollTo(0, 0); document.body.classList.remove('tabs-hidden'); }
   if (!pb || pb.hash !== location.hash) return;
   state.quietScrollUntil = Date.now() + 400;   // tabbalk en kopbalk reageren hier niet op
   window.scrollTo(0, pb.y);
@@ -4734,6 +4736,7 @@ new MutationObserver(() => {
   if (view.firstElementChild === pt.old || !view.firstElementChild) return;   // het oude scherm staat er nog (of is net leeggemaakt): niet verschuiven
   if ((pt.hash || '#/').split('/')[1] && view.querySelector('#cards')) return;   // de lijst werd tussendoor bijgewerkt (synchroniseren); het nieuwe scherm komt nog
   state.pendingTop = null; state.quietScrollUntil = Date.now() + 250; window.scrollTo(0, 0);
+  document.body.classList.remove('tabs-hidden');
 }).observe(view, { childList: true });
 // Tabblad Recepten vanuit een menu-recept: verlaat het menu, zodat je echt in Recepten uitkomt
 for (const el of [$('#tabbar'), $('#topTabs')]) el.addEventListener('click', e => {

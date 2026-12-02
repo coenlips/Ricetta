@@ -485,7 +485,7 @@ body:not(.no-fab) .topbar h1 {
 .card-chevron { color: var(--muted); opacity: .5; }
 
 /* Knoppen */
-.fab { border-radius: 6px; box-shadow: none; }
+.fab { border-radius: 50%; box-shadow: none; }   /* rond, net als de knoppen in de bovenbalk */
 .btn { border-radius: 3px; font: 500 16px var(--font-label); text-transform: uppercase; letter-spacing: .06em; }
 .btn.ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
 .text-btn { font-family: var(--font-label); text-transform: uppercase; letter-spacing: .06em; font-weight: 500; }

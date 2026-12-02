@@ -202,7 +202,7 @@ const Menus = (() => {
     else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view); }
     if (m) {
       view.querySelectorAll('.mm-dish').forEach(el => el.addEventListener('click', () => {
-        state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m);
+        state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
       }));
       $('#mkShop').onclick = () => openShop(m, dishes);
       $('#mkPdf').onclick = () => openPdf(m, dishes, courses);
@@ -246,7 +246,7 @@ const Menus = (() => {
       </div>
     </section>`;
     view.querySelectorAll('.mk-dish').forEach(el => el.addEventListener('click', () => {
-      state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.closest('.mk-course')?.querySelector('h4')?.textContent || ''; state.fromMenuDishes = dishOrder(m);
+      state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.closest('.mk-course')?.querySelector('h4')?.textContent || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
     }));
     $('#mkShop').onclick = () => openShop(m, dishes);
     $('#mkPdf').onclick = () => openPdf(m, dishes, courses);

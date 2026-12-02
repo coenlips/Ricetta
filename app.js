@@ -1326,7 +1326,11 @@ async function renderDetail(id, opts = {}) {
   if (foreign) document.body.dataset.page = 'detail';
 
   const base = Math.max(1, +r.servings || 1);
-  let servings = base;
+  // Porties: vanuit een menu het aantal personen van dat menu; anders het aantal dat je de vorige keer koos.
+  // Het standaardaantal van het recept zelf blijft ongemoeid.
+  const inMenu = !foreign && !!menuList(r) && +state.fromMenuPersons > 0;
+  let servings = inMenu ? +state.fromMenuPersons : (!foreign && servPref(r.id)) || base;
+  const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? ['Recepten', ''] : recipeCrumb());
   // Kruimelpad met rechts hartje, koksmuts en potlood (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
   const crumbRow = cls => `<div class="crumb-row ${cls}">${crumb ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">
@@ -1457,8 +1461,8 @@ async function renderDetail(id, opts = {}) {
 
     ['.part-ingr', '.part-steps'].forEach((s, i) => { const el = view.querySelector(s); if (el && keepScroll[i]) el.scrollTop = keepScroll[i]; });
 
-    $('#minus').onclick = () => { if (servings > 1) { servings--; draw(); } };
-    $('#plus').onclick = () => { servings++; draw(); };
+    $('#minus').onclick = () => { if (servings > 1) setServ(servings - 1); };
+    $('#plus').onclick = () => setServ(servings + 1);
     // Kookstand: aantal personen ook in de kopbalk, links van de koksmuts
     let cs = $('#cookServings');
     if (!cs) {
@@ -1468,8 +1472,8 @@ async function renderDetail(id, opts = {}) {
     }
     cs.innerHTML = `<button aria-label="Minder porties">−</button><span>${ICONS.people} ${servings}</span><button aria-label="Meer porties">+</button>`;
     const [csMin, csPlus] = cs.querySelectorAll('button');
-    csMin.onclick = () => { if (servings > 1) { servings--; draw(); } };
-    csPlus.onclick = () => { servings++; draw(); };
+    csMin.onclick = () => { if (servings > 1) setServ(servings - 1); };
+    csPlus.onclick = () => setServ(servings + 1);
     view.querySelectorAll('[data-i]').forEach(li => li.onclick = () => {
       const k = 'i' + li.dataset.i; done.has(k) ? done.delete(k) : done.add(k); li.classList.toggle('done');
     });
@@ -3574,6 +3578,14 @@ async function tellFriends() {
   }
   try { await navigator.clipboard.writeText(text); toast('Bericht gekopieerd: plak het in WhatsApp, een mail of een sms'); }
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); }
+}
+// Gekozen aantal porties per recept, op dit toestel (0 = standaard van het recept)
+const SERV_KEY = 'recepten-porties';
+function servPref(id, n) {
+  let m = {}; try { m = JSON.parse(localStorage.getItem(SERV_KEY) || '{}') || {}; } catch { /* */ }
+  if (n === undefined) return +m[id] || 0;
+  if (n) m[id] = n; else delete m[id];
+  try { localStorage.setItem(SERV_KEY, JSON.stringify(m)); } catch { /* geen opslag */ }
 }
 // Recept vanuit een menu: bovenin de menunaam en een strook met de recepten, net als de klantkaarten; vegen naar een ander recept opent dat recept
 const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => d.id === r.id) ? l : null; };

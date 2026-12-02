@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.9 · 2 december 2026';
+const APP_VERSION = '1.47.10 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4497,7 +4497,7 @@ async function route() {
   const backY = prevHash && prevHash.startsWith('#/r/') && page !== 'r' ? state.scrollPos[hash] || 0 : 0;
   // Bij een schermwissel via een link pas naar boven als het nieuwe scherm er staat (zie hashchange);
   // anders zie je het oude scherm (bijv. het overzicht) eerst even naar boven schieten.
-  if (state.viaHash) { state.viaHash = false; state.pendingTop = { hash, y: scrollY }; } else window.scrollTo(0, 0);
+  if (state.viaHash) { state.viaHash = false; state.pendingTop = { hash, y: scrollY, old: view.firstElementChild }; } else window.scrollTo(0, 0);
   state.pendingBack = backY > 0 ? { hash, y: backY } : null;   // wordt direct na het tekenen teruggezet (zie hashchange)
 
   if (page !== 'r' && state.cookMode) setCookMode(false);
@@ -4655,11 +4655,21 @@ function restoreBack() {
   const fix = () => { if (touched || location.hash !== pb.hash || Date.now() - t0 > 500) return; if (Math.abs(scrollY - pb.y) > 2 && document.documentElement.scrollHeight - innerHeight >= pb.y) { state.quietScrollUntil = Date.now() + 250; window.scrollTo(0, pb.y); } requestAnimationFrame(fix); };
   requestAnimationFrame(fix);
 }
-window.addEventListener('hashchange', () => { state.navigated = true; state.viaHash = true; Promise.resolve(route()).then(restoreBack, restoreBack); });
+window.addEventListener('hashchange', () => {
+  state.navigated = true; state.viaHash = true;
+  Promise.resolve(route()).then(restoreBack, err => {
+    // Scherm kon niet worden getekend: blijf staan waar je was en laat zien wat er misging
+    state.pendingTop = null; state.pendingBack = null;
+    console.error(err);
+    toast('Dit kon niet worden geopend: ' + (err && err.message || err));
+  });
+});
 // Zodra het nieuwe scherm in #view komt (nog vóór het getekend wordt): meteen naar boven, als dat de bedoeling is
 new MutationObserver(() => {
   const pt = state.pendingTop;
   if (!pt || state.pendingBack || pt.hash !== location.hash) return;
+  if (view.firstElementChild === pt.old || !view.firstElementChild) return;   // het oude scherm staat er nog (of is net leeggemaakt): niet verschuiven
+  if ((pt.hash || '#/').split('/')[1] && view.querySelector('#cards')) return;   // de lijst werd tussendoor bijgewerkt (synchroniseren); het nieuwe scherm komt nog
   state.pendingTop = null; state.quietScrollUntil = Date.now() + 250; window.scrollTo(0, 0);
 }).observe(view, { childList: true });
 // Tabblad Recepten vanuit een menu-recept: verlaat het menu, zodat je echt in Recepten uitkomt

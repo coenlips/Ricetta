@@ -802,7 +802,6 @@ const Shopping = (() => {
           // pas na een korte pauze schuift alles naar de juiste plek. Elke tik geeft weer even uitstel.
           item.checked = !item.checked;
           li.classList.toggle('done', item.checked);
-          if (item.checked && small() && !listening && document.activeElement !== input) showAdd(false, true);   // iPad/laptop: genoeg ruimte, veld blijft staan
           li.classList.add('just');
           await save();
           clearTimeout(moveTimer);

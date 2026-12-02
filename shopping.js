@@ -699,6 +699,7 @@ const Shopping = (() => {
     document.addEventListener('scroll', () => {
       if (!here()) return;
       const now = y(), d = now - lastY;
+      if (ScrollFold.busy()) { lastY = now; return; }   // klantkaarten klappen in of uit: de pagina verschuift zelf
       if (Math.abs(d) < 10) return;
       const typing = document.activeElement?.matches?.('#shopAdd input');
       if (d < 0 && addHidden && Date.now() - hiddenAt > 500) showAdd(true);   // terug naar boven scrollen (niet door het wegschuiven zelf)

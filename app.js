@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.44.6 · 2 december 2026';
+const APP_VERSION = '1.44.7 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4509,6 +4509,7 @@ async function route() {
     const y = scrollY, d = y - lastY;
     if (!small.matches || !document.body.classList.contains('has-tabbar')) { lastY = y; return; }
     if (y <= 40) { document.body.classList.remove('tabs-hidden'); lastY = y; return; }
+    if (ScrollFold.busy()) { lastY = y; return; }   // filters of klantkaarten klappen in of uit: de pagina verschuift zelf
     if (Math.abs(d) < 10) return;
     const atEnd = y + innerHeight >= document.documentElement.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
     if (d > 0) document.body.classList.add('tabs-hidden');
@@ -4538,7 +4539,7 @@ const ScrollFold = (() => {
       if (hide && a && a.matches('input') && panel.contains(a)) continue;   // aan het zoeken: laten staan
       hide ? folded.add(id) : folded.delete(id);
       foldFilters(panel, !hide);
-      quietUntil = Date.now() + 350;   // het in- en uitklappen verschuift de pagina zelf ook even
+      quietUntil = Date.now() + 450;   // het in- en uitklappen verschuift de pagina zelf ook even
     }
   };
   document.addEventListener('scroll', e => {
@@ -4564,7 +4565,7 @@ const ScrollFold = (() => {
   // knop uitgezet of scherm opnieuw opgebouwd: niet meer als weggescrold onthouden
   document.addEventListener('click', e => { const b = e.target.closest?.('#filterToggle, #cardToggle'); if (b) folded.delete(b.id); }, true);
   addEventListener('hashchange', () => { folded.clear(); lo = hi = 0; });
-  return { hidden: id => folded.has(id) };
+  return { hidden: id => folded.has(id), busy: () => Date.now() < quietUntil };
 })();
 
 // Inzoomen met twee vingers blokkeren (iOS negeert user-scalable=no soms).

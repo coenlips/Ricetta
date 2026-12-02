@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.43.0 · 2 december 2026';
+const APP_VERSION = '1.44.0 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2736,6 +2736,13 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.44.0', date: '2 december 2026', sections: [{ items: [
+    'Veeg over het scherm naar het volgende of vorige recept, ook binnen een menu. In de kookstand veeg je eerst van ingrediënten naar bereiding en daarna door naar het volgende recept.',
+    'Ricetta onthoudt per recept hoeveel porties je kiest. Vanuit een menu krijg je het aantal personen van het menu.',
+    'Een menu als één pdf: de menukaart met daarachter alle volledige recepten.',
+    'iPhone: de tabbalk verdwijnt bij het scrollen, het invoerveld van de boodschappen staat onderaan met de microfoon erin en een lopende kookwekker staat bovenin.',
+    'Het tabblad Recepten brengt je eerst terug naar het recept dat je open had.',
+  ] }] },
   { v: '1.42.0', date: '29 november 2026', sections: [{ items: [
     'Bepaal zelf de volgorde van de afdelingen in jouw supermarkt: Instellingen → Recepten & koken → Supermarktroute.',
   ] }] },

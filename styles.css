@@ -2910,3 +2910,19 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   body.has-tabbar .fab { right: 16px; bottom: calc(var(--tb-h, 72px) + 10px); }
   body.has-tabbar.tabs-hidden .fab { transform: translateY(calc(var(--tb-h, 72px) - var(--safe-bottom, 0px))); }
 }
+
+/* iPhone: na naar beneden scrollen schuift de bovenbalk weg (samen met de tabbalk). De rode markies blijft staan,
+   met daaronder een kiertje zo hoog als de dubbele lijn, en dan de dubbele lijn zelf. Alleen verschuiven (transform),
+   zodat de pagina niet van hoogte verandert; wat eronder vast staat schuift mee omhoog via --topbar-h. */
+@media (max-width: 699px) {
+  body { --topbar-mini: calc(var(--safe-top) + 14px + 4px + 4px); }
+  .topbar, .topbar::before { transition: transform .25s ease; }
+  .topbar > * { transition: opacity .2s ease; }
+  body.tabs-hidden .topbar { transform: translateY(calc(var(--topbar-mini) - var(--topbar-full, 72px))); }
+  body.tabs-hidden .topbar::before { transform: translateY(calc(var(--topbar-full, 72px) - var(--topbar-mini))); }
+  body.tabs-hidden .topbar > * { opacity: 0; pointer-events: none; }
+  body.tabs-hidden { --topbar-h: var(--topbar-mini); }
+  .mr-bar, .book-top, .cook-switch, .ed-head { transition: top .25s ease; }
+  .list-head, .loyal-wrap { transition: transform .25s ease, visibility 0s 0s, top .25s ease; }
+  .list-head.scroll-away, .loyal-wrap.scroll-away { transition: transform .25s ease, visibility 0s .25s, top .25s ease; }
+}

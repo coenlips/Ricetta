@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.44.31 · 2 december 2026';
+const APP_VERSION = '1.45.0 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -937,6 +937,7 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--cs-h',
 new ResizeObserver(([e]) => {
   const h = e.target.getBoundingClientRect().height + 'px', st = document.documentElement.style;
   st.setProperty('--topbar-h', h);
+  st.setProperty('--topbar-full', h);   // volle hoogte, ook als de balk op de iPhone is weggeschoven
   if (!document.body.classList.contains('cook')) st.setProperty('--topbar-norm', h);   // de kookstand krijgt dezelfde hoogte als de rest
 }).observe($('.topbar'), { box: 'border-box' });
 wideMQ.addEventListener('change', () => { if (document.body.dataset.page === 'list') renderList(); if (document.body.dataset.page === 'book' && state.bookDraw) state.bookDraw(); });
@@ -2742,6 +2743,12 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.45.0', date: '2 december 2026', sections: [{ items: [
+    'iPhone: bij naar beneden scrollen schuift de bovenbalk weg, zodat je meer van je recepten en boodschappen ziet. Scrol een stukje terug en hij is er weer.',
+    'Filters en klantkaarten schuiven mee met scrollen, zolang hun knop in de bovenbalk aan staat. Bij de boodschappen klap je de klantkaarten open en dicht door bovenaan omlaag te trekken.',
+    'De ronde plusknoppen bij Recepten, Menu’s en Boodschappen zijn even groot en staan op dezelfde plek. Het invoerveld van de boodschappen blijft altijd in beeld.',
+    'Nieuw: een infopagina over Ricetta om met anderen te delen, via Instellingen → App → Over Ricetta.',
+  ] }] },
   { v: '1.44.0', date: '2 december 2026', sections: [{ items: [
     'Veeg over het scherm naar het volgende of vorige recept, ook binnen een menu. In de kookstand veeg je eerst van ingrediënten naar bereiding en daarna door naar het volgende recept.',
     'Ricetta onthoudt per recept hoeveel porties je kiest. Vanuit een menu krijg je het aantal personen van het menu.',

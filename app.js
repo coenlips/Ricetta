@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.46.2 · 2 december 2026';
+const APP_VERSION = '1.47.0 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -557,6 +557,24 @@ $('#closeBtn').addEventListener('click', () => {
     $('#backBtn').click();   // dezelfde regels als de terugknop, ook als die knop zelf niet in beeld staat
   }, { passive: true });
   document.addEventListener('touchcancel', () => { y0 = null; armed = false; show(0, false); }, { passive: true });
+}
+
+// Recept: twee keer snel tikken (ergens waar geen knop of link zit) zet de kookstand aan
+{
+  let last = null;
+  document.addEventListener('touchend', e => {
+    if (e.touches.length || e.changedTouches.length !== 1) { last = null; return; }
+    const t = e.changedTouches[0], now = Date.now();
+    const ok = document.body.dataset.page === 'detail' && !state.cookMode && !document.querySelector('.sheet-backdrop')
+      && !e.target.closest('a, button, input, label, select, textarea, [contenteditable], .mr-rail, .save-bar, .tabbar, .topbar, .timer-tray');
+    if (!ok) { last = null; return; }
+    if (last && now - last.t < 320 && Math.hypot(t.clientX - last.x, t.clientY - last.y) < 30 && Math.abs(scrollY - last.y0) < 4) {
+      last = null;
+      document.querySelector('#topActions [data-cook]')?.click();
+      return;
+    }
+    last = { t: now, x: t.clientX, y: t.clientY, y0: scrollY };
+  }, { passive: true });
 }
 
 $('#backBtn').addEventListener('click', () => {
@@ -2775,6 +2793,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.47.0', date: '2 december 2026', sections: [{ items: [
+    'Tik twee keer snel ergens in een recept om de kookstand aan te zetten.',
+  ] }] },
   { v: '1.46.0', date: '2 december 2026', sections: [{ items: [
     'Trek een recept bovenaan omlaag en laat los om terug te gaan: naar je overzicht, of terug naar het menu waar je vandaan kwam. Dat werkt ook in het kookboek van iemand anders.',
   ] }] },

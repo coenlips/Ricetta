@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.13 · 2 december 2026';
+const APP_VERSION = '1.47.14 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -452,6 +452,27 @@ const state = {
 async function loadRecipes() {
   // Records die met '__' beginnen (zoals de boodschappenlijst) zijn geen recepten
   let list = (await DB.all()).filter(r => !String(r.id).startsWith('__'));
+  // Recept zonder geldige code (lege id): kan niet geopend worden. Nieuwe code geven; het oude, lege exemplaar
+  // gaat weg, ook online (via de gewone synchronisatie), zodat het niet terugkomt.
+  const broken = list.filter(r => r.id == null || String(r.id).trim() === '');
+  if (broken.length) {
+    const newId = uid();
+    const r0 = broken[0];
+    for (const r of broken) {
+      const fixed = { ...r, id: r === r0 ? newId : uid() };
+      await DB.put(fixed);
+      await DB.remove(r.id);
+    }
+    // verwijzingen naar de lege code (in menu's en koppelingen tussen recepten) naar de nieuwe code laten wijzen
+    const isEmpty = v => v == null || String(v).trim() === '';
+    for (const x of await DB.all()) {
+      let changed = false;
+      if (Array.isArray(x.dishes)) x.dishes = x.dishes.map(d => d && isEmpty(d.id) ? (changed = true, { ...d, id: newId }) : d);
+      if (Array.isArray(x.links)) x.links = x.links.map(l => l && isEmpty(l.id) ? (changed = true, { ...l, id: newId }) : l);
+      if (changed) await DB.put(x);
+    }
+    list = (await DB.all()).filter(r => !String(r.id).startsWith('__'));
+  }
   // Categorie 'Vega' e.d. omzetten naar het vinkje Vegetarisch/Vegan
   const converted = list.map(dietFromWords).filter(Boolean);
   if (converted.length) {

@@ -32,7 +32,11 @@ const DB = (() => {
   return {
     all: () => tx('readonly', s => s.getAll()),
     get: id => tx('readonly', s => s.get(id)),
-    put: recipe => tx('readwrite', s => s.put(recipe)),
+    put: recipe => {
+      // nooit een recept zonder code opslaan (dan is het niet meer te openen)
+      if (recipe && (recipe.id == null || String(recipe.id).trim() === '')) recipe.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      return tx('readwrite', s => s.put(recipe));
+    },
     remove: id => tx('readwrite', s => s.delete(id)),
     clear: () => tx('readwrite', s => s.clear()),   // alles van dit toestel (bij uitloggen)
     async putMany(list) {

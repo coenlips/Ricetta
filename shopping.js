@@ -720,6 +720,14 @@ const Shopping = (() => {
       if (addHidden) showAdd(true);
       if (cards().length && cardsHidden()) document.querySelector('#cardToggle')?.click();
     }, { passive: true });
+    // Scrollen met het toetsenbord open: toetsenbord dicht (anders staan veld en tabbalk midden in beeld)
+    let kbY = null;
+    document.addEventListener('touchstart', e => { kbY = here() && document.activeElement?.matches?.('#shopAdd input') && !e.target.closest('.shop-add') ? e.touches[0].clientY : null; }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (kbY === null || Math.abs(e.touches[0].clientY - kbY) < 12) return;
+      kbY = null;
+      if (!listening) document.activeElement.blur();
+    }, { passive: true });
     // iPhone: het invoerveld staat onderaan; met het toetsenbord open schuift het mee naar boven
     const vv = window.visualViewport;
     const kb = () => {

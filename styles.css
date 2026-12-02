@@ -2842,7 +2842,7 @@ body.cook .topbar > * { position: relative; top: -2px; }   /* koksmuts op exact 
 .shop-fix.add-hidden .shop-add { max-height: 0; opacity: 0; margin-top: 0; margin-bottom: 0; pointer-events: none; }
 .shop:has(.loyal-wrap #cardRail) .shop-fix { top: calc(var(--topbar-h, 60px) - 2px + var(--lw-h, 0px)); }
 /* Routeknop in de menubalk, naast de klantkaarten (zelfde maat en kleur) */
-.topbar .shop-route { width: 48px; height: 48px; border-radius: 50%; color: var(--accent); }
+.topbar .shop-route { width: 44px; height: 44px; border-radius: 50%; color: var(--accent); }
 .topbar .shop-route svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* Zonder invoerveld wat meer ruimte onder de kop, zodat het bovenste item niet tegen de schaduw aan staat */
 .shop-fix { transition: padding-bottom .25s ease; }
@@ -2880,3 +2880,9 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   .shop-fix, .shop-fix.add-hidden { padding-bottom: 6px; }
   body[data-page=shop].has-tabbar main { padding-bottom: calc(170px + var(--safe-bottom, 0px)) !important; }
 }
+
+/* Inlogscherm: 'gratis' extra duidelijk */
+.acc-free { display: inline-block; margin-left: 6px; padding: 1px 8px 0; border-radius: 3px; background: var(--accent); color: #fff; font: 500 12px/1.5 var(--font-label); letter-spacing: .12em; text-transform: uppercase; vertical-align: 2px; }
+
+/* Bovenbalk: alle iconen op dezelfde hoogte (knoppen van verschillende grootte netjes gecentreerd) */
+.topbar-actions { align-items: center; align-self: center; }

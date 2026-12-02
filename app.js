@@ -2650,9 +2650,9 @@ function renderWelcome() {
     <section class="acc-welcome${isDesktop ? ' acc-split' : ''}">
       <h1 class="welcome-logo">Ricetta</h1>
       <div class="acc-new">
-        <p class="acc-new-kick">Nieuw bij Ricetta?</p>
-        <p class="acc-new-text">Al je recepten op één plek, menu's samenstellen en de boodschappen met één tik op je lijst. Je account is in een minuut klaar.</p>
-        <button class="btn" id="requestBtnTop">Account aanmaken</button>
+        <p class="acc-new-kick">Nieuw bij Ricetta? <span class="acc-free">Gratis</span></p>
+        <p class="acc-new-text">Al je recepten op één plek, menu's samenstellen en de boodschappen met één tik op je lijst. Een account is helemaal gratis, zonder advertenties, en in een minuut klaar.</p>
+        <button class="btn" id="requestBtnTop">Gratis account aanmaken</button>
       </div>
       ${installCardHtml()}
       <div class="login-col">
@@ -2661,8 +2661,8 @@ function renderWelcome() {
       <p class="acc-lead">Log in om je eigen receptenverzameling te openen.</p>
       ${Sync.loginFormHtml()}
       <div class="acc-request">
-        <p>Nog geen account?</p>
-        <button class="btn ghost" id="requestBtn">Account aanmaken</button>
+        <p>Nog geen account? Aanmaken is gratis.</p>
+        <button class="btn ghost" id="requestBtn">Gratis account aanmaken</button>
       </div>
       <p class="acc-note"><button class="link" id="tryBtn">Eerst zonder account proberen</button></p>
       <p class="acc-note pv-link"><button type="button" class="link" data-privacy>Privacy</button></p>

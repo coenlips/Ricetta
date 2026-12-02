@@ -280,7 +280,7 @@ const Sync = (() => {
     if (s.state === 'loggedout') return `
       <p>Log in met je naam en wachtwoord. Je recepten worden dan automatisch online bewaard, en op een ander toestel log je in en zijn ze er weer.</p>
       ${loginFormHtml()}
-      <p class="small-note">Nog geen account? <button class="link" id="requestBtn">Maak er meteen een aan</button></p>`;
+      <p class="small-note">Nog geen account? <button class="link" id="requestBtn">Maak er gratis een aan</button></p>`;
     const u = s.user || { name: '' }, me = s.me;
     return `
       <div class="acc-who">

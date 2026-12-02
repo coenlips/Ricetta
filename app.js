@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.44.4 · 2 december 2026';
+const APP_VERSION = '1.44.5 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4518,36 +4518,54 @@ async function route() {
   addEventListener('hashchange', () => { document.body.classList.remove('tabs-hidden'); lastY = 0; });
 }
 
-// Naar beneden scrollen: open filters en klantkaarten schuiven uit beeld. Terug bovenaan komen ze weer tevoorschijn.
-// Je eigen keuze (open of dicht) blijft bewaard; dit is alleen tijdelijk tijdens het scrollen.
-{
-  let auto = new Set(), anchor = 0;
-  const flip = id => {
-    document.getElementById(id)?.click();
-    if (id === 'filterToggle') try { localStorage.setItem('ricetta-filters-open2', '1'); } catch {}   // de bewaarde keuze niet veranderen
+// Filters en klantkaarten schuiven mee met scrollen, net als de tabbalk: naar beneden verdwijnen ze,
+// terugscrollen haalt ze weer tevoorschijn. Alleen als hun knop in de bovenbalk aan staat;
+// de knop zelf blijft aan. Staat de knop uit, dan gebeurt er niets.
+const ScrollFold = (() => {
+  const BTNS = ['filterToggle', 'cardToggle'];
+  const folded = new Set();
+  const panelOf = btn => btn.id === 'cardToggle' ? document.getElementById('loyalWrap') : document.getElementById(btn.getAttribute('aria-controls'));
+  const isOn = btn => btn && btn.getAttribute('aria-expanded') === 'true';
+  let lo = 0, hi = 0, quietUntil = 0;
+  const lastTop = new WeakMap();
+  let topTimer = null;
+  const set = hide => {
+    for (const id of BTNS) {
+      const btn = document.getElementById(id), panel = btn && panelOf(btn);
+      if (!isOn(btn) || !panel || panel.classList.contains('none')) { folded.delete(id); continue; }
+      if (hide === folded.has(id)) continue;
+      const a = document.activeElement;
+      if (hide && a && a.matches('input') && panel.contains(a)) continue;   // aan het zoeken: laten staan
+      hide ? folded.add(id) : folded.delete(id);
+      foldFilters(panel, !hide);
+      quietUntil = Date.now() + 350;   // het in- en uitklappen verschuift de pagina zelf ook even
+    }
   };
   document.addEventListener('scroll', e => {
     const t = e.target === document ? document.scrollingElement : e.target;
-    if (!t || t.scrollHeight <= t.clientHeight) return;
+    // alleen de echte schermscroll (of een kolom die zelf scrolt); zijwaartse stroken, pop-ups en verborgen binnenkanten tellen niet
+    if (!t || t.scrollHeight <= t.clientHeight + 2) return;
+    if (t !== document.scrollingElement && (!/auto|scroll/.test(getComputedStyle(t).overflowY) || t.closest('.sheet, dialog, .sheet-backdrop'))) return;
     const y = t.scrollTop;
-    if (y <= 4) { auto.forEach(flip); auto.clear(); anchor = 0; return; }
-    if (y < anchor) { anchor = y; return; }
-    if (y - anchor < 30) return;
-    anchor = y;
-    const a = document.activeElement;
-    for (const id of ['filterToggle', 'cardToggle']) {
-      const btn = document.getElementById(id);
-      if (!btn || btn.getAttribute('aria-expanded') !== 'true' || auto.has(id)) continue;
-      if (id === 'filterToggle' && a && a.matches('input') && a.closest('.list-head')) continue;   // aan het zoeken: laten staan
-      auto.add(id); flip(id);
+    const prev = lastTop.get(t);
+    if (prev === y) return;   // alleen zijwaarts geschoven
+    lastTop.set(t, y);
+    if (y <= 4) {
+      // in één klap naar boven kan ook komen doordat het scherm even opnieuw wordt opgebouwd: even afwachten
+      if (prev > 40) { clearTimeout(topTimer); topTimer = setTimeout(() => { if (t.scrollTop <= 4) { set(false); lo = hi = 0; } }, 150); return; }
+      set(false); lo = hi = y; return;
     }
+    if (Date.now() < quietUntil) { lo = hi = y; return; }
+    lo = Math.min(lo, y); hi = Math.max(hi, y);
+    const atEnd = y + t.clientHeight >= t.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
+    if (y - lo > 30) { set(true); lo = hi = y; }
+    else if (hi - y > 30 && !atEnd) { set(false); lo = hi = y; }
   }, { passive: true, capture: true });
-  addEventListener('hashchange', () => {
-    // weggescrolde klantkaarten: op de telefoon de bewaarde keuze weer op open zetten
-    if (auto.has('cardToggle') && !WIDE_MQ.matches) try { localStorage.setItem('ricetta-cards-hidden', '0'); } catch {}
-    auto.clear(); anchor = 0;
-  });
-}
+  // knop uitgezet of scherm opnieuw opgebouwd: niet meer als weggescrold onthouden
+  document.addEventListener('click', e => { const b = e.target.closest?.('#filterToggle, #cardToggle'); if (b) folded.delete(b.id); }, true);
+  addEventListener('hashchange', () => { folded.clear(); lo = hi = 0; });
+  return { hidden: id => folded.has(id) };
+})();
 
 // Inzoomen met twee vingers blokkeren (iOS negeert user-scalable=no soms).
 // Niet tijdens typen: dan hoort het gebaar bij het toetsenbord (cursor verplaatsen met de spatiebalk of met twee vingers).

@@ -8,6 +8,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script>
+    // Donkere modus (app op het beginscherm): de donkere bovenbalk loopt door achter de klok, met witte tekst,
+    // in plaats van de beige strook die iOS anders tekent. Lichte modus: zoals het was.
+    try { if (matchMedia('(prefers-color-scheme: dark)').matches) document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').content = 'black-translucent'; } catch (e) {}
+  </script>
   <meta name="apple-mobile-web-app-title" content="Ricetta">
   <title>Ricetta – al je recepten, menu's en boodschappen op één plek</title>
   <meta name="description" content="Ricetta is een gratis receptenapp zonder advertenties. Bewaar recepten van elke website, stel menu's samen, kook met de kookstand en timers en zet de boodschappen met één tik op je lijst.">

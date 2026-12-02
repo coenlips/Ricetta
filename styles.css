@@ -2926,3 +2926,11 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   .list-head, .loyal-wrap { transition: transform .25s ease, visibility 0s 0s, top .25s ease; }
   .list-head.scroll-away, .loyal-wrap.scroll-away { transition: transform .25s ease, visibility 0s .25s, top .25s ease; }
 }
+
+/* Recept omlaag trekken om terug te gaan: klein labeltje onder de bovenbalk */
+.pull-back { position: fixed; z-index: 40; left: 50%; top: calc(var(--topbar-h, 72px) + 14px); transform: translateX(-50%) scale(.9);
+  display: flex; align-items: center; gap: 4px; padding: 7px 14px 7px 10px; border-radius: 999px; background: var(--surface);
+  border: 1.5px solid var(--line); color: var(--muted); font: 500 14px/1 var(--font-label); letter-spacing: .08em; text-transform: uppercase;
+  opacity: 0; pointer-events: none; transition: transform .15s ease, background .15s ease, color .15s ease, border-color .15s ease; }
+.pull-back svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pull-back.on { transform: translateX(-50%) scale(1); background: var(--accent); border-color: var(--accent); color: #fff; }

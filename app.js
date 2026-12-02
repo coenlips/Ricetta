@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.45.3 · 2 december 2026';
+const APP_VERSION = '1.46.0 · 2 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -526,6 +526,38 @@ $('#closeBtn').addEventListener('click', () => {
   if (state.cookMode) setCookMode(false);
   location.hash = '#/';
 });
+
+// Recept bovenaan omlaag trekken en loslaten: terug naar het vorige scherm (net als de terugknop:
+// naar het overzicht, of vanuit een menu terug naar dat menu). Niet in de kookstand.
+{
+  const PULL = 90;
+  let y0 = null, x0 = 0, armed = false;
+  const chip = document.createElement('div');
+  chip.className = 'pull-back'; chip.setAttribute('aria-hidden', 'true');
+  chip.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Terug</span>';
+  document.body.append(chip);
+  const show = (p, on) => { chip.style.opacity = p; chip.classList.toggle('on', on); };
+  const ok = e => document.body.dataset.page === 'detail' && !state.cookMode && !document.querySelector('.sheet-backdrop')
+    && !e.target.closest('input, textarea, [contenteditable], .mr-rail, .ed-text');
+  document.addEventListener('touchstart', e => {
+    y0 = e.touches.length === 1 && ok(e) && scrollY <= 0 ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; armed = false;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    const dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
+    if (dx > Math.abs(dy) || scrollY > 0) { y0 = null; show(0, false); return; }   // zijwaarts vegen of toch scrollen
+    armed = dy >= PULL;
+    show(Math.max(0, Math.min(1, (dy - 20) / (PULL - 20))), armed);
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (y0 === null) return;
+    y0 = null; show(0, false);
+    if (!armed) return;
+    armed = false;
+    $('#backBtn').click();   // dezelfde regels als de terugknop, ook als die knop zelf niet in beeld staat
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { y0 = null; armed = false; show(0, false); }, { passive: true });
+}
 
 $('#backBtn').addEventListener('click', () => {
   // in de kookstand: terug naar het gewone receptscherm
@@ -2743,6 +2775,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.46.0', date: '2 december 2026', sections: [{ items: [
+    'Trek een recept bovenaan omlaag en laat los om terug te gaan: naar je overzicht, of terug naar het menu waar je vandaan kwam.',
+  ] }] },
   { v: '1.45.0', date: '2 december 2026', sections: [{ items: [
     'iPhone: bij naar beneden scrollen schuift de bovenbalk weg, zodat je meer van je recepten en boodschappen ziet. Scrol een stukje terug en hij is er weer.',
     'Filters en klantkaarten schuiven mee met scrollen, zolang hun knop in de bovenbalk aan staat. Bij de boodschappen klap je de klantkaarten open en dicht door bovenaan omlaag te trekken.',

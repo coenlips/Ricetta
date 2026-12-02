@@ -413,12 +413,13 @@ const Shopping = (() => {
   let rec = null, listening = false;
   const NUMS = { een: 1, 'één': 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12 };
   // De elementen worden na elk toevoegen opnieuw getekend; daarom zoeken we het veld en de knop steeds op.
-  const micEls = () => ({ input: document.querySelector('#shopAdd [name=item]'), mic: document.querySelector('#shopMic'), clear: document.querySelector('#shopClear') });
+  const micEls = () => ({ input: document.querySelector('#shopAdd [name=item]'), clear: document.querySelector('#shopClear') });
   function micUi(on) {
-    const { input, mic, clear } = micEls();
-    if (mic) { mic.classList.toggle('listening', on); mic.setAttribute('aria-label', on ? 'Stop met luisteren' : 'Inspreken'); mic.title = on ? 'Stop met luisteren' : 'Inspreken'; }
+    const { input, clear } = micEls();
+    document.querySelectorAll('.shop-mic').forEach(mic => { mic.classList.toggle('listening', on); mic.setAttribute('aria-label', on ? 'Stop met luisteren' : 'Inspreken'); mic.title = on ? 'Stop met luisteren' : 'Inspreken'; });
     if (input) input.placeholder = on ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk';
     if (input && clear) clear.hidden = !input.value;
+    input?.closest('.shop-field')?.classList.toggle('has-text', !!input.value);
   }
   // Weg van de boodschappen of de app op de achtergrond: microfoon uit
   addEventListener('hashchange', () => { if (listening && location.hash !== '#/boodschappen') stopListening(); });
@@ -684,7 +685,9 @@ const Shopping = (() => {
   // Tijdens het boodschappen doen: na het afstrepen verdwijnt het invoerveld (meer ruimte voor de lijst);
   // omlaag trekken of terug naar boven scrollen haalt het weer tevoorschijn.
   let addHidden = false, hiddenAt = 0;
+  const small = () => innerWidth < 700;
   function showAdd(on) {
+    if (!on && !small()) on = true;
     addHidden = !on; if (!on) hiddenAt = Date.now();
     document.querySelector('.shop-fix')?.classList.toggle('add-hidden', !on);
   }
@@ -692,17 +695,34 @@ const Shopping = (() => {
     const scroller = () => { const l = document.querySelector('.shop-split:has(.dishes) > .shop-left'); return l && getComputedStyle(l).overflowY === 'auto' ? l : null; };
     let lastY = 0, startY = null, startTop = 0;
     const y = () => { const l = scroller(); return l ? l.scrollTop : scrollY; };
+    const here = () => location.hash === '#/boodschappen';
     document.addEventListener('scroll', () => {
-      if (location.hash !== '#/boodschappen') return;
-      const now = y();
-      if (addHidden && now < lastY - 12 && Date.now() - hiddenAt > 500) showAdd(true);   // terug naar boven scrollen (niet door het wegschuiven zelf)
+      if (!here()) return;
+      const now = y(), d = now - lastY;
+      if (Math.abs(d) < 10) return;
+      const typing = document.activeElement?.matches?.('#shopAdd input');
+      if (d < 0 && addHidden && Date.now() - hiddenAt > 500) showAdd(true);   // terug naar boven scrollen (niet door het wegschuiven zelf)
+      else if (d > 0 && small() && !addHidden && !typing && !listening && now > 40) showAdd(false);   // iPhone: verder naar beneden, veld weg (net als de tabbalk)
       lastY = now;
     }, { passive: true, capture: true });
-    document.addEventListener('touchstart', e => { if (location.hash === '#/boodschappen' && addHidden) { startY = e.touches[0].clientY; startTop = y(); } else startY = null; }, { passive: true });
+    document.addEventListener('touchstart', e => { if (here()) { startY = e.touches[0].clientY; startTop = y(); } else startY = null; }, { passive: true });
     document.addEventListener('touchmove', e => {
-      if (startY === null || !addHidden) return;
-      if (startTop <= 0 && e.touches[0].clientY - startY > 40) { showAdd(true); startY = null; }   // bovenaan omlaag trekken
+      if (startY === null || startTop > 0 || e.touches[0].clientY - startY < 40) return;
+      startY = null;   // bovenaan omlaag trekken: invoerveld en (dichtgeklapte) klantkaarten tevoorschijn
+      if (addHidden) showAdd(true);
+      if (cards().length && cardsHidden()) document.querySelector('#cardToggle')?.click();
     }, { passive: true });
+    // iPhone: het invoerveld staat onderaan; met het toetsenbord open schuift het mee naar boven
+    const vv = window.visualViewport;
+    const kb = () => {
+      const f = document.querySelector('.shop-fix .shop-add'); if (!f) return;
+      const focused = document.activeElement?.matches?.('#shopAdd input');
+      const h = vv && focused ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+      f.style.setProperty('--kb-add', h > 80 ? h + 'px' : '');
+      document.body.classList.toggle('shop-typing', !!(focused && h > 80));
+    };
+    if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
+    document.addEventListener('focusin', () => setTimeout(kb, 50)); document.addEventListener('focusout', () => setTimeout(kb, 50));
   }
   async function render(view) {
     clearTimeout(moveTimer);
@@ -723,9 +743,9 @@ const Shopping = (() => {
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
-          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
+          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
-            <span class="shop-field"><input name="item" placeholder="${listening ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+            <span class="shop-field"><input name="item" placeholder="${listening ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></span>
             <button class="btn small" aria-label="Toevoegen">+</button>
           </form>
           </div>
@@ -746,11 +766,12 @@ const Shopping = (() => {
       const lw = view.querySelector('#loyalWrap');
       if (lw && window.ResizeObserver) new ResizeObserver(() => view.style.setProperty('--lw-h', lw.getBoundingClientRect().height + 'px')).observe(lw);
       const input = view.querySelector('[name=item]'), clearBtn = view.querySelector('#shopClear');
-      input.addEventListener('input', () => { clearBtn.hidden = !input.value; });
-      clearBtn.onclick = () => { input.value = ''; clearBtn.hidden = true; if (listening) listen(); else input.focus({ preventScroll: true }); };   // tijdens luisteren: opnieuw beginnen
+      const field = input.closest('.shop-field');
+      const hasText = () => { clearBtn.hidden = !input.value; field.classList.toggle('has-text', !!input.value); };
+      input.addEventListener('input', hasText); hasText();
+      clearBtn.onclick = () => { input.value = ''; hasText(); if (listening) listen(); else input.focus({ preventScroll: true }); };   // tijdens luisteren: opnieuw beginnen
       // Inspreken: de microfoon staat rechts naast het deel-icoon; de plus blijft altijd 'toevoegen'
-      const mic = view.querySelector('#shopMic');
-      mic.onclick = () => { showAdd(true); listening ? stopListening() : listen(); };
+      view.querySelectorAll('.shop-mic').forEach(mic => mic.onclick = () => { showAdd(true); listening ? stopListening() : listen(); });
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();
         const v = input.value.trim();
@@ -773,7 +794,7 @@ const Shopping = (() => {
           // pas na een korte pauze schuift alles naar de juiste plek. Elke tik geeft weer even uitstel.
           item.checked = !item.checked;
           li.classList.toggle('done', item.checked);
-          if (item.checked && !listening && document.activeElement !== input) showAdd(false);
+          if (item.checked && small() && !listening && document.activeElement !== input) showAdd(false);   // iPad/laptop: genoeg ruimte, veld blijft staan
           li.classList.add('just');
           await save();
           clearTimeout(moveTimer);

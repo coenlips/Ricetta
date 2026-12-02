@@ -2847,3 +2847,36 @@ body.cook .topbar > * { position: relative; top: -2px; }   /* koksmuts op exact 
 /* Zonder invoerveld wat meer ruimte onder de kop, zodat het bovenste item niet tegen de schaduw aan staat */
 .shop-fix { transition: padding-bottom .25s ease; }
 .shop-fix.add-hidden { padding-bottom: 16px; }
+
+/* iPhone: tabbalk weg bij naar beneden scrollen, terug bij terugscrollen */
+.tabbar { transition: transform .25s ease; }
+body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
+.fab { transition: transform .25s ease; }
+@media (max-width: 699px) { body.has-tabbar.tabs-hidden .fab { transform: translateY(calc(var(--tb-h, 72px) - 10px)); } }
+
+/* iPhone: een lopende kookwekker staat bovenin, net onder de bovenbalk (niet meer achter de tabbalk) */
+@media (max-width: 699px) {
+  .timer-tray { top: calc(var(--topbar-h, 60px) + 8px); bottom: auto; left: 16px; right: 16px; z-index: 30; }
+  body.cook .timer-tray { top: calc(var(--topbar-h, 60px) + var(--cs-h, 0px) + var(--mb-h, 0px) + 8px); }
+  body.has-timers { padding-bottom: calc(110px + var(--safe-bottom)); }
+}
+
+/* Boodschappen: microfoon in het invoerveld (iPhone); zodra je typt wordt het het kruisje */
+.shop-field .field-mic { display: none; }
+@media (max-width: 699px) {
+  .shop-fix .title-mic { display: none; }
+  .shop-field .field-mic { display: grid; place-items: center; position: absolute; right: 2px; top: 0; bottom: 0; width: 40px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; isolation: isolate; }
+  .shop-field .field-mic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .shop-field .field-mic.listening::before { inset: 6px 4px; }
+  .shop-field.has-text .field-mic { display: none; }
+  .shop-field input { padding-right: 44px; }
+
+  /* iPhone: het invoerveld staat onderaan, net boven de tabbalk; scrollen laat het verdwijnen en terugkomen */
+  .shop-fix .shop-add { position: fixed; z-index: 35; left: 0; right: 0; bottom: var(--tb-h, 72px); margin: 0; padding: 10px 16px; background: var(--bg);
+    box-shadow: 0 -8px 10px -8px rgba(40, 20, 10, .28); max-height: none; overflow: visible; opacity: 1; transition: transform .25s ease, bottom .25s ease; }
+  body.tabs-hidden .shop-fix .shop-add { bottom: var(--safe-bottom, 0px); }
+  .shop-fix.add-hidden .shop-add { max-height: none; opacity: 1; margin: 0; transform: translateY(calc(100% + var(--tb-h, 72px) + 24px)); }
+  body.shop-typing .shop-fix .shop-add { bottom: var(--kb-add, 0px); transform: none; transition: none; }
+  .shop-fix, .shop-fix.add-hidden { padding-bottom: 6px; }
+  body[data-page=shop].has-tabbar main { padding-bottom: calc(170px + var(--safe-bottom, 0px)) !important; }
+}

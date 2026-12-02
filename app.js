@@ -4466,6 +4466,25 @@ async function route() {
   return renderList();
 }
 
+// iPhone: de tabbalk verdwijnt als je naar beneden scrolt en komt terug zodra je weer terug scrolt (of bovenaan bent)
+{
+  const small = matchMedia('(max-width: 699px)');
+  let lastY = scrollY;
+  const tb = $('#tabbar');
+  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tb-h', tb.getBoundingClientRect().height + 'px')).observe(tb);
+  addEventListener('scroll', () => {
+    const y = scrollY, d = y - lastY;
+    if (!small.matches || !document.body.classList.contains('has-tabbar')) { lastY = y; return; }
+    if (y <= 40) { document.body.classList.remove('tabs-hidden'); lastY = y; return; }
+    if (Math.abs(d) < 10) return;
+    const atEnd = y + innerHeight >= document.documentElement.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
+    if (d > 0) document.body.classList.add('tabs-hidden');
+    else if (!atEnd) document.body.classList.remove('tabs-hidden');
+    lastY = y;
+  }, { passive: true });
+  addEventListener('hashchange', () => { document.body.classList.remove('tabs-hidden'); lastY = 0; });
+}
+
 // Inzoomen met twee vingers blokkeren (iOS negeert user-scalable=no soms).
 // Niet tijdens typen: dan hoort het gebaar bij het toetsenbord (cursor verplaatsen met de spatiebalk of met twee vingers).
 const typing = () => { const a = document.activeElement; return !!a && (a.matches('input, textarea, select') || a.isContentEditable); };

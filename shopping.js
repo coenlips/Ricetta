@@ -716,9 +716,9 @@ const Shopping = (() => {
     document.addEventListener('touchstart', e => { if (here()) { startY = e.touches[0].clientY; startTop = y(); } else startY = null; }, { passive: true });
     document.addEventListener('touchmove', e => {
       if (startY === null || startTop > 0 || e.touches[0].clientY - startY < 40) return;
-      startY = null;   // bovenaan omlaag trekken: invoerveld en (dichtgeklapte) klantkaarten tevoorschijn
+      startY = null;   // bovenaan omlaag trekken: klantkaarten open, en nog een keer trekken: weer dicht
       if (addHidden) showAdd(true);
-      if (cards().length && cardsHidden()) document.querySelector('#cardToggle')?.click();
+      if (cards().length) document.querySelector('#cardToggle')?.click();
     }, { passive: true });
     // Scrollen met het toetsenbord open: toetsenbord dicht (anders staan veld en tabbalk midden in beeld)
     let kbY = null;

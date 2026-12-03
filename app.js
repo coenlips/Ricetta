@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.25 · 3 december 2026';
+const APP_VERSION = '1.48.0 · 3 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2847,6 +2847,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.48.0', date: '3 december 2026', sections: [{ items: [
+    'Boodschappen uit de Paklijst komen vanzelf op je boodschappenlijst. In de Paklijst vul je daarvoor je deelsleutel in (Instellingen → Delen).',
+  ] }] },
   { v: '1.47.0', date: '2 december 2026', sections: [{ items: [
     'Tik twee keer snel ergens in een recept om de kookstand aan te zetten.',
   ] }] },

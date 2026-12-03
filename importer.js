@@ -290,11 +290,29 @@ const Importer = (() => {
   let inbox = [];
 
   let lastCheck = 0;
+  const taken = new Set();
   async function checkInbox({ maxAge = 0 } = {}) {
     if (Sync.status().state !== 'on') { inbox = []; renderBanner(); return inbox; }
     if (maxAge && Date.now() - lastCheck < maxAge) { renderBanner(); return inbox; }
     lastCheck = Date.now();
     try { inbox = await Sync.call('inbox_list'); } catch { /* volgende keer opnieuw */ }
+    // Boodschappen uit een andere app (bijv. de Paklijst): meteen op de boodschappenlijst zetten
+    const shop = inbox.filter(x => x.data && x.data.kind === 'shopping');
+    if (shop.length) {
+      inbox = inbox.filter(x => !shop.includes(x));
+      let n = 0;
+      for (const item of shop) {
+        if (taken.has(item.id)) continue;   // wordt al verwerkt (twee keer tegelijk gekeken)
+        taken.add(item.id);
+        // eerst uit het postvak halen, zodat het nooit twee keer op de lijst komt
+        try { await Sync.call('inbox_delete', { id: item.id }); } catch { taken.delete(item.id); continue; }
+        const lines = (item.data.items || []).map(String).filter(Boolean);
+        await Shopping.addFromRecipe(lines, 1, item.data.title || 'Paklijst');
+        n += lines.length;
+      }
+      if (n) toast(`${n} ${n === 1 ? 'boodschap' : 'boodschappen'} uit de Paklijst op je lijst gezet`);
+      if ((location.hash || '').startsWith('#/boodschappen')) Shopping.render(document.getElementById('view'));
+    }
     renderBanner();
     return inbox;
   }

@@ -75,3 +75,26 @@ test('alle hoofdschermen openen zonder fouten', async ({ page }) => {
   }
   noErrors(errors);
 });
+
+test('boodschappen uit de Paklijst (postvak) komen op de lijst, maar één keer', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  const r = await page.evaluate(async () => {
+    const deleted = [];
+    let box = [{ id: 7, data: { kind: 'shopping', title: 'Paklijst · Zomer', items: ['Briketten (2 zakken)', '2 citroenen'] } }];
+    Sync.status = () => ({ state: 'on' });
+    Sync.call = async (action, body) => {
+      if (action === 'inbox_list') return box;
+      if (action === 'inbox_delete') { deleted.push(body.id); box = box.filter(x => x.id !== body.id); return { ok: true }; }
+      return {};
+    };
+    await Promise.all([Importer.checkInbox(), Importer.checkInbox()]);
+    const list = await DB.get(Shopping.ID);
+    return { deleted, names: list.items.map(i => i.name), banner: document.getElementById('inboxBanner')?.hidden };
+  });
+  expect(r.deleted).toEqual([7]);
+  expect(r.names.filter(n => /briketten/i.test(n)).length).toBe(1);
+  expect(r.names.some(n => /citroen/i.test(n))).toBe(true);
+  expect(r.banner).not.toBe(false);
+  await expect(page.locator('#toast, .toast').first()).toContainText('Paklijst');
+  noErrors(errors);
+});

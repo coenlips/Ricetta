@@ -24,7 +24,9 @@ foreach (['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASS', 'APP_PASSWORD', 'ALLOWED_O
 /* ---------- CORS: alleen de app mag deze API aanroepen ---------- */
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if (in_array($origin, ALLOWED_ORIGINS, true)) {
+// Andere eigen apps mogen alleen iets in het postvak leggen (met de deelsleutel), bijv. boodschappen uit de Paklijst
+$inboxOrigins = ['https://paklijst.coenlips.nl'];
+if (in_array($origin, ALLOWED_ORIGINS, true) || (($_GET['action'] ?? '') === 'inbox_add' && in_array($origin, $inboxOrigins, true))) {
     header('Access-Control-Allow-Origin: ' . $origin);
     header('Vary: Origin');
     header('Access-Control-Allow-Headers: Content-Type, X-Token');
@@ -1388,6 +1390,23 @@ switch ($action) {
         if ($userId === null) { sleep(2); fail(403, 'Deelsleutel klopt niet. Kopieer hem opnieuw in Ricetta bij Instellingen → Delen.'); }
         $data = $b['data'] ?? null;
         if (is_string($data)) $data = json_decode($data, true);
+        // Boodschappen uit een andere app (bijv. de Paklijst): komen op de boodschappenlijst
+        if (is_array($data) && ($data['kind'] ?? '') === 'shopping') {
+            $items = [];
+            foreach ((array) ($data['items'] ?? []) as $it) {
+                $it = trim(preg_replace('/\s+/u', ' ', (string) $it));
+                if ($it !== '') $items[] = mb_substr($it, 0, 200);
+                if (count($items) >= 200) break;
+            }
+            if (!$items) fail(400, 'Geen boodschappen ontvangen.');
+            $data = ['kind' => 'shopping', 'items' => $items, 'title' => mb_substr(trim((string) ($data['title'] ?? '')), 0, 120)];
+            $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_inbox WHERE user_id = ?');
+            $st->execute([$userId]);
+            if ((int) $st->fetchColumn() >= 50) fail(429, 'Het postvak is vol. Open eerst Ricetta.');
+            $pdo->prepare('INSERT INTO recepten_inbox (user_id, created_at, data) VALUES (?, ?, ?)')
+                ->execute([$userId, now_ms(), json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)]);
+            out(['ok' => true, 'message' => count($items) . (count($items) === 1 ? ' boodschap' : ' boodschappen') . ' naar Ricetta gestuurd']);
+        }
         if (!is_array($data)) {
             $url = trim((string) ($b['url'] ?? ''));
             if (!preg_match('#^https?://#i', $url)) fail(400, 'Geen receptadres ontvangen.');

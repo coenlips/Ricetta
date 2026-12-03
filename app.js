@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.47.24 · 2 december 2026';
+const APP_VERSION = '1.47.25 · 3 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2375,7 +2375,7 @@ function stPage(k, sub) {
       stRow({ icon: ST_ICONS.shield, t: 'Privacy', sub: 'Welke gegevens Ricetta bewaart en waarom', href: '#/settings/app/privacy' }),
       ...(loggedIn() ? [stRow({ icon: ICONS.bug, t: 'Fout melden of idee insturen', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })] : []),
     ])}
-    <p class="version">Versie ${APP_VERSION}</p>`;
+    <p class="version">Versie ${APP_VERSION}<br>© 2026 Coen Lips · alle rechten voorbehouden</p>`;
   if (k === 'beheer' && sub === 'meldingen') return `${stCrumb(g, 'Meldingen')}${stHead('', 'Meldingen')}<div class="card-box st-card"><div id="fbAdmin">${loaderHtml()}</div></div>`;
   if (k === 'beheer') {
     return `${stHead(ST_ICONS.shield, 'Beheer')}

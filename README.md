@@ -67,3 +67,7 @@ klantkaarten, de plusknoppen, de wekker en de bestanden van de service worker.
 
 - GitHub draait ze bij elke wijziging (tabblad **Actions → Tests**).
 - Zelf draaien: `cd tests && npm install && npx playwright install chromium && npm test`
+
+## Copyright
+
+© 2026 Coen Lips. Alle rechten voorbehouden. Deze code is zichtbaar, maar niet vrij te gebruiken; zie [LICENSE](LICENSE).

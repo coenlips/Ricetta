@@ -71,7 +71,3 @@ klantkaarten, de plusknoppen, de wekker en de bestanden van de service worker.
 ## Copyright
 
 © 2026 Coen Lips. Alle rechten voorbehouden. Deze code is zichtbaar, maar niet vrij te gebruiken; zie [LICENSE](LICENSE).
-
-## Canasta-puntentelling
-
-Losse app in [`canasta/`](canasta/) (online op `/canasta/`): telt per ronde de punten van twee spelers of teams naast elkaar, toont bovenaan vast met hoeveel punten elk team moet uitkomen (grenzen instelbaar), heeft een rekenhulp voor canasta's, rode drieën en uitgaan, en laat vuurwerk zien zodra iemand de eindscore haalt. Werkt offline en kan op het beginscherm.

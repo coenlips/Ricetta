@@ -26,7 +26,7 @@ foreach (['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASS', 'APP_PASSWORD', 'ALLOWED_O
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 // Andere eigen apps mogen alleen iets in het postvak leggen (met de deelsleutel), bijv. boodschappen uit de Paklijst
 $inboxOrigins = ['https://paklijst.coenlips.nl'];
-if (in_array($origin, ALLOWED_ORIGINS, true) || (($_GET['action'] ?? '') === 'inbox_add' && in_array($origin, $inboxOrigins, true))) {
+if (in_array($origin, ALLOWED_ORIGINS, true) || (in_array($_GET['action'] ?? '', ['inbox_add', 'shopping_status'], true) && in_array($origin, $inboxOrigins, true))) {
     header('Access-Control-Allow-Origin: ' . $origin);
     header('Vary: Origin');
     header('Access-Control-Allow-Headers: Content-Type, X-Token');
@@ -38,6 +38,21 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
 /* ---------- Hulpfuncties ---------- */
+
+// Deelsleutel (of het app-wachtwoord) → id van de gebruiker; anders 403
+function share_key_user(PDO $pdo, string $key): int {
+    if ($key !== '' && hash_equals(APP_PASSWORD, $key)) {
+        return (int) ($pdo->query('SELECT id FROM recepten_users WHERE is_admin = 1 ORDER BY id LIMIT 1')->fetchColumn() ?: 0);
+    }
+    if (preg_match('/^[a-f0-9]{32}$/', $key)) {
+        $st = $pdo->prepare('SELECT id FROM recepten_users WHERE share_key = ?');
+        $st->execute([$key]);
+        $id = $st->fetchColumn();
+        if ($id) return (int) $id;
+    }
+    sleep(2);
+    fail(403, 'Deelsleutel klopt niet. Kopieer hem opnieuw in Ricetta bij Instellingen → Recepten & koken → Paklijst koppelen.');
+}
 
 function fail(int $status, string $message): void {
     http_response_code($status);
@@ -1374,28 +1389,51 @@ switch ($action) {
     // hoort bij de beheerder, zodat een bestaande opdracht blijft werken.
     // Twee vormen: JSON {key, data} (Safari-opdracht, recept al uit de pagina gelezen), of een
     // formulier {key, url, html} waarin html de door de iPhone opgehaalde pagina is (Chrome-opdracht).
+    case 'shopping_status': {
+        // Paklijst: welke doorgestuurde boodschappen zijn in Ricetta al afgevinkt (of van de lijst gehaald)?
+        $b = $_POST ?: body();
+        $pdo = db();
+        $userId = share_key_user($pdo, (string) ($b['key'] ?? ''));
+        $refs = array_values(array_unique(array_filter(array_map('strval', (array) ($b['refs'] ?? [])), fn($r) => $r !== '' && strlen($r) <= 64)));
+        $refs = array_slice($refs, 0, 500);
+        $state = [];   // ref => 'open' | 'checked'
+        $st = $pdo->prepare('SELECT data FROM recepten WHERE user_id = ? AND id = ? AND deleted = 0');
+        $st->execute([$userId, '__shopping']);
+        $list = json_decode((string) $st->fetchColumn(), true);
+        foreach ((array) ($list['items'] ?? []) as $it) {
+            foreach ((array) ($it['refs'] ?? []) as $r) {
+                $r = (string) $r;
+                if (($state[$r] ?? '') === 'open') continue;   // ergens nog open: dan is het nog niet klaar
+                $state[$r] = empty($it['checked']) ? 'open' : 'checked';
+            }
+        }
+        // Nog in het postvak (Ricetta nog niet geopend): nog niet gekocht
+        $st = $pdo->prepare('SELECT data FROM recepten_inbox WHERE user_id = ?');
+        $st->execute([$userId]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) {
+            $d = json_decode((string) $json, true);
+            if (($d['kind'] ?? '') !== 'shopping') continue;
+            foreach ((array) ($d['items'] ?? []) as $it) if (is_array($it) && !empty($it['ref'])) $state[(string) $it['ref']] = 'pending';
+        }
+        $out = ['checked' => [], 'open' => [], 'pending' => [], 'gone' => []];
+        foreach ($refs as $r) $out[$state[$r] ?? 'gone'][] = $r;
+        out(['ok' => true] + $out);
+    }
+
     case 'inbox_add': {
         $b = $_POST ?: body();
-        $key = (string) ($b['key'] ?? '');
         $pdo = db();
-        $userId = null;
-        if ($key !== '' && hash_equals(APP_PASSWORD, $key)) {
-            $userId = (int) ($pdo->query('SELECT id FROM recepten_users WHERE is_admin = 1 ORDER BY id LIMIT 1')->fetchColumn() ?: 0);
-        } elseif (preg_match('/^[a-f0-9]{32}$/', $key)) {
-            $st = $pdo->prepare('SELECT id FROM recepten_users WHERE share_key = ?');
-            $st->execute([$key]);
-            $id = $st->fetchColumn();
-            if ($id) $userId = (int) $id;
-        }
-        if ($userId === null) { sleep(2); fail(403, 'Deelsleutel klopt niet. Kopieer hem opnieuw in Ricetta bij Instellingen → Delen.'); }
+        $userId = share_key_user($pdo, (string) ($b['key'] ?? ''));
         $data = $b['data'] ?? null;
         if (is_string($data)) $data = json_decode($data, true);
         // Boodschappen uit een andere app (bijv. de Paklijst): komen op de boodschappenlijst
         if (is_array($data) && ($data['kind'] ?? '') === 'shopping') {
             $items = [];
             foreach ((array) ($data['items'] ?? []) as $it) {
-                $it = trim(preg_replace('/\s+/u', ' ', (string) $it));
-                if ($it !== '') $items[] = mb_substr($it, 0, 200);
+                // tekst, of { text, ref } met ref = het id in de andere app (om afvinken terug te melden)
+                $ref = is_array($it) ? substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($it['ref'] ?? '')), 0, 64) : '';
+                $text = trim(preg_replace('/\s+/u', ' ', (string) (is_array($it) ? ($it['text'] ?? '') : $it)));
+                if ($text !== '') $items[] = $ref !== '' ? ['text' => mb_substr($text, 0, 200), 'ref' => $ref] : mb_substr($text, 0, 200);
                 if (count($items) >= 200) break;
             }
             if (!$items) fail(400, 'Geen boodschappen ontvangen.');

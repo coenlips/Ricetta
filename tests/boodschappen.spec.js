@@ -80,7 +80,7 @@ test('boodschappen uit de Paklijst (postvak) komen op de lijst, maar één keer'
   const errors = await openApp(page, { recipes: 2 });
   const r = await page.evaluate(async () => {
     const deleted = [];
-    let box = [{ id: 7, data: { kind: 'shopping', title: 'Paklijst · Zomer', items: ['Briketten (2 zakken)', '2 citroenen'] } }];
+    let box = [{ id: 7, data: { kind: 'shopping', title: 'Paklijst · Zomer', items: [{ text: 'Briketten (2 zakken)', ref: 'tt1' }, '2 citroenen'] } }];
     Sync.status = () => ({ state: 'on' });
     Sync.call = async (action, body) => {
       if (action === 'inbox_list') return box;
@@ -89,9 +89,10 @@ test('boodschappen uit de Paklijst (postvak) komen op de lijst, maar één keer'
     };
     await Promise.all([Importer.checkInbox(), Importer.checkInbox()]);
     const list = await DB.get(Shopping.ID);
-    return { deleted, names: list.items.map(i => i.name), banner: document.getElementById('inboxBanner')?.hidden };
+    return { deleted, names: list.items.map(i => i.name), refs: list.items.flatMap(i => i.refs || []), banner: document.getElementById('inboxBanner')?.hidden };
   });
   expect(r.deleted).toEqual([7]);
+  expect(r.refs).toEqual(['tt1']);
   expect(r.names.filter(n => /briketten/i.test(n)).length).toBe(1);
   expect(r.names.some(n => /citroen/i.test(n))).toBe(true);
   expect(r.banner).not.toBe(false);

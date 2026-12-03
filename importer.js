@@ -306,8 +306,8 @@ const Importer = (() => {
         taken.add(item.id);
         // eerst uit het postvak halen, zodat het nooit twee keer op de lijst komt
         try { await Sync.call('inbox_delete', { id: item.id }); } catch { taken.delete(item.id); continue; }
-        const lines = (item.data.items || []).map(String).filter(Boolean);
-        await Shopping.addFromRecipe(lines, 1, item.data.title || 'Paklijst');
+        const lines = (item.data.items || []).filter(e => typeof e === 'string' ? e : e && e.text);
+        await Shopping.addLinked(lines, item.data.title || 'Paklijst');
         n += lines.length;
       }
       if (n) toast(`${n} ${n === 1 ? 'boodschap' : 'boodschappen'} uit de Paklijst op je lijst gezet`);

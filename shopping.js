@@ -154,10 +154,12 @@ const Shopping = (() => {
       if ((same.qty == null || same.qty > 1) && pluralOf(p.name, same.name)) { same.name = p.name; same.sing = false; }
       else if (same.qty > 1 && same.sing && !same.unit) { same.name = pluralName(same.name); same.sing = false; }
       if (from && !same.from.includes(from)) same.from.push(from);
+      return same;
     } else {
       const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...p, checked: false, from: from ? [from] : [] };
       if (sing && p.qty > 1) item.name = pluralName(p.name); else if (sing) item.sing = true;
       list.items.push(item);
+      return item;
     }
   }
 
@@ -169,6 +171,16 @@ const Shopping = (() => {
     if (meta && title) {
       list.sources = (list.sources || []).filter(s => s.title !== title);
       list.sources.push({ title, ...meta });
+    }
+    await save();
+  }
+
+  // Boodschappen uit een andere app (de Paklijst): ref = het id daar, zodat die kan zien wat is afgevinkt
+  async function addLinked(entries, from) {
+    await load();
+    for (const e of entries) {
+      const it = addOne(typeof e === 'string' ? e : e.text, 1, from);
+      if (it && e.ref) it.refs = [...new Set([...(it.refs || []), e.ref])];
     }
     await save();
   }
@@ -876,5 +888,5 @@ const Shopping = (() => {
     draw();
   }
 
-  return { load, render, addFromRecipe, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT };
+  return { load, render, addFromRecipe, addLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT };
 })();

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.48.1 · 3 december 2026';
+const APP_VERSION = '1.49.0 · 3 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2862,6 +2862,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.49.0', date: '3 december 2026', sections: [{ items: [
+    'Vink je boodschappen uit de Paklijst af in Ricetta, dan worden ze in de Paklijst ook afgevinkt.',
+  ] }] },
   { v: '1.48.0', date: '3 december 2026', sections: [{ items: [
     'Boodschappen uit de Paklijst komen vanzelf op je boodschappenlijst. Koppelen doe je bij Instellingen → Recepten & koken → Paklijst koppelen.',
   ] }] },

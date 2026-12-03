@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.48.0 · 3 december 2026';
+const APP_VERSION = '1.48.1 · 3 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2300,6 +2300,19 @@ function stPage(k, sub) {
     ${sync.state === 'on' ? `<div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>Log eerst in om recepten met anderen te delen.</p><a class="btn" href="#/settings/account">Naar Account</a></div>`}
     ${stList([stSoon(Menus.MENU_ICON, 'Menu’s delen', 'Een menu met je gasten delen'), stSoon(ICONS.basket, 'Gedeelde boodschappenlijst', 'Samen boodschappen doen')], 'Binnenkort')}`;
   if (k === 'koken' && sub === 'route') return `${stCrumb(g, 'Supermarktroute')}${stHead('', 'Supermarktroute')}<div class="card-box st-card"><div id="aisleSettings"></div></div>`;
+  if (k === 'koken' && sub === 'paklijst') return `${stCrumb(g, 'Paklijst')}${stHead('', 'Koppelen met de Paklijst')}
+    <div class="card-box st-card">
+      <p>Met de Paklijst-app stuur je wat je voor de vakantie nog moet kopen met één knop naar deze boodschappenlijst.</p>
+      <ol class="howto">
+        <li>Tik hieronder op <strong>Kopieer je deelsleutel</strong>.</li>
+        <li>Open de Paklijst, ga naar <strong>Instellingen → 🛒 Ricetta</strong>, plak de sleutel en tik op <strong>Koppelen</strong>.</li>
+        <li>Tik in de Paklijst bij <strong>Nog kopen</strong> op <strong>🛒 Naar Ricetta</strong>. Open daarna Ricetta: de boodschappen staan op je lijst.</li>
+      </ol>
+      <button class="btn" id="copyShareKey">Kopieer je deelsleutel</button>
+      <label class="small-note" style="display:block;margin-top:12px">Lukt kopiëren niet? Houd de sleutel hieronder ingedrukt en kies Kopieer.
+        <input id="shareKeyField" readonly value="${esc(Sync.status().me?.shareKey || '')}" placeholder="Log eerst in (Account)" style="width:100%;margin-top:6px;font-family:monospace;font-size:15px" onfocus="this.select()"></label>
+      <p class="small-note">Je deelsleutel hoort bij jouw account. Deel hem niet met anderen.</p>
+    </div>`;
   if (k === 'koken' && sub === 'gangen') return `${stCrumb(g, 'Gangen')}${stHead('', 'Gangen')}<div class="card-box st-card"><div id="courseSettings"></div></div>`;
   if (k === 'koken' && sub === 'klok') return `${stCrumb(g, 'Klok-app')}${stHead('', 'Wekker in de Klok-app')}
     <div class="card-box st-card"><p>Eenmalig instellen, daarna zet Ricetta je wekkers in de Klok-app. Die gaan ook af met je scherm op slot.</p>
@@ -2322,7 +2335,8 @@ function stPage(k, sub) {
           right: `<span class="seg3" role="radiogroup" aria-label="Kookwekker">${[['app', 'In de app'], ['klok', 'Klok-app']].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
         stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: 'Eenmalig, via de app Opdrachten', href: '#/settings/koken/klok' }),
       ], 'Koken')}
-      ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' })], 'Boodschappen')}
+      ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' }),
+        stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' })], 'Boodschappen')}
       ${stList([stSoon(ST_ICONS.scale, 'Eenheden', 'Cups en ounces omrekenen naar gram')], 'Binnenkort')}`;
   }
   if (k === 'import' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', 'Importeren vanuit Safari en Chrome')}
@@ -2407,7 +2421,7 @@ function renderSettings(k = '', sub = '') {
     </section>`;
 
   if ($('#syncCard')) Sync.bindCard($('#syncCard'));
-  Sync.refreshMe().catch(() => {});   // actueel aantal recepten, meldingen en deelsleutel
+  Sync.refreshMe().then(m => { const f = $('#shareKeyField'); if (f && m?.shareKey) f.value = m.shareKey; }).catch(() => {});   // actueel aantal recepten, meldingen en deelsleutel
   const me = $('#stMe');
   Sync.onChange(function update() {
     if (!me.isConnected) return false;
@@ -2435,6 +2449,7 @@ function renderSettings(k = '', sub = '') {
   if (keyBtn) keyBtn.onclick = async () => {
     const key = Sync.status().me?.shareKey;
     if (!key) { toast('Log eerst in (Account) om je deelsleutel te zien'); return; }
+    if ($('#shareKeyField')) $('#shareKeyField').value = key;
     try { await navigator.clipboard.writeText(key); keyBtn.textContent = '✓ Gekopieerd'; setTimeout(() => { keyBtn.textContent = 'Kopieer je deelsleutel'; }, 1500); } catch { toast('Kopiëren lukte niet'); }
   };
   copyBtn('#copyShareUrl', (typeof SYNC_CONFIG !== 'undefined' && SYNC_CONFIG.api ? SYNC_CONFIG.api : '') + '?action=inbox_add', 'Kopieer het adres');
@@ -2848,7 +2863,7 @@ function renderSetPassword() {
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
   { v: '1.48.0', date: '3 december 2026', sections: [{ items: [
-    'Boodschappen uit de Paklijst komen vanzelf op je boodschappenlijst. In de Paklijst vul je daarvoor je deelsleutel in (Instellingen → Delen).',
+    'Boodschappen uit de Paklijst komen vanzelf op je boodschappenlijst. Koppelen doe je bij Instellingen → Recepten & koken → Paklijst koppelen.',
   ] }] },
   { v: '1.47.0', date: '2 december 2026', sections: [{ items: [
     'Tik twee keer snel ergens in een recept om de kookstand aan te zetten.',

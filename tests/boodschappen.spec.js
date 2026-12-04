@@ -139,3 +139,18 @@ test('toetsenbord dat over de pagina schuift (zonder melding van iOS): invoervel
   noErrors(errors);
   await context.close();
 });
+
+test('na inspreken op de plusknop: tabbladen blijven gewoon in beeld', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  // ingesproken tekst staat in het veld, maar het veld heeft geen focus (geen toetsenbord)
+  await page.evaluate(() => { const i = document.querySelector('[name=item]'); i.value = 'Rooibos thee'; i.blur(); });
+  await page.click('.shop-add .btn.small'); await page.waitForTimeout(500);
+  expect(await page.evaluate(() => document.querySelector('.shop-name')?.textContent)).toBe('Rooibos thee');
+  expect(await page.evaluate(() => document.body.classList.contains('shop-typing'))).toBe(false);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('#tabbar')).visibility)).toBe('visible');
+  // wel typen met het toetsenbord en op Enter: het veld blijft actief voor het volgende item
+  await page.fill('[name=item]', 'melk'); await page.press('[name=item]', 'Enter'); await page.waitForTimeout(400);
+  expect(await page.evaluate(() => document.activeElement?.name)).toBe('item');
+  noErrors(errors);
+});

@@ -852,10 +852,14 @@ const Shopping = (() => {
         e.preventDefault();
         const v = input.value.trim();
         if (!v) return;
+        // Alleen het veld weer aanzetten als je aan het typen was. Na inspreken niet: dan komt er geen toetsenbord,
+        // maar zou de app wel in 'typen' blijven staan (tabbladen weg en niet meer terug te halen).
+        const typed = document.activeElement === input && !listening;
         if (listening) listen();   // meteen verder luisteren voor het volgende item (nog binnen de tik, anders weigert iOS)
         v.split(/\n|;/).forEach(l => addOne(l));
         await save(); draw();
-        view.querySelector('[name=item]').focus();
+        if (typed) view.querySelector('[name=item]').focus();
+        else document.activeElement?.blur?.();
       };
       view.querySelectorAll('.shop-item').forEach(li => {
         const item = list.items.find(i => i.id === li.dataset.id);

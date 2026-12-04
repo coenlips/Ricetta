@@ -434,14 +434,26 @@ const Shopping = (() => {
     input?.closest('.shop-field')?.classList.toggle('has-text', !!input.value);
   }
   // Weg van de boodschappen of de app op de achtergrond: microfoon uit
-  addEventListener('hashchange', () => { if (listening && location.hash !== '#/boodschappen') stopListening(); });
-  document.addEventListener('visibilitychange', () => { if (listening && document.hidden) stopListening(); });
+  addEventListener('hashchange', () => { if (recog && location.hash !== '#/boodschappen') stopListening(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && recog) stopListening(true); });
   // Eén spraakherkenning die steeds opnieuw wordt aangezet. Een nieuwe aanmaken terwijl de vorige nog afsluit,
   // weigert de iPhone stilletjes; daarom wachten tot de vorige echt gestopt is (onend) en dan pas weer starten.
   let recog = null, ending = false, wantStart = false;
-  function stopListening() {
-    listening = false; wantStart = false; micUi(false);
-    if (recog && !ending) { ending = true; try { recog.stop(); } catch { ending = false; } }
+  // Oude opname helemaal loskoppelen en hard afbreken (de iPhone meldt het einde niet altijd)
+  function dropRec() {
+    const old = recog; recog = null; ending = false; wantStart = false;
+    if (!old) return;
+    old.onresult = old.onend = old.onerror = null;
+    try { old.abort(); } catch { /* al gestopt */ }
+  }
+  // Microfoon uit: wat je zegt telt niet meer, maar de opname blijft nog even lopen. Weer aanzetten luistert dan
+  // direct mee zonder opnieuw te starten (opnieuw starten lukt op de iPhone vaak niet). Na een minuut echt stoppen.
+  let alive = false, idleTimer = null;
+  function stopListening(hard = false) {
+    listening = false; micUi(false);
+    clearTimeout(idleTimer);
+    if (hard) { alive = false; dropRec(); return; }
+    idleTimer = setTimeout(() => { if (!listening) { alive = false; dropRec(); } }, 60000);
   }
   // Doorluisteren na toevoegen: de herkenning blijft lopen; heardFrom = vanaf welk stukje het volgende item begint
   let heardFrom = 0, heardLen = 0;
@@ -454,8 +466,8 @@ const Shopping = (() => {
     const me = recog = new SR();
     me.lang = 'nl-NL'; me.interimResults = true; me.continuous = true; me.maxAlternatives = 1;
     me.onresult = e => {
-      if (!listening) return;
       heardLen = e.results.length;
+      if (!listening) return;
       // alleen wat je na het laatst toegevoegde item hebt gezegd (de microfoon luistert door, zie onsubmit)
       const t = [...e.results].slice(heardFrom).map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
       // 'twee pakken melk' wordt '2 pakken melk', zodat hoeveelheden net zo werken als bij typen
@@ -465,14 +477,14 @@ const Shopping = (() => {
       micUi(true);
     };
     me.onend = () => {
-      ending = false;
+      ending = false; alive = false;
       if (wantStart) { wantStart = false; startRec(); return; }   // je zette hem weer aan terwijl hij nog afsloot
       listening = false; micUi(false);
     };
     me.onerror = e => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Geen toegang tot de microfoon. Sta het toe in de instellingen, of gebruik de microfoon op je toetsenbord.');
       else if (e.error === 'no-speech' && listening) toast('Ik hoorde niets. Tik op de microfoon om het nog eens te proberen.');
-      if (e.error !== 'aborted' && e.error !== 'no-speech') { listening = false; wantStart = false; micUi(false); }
+      if (e.error !== 'aborted' && e.error !== 'no-speech') { listening = false; alive = false; wantStart = false; micUi(false); }
     };
     return me;
   }
@@ -484,9 +496,14 @@ const Shopping = (() => {
       toast('Tik op de microfoon op je toetsenbord om in te spreken');
       return;
     }
+    clearTimeout(idleTimer);
+    // Loopt de opname nog: gewoon weer meeluisteren, vanaf nu (wat je zei terwijl hij 'uit' stond telt niet)
+    if (recog && alive) { heardFrom = heardLen; listening = true; micUi(true); return; }
+    // Anders een verse opname, meteen binnen de tik gestart (anders weigert de iPhone de microfoon stilletjes)
+    dropRec();
     getRec(SR);
     listening = true; micUi(true);
-    if (ending) { wantStart = true; return; }   // eerst de vorige keer laten afsluiten
+    alive = true;
     startRec();
   }
 

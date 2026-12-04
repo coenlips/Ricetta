@@ -184,7 +184,7 @@ test('inspreken: na de plus luistert de microfoon door en komt het volgende item
   // microfoon uit en meteen weer aan (terwijl hij nog afsluit): daarna wordt er gewoon weer genoteerd
   await page.locator('.shop-mic:visible').first().click(); await page.waitForTimeout(30);
   await page.locator('.shop-mic:visible').first().click(); await page.waitForTimeout(400);
-  expect(await page.evaluate(() => window.__starts)).toBe(2);
+  expect(await page.evaluate(() => window.__starts)).toBe(1);   // de opname liep nog: niet opnieuw gestart
   await page.evaluate(() => window.__say('kaas'));
   expect(await page.inputValue('[name=item]')).toBe('Kaas');
   // en ook na een tijdje uit (eerst het veld leeg, anders staat er een kruisje in plaats van de microfoon)
@@ -193,6 +193,13 @@ test('inspreken: na de plus luistert de microfoon door en komt het volgende item
   await page.locator('.shop-mic:visible').first().click(); await page.waitForTimeout(200);
   await page.evaluate(() => window.__say('brood'));
   expect(await page.inputValue('[name=item]')).toBe('Brood');
+  // de iPhone beëindigt de opname zelf (bijv. na stilte): weer aanzetten start een verse opname
+  await page.evaluate(() => { const i = document.querySelector('[name=item]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.evaluate(() => { const r = window.__rec; r.busy = false; r.onend && r.onend(); }); await page.waitForTimeout(100);
+  await page.locator('.shop-mic:visible').first().click(); await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.__starts)).toBe(2);
+  await page.evaluate(() => window.__say('appels'));
+  expect(await page.inputValue('[name=item]')).toBe('Appels');
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('#tabbar')).visibility)).toBe('visible');
   noErrors(errors);
 });

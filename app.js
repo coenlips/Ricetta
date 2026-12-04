@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.51.14 · 4 december 2026';
+const APP_VERSION = '1.52.0 · 4 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -482,6 +482,33 @@ async function loadRecipes() {
   }
   state.recipes = list.sort((a, b) => a.title.localeCompare(b.title, 'nl'));
 }
+
+/* ---------- Rood bolletje op het app-icoon: aantal open boodschappen ---------- */
+// Werkt met de app op het beginscherm. Op iPhone en iPad pas na toestemming voor meldingen (eenmalig,
+// via Instellingen → Recepten & koken). Per toestel, want die toestemming is ook per toestel.
+const AppBadge = (() => {
+  const KEY = 'recepten-app-badge';
+  let last = 0;
+  const supported = () => 'setAppBadge' in navigator;
+  const wanted = () => { try { return localStorage.getItem(KEY) !== 'uit'; } catch { return true; } };
+  const allowed = () => !('Notification' in window) || Notification.permission === 'granted';
+  const on = () => supported() && wanted() && allowed();
+  function set(n) {
+    last = n;
+    if (!supported()) return;
+    if (on() && n > 0) navigator.setAppBadge(n).catch(() => {});
+    else navigator.clearAppBadge().catch(() => {});
+  }
+  async function enable(yes) {
+    try { localStorage.setItem(KEY, yes ? 'aan' : 'uit'); } catch { /* geen opslag */ }
+    if (yes && 'Notification' in window && Notification.permission === 'default') {
+      try { await Notification.requestPermission(); } catch { /* geweigerd */ }
+    }
+    set(last);
+    return on();
+  }
+  return { set, enable, on, supported, denied: () => 'Notification' in window && Notification.permission === 'denied' };
+})();
 
 /* ---------- Kopbalk ---------- */
 
@@ -2364,7 +2391,9 @@ function stPage(k, sub) {
         stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: 'Eenmalig, via de app Opdrachten', href: '#/settings/koken/klok' }),
       ], 'Koken')}
       ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' }),
-        stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' })], 'Boodschappen')}
+        stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' }),
+        ...(AppBadge.supported() ? [stRow({ icon: ICONS.basket, t: 'Bolletje op het app-icoon', sub: 'Aantal boodschappen dat nog op je lijst staat', tag: 'label',
+          right: `<span class="switch"><input type="checkbox" id="badgeToggle" role="switch"${AppBadge.on() ? ' checked' : ''}></span>` })] : [])], 'Boodschappen')}
       ${stList([stSoon(ST_ICONS.scale, 'Eenheden', 'Cups en ounces omrekenen naar gram')], 'Binnenkort')}`;
   }
   if (k === 'import' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', 'Importeren vanuit Safari en Chrome')}
@@ -2466,6 +2495,10 @@ function renderSettings(k = '', sub = '') {
     Timers.setMode(b.dataset.tmode);
     view.querySelectorAll('[data-tmode]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
   });
+  if ($('#badgeToggle')) $('#badgeToggle').onchange = async e => {
+    const ok = await AppBadge.enable(e.target.checked);
+    if (e.target.checked && !ok) { e.target.checked = false; toast(AppBadge.denied() ? 'Sta meldingen voor Ricetta toe in de Instellingen van je iPhone' : 'Zet Ricetta eerst op je beginscherm'); }
+  };
   if ($('#testClock')) $('#testClock').onclick = () => Timers.startClock(1);
   renderCourseSettings();
   renderAisleSettings();
@@ -2890,6 +2923,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.52.0', date: '4 december 2026', sections: [{ items: [
+    'Rood bolletje op het app-icoon met het aantal boodschappen dat nog op je lijst staat. Zet het aan bij Instellingen → Recepten & koken. Op iPhone en iPad vraagt Ricetta daarvoor eenmalig toestemming voor meldingen; de app moet op je beginscherm staan.',
+  ] }] },
   { v: '1.51.0', date: '4 december 2026', sections: [{ items: [
     'Recept van een screenshot: maak een of meer screenshots van een recept (bijvoorbeeld van Allerhande) en kies of plak ze bij Recept toevoegen. Ricetta leest de tekst en maakt er een recept van. Dat gebeurt op je eigen toestel, zonder AI-dienst.',
   ] }] },

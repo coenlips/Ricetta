@@ -709,6 +709,7 @@ const Shopping = (() => {
   function updateBadge() {
     const n = open();
     document.querySelectorAll('.cart-badge').forEach(b => { b.textContent = n; b.hidden = !n; });
+    AppBadge.set(n);
   }
 
   /* ---------- Scherm ---------- */

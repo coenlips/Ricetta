@@ -203,3 +203,24 @@ test('inspreken: na de plus luistert de microfoon door en komt het volgende item
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('#tabbar')).visibility)).toBe('visible');
   noErrors(errors);
 });
+
+test('bolletje op het app-icoon: aanzetten vraagt toestemming, daarna telt het de open boodschappen', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__badge = [];
+    navigator.setAppBadge = n => { window.__badge.push(n); return Promise.resolve(); };
+    navigator.clearAppBadge = () => { window.__badge.push(0); return Promise.resolve(); };
+    window.Notification = { permission: 'default', requestPermission: async () => { window.Notification.permission = 'granted'; return 'granted'; } };
+  });
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/settings/koken'; }); await page.waitForSelector('#badgeToggle', { state: 'attached' });
+  expect(await page.isChecked('#badgeToggle')).toBe(false);   // nog geen toestemming
+  await page.locator('.st-row:has(#badgeToggle)').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/badge-instelling.png' });
+  await page.click('.st-row:has(#badgeToggle)'); await page.waitForTimeout(300);
+  expect(await page.isChecked('#badgeToggle')).toBe(true);
+  await fillShop(page, 3);
+  const shown = await page.evaluate(() => document.querySelector('.cart-badge').textContent);
+  expect(await page.evaluate(() => window.__badge.at(-1))).toBe(Number(shown));
+  expect(Number(shown)).toBeGreaterThan(0);
+  noErrors(errors);
+});

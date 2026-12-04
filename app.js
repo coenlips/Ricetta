@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.51.1 · 4 december 2026';
+const APP_VERSION = '1.51.2 · 4 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4635,6 +4635,7 @@ async function route() {
   return renderList();
 }
 
+const typingNow = () => !!document.activeElement?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, [contenteditable="true"], [contenteditable="plaintext-only"]');
 // iPhone: de tabbalk verdwijnt als je naar beneden scrolt en komt terug zodra je weer terug scrolt (of bovenaan bent)
 {
   const small = matchMedia('(max-width: 699px)');
@@ -4645,7 +4646,7 @@ async function route() {
   const dir = d => document.dispatchEvent(new CustomEvent('scrolldir', { detail: d }));
   addEventListener('scroll', () => {
     const y = scrollY, d = y - lastY;
-    if (!small.matches || !document.body.classList.contains('has-tabbar') || Date.now() < (state.quietScrollUntil || 0)) { lastY = y; return; }
+    if (!small.matches || !document.body.classList.contains('has-tabbar') || Date.now() < (state.quietScrollUntil || 0) || typingNow()) { lastY = y; return; }
     if (y <= 40) { document.body.classList.remove('tabs-hidden'); lastY = y; dir('up'); return; }
     if (Math.abs(d) < 10) return;
     const atEnd = y + innerHeight >= document.documentElement.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
@@ -4656,6 +4657,10 @@ async function route() {
   // Ander scherm: balken weer tonen. lastY op de huidige plek, anders telt het naar boven zetten van het nieuwe
   // scherm (of het verspringen ervan) als naar beneden scrollen en schuiven de balken meteen weer weg.
   addEventListener('hashchange', () => { document.body.classList.remove('tabs-hidden'); lastY = scrollY; state.quietScrollUntil = Date.now() + 500; });
+  // Typen (bijv. een boodschap toevoegen of zoeken): balken blijven staan, ook als de pagina meeschuift met het
+  // toetsenbord. Pas na het verlaten van het veld reageren ze weer op scrollen.
+  document.addEventListener('focusin', () => { if (typingNow()) document.body.classList.remove('tabs-hidden'); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!typingNow()) lastY = scrollY; }, 0));
 }
 
 // Filters en klantkaarten schuiven mee met scrollen, net als de tabbalk: naar beneden verdwijnen ze,

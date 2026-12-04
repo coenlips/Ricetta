@@ -99,3 +99,20 @@ test('boodschappen uit de Paklijst (postvak) komen op de lijst, maar één keer'
   await expect(page.locator('#toast, .toast').first()).toContainText('Paklijst');
   noErrors(errors);
 });
+
+test('typen in het invoerveld: tabbalk en bovenbalk blijven staan tot je het veld verlaat', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await fillShop(page);
+  const hidden = () => page.evaluate(() => document.body.classList.contains('tabs-hidden'));
+  await scrollTo(page, 400);
+  expect(await hidden()).toBe(true);
+  await page.focus('[name=item]'); await page.waitForTimeout(200);
+  expect(await hidden()).toBe(false);
+  await scrollTo(page, 700);
+  expect(await hidden()).toBe(false);
+  await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(200);
+  await scrollTo(page, 200, 15);   // eerst terug omhoog (balken blijven), dan weer omlaag: nu schuiven ze weg
+  await scrollTo(page, 600);
+  expect(await hidden()).toBe(true);
+  noErrors(errors);
+});

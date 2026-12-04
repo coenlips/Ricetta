@@ -436,24 +436,25 @@ const Shopping = (() => {
   // Weg van de boodschappen of de app op de achtergrond: microfoon uit
   addEventListener('hashchange', () => { if (listening && location.hash !== '#/boodschappen') stopListening(); });
   document.addEventListener('visibilitychange', () => { if (listening && document.hidden) stopListening(); });
-  function stopListening() { listening = false; const r = rec; rec = null; try { r && r.abort(); } catch {} micUi(false); }
-  // Blijft luisteren tot je op de microfoon tikt; na elk toevoegen begint een nieuwe opname voor het volgende item.
+  // Eén spraakherkenning die steeds opnieuw wordt aangezet. Een nieuwe aanmaken terwijl de vorige nog afsluit,
+  // weigert de iPhone stilletjes; daarom wachten tot de vorige echt gestopt is (onend) en dan pas weer starten.
+  let recog = null, ending = false, wantStart = false;
+  function stopListening() {
+    listening = false; wantStart = false; micUi(false);
+    if (recog && !ending) { ending = true; try { recog.stop(); } catch { ending = false; } }
+  }
   // Doorluisteren na toevoegen: de herkenning blijft lopen; heardFrom = vanaf welk stukje het volgende item begint
   let heardFrom = 0, heardLen = 0;
-  function listen() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {   // geen spraakherkenning in de browser: de microfoon van het toetsenbord kan het ook
-      micEls().input?.focus();
-      toast('Tik op de microfoon op je toetsenbord om in te spreken');
-      return;
-    }
-    if (rec) { const old = rec; rec = null; try { old.abort(); } catch {} }
-    const me = rec = new SR();
-    me.lang = 'nl-NL'; me.interimResults = true; me.continuous = true; me.maxAlternatives = 1;
-    listening = true; micUi(true);
+  function startRec() {
     heardFrom = 0; heardLen = 0;
+    try { recog.start(); } catch { /* liep al: gewoon verder */ }
+  }
+  function getRec(SR) {
+    if (recog) return recog;
+    const me = recog = new SR();
+    me.lang = 'nl-NL'; me.interimResults = true; me.continuous = true; me.maxAlternatives = 1;
     me.onresult = e => {
-      if (rec !== me) return;
+      if (!listening) return;
       heardLen = e.results.length;
       // alleen wat je na het laatst toegevoegde item hebt gezegd (de microfoon luistert door, zie onsubmit)
       const t = [...e.results].slice(heardFrom).map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
@@ -463,14 +464,30 @@ const Shopping = (() => {
       if (input) input.value = n ? n[0].toUpperCase() + n.slice(1) : '';
       micUi(true);
     };
-    me.onend = () => { if (rec !== me) return; rec = null; listening = false; micUi(false); };
-    me.onerror = e => {
-      if (rec !== me) return;
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Geen toegang tot de microfoon. Sta het toe in de instellingen, of gebruik de microfoon op je toetsenbord.');
-      else if (e.error === 'no-speech') toast('Ik hoorde niets. Tik op de microfoon om het nog eens te proberen.');
-      if (e.error !== 'aborted') { rec = null; listening = false; micUi(false); }
+    me.onend = () => {
+      ending = false;
+      if (wantStart) { wantStart = false; startRec(); return; }   // je zette hem weer aan terwijl hij nog afsloot
+      listening = false; micUi(false);
     };
-    try { me.start(); } catch { rec = null; listening = false; micUi(false); }
+    me.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Geen toegang tot de microfoon. Sta het toe in de instellingen, of gebruik de microfoon op je toetsenbord.');
+      else if (e.error === 'no-speech' && listening) toast('Ik hoorde niets. Tik op de microfoon om het nog eens te proberen.');
+      if (e.error !== 'aborted' && e.error !== 'no-speech') { listening = false; wantStart = false; micUi(false); }
+    };
+    return me;
+  }
+  // Blijft luisteren tot je op de microfoon tikt; na elk toevoegen luistert hij door voor het volgende item.
+  function listen() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {   // geen spraakherkenning in de browser: de microfoon van het toetsenbord kan het ook
+      micEls().input?.focus();
+      toast('Tik op de microfoon op je toetsenbord om in te spreken');
+      return;
+    }
+    getRec(SR);
+    listening = true; micUi(true);
+    if (ending) { wantStart = true; return; }   // eerst de vorige keer laten afsluiten
+    startRec();
   }
 
   const CARDS_PLUS = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l8.5-2.5a1.3 1.3 0 0 1 1.6.9l.4 1.6"/><rect x="1.5" y="10" width="16" height="10" rx="2"/><path d="M17.5 13.2h-3.2a1.7 1.7 0 0 0 0 3.4h3.2"/><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';

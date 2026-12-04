@@ -159,7 +159,12 @@ test('inspreken: na de plus luistert de microfoon door en komt het volgende item
   // nagemaakte spraakherkenning: de test 'zegt' iets door resultaten te sturen, zoals iOS dat doet (continu, met alles van de sessie)
   await page.addInitScript(() => {
     window.__starts = 0;
-    window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__starts++; window.__rec = this; this.said = []; } abort() {} stop() {} };
+    // net als op de iPhone: starten terwijl hij nog loopt of nog afsluit, mislukt
+    window.SpeechRecognition = window.webkitSpeechRecognition = class {
+      start() { if (this.busy) throw new Error('InvalidStateError'); this.busy = true; window.__starts++; window.__rec = this; this.said = []; }
+      stop() { setTimeout(() => { this.busy = false; this.onend && this.onend(); }, 120); }
+      abort() { this.stop(); }
+    };
     window.__say = text => { const r = window.__rec; r.said.push(text);
       const results = r.said.map(t => Object.assign([{ transcript: t }], { isFinal: true }));
       r.onresult({ results }); };
@@ -176,6 +181,18 @@ test('inspreken: na de plus luistert de microfoon door en komt het volgende item
   const names = await page.evaluate(() => [...document.querySelectorAll('.shop-name')].map(n => n.textContent));
   expect(names).toEqual(expect.arrayContaining(['melk', 'Rooibos thee']));
   expect(await page.evaluate(() => window.__starts)).toBe(1);   // niet steeds opnieuw gestart
+  // microfoon uit en meteen weer aan (terwijl hij nog afsluit): daarna wordt er gewoon weer genoteerd
+  await page.locator('.shop-mic:visible').first().click(); await page.waitForTimeout(30);
+  await page.locator('.shop-mic:visible').first().click(); await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__starts)).toBe(2);
+  await page.evaluate(() => window.__say('kaas'));
+  expect(await page.inputValue('[name=item]')).toBe('Kaas');
+  // en ook na een tijdje uit (eerst het veld leeg, anders staat er een kruisje in plaats van de microfoon)
+  await page.evaluate(() => { const i = document.querySelector('[name=item]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); });
+  await page.locator('.shop-mic:visible').first().click(); await page.waitForTimeout(600);
+  await page.locator('.shop-mic:visible').first().click(); await page.waitForTimeout(200);
+  await page.evaluate(() => window.__say('brood'));
+  expect(await page.inputValue('[name=item]')).toBe('Brood');
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('#tabbar')).visibility)).toBe('visible');
   noErrors(errors);
 });

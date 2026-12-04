@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.50.0 · 4 december 2026';
+const APP_VERSION = '1.51.0 · 4 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2888,6 +2888,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.51.0', date: '4 december 2026', sections: [{ items: [
+    'Recept van een screenshot: maak een of meer screenshots van een recept (bijvoorbeeld van Allerhande) en kies of plak ze bij Recept toevoegen. Ricetta leest de tekst en maakt er een recept van. Dat gebeurt op je eigen toestel, zonder AI-dienst.',
+  ] }] },
   { v: '1.50.0', date: '4 december 2026', sections: [{ items: [
     'Recepttekst plakken werkt nu ook met een hele webpagina, zoals een recept van Allerhande: menu, reclame en knoppen worden eruit gehaald, en personen, tijd, ingrediënten en stappen komen op de goede plek.',
     'Een foto uit het klembord plakken bij een recept: tik in het bewerkscherm op Plak bij de foto, of plak met het toetsenbord.',

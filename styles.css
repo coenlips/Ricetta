@@ -2980,3 +2980,8 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 
 /* Bewerken: knop om een foto van het klembord te plakken (naast Wijzig), ook zichtbaar zonder foto */
 .ed-photo button.ph-btn.ph-paste { width: auto; padding: 0 14px; }
+
+/* Recept van een screenshot: twee knoppen naast elkaar; tijdens het lezen niet nog een keer starten */
+.add-shot-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.add-shot-btns .btn { flex: 1 1 140px; margin: 0; text-align: center; cursor: pointer; }
+#partShot.busy .add-shot-btns { opacity: .45; pointer-events: none; }

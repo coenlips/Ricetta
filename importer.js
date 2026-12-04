@@ -121,7 +121,7 @@ const Importer = (() => {
   const ING = /^(ingredi[eë]nt(en)?|benodigdheden|wat heb je nodig)\b[:\s]*$/i;
   const STEP = /^(bereiding(swijze)?|werkwijze|instructies|zo maak je het|aan de slag|stappen)\b[:\s]*$/i;
   // Losse regels van een webpagina die niets met het recept te maken hebben (menu, knoppen, reclame, beoordelingen)
-  const NOISE = /^(inloggen|registreren|account|menu|zoeken|waar ben je naar op zoek\??|overzicht|home|delen|print(en)?|bewaren|opslaan|favoriet|advertentie|bekijk het recept|receptvariaties|\d+ andere? recept(en)?|wat is nutri-?score\??|nutri-?score|aantal personen|personen|[−\-–+×x•·…]+|\d+(\s*\/\s*\d+)?|[a-e]|\d+([.,]\d)?\/5( \(\d+\))?|\(\d+\)|\d+ kcal|meer tonen|minder tonen|verstoring:.*|naar de ah app|elke dag persoonlijke receptinspiratie\.?)$/i;
+  const NOISE = /^(aantal personen\b.*|inloggen|registreren|account|menu|zoeken|waar ben je naar op zoek\??|overzicht|home|delen|print(en)?|bewaren|opslaan|favoriet|advertentie|bekijk het recept|receptvariaties|\d+ andere? recept(en)?|wat is nutri-?score\??|nutri-?score|aantal personen|personen|[−\-–+×x•·…]+|\d+(\s*\/\s*\d+)?|[a-e]|\d+([.,]\d)?\/5( \(\d+\))?|\(\d+\)|\d+ kcal|meer tonen|minder tonen|verstoring:.*|naar de ah app|elke dag persoonlijke receptinspiratie\.?)$/i;
   // Hier houden de ingrediënten op (knoppen en blokken direct eronder)
   const END_ING = /^(\+?\s*kies producten|dit heb je nodig|voedingswaarden|bestel( de)? (producten|ingredi[eë]nten)|zet (alles )?op (je )?(boodschappen)?lijst|op je lijst|benodigdheden)$/i;
   // Hier houdt de bereiding op (blokken onder het recept)
@@ -172,8 +172,19 @@ const Importer = (() => {
     }
     if (si >= 0) {
       const end = all.findIndex((l, i) => i > si && END_STEP.test(l));
-      stepLines = joinNum(all.slice(si + 1, end > si ? end : all.length).filter(l => !/^[·•.…]+$/.test(l)))
-        .map(l => l.replace(/^(stap\s*)?\d+[.):]?\s+/i, '')).filter(l => !NOISE.test(l));
+      let part = all.slice(si + 1, end > si ? end : all.length).filter(l => !/^[·•.…]+$/.test(l));
+      // Genummerde stappen met het nummer vooraan op dezelfde regel (zoals op een screenshot): een regel die niet met
+      // het volgende stapnummer begint, hoort nog bij de vorige stap (de tekst was op het scherm alleen afgebroken)
+      const num = l => +((l.match(/^(?:stap\s*)?(\d{1,2})[.):]?\s+\S/i) || [])[1] || 0);
+      if (part.length && num(part[0]) === 1 && part.filter(l => num(l)).length >= 2) {
+        const grouped = []; let next = 1;
+        for (const l of part) {
+          if (num(l) === next) { grouped.push(l); next++; }
+          else if (grouped.length && !NOISE.test(l)) grouped[grouped.length - 1] += ' ' + l;
+        }
+        part = grouped;
+      }
+      stepLines = joinNum(part).map(l => l.replace(/^(stap\s*)?\d+[.):]?\s+/i, '')).filter(l => !NOISE.test(l));
     } else if (ii < 0) {
       stepLines = all.slice(1);
     }
@@ -221,6 +232,101 @@ const Importer = (() => {
     return { draft };
   }
 
+  /* ---------- Screenshot omzetten naar tekst (tekstherkenning in de app zelf, geen AI-dienst) ---------- */
+  // Tesseract (open source) draait in de browser. De bestanden staan bij de app (vendor/tesseract) en worden
+  // pas geladen als je dit voor het eerst gebruikt; daarna bewaart de browser ze.
+  let ocrWorker = null, ocrLog = () => {};
+  const loadScript = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('Het leesprogramma kon niet worden geladen. Heb je internet?')); document.head.append(s); });
+  async function ocrWorkerReady(status) {
+    if (ocrWorker) return ocrWorker;
+    const base = new URL('vendor/tesseract/', location.href).href;
+    if (!window.Tesseract) { status('Leesprogramma laden (de eerste keer ongeveer 7 MB)…'); await loadScript(base + 'tesseract.min.js'); }
+    status('Leesprogramma klaarzetten…');
+    ocrWorker = await Tesseract.createWorker('nld', 1, {
+      workerPath: base + 'worker.min.js', corePath: base, langPath: base + 'lang', gzip: true,
+      logger: m => ocrLog(m),
+    });
+    return ocrWorker;
+  }
+  // Afbeelding klaarmaken: niet te klein (kleine letters lezen slecht) en niet onnodig groot (traag)
+  async function ocrCanvas(blob) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('Dit is geen afbeelding die de app kan lezen.')); i.src = url; });
+      const scale = img.width < 900 ? 2 : img.width > 1600 ? 1600 / img.width : 1;
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  // Tekst uit een of meer screenshots (in volgorde), met voortgang
+  async function ocrImages(blobs, status) {
+    const worker = await ocrWorkerReady(status);
+    const parts = [];
+    for (let i = 0; i < blobs.length; i++) {
+      const label = blobs.length > 1 ? `Screenshot ${i + 1} van ${blobs.length}: tekst lezen` : 'Tekst lezen';
+      status(label + '…');
+      ocrLog = m => { if (m.status === 'recognizing text') status(`${label}… ${Math.round(m.progress * 100)}%`); };
+      const { data } = await worker.recognize(await ocrCanvas(blobs[i]), {}, { text: true, blocks: true });
+      parts.push(ocrLines(data) || data.text || '');
+    }
+    ocrLog = () => {};
+    // Screenshots die elkaar overlappen: het stuk dat bovenaan de volgende screenshot nog een keer staat, weglaten
+    const norm = l => l.toLowerCase().replace(/^[^a-z0-9à-ÿ]*(stap\s*)?\d{1,2}[.):]?\s+(?=\D)/, '').replace(/[^a-z0-9à-ÿ]/g, '');   // stapnummer telt niet mee
+    let lines = [];
+    for (const part of parts) {
+      const next = part.split('\n').filter(l => l.trim());   // witregels tellen niet mee bij het vergelijken
+      let skip = 0;
+      const tail = lines.map(norm), head = next.map(norm);
+      for (let n = Math.min(40, tail.length, head.length); n > 0; n--) {
+        if (head.slice(0, n).every((h, i) => !h || h === tail[tail.length - n + i])) { skip = n; break; }
+      }
+      // ook als de overlap niet precies bovenaan begint (half afgesneden regel): zoek de laatste regel van de vorige
+      if (!skip && tail.length) {
+        const last = tail.filter(Boolean).slice(-2).join('|');
+        for (let i = 1; i < Math.min(30, head.length); i++) if (head.slice(i - 1, i + 1).filter(Boolean).join('|') === last && last) { skip = i + 1; break; }
+      }
+      lines = lines.concat(next.slice(skip));
+    }
+    return cleanOcr(lines.join('\n'));
+  }
+  // Regels weer aan elkaar plakken waar de tekst op het scherm alleen was afgebroken (een volle regel, met de
+  // volgende regel in dezelfde alinea). Korte regels, zoals ingrediënten, blijven los. Tussen alinea's een witregel.
+  function ocrLines(data) {
+    const lines = [];
+    (data.blocks || []).forEach((b, bi) => (b.paragraphs || []).forEach((p, pi) => (p.lines || []).forEach(l => {
+      const t = String(l.text || '').replace(/\s+/g, ' ').trim();
+      const ws = (l.words || []).map(w => w.bbox).sort((a, b) => a.x0 - b.x0);
+      const gap = ws.reduce((g, w, i) => i ? Math.max(g, w.x0 - ws[i - 1].x1) : 0, 0);   // grootste gat tussen woorden
+      if (t) lines.push({ t, x0: l.bbox.x0, x1: l.bbox.x1, gap, para: bi + '.' + pi });
+    })));
+    if (!lines.length) return '';
+    const rights = lines.map(l => l.x1).sort((a, b) => a - b), lefts = lines.map(l => l.x0).sort((a, b) => a - b);
+    const right = rights[Math.floor(rights.length * 0.95)], left = lefts[Math.floor(lefts.length * 0.05)];
+    const w = Math.max(1, right - left);
+    // vol = loopt tot (bijna) de rechterkant én is doorlopende tekst (geen label met een pijltje of knop helemaal rechts)
+    const full = l => l.x1 >= right - 0.2 * w && l.gap < 0.08 * w && /[\p{L}\d,;:\-–]$/u.test(l.t);
+    const out = [];
+    lines.forEach((l, i) => {
+      const prev = lines[i - 1];
+      if (prev && prev.para === l.para && full(prev) && !/^(\d+[.)]?|stap \d+)\s/i.test(l.t) && !ING.test(l.t) && !STEP.test(l.t)) out[out.length - 1] += ' ' + l.t;
+      else { if (prev && prev.para !== l.para) out.push(''); out.push(l.t); }
+    });
+    return out.join('\n');
+  }
+  // Typische leesfouten opruimen: vinkjes en icoontjes vooraan een regel, losse tekens
+  function cleanOcr(text) {
+    return String(text).split('\n').map(l => l
+      .replace(/^\s*([|\[\]{}()©®@&#%*»«“”"'`~^_=<>¥$€£§¢ª°º✓✔☑☐▢□■●•·:;,]+\s*)+(?=\S)/, '')   // icoon of vinkje vooraan
+      .replace(/^\s*(?:[vVyYMWwJ]{1,2}|[A-Z]{1})\s+(?=(\d|½|¼|¾))/, '')                       // vinkje als letter gelezen, vlak voor een hoeveelheid
+      .replace(/^(\d+([.,]\d+)?)(kg|g|gr|ml|l|el|tl|cl|dl)\b/i, '$1 $3')                       // 1kg → 1 kg
+      .replace(/\s{2,}/g, ' ').trim())
+      .filter(l => l && /[0-9A-Za-zÀ-ÿ]/.test(l)).join('\n');
+  }
+
   /* ---------- Venster bij de plusknop ---------- */
 
   function openSheet(opts = {}) {
@@ -250,6 +356,15 @@ const Importer = (() => {
           <button class="btn" id="textBtn">Recept maken van tekst</button>
         </section>
 
+        <section class="add-part" id="partShot">
+          <h4>Van een screenshot</h4>
+          <p class="add-help">Maak screenshots van het recept (één lange of een paar achter elkaar) en kies of plak ze hier. Ricetta leest de tekst en maakt er een recept van.</p>
+          <div class="add-shot-btns">
+            <label class="btn ghost" id="shotPick"><input type="file" accept="image/*" multiple id="shotInput" hidden>Kies screenshot</label>
+            <button type="button" class="btn ghost" id="shotPaste">Plak screenshot</button>
+          </div>
+        </section>
+
         <div class="add-or"><span>of</span></div>
         <div class="add-alt">
           <button class="btn ghost" id="manualBtn">Zelf invullen</button>
@@ -265,7 +380,7 @@ const Importer = (() => {
     const busy = on => { $$('#fetchBtn').disabled = on; $$('#fetchBtn').textContent = on ? 'Bezig…' : 'Recept ophalen'; };
     const showText = () => { $$('#partText').hidden = false; $$('#showText').hidden = true; $$('#pasteText').focus(); };
     const openDraft = draft => {
-      delete draft.imageUrl; delete draft.foundSections;
+      delete draft.imageUrl; delete draft.foundSections; delete draft.fromScreenshot;
       state.draft = draft;
       close();
       location.hash = '#/new';
@@ -307,6 +422,52 @@ const Importer = (() => {
     };
     $$('#fetchBtn').onclick = go;
     $$('#urlForm').addEventListener('submit', e => { e.preventDefault(); go(); });
+
+    // Screenshots omzetten: kiezen, plakken met de knop, of plakken met het toetsenbord terwijl dit venster open is
+    let shotBusy = false;
+    const fromShots = async blobs => {
+      if (shotBusy || !blobs.length) return;
+      shotBusy = true; msg('');
+      $$('#partShot').classList.add('busy');
+      try {
+        const text = await ocrImages(blobs, t => msg(esc(t)));
+        const draft = fromText(text);
+        if (!draft || (!draft.ingredients && !draft.steps)) {
+          msg('In deze screenshot vond Ricetta geen recept. De gelezen tekst staat hieronder; pas hem aan of plak zelf de tekst.', 'warn');
+          showText(); $$('#pasteText').value = text;
+          return;
+        }
+        draft.fromScreenshot = true;
+        if (!draft.foundSections) toast('Geen kopjes gevonden: controleer ingrediënten en bereiding');
+        openDraft(draft);
+        toast('Recept gelezen: kijk het even na');
+      } catch (e) {
+        msg(esc(e.message || 'Het lezen van de screenshot lukte niet.'), 'bad');
+      } finally {
+        shotBusy = false; $$('#partShot')?.classList.remove('busy');
+      }
+    };
+    $$('#shotInput').addEventListener('change', e => fromShots([...e.target.files]));
+    $$('#shotPaste').onclick = async () => {
+      try {
+        if (!navigator.clipboard?.read) throw new Error();
+        const blobs = [];
+        for (const item of await navigator.clipboard.read()) {
+          const type = item.types.find(t => t.startsWith('image/'));
+          if (type) blobs.push(await item.getType(type));
+        }
+        if (!blobs.length) return msg('Er staat geen screenshot op het klembord. Maak een screenshot, tik erop en kies Kopieer.', 'warn');
+        fromShots(blobs);
+      } catch { msg('Plakken lukt hier niet; kies de screenshot met Kies screenshot.', 'warn'); }
+    };
+    const onPaste = e => {
+      if (!document.body.contains(wrap)) return document.removeEventListener('paste', onPaste);
+      const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
+      if (!files.length) return;
+      e.preventDefault();
+      fromShots(files);
+    };
+    document.addEventListener('paste', onPaste);
 
     $$('#textBtn').onclick = () => {
       const draft = fromText($$('#pasteText').value);
@@ -426,7 +587,7 @@ const Importer = (() => {
           draft.photo = await resizeImage(img.data);
         } catch { /* zonder foto verder */ }
       }
-      delete draft.imageUrl; delete draft.foundSections;
+      delete draft.imageUrl; delete draft.foundSections; delete draft.fromScreenshot;
       draft._inboxId = item.id;   // wordt na 'Bewaar' uit het postvak gehaald
       state.draft = draft;
       location.hash = '#/new';
@@ -449,5 +610,5 @@ const Importer = (() => {
     renderBanner();
   }
 
-  return { openSheet, fromText, findRecipe, fromRecipe, minutes, checkInbox, renderBanner, doneInbox, inboxItem, dropInbox, SHARE_JS };
+  return { openSheet, fromText, ocrImages, cleanOcr, findRecipe, fromRecipe, minutes, checkInbox, renderBanner, doneInbox, inboxItem, dropInbox, SHARE_JS };
 })();

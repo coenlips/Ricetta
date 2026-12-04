@@ -3029,3 +3029,4 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 .plan-form input:focus, .plan-form select:focus, .plan-form textarea:focus { outline: none; border-color: var(--accent); }
 .plan-form textarea { resize: vertical; line-height: 1.4; }
 #planBody .btn + .btn { margin-top: 10px; }
+.plan-form .plan-row3 { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

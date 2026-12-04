@@ -218,8 +218,16 @@ const Menus = (() => {
   const PLAN_ICON = '<svg viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M15 5h2a1 1 0 0 1 1 1v6M9 5H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5"/><path d="M9 11h5M9 15h3"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg>';
   const DAYS_NL = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
 
-  function planPrompt(m, dishes, courses, { time, cooks, notes }) {
-    const persons = +m.persons || 4;
+  const clockMinus = (t, min) => { const [h, mm] = String(t || '19:00').split(':').map(Number); const v = ((h * 60 + mm - min) % 1440 + 1440) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; };
+  // Instellingen voor de planning, bewaard bij het menu
+  const planOf = m => {
+    const p = m.plan || {}, time = p.time || m.planTime || (m.kind === 'pasen' ? '11:00' : '19:00');
+    return { time, guests: p.guests || clockMinus(time, 60), guestsSet: !!p.guests, cooks: +p.cooks || +m.planCooks || 1,
+      ovens: +p.ovens || 1, burners: +p.burners || 4, notes: p.notes ?? m.planNotes ?? '' };
+  };
+
+  function planPrompt(m, dishes, courses, o) {
+    const persons = +m.persons || 4, time = o.time || '19:00', guests = o.guests || clockMinus(time, 60), cooks = +o.cooks || 1;
     const date = m.date ? new Date(m.date + 'T12:00') : null;
     const dayBefore = n => { if (!date) return `${n} ${n === 1 ? 'dag' : 'dagen'} van tevoren`; const d = new Date(date); d.setDate(d.getDate() - n); return `${DAYS_NL[d.getDay()]} ${d.getDate()} ${d.toLocaleDateString('nl-NL', { month: 'long' })}`; };
     const mins = v => (+v || 0) ? formatTime(+v) : '';
@@ -234,14 +242,25 @@ const Menus = (() => {
       relatedOf(r).parts.filter(Boolean).forEach(p => blocks.push(recipeBlock(p, `${c}: ${p.title} (onderdeel van ${r.title})`)));
     }));
     const menuList = courses.map(c => `- ${c}: ${dishes.filter(d => d.course === c).map(d => d.r.title).join(', ')}`).join('\n');
-    return `Je bent een ervaren chef-kok en een strakke planner. Ik kook thuis het menu hieronder en wil een praktische kookplanning, zodat alles op tijd en op temperatuur op tafel staat en ik zelf ook aan tafel kan zitten.
+    const who = cooks === 1 ? 'Ik kook alleen.' : `We koken met ${cooks} personen (${['kok A', 'kok B', 'kok C'].slice(0, cooks).join(', ').replace(/, ([^,]*)$/, ' en $1')}).`;
+    const ovens = +o.ovens === 1 ? '1 oven' : `${o.ovens} ovens`, burners = +o.burners >= 6 ? '6 of meer kookpitten' : `${o.burners} kookpitten`;
+    return `Je bent een ervaren chef-kok en een strakke planner. Ik kook thuis het menu hieronder en wil een praktische kookplanning, zodat alles op tijd en op de juiste temperatuur op tafel staat, en de koks zoveel mogelijk bij de gasten kunnen zijn.
 
 ## Mijn situatie
 - Menu: ${m.title || 'Menu'}${date ? `\n- Datum: ${DAYS_NL[date.getDay()]} ${fmtDate(m.date, false)} ${date.getFullYear()}` : ''}
 - Aantal personen: ${persons} (de hoeveelheden in de recepten zijn al omgerekend naar ${persons} personen)
-- We gaan aan tafel om: ${time || '19:00'}
-- Aantal mensen dat kookt: ${cooks}${cooks > 1 ? ' (verdeel de taken over kok A en kok B' + (cooks > 2 ? ' en kok C' : '') + ')' : ''}
-${notes ? `- Verder: ${notes}\n` : ''}
+- De gasten komen om: ${guests}
+- We gaan aan tafel om: ${time}
+- ${who}
+- Keuken: ${ovens} en ${burners}
+${o.notes ? `- Verder: ${o.notes}\n` : ''}
+## Ga hiervan uit
+- De koks zijn redelijk ervaren thuiskoks met meer dan de standaarduitrusting: een kernthermometer, keukenmachine, staafmixer, goede messen en genoeg pannen en ovenschalen. Gebruik die waar het helpt; geef bij vlees en vis de kerntemperatuur in plaats van alleen een tijd.
+- Plan binnen de capaciteit van ${ovens} en ${burners}. Zie je een moment waarop er meer nodig is dan er is (bijvoorbeeld twee oventemperaturen tegelijk, of meer pannen dan pitten), los dat op in de planning en zeg hoe.
+- Schat zelf aan de hand van het aantal porties hoeveel pannen, ovenschalen en bakplaten er per gerecht nodig zijn, en reken met de ovenruimte die dat kost. Zet het aantal erbij.
+- Gerechten worden in de keuken op borden opgemaakt. Staat er een gerecht tussen dat net zo goed (of beter) in schalen aan tafel kan, zeg dat dan; dat scheelt tijd in de keuken.
+- De koks zijn graag bij de gasten. Alles wat vooraf kan, gebeurt vóór ${guests}. Vanaf dat moment ${cooks > 1 ? 'blijft er hooguit één kok af en toe in de keuken; de rest is bij de gasten' : 'wil ik zo weinig mogelijk in de keuken staan'}. Alleen als het echt niet anders kan, plan je meer keukentijd; zeg dan waarom.
+
 ## Het menu
 ${menuList}
 
@@ -250,15 +269,15 @@ Gebruik alleen de recepten hieronder. Verander geen hoeveelheden en verzin geen 
 
 Maak de planning in deze volgorde, in het Nederlands, kort en overzichtelijk:
 
-1. **In één oogopslag**: maximaal 5 regels. Wat kan vooraf, wat is het drukste moment, en waar moet ik extra op letten (bijvoorbeeld twee gerechten tegelijk in de oven op verschillende temperaturen).
+1. **In één oogopslag**: maximaal 5 regels. Wat kan vooraf, wat is het drukste moment, en waar moet ik extra op letten.
 
-2. **Dagen vooraf**: wat kan ik al eerder maken zonder dat de smaak of structuur achteruitgaat? Denk aan marineren, deeg maken, fonds of saus trekken, desserts die moeten opstijven, groente snijden, vlees uit de vriezer halen. Zet het per dag (bijvoorbeeld ${dayBefore(2)}, ${dayBefore(1)}) en vermeld bij elke taak hoe ik het bewaar (koelkast, vriezer, afgedekt, apart van de saus). Plan niets vooraf wat beter vers kan.
+2. **Dagen vooraf**: wat kan ik al eerder maken zonder dat de smaak of structuur achteruitgaat? Denk aan marineren, deeg maken, fond of saus trekken, desserts die moeten opstijven, groente snijden, vlees uit de vriezer halen. Zet het per dag (bijvoorbeeld ${dayBefore(2)}, ${dayBefore(1)}) en vermeld bij elke taak hoe ik het bewaar (koelkast, vriezer, afgedekt, apart van de saus). Plan niets vooraf wat beter vers kan.
 
-3. **Op de dag zelf**: een tijdschema met echte kloktijden, teruggerekend vanaf ${time || '19:00'}. Gebruik een tabel met de kolommen Tijd | Taak | Gerecht${cooks > 1 ? ' | Wie' : ''} | Oven/fornuis. Neem ook mee: boodschappen en vers brood halen als dat nodig is, oven voorverwarmen, vlees op tijd uit de koelkast, rusttijden, borden voorverwarmen of koud zetten, tafel dekken, en een moment om zelf even op adem te komen voordat de gasten komen.
+3. **Op de dag zelf, tot de gasten komen**: een tijdschema met echte kloktijden tot ${guests}. Gebruik een tabel met de kolommen Tijd | Taak | Gerecht${cooks > 1 ? ' | Wie' : ''} | Oven/pitten. Neem ook mee: vers brood halen als dat nodig is, vlees op tijd uit de koelkast, borden en schalen klaarzetten, voorverwarmen of koud zetten, de tafel dekken, de keuken opruimen en een moment om zelf even op adem te komen.
 
-4. **Tijdens het diner**: per gang wat ik tussen de gangen door moet doen (afmaken, opwarmen, opdienen) en hoeveel tijd dat ongeveer kost. Ga uit van ongeveer 30 tot 45 minuten per gang, tenzij het menu om iets anders vraagt.
+4. **Vanaf ${guests} tot en met het dessert**: hetzelfde soort tabel, met per gang wat er in de keuken moet gebeuren (afmaken, opwarmen, opmaken, opdienen), wie dat doet en hoe lang die kok weg is van tafel. Ga uit van ongeveer 30 tot 45 minuten per gang, tenzij het menu om iets anders vraagt.
 
-5. **Benodigdheden**: een korte lijst met pannen, schalen, ovenruimte en apparaten die ik nodig heb, en waar ze elkaar in de weg kunnen zitten.
+5. **Pannen, schalen en apparaten**: per gerecht wat er nodig is en hoeveel (jouw schatting bij ${persons} personen), en waar ovens of pitten elkaar in de weg zitten.
 
 Eindig met de drie belangrijkste tips om deze avond stressvrij te laten verlopen.
 
@@ -269,24 +288,36 @@ ${blocks.join('\n\n---\n\n')}
   }
 
   function openPlan(m, dishes, courses) {
+    const P = planOf(m);
     const s = openAccSheet(`
       <div class="sheet-head"><h3>Kookplanning met AI</h3><button class="text-btn" data-close>Sluit</button></div>
       <div id="planBody">
         <p class="acc-sheet-text">Ricetta zet het menu en alle recepten (voor ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}) in één tekst. Plak die in je eigen AI, zoals ChatGPT, Claude of Gemini. Je krijgt een planning terug: wat je de dagen vooraf al kunt doen, en een tijdschema voor de dag zelf.</p>
         <div class="plan-form">
-          <label><span>Aan tafel om</span><input type="time" id="planTime" value="${esc(m.planTime || (m.kind === 'pasen' ? '11:00' : '19:00'))}"></label>
-          <label><span>Wie koken er?</span><select id="planCooks">${[1, 2, 3].map(n => `<option value="${n}"${(+m.planCooks || 1) === n ? ' selected' : ''}>${n === 1 ? 'Ik alleen' : `${n} personen`}</option>`).join('')}</select></label>
+          <label><span>Gasten komen om</span><input type="time" id="planGuests" value="${esc(P.guests)}"></label>
+          <label><span>Aan tafel om</span><input type="time" id="planTime" value="${esc(P.time)}"></label>
+          <div class="plan-row3">
+            <label><span>Koks</span><select id="planCooks">${[1, 2, 3].map(n => `<option value="${n}"${P.cooks === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+            <label><span>Ovens</span><select id="planOvens">${[1, 2, 3].map(n => `<option value="${n}"${P.ovens === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+            <label><span>Kookpitten</span><select id="planBurners">${[2, 3, 4, 5, 6].map(n => `<option value="${n}"${P.burners === n ? ' selected' : ''}>${n === 6 ? '6+' : n}</option>`).join('')}</select></label>
+          </div>
           <label class="plan-notes"><span>Iets dat de AI moet weten? <small>(niet verplicht)</small></span>
-            <textarea id="planNotes" rows="2" placeholder="Bijv. ik heb één oven, gasten komen om 18:00, het dessert moet glutenvrij">${esc(m.planNotes || '')}</textarea></label>
+            <textarea id="planNotes" rows="2" placeholder="Bijv. het dessert moet glutenvrij, één gast eet geen vis">${esc(P.notes)}</textarea></label>
         </div>
         <button class="btn" id="planCopy">${ICONS.copy || ''} Kopieer de tekst voor je AI</button>
         <button class="btn ghost" id="planFile">${ICONS.pdf} Als tekstbestand bewaren of delen</button>
         <p class="small-note">Ricetta stuurt zelf niets naar een AI. Jij bepaalt waar je de tekst plakt.</p>
       </div>`, 'Kookplanning met AI');
-    const opts = () => ({ time: s.$('#planTime').value, cooks: +s.$('#planCooks').value || 1, notes: s.$('#planNotes').value.trim() });
+    const opts = () => ({ time: s.$('#planTime').value, guests: s.$('#planGuests').value, cooks: +s.$('#planCooks').value || 1,
+      ovens: +s.$('#planOvens').value || 1, burners: +s.$('#planBurners').value || 4, notes: s.$('#planNotes').value.trim() });
+    // Gasten standaard een uur voor het eten, zolang je dat veld zelf niet hebt aangepast
+    let guestsSet = P.guestsSet;
+    s.$('#planGuests').oninput = () => { guestsSet = true; };
+    s.$('#planTime').oninput = () => { if (!guestsSet && s.$('#planTime').value) s.$('#planGuests').value = clockMinus(s.$('#planTime').value, 60); };
     // Keuzes onthouden bij het menu (voor de volgende keer)
-    const remember = async () => { const o = opts(); if (o.time === m.planTime && o.cooks === +m.planCooks && o.notes === (m.planNotes || '')) return;
-      Object.assign(m, { planTime: o.time, planCooks: o.cooks, planNotes: o.notes }); const fresh = await DB.get(m.id); if (fresh) await save({ ...fresh, planTime: o.time, planCooks: o.cooks, planNotes: o.notes }); };
+    const remember = async () => { const o = opts(), plan = { ...o, guests: guestsSet ? o.guests : '' };
+      if (JSON.stringify(plan) === JSON.stringify(m.plan || {})) return;
+      m.plan = plan; const fresh = await DB.get(m.id); if (fresh) await save({ ...fresh, plan }); };
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
     s.$('#planCopy').onclick = async () => {
       const text = planPrompt(m, dishes, courses, opts()); remember();

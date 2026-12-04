@@ -764,9 +764,22 @@ const Shopping = (() => {
       // eronder (achter die balk en langs de ronde hoeken van het toetsenbord) een egale achtergrond.
       f.style.setProperty('--kb-add', h > 80 ? h + 'px' : '0px');
       document.body.classList.toggle('shop-typing', !!focused);
+      // iOS schuift bij het openen van het toetsenbord het zichtbare deel naar beneden (offsetTop): de bovenbalk zou
+      // dan buiten beeld vallen. Zolang je typt schuift hij mee, zodat hij bovenin blijft staan.
+      document.documentElement.style.setProperty('--vv-top', focused && vv ? Math.max(0, Math.round(vv.offsetTop)) + 'px' : '0px');
     };
     if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
     document.addEventListener('focusin', () => setTimeout(kb, 50)); document.addEventListener('focusout', () => setTimeout(kb, 50));
+    // Tikken in het veld: de lijst blijft staan waar hij stond. iOS scrolt de pagina anders zelf weg (naar onderen,
+    // met een lege strook en zonder bovenbalk), terwijl het veld al vast boven het toetsenbord staat.
+    let keepY = null, keepUntil = 0;
+    document.addEventListener('touchstart', e => { if (small() && here() && e.target.closest?.('#shopAdd input')) { keepY = scrollY; keepUntil = Date.now() + 900; } }, { passive: true, capture: true });
+    const hold = () => {
+      if (keepY === null || Date.now() > keepUntil) { keepY = null; return; }
+      if (Math.abs(scrollY - keepY) > 2) { state.quietScrollUntil = Date.now() + 300; window.scrollTo(0, keepY); }
+      requestAnimationFrame(hold);
+    };
+    document.addEventListener('focusin', e => { if (keepY !== null && e.target.matches?.('#shopAdd input')) requestAnimationFrame(hold); });
   }
   async function render(view) {
     clearTimeout(moveTimer);

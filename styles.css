@@ -2985,3 +2985,6 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 .add-shot-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .add-shot-btns .btn { flex: 1 1 140px; margin: 0; text-align: center; cursor: pointer; }
 #partShot.busy .add-shot-btns { opacity: .45; pointer-events: none; }
+
+/* iPhone, typen bij de boodschappen: bovenbalk blijft bovenin, ook als iOS het zichtbare deel verschuift */
+@media (max-width: 699px) { body.shop-typing .topbar { transform: translateY(var(--vv-top, 0px)); transition: none; } }

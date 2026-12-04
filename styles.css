@@ -3011,3 +3011,12 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 
 /* iPhone, typen bij de boodschappen: bovenbalk blijft bovenin, ook als iOS het zichtbare deel verschuift */
 @media (max-width: 699px) { body.shop-typing .topbar { transform: translateY(var(--vv-top, 0px)); transition: none; } }
+
+/* Kookplanning met AI (bij een menu) */
+.plan-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 16px; }
+.plan-form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text); }
+.plan-form label small { font-weight: 400; color: var(--muted); }
+.plan-form input, .plan-form select, .plan-form textarea { font: inherit; font-weight: 400; font-size: 16px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); width: 100%; min-width: 0; }
+.plan-form .plan-notes { grid-column: 1 / -1; }
+.plan-form textarea { resize: vertical; line-height: 1.4; }
+#planBody .btn + .btn { margin-top: 10px; }

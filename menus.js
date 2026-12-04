@@ -189,6 +189,7 @@ const Menus = (() => {
           <div class="mm-acts">
             <button class="icon-btn" id="mkShop" aria-label="Boodschappen op de lijst zetten" title="Boodschappen op de lijst"${dishes.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
             <button class="icon-btn" id="mkPdf" aria-label="Menu als pdf" title="Menu als pdf (menukaart, met of zonder recepten)"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
+            <button class="icon-btn" id="mkPlan" aria-label="Kookplanning met AI" title="Kookplanning met je eigen AI"${dishes.length ? '' : ' disabled'}>${PLAN_ICON}</button>
             <button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="Menu aanpassen" title="Menu aanpassen">${ICONS.edit}</button>
           </div></div>
         ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(c)}</h3><div class="mm-grid">${dishes.filter(d => d.course === c).map(d => `
@@ -206,7 +207,99 @@ const Menus = (() => {
       }));
       $('#mkShop').onclick = () => openShop(m, dishes);
       $('#mkPdf').onclick = () => openPdf(m, dishes, courses);
+      $('#mkPlan').onclick = () => openPlan(m, dishes, courses);
     }
+  }
+
+  /* ---------- Kookplanning met je eigen AI ---------- */
+  // Ricetta maakt één tekst (prompt) met het menu en alle recepten, omgerekend naar het aantal personen.
+  // Die plak je in je eigen AI (ChatGPT, Claude, Gemini, Copilot…); die maakt er een planning van:
+  // wat je de dagen vooraf al kunt doen en een tijdschema voor de dag zelf. Ricetta stuurt zelf niets naar een AI.
+  const PLAN_ICON = '<svg viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M15 5h2a1 1 0 0 1 1 1v6M9 5H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5"/><path d="M9 11h5M9 15h3"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg>';
+  const DAYS_NL = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+
+  function planPrompt(m, dishes, courses, { time, cooks, notes }) {
+    const persons = +m.persons || 4;
+    const date = m.date ? new Date(m.date + 'T12:00') : null;
+    const dayBefore = n => { if (!date) return `${n} ${n === 1 ? 'dag' : 'dagen'} van tevoren`; const d = new Date(date); d.setDate(d.getDate() - n); return `${DAYS_NL[d.getDay()]} ${d.getDate()} ${d.toLocaleDateString('nl-NL', { month: 'long' })}`; };
+    const mins = v => (+v || 0) ? formatTime(+v) : '';
+    const recipeBlock = (r, label) => {
+      const base = Math.max(1, +r.servings || 1), f = persons / base;
+      const times = [mins(r.prepTime) && `voorbereiden ${mins(r.prepTime)}`, mins(r.cookTime) && `koken/oven ${mins(r.cookTime)}`].filter(Boolean).join(', ');
+      return [`### ${label}`, times ? `(Tijden volgens het recept: ${times})` : '', recipeAsText(r, persons, f)].filter(Boolean).join('\n');
+    };
+    const blocks = [];
+    courses.forEach(c => dishes.filter(d => d.course === c).forEach(({ r }) => {
+      blocks.push(recipeBlock(r, `${c}: ${r.title}`));
+      relatedOf(r).parts.filter(Boolean).forEach(p => blocks.push(recipeBlock(p, `${c}: ${p.title} (onderdeel van ${r.title})`)));
+    }));
+    const menuList = courses.map(c => `- ${c}: ${dishes.filter(d => d.course === c).map(d => d.r.title).join(', ')}`).join('\n');
+    return `Je bent een ervaren chef-kok en een strakke planner. Ik kook thuis het menu hieronder en wil een praktische kookplanning, zodat alles op tijd en op temperatuur op tafel staat en ik zelf ook aan tafel kan zitten.
+
+## Mijn situatie
+- Menu: ${m.title || 'Menu'}${date ? `\n- Datum: ${DAYS_NL[date.getDay()]} ${fmtDate(m.date, false)} ${date.getFullYear()}` : ''}
+- Aantal personen: ${persons} (de hoeveelheden in de recepten zijn al omgerekend naar ${persons} personen)
+- We gaan aan tafel om: ${time || '19:00'}
+- Aantal mensen dat kookt: ${cooks}${cooks > 1 ? ' (verdeel de taken over kok A en kok B' + (cooks > 2 ? ' en kok C' : '') + ')' : ''}
+${notes ? `- Verder: ${notes}\n` : ''}
+## Het menu
+${menuList}
+
+## Wat ik van je wil
+Gebruik alleen de recepten hieronder. Verander geen hoeveelheden en verzin geen extra gerechten. Ontbreekt er iets (bijvoorbeeld een oventemperatuur of een rusttijd), neem dan een redelijke aanname en zet die er duidelijk bij.
+
+Maak de planning in deze volgorde, in het Nederlands, kort en overzichtelijk:
+
+1. **In één oogopslag**: maximaal 5 regels. Wat kan vooraf, wat is het drukste moment, en waar moet ik extra op letten (bijvoorbeeld twee gerechten tegelijk in de oven op verschillende temperaturen).
+
+2. **Dagen vooraf**: wat kan ik al eerder maken zonder dat de smaak of structuur achteruitgaat? Denk aan marineren, deeg maken, fonds of saus trekken, desserts die moeten opstijven, groente snijden, vlees uit de vriezer halen. Zet het per dag (bijvoorbeeld ${dayBefore(2)}, ${dayBefore(1)}) en vermeld bij elke taak hoe ik het bewaar (koelkast, vriezer, afgedekt, apart van de saus). Plan niets vooraf wat beter vers kan.
+
+3. **Op de dag zelf**: een tijdschema met echte kloktijden, teruggerekend vanaf ${time || '19:00'}. Gebruik een tabel met de kolommen Tijd | Taak | Gerecht${cooks > 1 ? ' | Wie' : ''} | Oven/fornuis. Neem ook mee: boodschappen en vers brood halen als dat nodig is, oven voorverwarmen, vlees op tijd uit de koelkast, rusttijden, borden voorverwarmen of koud zetten, tafel dekken, en een moment om zelf even op adem te komen voordat de gasten komen.
+
+4. **Tijdens het diner**: per gang wat ik tussen de gangen door moet doen (afmaken, opwarmen, opdienen) en hoeveel tijd dat ongeveer kost. Ga uit van ongeveer 30 tot 45 minuten per gang, tenzij het menu om iets anders vraagt.
+
+5. **Benodigdheden**: een korte lijst met pannen, schalen, ovenruimte en apparaten die ik nodig heb, en waar ze elkaar in de weg kunnen zitten.
+
+Eindig met de drie belangrijkste tips om deze avond stressvrij te laten verlopen.
+
+## De recepten
+
+${blocks.join('\n\n---\n\n')}
+`;
+  }
+
+  function openPlan(m, dishes, courses) {
+    const s = openAccSheet(`
+      <div class="sheet-head"><h3>Kookplanning met AI</h3><button class="text-btn" data-close>Sluit</button></div>
+      <div id="planBody">
+        <p class="acc-sheet-text">Ricetta zet het menu en alle recepten (voor ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}) in één tekst. Plak die in je eigen AI, zoals ChatGPT, Claude of Gemini. Je krijgt een planning terug: wat je de dagen vooraf al kunt doen, en een tijdschema voor de dag zelf.</p>
+        <div class="plan-form">
+          <label>Aan tafel om <input type="time" id="planTime" value="${esc(m.planTime || (m.kind === 'pasen' ? '11:00' : '19:00'))}"></label>
+          <label>Wie koken er? <select id="planCooks">${[1, 2, 3].map(n => `<option value="${n}"${(+m.planCooks || 1) === n ? ' selected' : ''}>${n === 1 ? 'Ik alleen' : `${n} personen`}</option>`).join('')}</select></label>
+          <label class="plan-notes">Iets dat de AI moet weten? <small>(niet verplicht)</small>
+            <textarea id="planNotes" rows="2" placeholder="Bijv. ik heb één oven, gasten komen om 18:00, het dessert moet glutenvrij">${esc(m.planNotes || '')}</textarea></label>
+        </div>
+        <button class="btn" id="planCopy">${ICONS.copy || ''} Kopieer de tekst voor je AI</button>
+        <button class="btn ghost" id="planFile">${ICONS.pdf} Als tekstbestand bewaren of delen</button>
+        <p class="small-note">Ricetta stuurt zelf niets naar een AI. Jij bepaalt waar je de tekst plakt.</p>
+      </div>`, 'Kookplanning met AI');
+    const opts = () => ({ time: s.$('#planTime').value, cooks: +s.$('#planCooks').value || 1, notes: s.$('#planNotes').value.trim() });
+    // Keuzes onthouden bij het menu (voor de volgende keer)
+    const remember = async () => { const o = opts(); if (o.time === m.planTime && o.cooks === +m.planCooks && o.notes === (m.planNotes || '')) return;
+      Object.assign(m, { planTime: o.time, planCooks: o.cooks, planNotes: o.notes }); const fresh = await DB.get(m.id); if (fresh) await save({ ...fresh, planTime: o.time, planCooks: o.cooks, planNotes: o.notes }); };
+    const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
+    s.$('#planCopy').onclick = async () => {
+      const text = planPrompt(m, dishes, courses, opts()); remember();
+      try { await navigator.clipboard.writeText(text); s.$('#planCopy').textContent = '✓ Gekopieerd. Plak het nu in je AI'; }
+      catch { toast('Kopiëren lukte niet. Bewaar de tekst als bestand.'); }
+    };
+    s.$('#planFile').onclick = async () => {
+      const text = planPrompt(m, dishes, courses, opts()); remember();
+      const name = `kookplanning-${slug}.txt`, file = new File([text], name, { type: 'text/plain' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: `Kookplanning ${m.title || ''}`.trim() }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
   }
 
   /* ---------- Menukaart ---------- */

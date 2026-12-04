@@ -827,7 +827,6 @@ const Shopping = (() => {
             <ul class="shop-list">${done.map(row).join('')}</ul>` : ''}
           ${list.items.length ? `
             <div class="shop-actions">
-              <button class="btn ghost" id="shareList">${ICONS.share} Lijst delen</button>
               <button class="link danger" id="clearAll">Hele lijst leegmaken</button>
             </div>` : ''}
           </div>${dishesHtml()}</div>
@@ -909,7 +908,6 @@ const Shopping = (() => {
         if (navigator.share) { try { await navigator.share({ title: 'Boodschappen', text }); } catch { /* geannuleerd */ } }
         else { await navigator.clipboard.writeText(text); toast('Lijst gekopieerd'); }
       };
-      on('#shareList', shareList);
       on('#shareTop', shareList);
     };
     draw();

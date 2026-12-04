@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.51.11 · 4 december 2026';
+const APP_VERSION = '1.51.12 · 4 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1570,6 +1570,7 @@ async function renderDetail(id, opts = {}) {
     bindMenuRail(view, r);
     // iPad/laptop: titel op de foto passend maken (lange namen kleiner, woorden heel)
     const col = view.querySelector('.photo-col'), title = view.querySelector('.detail-title');
+    $('#cookTitle').textContent = r.title || '';   // kookstand iPad: naam in de bovenbalk
     const fitPhotoTitle = () => {
       if (!detailWideMQ.matches) title.style.fontSize = '';
       else if (state.cookMode) fitText(title, [{ lines: 2, min: 30 }, { lines: 3, min: 22 }]);

@@ -981,6 +981,23 @@ body[data-page=list] .list-head.closed { box-shadow: none; }
    en koksmuts op één regel */
 body.cook #title { display: none; }
 
+/* Kookstand op de iPad liggend: de receptnaam staat in de bovenbalk, niet meer in de kolom */
+.cook-title { display: none; }
+@media (min-width: 900px) {
+  body.cook .cook-title {
+    display: block; flex: 1 1 auto; min-width: 0; margin: 0 4px 0 8px; align-self: center;
+    font: 400 34px/1.1 var(--font-title); letter-spacing: .02em; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  body.cook #cookTabs { flex: none; }
+  body.cook .detail-title { display: none; }
+}
+@media (min-width: 900px) {
+  body.cook .photo-col { display: none; }
+  body.cook .part-ingr, body.cook.cook-tab-steps .part-ingr { grid-row: 1 / 3; padding-top: 28px; }
+  body.cook .part-ingr .section-head h3 { margin-top: 0; }
+}
+
 /* Kookstand op iPad liggend en laptop: aantal personen in de kopbalk, links van de koksmuts
    (op de iPhone en iPad staand niet) */
 .cook-tabs .cook-stepper { display: none; }

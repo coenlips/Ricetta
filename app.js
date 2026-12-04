@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.53.2 · 4 december 2026';
+const APP_VERSION = '1.53.3 · 4 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2924,7 +2924,7 @@ function renderSetPassword() {
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
   { v: '1.53.0', date: '4 december 2026', sections: [{ items: [
-    'Kookplanning met je eigen AI: tik bij een menu op het klembord-icoon. Ricetta zet het menu en alle recepten (voor het aantal personen van het menu) in één tekst. Plak die in ChatGPT, Claude of Gemini en je krijgt een planning terug: wat je de dagen vooraf al kunt doen en een tijdschema voor de dag zelf. Ricetta stuurt zelf niets naar een AI.',
+    'Kookplanning met je eigen AI: tik bij een menu op het klembord-icoon. Ricetta zet het menu en alle recepten (voor het aantal personen van het menu) in één prompt. Plak die in ChatGPT, Claude of Gemini en je krijgt een planning terug: wat je de dagen vooraf al kunt doen en een tijdschema voor de dag zelf. Ricetta stuurt zelf niets naar een AI.',
   ] }] },
   { v: '1.52.0', date: '4 december 2026', sections: [{ items: [
     'Rood bolletje op het app-icoon met het aantal boodschappen dat nog op je lijst staat. Zet het aan bij Instellingen → Recepten & koken. Op iPhone en iPad vraagt Ricetta daarvoor eenmalig toestemming voor meldingen; de app moet op je beginscherm staan.',

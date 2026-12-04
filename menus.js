@@ -292,7 +292,7 @@ ${blocks.join('\n\n---\n\n')}
     const s = openAccSheet(`
       <div class="sheet-head"><h3>Kookplanning met AI</h3><button class="text-btn" data-close>Sluit</button></div>
       <div id="planBody">
-        <p class="acc-sheet-text">Ricetta zet het menu en alle recepten (voor ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}) in één tekst. Plak die in je eigen AI, zoals ChatGPT, Claude of Gemini. Je krijgt een planning terug: wat je de dagen vooraf al kunt doen, en een tijdschema voor de dag zelf.</p>
+        <p class="acc-sheet-text">Ricetta zet het menu en alle recepten (voor ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}) in één prompt. Plak die in je eigen AI, zoals ChatGPT, Claude of Gemini. Je krijgt een planning terug: wat je de dagen vooraf al kunt doen, en een tijdschema voor de dag zelf.</p>
         <div class="plan-form">
           <label><span>Gasten komen om</span><input type="time" id="planGuests" value="${esc(P.guests)}"></label>
           <label><span>Aan tafel om</span><input type="time" id="planTime" value="${esc(P.time)}"></label>

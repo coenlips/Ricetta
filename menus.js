@@ -274,9 +274,9 @@ ${blocks.join('\n\n---\n\n')}
       <div id="planBody">
         <p class="acc-sheet-text">Ricetta zet het menu en alle recepten (voor ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}) in één tekst. Plak die in je eigen AI, zoals ChatGPT, Claude of Gemini. Je krijgt een planning terug: wat je de dagen vooraf al kunt doen, en een tijdschema voor de dag zelf.</p>
         <div class="plan-form">
-          <label>Aan tafel om <input type="time" id="planTime" value="${esc(m.planTime || (m.kind === 'pasen' ? '11:00' : '19:00'))}"></label>
-          <label>Wie koken er? <select id="planCooks">${[1, 2, 3].map(n => `<option value="${n}"${(+m.planCooks || 1) === n ? ' selected' : ''}>${n === 1 ? 'Ik alleen' : `${n} personen`}</option>`).join('')}</select></label>
-          <label class="plan-notes">Iets dat de AI moet weten? <small>(niet verplicht)</small>
+          <label><span>Aan tafel om</span><input type="time" id="planTime" value="${esc(m.planTime || (m.kind === 'pasen' ? '11:00' : '19:00'))}"></label>
+          <label><span>Wie koken er?</span><select id="planCooks">${[1, 2, 3].map(n => `<option value="${n}"${(+m.planCooks || 1) === n ? ' selected' : ''}>${n === 1 ? 'Ik alleen' : `${n} personen`}</option>`).join('')}</select></label>
+          <label class="plan-notes"><span>Iets dat de AI moet weten? <small>(niet verplicht)</small></span>
             <textarea id="planNotes" rows="2" placeholder="Bijv. ik heb één oven, gasten komen om 18:00, het dessert moet glutenvrij">${esc(m.planNotes || '')}</textarea></label>
         </div>
         <button class="btn" id="planCopy">${ICONS.copy || ''} Kopieer de tekst voor je AI</button>

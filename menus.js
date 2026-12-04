@@ -304,7 +304,7 @@ ${blocks.join('\n\n---\n\n')}
           <label class="plan-notes"><span>Iets dat de AI moet weten? <small>(niet verplicht)</small></span>
             <textarea id="planNotes" rows="2" placeholder="Bijv. het dessert moet glutenvrij, één gast eet geen vis">${esc(P.notes)}</textarea></label>
         </div>
-        <button class="btn" id="planCopy">${ICONS.copy || ''} Kopieer de tekst voor je AI</button>
+        <button class="btn" id="planCopy">${ICONS.copy || ''} Kopieer de prompt</button>
         <button class="btn ghost" id="planFile">${ICONS.pdf} Als tekstbestand bewaren of delen</button>
         <p class="small-note">Ricetta stuurt zelf niets naar een AI. Jij bepaalt waar je de tekst plakt.</p>
       </div>`, 'Kookplanning met AI');
@@ -321,8 +321,8 @@ ${blocks.join('\n\n---\n\n')}
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
     s.$('#planCopy').onclick = async () => {
       const text = planPrompt(m, dishes, courses, opts()); remember();
-      try { await navigator.clipboard.writeText(text); s.$('#planCopy').textContent = '✓ Gekopieerd. Plak het nu in je AI'; }
-      catch { toast('Kopiëren lukte niet. Bewaar de tekst als bestand.'); }
+      try { await navigator.clipboard.writeText(text); s.$('#planCopy').textContent = '✓ Gekopieerd. Plak de prompt in je AI'; }
+      catch { toast('Kopiëren lukte niet. Bewaar de prompt als bestand.'); }
     };
     s.$('#planFile').onclick = async () => {
       const text = planPrompt(m, dishes, courses, opts()); remember();

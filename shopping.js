@@ -438,6 +438,8 @@ const Shopping = (() => {
   document.addEventListener('visibilitychange', () => { if (listening && document.hidden) stopListening(); });
   function stopListening() { listening = false; const r = rec; rec = null; try { r && r.abort(); } catch {} micUi(false); }
   // Blijft luisteren tot je op de microfoon tikt; na elk toevoegen begint een nieuwe opname voor het volgende item.
+  // Doorluisteren na toevoegen: de herkenning blijft lopen; heardFrom = vanaf welk stukje het volgende item begint
+  let heardFrom = 0, heardLen = 0;
   function listen() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {   // geen spraakherkenning in de browser: de microfoon van het toetsenbord kan het ook
@@ -449,9 +451,12 @@ const Shopping = (() => {
     const me = rec = new SR();
     me.lang = 'nl-NL'; me.interimResults = true; me.continuous = true; me.maxAlternatives = 1;
     listening = true; micUi(true);
+    heardFrom = 0; heardLen = 0;
     me.onresult = e => {
       if (rec !== me) return;
-      const t = [...e.results].map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+      heardLen = e.results.length;
+      // alleen wat je na het laatst toegevoegde item hebt gezegd (de microfoon luistert door, zie onsubmit)
+      const t = [...e.results].slice(heardFrom).map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
       // 'twee pakken melk' wordt '2 pakken melk', zodat hoeveelheden net zo werken als bij typen
       const n = t.replace(/^(een|één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf)\s+(?=\S)/i, (m, w) => NUMS[w.toLowerCase()] + ' ');
       const { input } = micEls();
@@ -855,7 +860,9 @@ const Shopping = (() => {
         // Alleen het veld weer aanzetten als je aan het typen was. Na inspreken niet: dan komt er geen toetsenbord,
         // maar zou de app wel in 'typen' blijven staan (tabbladen weg en niet meer terug te halen).
         const typed = document.activeElement === input && !listening;
-        if (listening) listen();   // meteen verder luisteren voor het volgende item (nog binnen de tik, anders weigert iOS)
+        // Inspreken: de microfoon luistert gewoon door (opnieuw starten mislukt op de iPhone vaak stilletjes);
+        // wat je tot nu toe zei, telt niet meer mee voor het volgende item
+        if (listening) heardFrom = heardLen;
         v.split(/\n|;/).forEach(l => addOne(l));
         await save(); draw();
         if (typed) view.querySelector('[name=item]').focus();

@@ -154,3 +154,28 @@ test('na inspreken op de plusknop: tabbladen blijven gewoon in beeld', async ({ 
   expect(await page.evaluate(() => document.activeElement?.name)).toBe('item');
   noErrors(errors);
 });
+
+test('inspreken: na de plus luistert de microfoon door en komt het volgende item gewoon in het veld', async ({ page }) => {
+  // nagemaakte spraakherkenning: de test 'zegt' iets door resultaten te sturen, zoals iOS dat doet (continu, met alles van de sessie)
+  await page.addInitScript(() => {
+    window.__starts = 0;
+    window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__starts++; window.__rec = this; this.said = []; } abort() {} stop() {} };
+    window.__say = text => { const r = window.__rec; r.said.push(text);
+      const results = r.said.map(t => Object.assign([{ transcript: t }], { isFinal: true }));
+      r.onresult({ results }); };
+  });
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  await page.locator('.shop-mic:visible').first().click();
+  await page.evaluate(() => window.__say('twee pakken melk'));
+  expect(await page.inputValue('[name=item]')).toBe('2 pakken melk');
+  await page.click('.shop-add .btn.small'); await page.waitForTimeout(400);
+  await page.evaluate(() => window.__say('rooibos thee'));
+  expect(await page.inputValue('[name=item]')).toBe('Rooibos thee');
+  await page.click('.shop-add .btn.small'); await page.waitForTimeout(400);
+  const names = await page.evaluate(() => [...document.querySelectorAll('.shop-name')].map(n => n.textContent));
+  expect(names).toEqual(expect.arrayContaining(['melk', 'Rooibos thee']));
+  expect(await page.evaluate(() => window.__starts)).toBe(1);   // niet steeds opnieuw gestart
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('#tabbar')).visibility)).toBe('visible');
+  noErrors(errors);
+});

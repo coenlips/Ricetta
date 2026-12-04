@@ -118,12 +118,14 @@ const Importer = (() => {
 
   /* ---------- Geplakte tekst ---------- */
 
-  const ING = /^(ingredi[eë]nt(en)?|benodigdheden|wat heb je nodig)\b[:\s]*$/i;
-  const STEP = /^(bereiding(swijze)?|werkwijze|instructies|zo maak je het|aan de slag|stappen)\b[:\s]*$/i;
+  const ING = /^(ingredi[eë]nt(en)?|benodigdheden|wat heb je nodig)\b[:\s]*(\S{1,4})?\s*$/i;
+  // Kopjes mogen een kort 'staartje' hebben: op een screenshot staat er vaak een icoontje naast (bijv. ··· of ⌄),
+  // dat als een paar losse tekens wordt gelezen
+  const STEP = /^(bereiding(swijze)?|werkwijze|instructies|zo maak je het|aan de slag|stappen)\b[:\s]*(\S{1,4})?\s*$/i;
   // Losse regels van een webpagina die niets met het recept te maken hebben (menu, knoppen, reclame, beoordelingen)
   const NOISE = /^(aantal personen\b.*|inloggen|registreren|account|menu|zoeken|waar ben je naar op zoek\??|overzicht|home|delen|print(en)?|bewaren|opslaan|favoriet|advertentie|bekijk het recept|receptvariaties|\d+ andere? recept(en)?|wat is nutri-?score\??|nutri-?score|aantal personen|personen|[−\-–+×x•·…]+|\d+(\s*\/\s*\d+)?|[a-e]|\d+([.,]\d)?\/5( \(\d+\))?|\(\d+\)|\d+ kcal|meer tonen|minder tonen|verstoring:.*|naar de ah app|elke dag persoonlijke receptinspiratie\.?)$/i;
   // Hier houden de ingrediënten op (knoppen en blokken direct eronder)
-  const END_ING = /^(\+?\s*kies producten|dit heb je nodig|voedingswaarden|bestel( de)? (producten|ingredi[eë]nten)|zet (alles )?op (je )?(boodschappen)?lijst|op je lijst|benodigdheden)$/i;
+  const END_ING = /^(\+?\s*kies producten|dit heb je nodig|voedingswaarden|bestel( de)? (producten|ingredi[eë]nten)|zet (alles )?op (je )?(boodschappen)?lijst|op je lijst|benodigdheden)(\s+\S{1,3})?$/i;
   // Hier houdt de bereiding op (blokken onder het recept)
   const END_STEP = /^(algemeen|meer weten over|wat vond je van|gerelateerde recepten|ontdek meer|ook te zien in|beoordeel( dit recept)?|reacties|deel dit recept|bekijk ook|lees ook|nieuwsbrief|meer recepten|vergelijkbare recepten|boodschappen|services|albert heijn|allerhande)\b/i;
   // Alleen een hoeveelheid (de rest van het ingrediënt staat op de volgende regel), bijv. "1 kg" of "2 el"
@@ -134,7 +136,12 @@ const Importer = (() => {
     const all = String(text).split(/\r?\n/).map(l => l.replace(/[​­]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
     if (!all.length) return null;
     const ii = all.findIndex(l => ING.test(l));
-    const si = all.findIndex((l, i) => STEP.test(l) && i > ii);
+    let si = all.findIndex((l, i) => STEP.test(l) && i > ii);
+    if (si < 0 && ii >= 0) {
+      const n = l => +((l.match(/^(?:stap\s*)?(\d{1,2})[.):]?\s+[A-Za-zÀ-ÿ]/i) || [])[1] || 0);
+      const one = all.findIndex((l, i) => i > ii && n(l) === 1 && all.slice(i + 1).some(x => n(x) === 2));
+      if (one > ii) si = one - 1;   // de regel ervoor geldt als kopje
+    }
     const bullet = l => l.replace(/^([•\-*–·▢☐□✓✔☑]|\d+[.)])\s+/, '').replace(/^[✓✔☑▢☐□]\s*/, '');
     // regels met alleen een hoeveelheid of alleen een stapnummer samenvoegen met de regel erna
     const joinQty = lines => { const out = []; for (let i = 0; i < lines.length; i++) { const l = lines[i]; if (QTY.test(l) && lines[i + 1] && !QTY.test(lines[i + 1])) { out.push(l + ' ' + lines[++i]); } else out.push(l); } return out; };
@@ -144,7 +151,7 @@ const Importer = (() => {
     const head = all.slice(0, ii >= 0 ? ii : (si >= 0 ? si : Math.min(all.length, 1)));
     const useful = head.filter(l => !NOISE.test(l) && !/^\d+\s*(min|u|uur)\b/i.test(l));
     const di = useful.findIndex(l => l.length > 60);
-    let title = (di > 0 ? useful[di - 1] : useful.find(l => l.length <= 90)) || all[0];
+    let title = ((di > 0 ? useful[di - 1] : useful.find(l => l.length <= 90)) || all[0]).replace(/^[^A-Za-zÀ-ÿ]{1,3}\s+(?=[A-ZÀ-Ý])/, '');
     const description = di >= 0 ? useful[di] : '';
     const headText = head.join('\n');
 
@@ -183,6 +190,15 @@ const Importer = (() => {
           else if (grouped.length && !NOISE.test(l)) grouped[grouped.length - 1] += ' ' + l;
         }
         part = grouped;
+      }
+      else {
+        const merged = [];
+        for (const l of part) {
+          const prev = merged[merged.length - 1];
+          if (prev && !/^(stap\s*)?\d+[.):]?$/i.test(prev) && !/[.!?:]$/.test(prev) && /^[a-zà-ÿ]/.test(l)) merged[merged.length - 1] += ' ' + l;
+          else merged.push(l);
+        }
+        part = merged;
       }
       stepLines = joinNum(part).map(l => l.replace(/^(stap\s*)?\d+[.):]?\s+/i, '')).filter(l => !NOISE.test(l));
     } else if (ii < 0) {
@@ -262,15 +278,65 @@ const Importer = (() => {
       return c;
     } finally { URL.revokeObjectURL(url); }
   }
+  // De foto van het gerecht uit een screenshot knippen: het hoogste vlak dat (bijna) over de hele breedte loopt en
+  // nauwelijks achtergrondkleur heeft. Kleine plaatjes (advertenties) en tekst vallen daardoor af.
+  function findPhoto(canvas, words = []) {
+    const W = 120, H = Math.max(1, Math.round(canvas.height * W / canvas.width));
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(canvas, 0, 0, W, H);
+    const px = g.getImageData(0, 0, W, H).data;
+    // achtergrond = meest voorkomende kleur (wit, beige of donker)
+    const count = new Map();
+    for (let i = 0; i < px.length; i += 4 * 7) { const k = (px[i] >> 4) + ',' + (px[i + 1] >> 4) + ',' + (px[i + 2] >> 4); count.set(k, (count.get(k) || 0) + 1); }
+    const bgRgb = [...count].sort((a, b) => b[1] - a[1])[0][0].split(',').map(v => +v * 16 + 8);
+    const near = i => Math.abs(px[i] - bgRgb[0]) + Math.abs(px[i + 1] - bgRgb[1]) + Math.abs(px[i + 2] - bgRgb[2]) < 60;
+    // rijen waar tekst staat (volgens de tekstherkenning) horen nooit bij de foto
+    const textRow = new Array(H).fill(false), k = H / canvas.height;
+    for (const w of words) for (let y = Math.floor(w.y0 * k); y <= Math.min(H - 1, Math.ceil(w.y1 * k)); y++) textRow[y] = true;
+    // per rij: hoeveel van de breedte is géén achtergrond, en hoe 'bont' is de rij (een foto met een wit bord telt ook)
+    const rowOk = [];
+    for (let y = 0; y < H; y++) {
+      let fg = 0, sum = 0, sum2 = 0, edge = 0;
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4; if (!near(i)) fg++;
+        const v = px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11; sum += v; sum2 += v * v;
+        if (x && Math.abs(v - (px[i - 4] * .3 + px[i - 3] * .59 + px[i - 2] * .11)) > 18) edge++;
+      }
+      const sd = Math.sqrt(Math.max(0, sum2 / W - (sum / W) ** 2));
+      rowOk.push(!textRow[y] && (fg / W > 0.85 || (fg / W > 0.35 && sd > 20 && edge > W * 0.06)));
+    }
+    // hoogste aaneengesloten band (kleine onderbrekingen mogen)
+    let best = null;
+    for (let y = 0; y < H;) {
+      if (!rowOk[y]) { y++; continue; }
+      let e = y, miss = 0;
+      while (e + 1 < H && (rowOk[e + 1] || (miss < 2 && rowOk[Math.min(H - 1, e + 2)]))) { if (!rowOk[e + 1]) miss++; e++; }
+      const h = e - y + 1;
+      if (!best || h > best.h) best = { y, h };
+      y = e + 1;
+    }
+    // minstens zo hoog als een derde van de breedte, en niet de hele screenshot (dan is het geen losse foto)
+    if (!best || best.h < W * 0.33 || best.h > H * 0.9) return '';
+    const sy = canvas.height / H, top = Math.round((best.y + 0.5) * sy), height = Math.round((best.h - 1) * sy);
+    const out = document.createElement('canvas'); out.width = canvas.width; out.height = height;
+    out.getContext('2d').drawImage(canvas, 0, top, canvas.width, height, 0, 0, canvas.width, height);
+    return out.toDataURL('image/jpeg', 0.9);
+  }
   // Tekst uit een of meer screenshots (in volgorde), met voortgang
   async function ocrImages(blobs, status) {
     const worker = await ocrWorkerReady(status);
     const parts = [];
+    let photo = '';
     for (let i = 0; i < blobs.length; i++) {
       const label = blobs.length > 1 ? `Screenshot ${i + 1} van ${blobs.length}: tekst lezen` : 'Tekst lezen';
       status(label + '…');
       ocrLog = m => { if (m.status === 'recognizing text') status(`${label}… ${Math.round(m.progress * 100)}%`); };
-      const { data } = await worker.recognize(await ocrCanvas(blobs[i]), {}, { text: true, blocks: true });
+      const canvas = await ocrCanvas(blobs[i]);
+      const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
+      if (!photo) {
+        const words = (data.blocks || []).flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || []).flatMap(l => (l.words || []).filter(w => w.confidence > 50 && /[\p{L}\d]{2}/u.test(w.text)).map(w => w.bbox))));
+        try { photo = findPhoto(canvas, words); } catch { /* zonder foto verder */ }
+      }
       parts.push(ocrLines(data) || data.text || '');
     }
     ocrLog = () => {};
@@ -291,6 +357,7 @@ const Importer = (() => {
       }
       lines = lines.concat(next.slice(skip));
     }
+    ocrImages.photo = photo;   // de uitgeknipte foto (of leeg)
     return cleanOcr(lines.join('\n'));
   }
   // Regels weer aan elkaar plakken waar de tekst op het scherm alleen was afgebroken (een volle regel, met de
@@ -321,7 +388,8 @@ const Importer = (() => {
   function cleanOcr(text) {
     return String(text).split('\n').map(l => l
       .replace(/^\s*([|\[\]{}()©®@&#%*»«“”"'`~^_=<>¥$€£§¢ª°º✓✔☑☐▢□■●•·:;,]+\s*)+(?=\S)/, '')   // icoon of vinkje vooraan
-      .replace(/^\s*(?:[vVyYMWwJ]{1,2}|[A-Z]{1})\s+(?=(\d|½|¼|¾))/, '')                       // vinkje als letter gelezen, vlak voor een hoeveelheid
+      .replace(/^\s*(?!\d)\S{1,2}\s+(?=(\d|½|¼|¾))/, '')                                       // vinkje als 1-2 tekens gelezen, vlak voor een hoeveelheid
+      .replace(/^\s*[a-z|]\s+(?=[A-Z])/, '')                                                 // stapnummer of icoon als losse letter gelezen
       .replace(/^(\d+([.,]\d+)?)(kg|g|gr|ml|l|el|tl|cl|dl)\b/i, '$1 $3')                       // 1kg → 1 kg
       .replace(/\s{2,}/g, ' ').trim())
       .filter(l => l && /[0-9A-Za-zÀ-ÿ]/.test(l)).join('\n');
@@ -438,6 +506,7 @@ const Importer = (() => {
           return;
         }
         draft.fromScreenshot = true;
+        if (ocrImages.photo) { try { draft.photo = await resizeImage(ocrImages.photo); } catch { /* zonder foto */ } }
         if (!draft.foundSections) toast('Geen kopjes gevonden: controleer ingrediënten en bereiding');
         openDraft(draft);
         toast('Recept gelezen: kijk het even na');

@@ -19,5 +19,7 @@ test('drie overlappende screenshots van Allerhande worden één net recept', asy
   const steps = (await page.evaluate(() => document.querySelector('#stepsEd').innerText)).split('\n').filter(Boolean);
   expect(steps).toHaveLength(5);
   expect(steps[0]).toMatch(/^Schil de aardappelen/);
+  // de foto van het gerecht is uit de screenshot geknipt
+  expect(await page.evaluate(() => document.querySelector('#photoPreview img')?.src || '')).toMatch(/^data:image\//);
   noErrors(errors);
 });

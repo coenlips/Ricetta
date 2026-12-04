@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.51.13 · 4 december 2026';
+const APP_VERSION = '1.51.14 · 4 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -572,7 +572,8 @@ $('#closeBtn').addEventListener('click', () => {
   chip.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Terug</span>';
   document.body.append(chip);
   const show = (p, on) => { chip.style.opacity = p; chip.classList.toggle('on', on); };
-  const ok = e => ['detail', 'book'].includes(document.body.dataset.page) && !document.querySelector('.sheet-backdrop')
+  // alleen op de iPhone; op de iPad (vanaf 700px breed) niet
+  const ok = e => !WIDE_MQ.matches && ['detail', 'book'].includes(document.body.dataset.page) && !document.querySelector('.sheet-backdrop')
     && !e.target.closest('input, textarea, [contenteditable], .mr-rail, .ed-text');
   // staat alles waarin je trekt bovenaan? (ook een kolom die zelf scrolt, zoals in de kookstand op de iPad)
   let box = null;

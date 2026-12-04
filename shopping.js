@@ -762,14 +762,20 @@ const Shopping = (() => {
       // Het toetsenbord ligt óver de pagina (h = hoogte toetsenbord), of de pagina zelf houdt op boven het toetsenbord
       // en de balk met pijltjes (h ≈ 0, zoals in de app op het beginscherm). Het veld staat steeds onderaan wat zichtbaar is;
       // eronder (achter die balk en langs de ronde hoeken van het toetsenbord) een egale achtergrond.
-      f.style.setProperty('--kb-add', h > 80 ? h + 'px' : '0px');
+      document.documentElement.style.setProperty('--kb-add', h > 20 ? h + 'px' : '0px');   // op de pagina, niet op het veld: blijft gelden als de lijst opnieuw wordt opgebouwd
       document.body.classList.toggle('shop-typing', !!focused);
       // iOS schuift bij het openen van het toetsenbord het zichtbare deel naar beneden (offsetTop): de bovenbalk zou
       // dan buiten beeld vallen. Zolang je typt schuift hij mee, zodat hij bovenin blijft staan.
       document.documentElement.style.setProperty('--vv-top', focused && vv ? Math.max(0, Math.round(vv.offsetTop)) + 'px' : '0px');
     };
     if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
-    document.addEventListener('focusin', () => setTimeout(kb, 50)); document.addEventListener('focusout', () => setTimeout(kb, 50));
+    // Het toetsenbord schuift in een korte animatie open, en iOS meldt dat niet altijd (bijv. vlak na het openen van
+    // de app). Daarom na het tikken in het veld een seconde lang elk beeldje opnieuw meten.
+    let kbUntil = 0;
+    const kbLoop = () => { kb(); if (Date.now() < kbUntil) requestAnimationFrame(kbLoop); };
+    document.addEventListener('focusin', e => { if (e.target.matches?.('#shopAdd input')) { const run = Date.now() > kbUntil; kbUntil = Date.now() + 1200; if (run) requestAnimationFrame(kbLoop); } else setTimeout(kb, 50); });
+    document.addEventListener('focusout', () => setTimeout(kb, 50));
+    addEventListener('resize', () => setTimeout(kb, 50));
     // Typen (iPhone): de lijst zo scrollen dat de onderkant (het laatste nog te kopen item) net boven het invoerveld
     // staat. Zo zie je wat je net hebt toegevoegd. iOS scrolt de pagina bij het openen van het toetsenbord zelf ook;
     // daarom een korte tijd steeds terugzetten op deze plek (ook na elk toegevoegd item, als het veld weer focus krijgt).

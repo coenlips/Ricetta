@@ -116,3 +116,26 @@ test('typen in het invoerveld: tabbalk en bovenbalk blijven staan tot je het vel
   expect(await hidden()).toBe(true);
   noErrors(errors);
 });
+
+test('toetsenbord dat over de pagina schuift (zonder melding van iOS): invoerveld komt erboven', async ({ browser }) => {
+  const { devices } = require('@playwright/test');
+  const context = await browser.newContext({ ...devices['iPhone 14'] });
+  const page = await context.newPage();
+  // nagemaakt 'zichtbaar deel' van het scherm, zodat de test het toetsenbord kan laten verschijnen
+  await page.addInitScript(() => {
+    const fake = { height: innerHeight, width: innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1, addEventListener() {}, removeEventListener() {} };
+    Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true }); window.__vv = fake;
+  });
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  for (const t of ['olijfolie', 'thee']) { await page.fill('[name=item]', t); await page.press('[name=item]', 'Enter'); }
+  await page.waitForTimeout(1300);
+  await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(1400);
+  await page.focus('[name=item]');
+  await page.evaluate(() => setTimeout(() => { window.__vv.height = innerHeight - 336; }, 300));
+  await page.waitForTimeout(800);
+  const bottom = await page.evaluate(() => document.querySelector('.shop-add input').getBoundingClientRect().bottom);
+  expect(bottom).toBeLessThanOrEqual(await page.evaluate(() => innerHeight - 336));
+  noErrors(errors);
+  await context.close();
+});

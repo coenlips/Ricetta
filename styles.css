@@ -2977,3 +2977,6 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 @keyframes timer-flash { 0% { opacity: .85; } 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.timer-ringing::after { animation: timer-glow 2s ease-in-out infinite; } }
 @keyframes timer-glow { 0%, 100% { opacity: .2; } 50% { opacity: .85; } }
+
+/* Bewerken: knop om een foto van het klembord te plakken (naast Wijzig), ook zichtbaar zonder foto */
+.ed-photo button.ph-btn.ph-paste { width: auto; padding: 0 14px; }

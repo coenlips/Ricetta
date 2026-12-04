@@ -120,27 +120,65 @@ const Importer = (() => {
 
   const ING = /^(ingredi[eë]nt(en)?|benodigdheden|wat heb je nodig)\b[:\s]*$/i;
   const STEP = /^(bereiding(swijze)?|werkwijze|instructies|zo maak je het|aan de slag|stappen)\b[:\s]*$/i;
+  // Losse regels van een webpagina die niets met het recept te maken hebben (menu, knoppen, reclame, beoordelingen)
+  const NOISE = /^(inloggen|registreren|account|menu|zoeken|waar ben je naar op zoek\??|overzicht|home|delen|print(en)?|bewaren|opslaan|favoriet|advertentie|bekijk het recept|receptvariaties|\d+ andere? recept(en)?|wat is nutri-?score\??|nutri-?score|aantal personen|personen|[−\-–+×x•·…]+|\d+(\s*\/\s*\d+)?|[a-e]|\d+([.,]\d)?\/5( \(\d+\))?|\(\d+\)|\d+ kcal|meer tonen|minder tonen|verstoring:.*|naar de ah app|elke dag persoonlijke receptinspiratie\.?)$/i;
+  // Hier houden de ingrediënten op (knoppen en blokken direct eronder)
+  const END_ING = /^(\+?\s*kies producten|dit heb je nodig|voedingswaarden|bestel( de)? (producten|ingredi[eë]nten)|zet (alles )?op (je )?(boodschappen)?lijst|op je lijst|benodigdheden)$/i;
+  // Hier houdt de bereiding op (blokken onder het recept)
+  const END_STEP = /^(algemeen|meer weten over|wat vond je van|gerelateerde recepten|ontdek meer|ook te zien in|beoordeel( dit recept)?|reacties|deel dit recept|bekijk ook|lees ook|nieuwsbrief|meer recepten|vergelijkbare recepten|boodschappen|services|albert heijn|allerhande)\b/i;
+  // Alleen een hoeveelheid (de rest van het ingrediënt staat op de volgende regel), bijv. "1 kg" of "2 el"
+  const QTY = /^(\d+([.,]\d+)?|\d+\s*\/\s*\d+|[½¼¾⅓⅔]|\d+\s*[½¼¾])(\s*-\s*\d+)?\s*(kg|g|gr|gram|mg|l|liter|dl|cl|ml|el|eetlepels?|tl|theelepels?|st|stuks?|snufje|snuf|teen|tenen|teentjes?|blik(ken)?|pak(ken)?|zakjes?|bos(je|sen)?|takjes?|plak(ken)?|plakjes?|kopjes?|scheutje|mespunt|blaadjes?|stengels?)?\.?$/i;
+  const toMin = t => { const h = t.match(/(\d+)\s*(u|uur)\b/i), m = t.match(/(\d+)\s*min/i); return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0); };
 
   function fromText(text) {
-    const all = String(text).split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const all = String(text).split(/\r?\n/).map(l => l.replace(/[​­]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
     if (!all.length) return null;
     const ii = all.findIndex(l => ING.test(l));
-    const si = all.findIndex(l => STEP.test(l));
-    const bullet = l => l.replace(/^([•\-*–·▢☐□]|\d+[.)])\s*/, '');
-    const servings = parseInt((all.join(' ').match(/(\d+)\s*(personen|persoon|porties|pers\.)/i) || [])[1], 10) || 4;
-    let title = all[0], ingredients = [], stepLines = [], description = '';
-    if (ii >= 0 && si > ii) {
-      ingredients = all.slice(ii + 1, si).map(bullet);
-      stepLines = all.slice(si + 1).map(l => l.replace(/^(stap\s*)?\d+[.):]?\s+/i, ''));
-      description = all.slice(1, ii).filter(l => !/personen|porties|min(uten)?\b/i.test(l)).join(' ');
+    const si = all.findIndex((l, i) => STEP.test(l) && i > ii);
+    const bullet = l => l.replace(/^([•\-*–·▢☐□✓✔☑]|\d+[.)])\s+/, '').replace(/^[✓✔☑▢☐□]\s*/, '');
+    // regels met alleen een hoeveelheid of alleen een stapnummer samenvoegen met de regel erna
+    const joinQty = lines => { const out = []; for (let i = 0; i < lines.length; i++) { const l = lines[i]; if (QTY.test(l) && lines[i + 1] && !QTY.test(lines[i + 1])) { out.push(l + ' ' + lines[++i]); } else out.push(l); } return out; };
+    const joinNum = lines => { const out = []; for (let i = 0; i < lines.length; i++) { const l = lines[i]; if (/^(stap\s*)?\d+[.):]?$/i.test(l) && lines[i + 1]) { out.push(lines[++i]); } else out.push(l); } return out; };
+
+    // Kop: alles vóór de ingrediënten. Titel = de regel vlak voor de eerste lange omschrijving, anders de eerste nuttige regel.
+    const head = all.slice(0, ii >= 0 ? ii : (si >= 0 ? si : Math.min(all.length, 1)));
+    const useful = head.filter(l => !NOISE.test(l) && !/^\d+\s*(min|u|uur)\b/i.test(l));
+    const di = useful.findIndex(l => l.length > 60);
+    let title = (di > 0 ? useful[di - 1] : useful.find(l => l.length <= 90)) || all[0];
+    const description = di >= 0 ? useful[di] : '';
+    const headText = head.join('\n');
+
+    // Personen: "4 personen", of "Aantal personen" met het getal op een van de regels erna
+    let servings = parseInt((all.join(' ').match(/(\d+)\s*(personen|persoon|porties|pers\.)/i) || [])[1], 10) || 0;
+    const ap = all.findIndex(l => /^aantal personen$/i.test(l));
+    if (!servings && ap >= 0) servings = +(all.slice(ap + 1, ap + 4).join(' ').match(/\d+/) || [])[0] || 0;
+    // Tijden: "30 min. bereiden" is voorbereiden; oventijd, wachten, koken telt als kooktijd
+    let prepTime = '', cookTime = '';
+    for (const l of head) {
+      if (!/\d+\s*(min|u\b|uur)/i.test(l)) continue;
+      if (/oven|wacht|kook|bak|garen|marineren|rijzen/i.test(l)) cookTime = cookTime || toMin(l);
+      else prepTime = prepTime || toMin(l);
+    }
+
+    let ingredients = [], stepLines = [];
+    if (ii >= 0) {
+      const end = all.findIndex((l, i) => i > ii && (END_ING.test(l) || i === si));
+      // eerst de personenkiezer (Aantal personen − 4 +) eruit, dan hoeveelheden samenvoegen, dan pas de ruis weg
+      const part = all.slice(ii + 1, end > ii ? end : all.length);
+      const noStepper = part.filter((l, i) => !(/^aantal personen$/i.test(l) || (/^([−\-–+]|\d+)$/.test(l) && part.slice(Math.max(0, i - 3), i).some(x => /^aantal personen$/i.test(x)))));
+      ingredients = joinQty(noStepper.filter(l => !/^[−\-–+×•·…]+$/.test(l))).filter(l => !NOISE.test(l)).map(bullet).filter(Boolean);
     } else if (si >= 0) {
-      stepLines = all.slice(si + 1);
-      ingredients = all.slice(1, si).map(bullet);
-    } else {
+      ingredients = joinQty(all.slice(1, si)).filter(l => !NOISE.test(l)).map(bullet);
+    }
+    if (si >= 0) {
+      const end = all.findIndex((l, i) => i > si && END_STEP.test(l));
+      stepLines = joinNum(all.slice(si + 1, end > si ? end : all.length).filter(l => !/^[·•.…]+$/.test(l)))
+        .map(l => l.replace(/^(stap\s*)?\d+[.):]?\s+/i, '')).filter(l => !NOISE.test(l));
+    } else if (ii < 0) {
       stepLines = all.slice(1);
     }
     return {
-      title: capital(title), description, categories: [], tags: [], servings, prepTime: '', cookTime: '',
+      title: capital(title), description, categories: [], tags: [], servings: servings || 4, prepTime, cookTime,
       ingredients: ingredients.join('\n'), steps: stepLines.join('\n'), imageUrl: '',
       foundSections: ii >= 0 || si >= 0,
     };
@@ -207,7 +245,7 @@ const Importer = (() => {
 
         <section class="add-part" id="partText" hidden>
           <h4>Tekst plakken</h4>
-          <p class="add-help">Open het recept in Safari, selecteer de hele tekst (naam, ingrediënten en bereiding) en kies <strong>Kopieer</strong>. Plak hem hieronder.</p>
+          <p class="add-help">Open het recept in Safari, selecteer de tekst en kies <strong>Kopieer</strong>. De hele pagina mag ook: menu's, reclame en knoppen haalt Ricetta er zelf uit. Een foto kun je daarna in het bewerkscherm plakken met <strong>Plak</strong>.</p>
           <textarea id="pasteText" rows="7" placeholder="Plak hier de recepttekst"></textarea>
           <button class="btn" id="textBtn">Recept maken van tekst</button>
         </section>

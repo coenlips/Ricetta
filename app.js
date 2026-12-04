@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.49.0 · 3 december 2026';
+const APP_VERSION = '1.50.0 · 4 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1852,7 +1852,7 @@ async function renderEdit(id) {
         <label class="ed-photo" id="photoPick">
           <input type="file" accept="image/*" id="photoInput" hidden>
           <div class="ed-photo-img" id="photoPreview"></div>
-          <span class="ph-btns"><span class="ph-btn" id="photoChange">${ICONS.camera}<span>Wijzig</span></span><button type="button" class="ph-btn" id="removePhoto" aria-label="Foto verwijderen" title="Foto verwijderen">${ICONS.trash}</button></span>
+          <span class="ph-btns"><button type="button" class="ph-btn ph-paste" id="photoPaste" aria-label="Foto plakken van het klembord" title="Foto plakken van het klembord"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3.6c0-.3.3-.6.6-.6h4.8c.3 0 .6.3.6.6v.9"/><path d="M9.5 13.5l2.5-2.5 2.5 2.5M12 11v6"/></svg><span>Plak</span></button><span class="ph-btn" id="photoChange">${ICONS.camera}<span>Wijzig</span></span><button type="button" class="ph-btn" id="removePhoto" aria-label="Foto verwijderen" title="Foto verwijderen">${ICONS.trash}</button></span>
         </label>
         <div class="ed-title">
           <textarea name="title" class="ttl grow plain" rows="1" required placeholder="Naam van het recept" aria-label="Naam" enterkeyhint="next">${esc(r.title)}</textarea>
@@ -2092,6 +2092,32 @@ async function renderEdit(id) {
     try { photo = await resizeImage(f); drawPhoto(); } catch (err) { toast(err.message); }
   });
   $('#removePhoto').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); photo = ''; $('#photoInput').value = ''; drawPhoto(); });
+  // Foto uit het klembord: met de knop Plak, of met plakken (⌘V) zolang je niet in een tekstveld typt.
+  // Een afbeelding die je in een tekstveld plakt (zonder tekst erbij) wordt ook de foto.
+  const usePhoto = async blob => { try { photo = await resizeImage(blob); drawPhoto(); toast('Foto geplakt'); } catch (err) { toast(err.message); } };
+  $('#photoPaste').addEventListener('click', async e => {
+    e.preventDefault(); e.stopPropagation();
+    try {
+      if (!navigator.clipboard?.read) throw new Error('nosupport');
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find(t => t.startsWith('image/'));
+        if (type) return usePhoto(await item.getType(type));
+      }
+      toast('Er staat geen afbeelding op het klembord. Kopieer eerst een foto.');
+    } catch (err) {
+      toast(err.message === 'nosupport' ? 'Plakken van een foto lukt hier niet; kies hem via Foto toevoegen.' : 'Er staat geen afbeelding op het klembord. Kopieer eerst een foto.');
+    }
+  });
+  const onPaste = e => {
+    if (!document.body.contains(form)) return document.removeEventListener('paste', onPaste);
+    const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
+    if (!files.length) return;
+    const inText = e.target.closest?.('input, textarea, [contenteditable]');
+    if (inText && (e.clipboardData.getData('text/plain') || '').trim()) return;   // tekst plakken gaat gewoon door
+    e.preventDefault();
+    usePhoto(files[0]);
+  };
+  document.addEventListener('paste', onPaste);
 
   const form = $('#form');
   const save = async () => {
@@ -2862,6 +2888,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.50.0', date: '4 december 2026', sections: [{ items: [
+    'Recepttekst plakken werkt nu ook met een hele webpagina, zoals een recept van Allerhande: menu, reclame en knoppen worden eruit gehaald, en personen, tijd, ingrediënten en stappen komen op de goede plek.',
+    'Een foto uit het klembord plakken bij een recept: tik in het bewerkscherm op Plak bij de foto, of plak met het toetsenbord.',
+  ] }] },
   { v: '1.49.0', date: '3 december 2026', sections: [{ items: [
     'Vink je boodschappen uit de Paklijst af in Ricetta, dan worden ze in de Paklijst ook afgevinkt.',
   ] }] },

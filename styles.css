@@ -1974,7 +1974,13 @@ body.cook .ingredients li:not(.sub), body.cook .steps li:not(.sub) { font-size: 
 @keyframes swipeInR { from { transform: translateX(-40px); opacity: .3; } to { transform: none; opacity: 1; } }
 .swipe-in-l { animation: swipeInL .22s ease-out; }
 .swipe-in-r { animation: swipeInR .22s ease-out; }
-@media (prefers-reduced-motion: reduce) { .swipe-in-l, .swipe-in-r { animation: none; } }
+/* iPad: de foto-kolom staat fixed; een transform op #view zou hem laten verspringen */
+@keyframes swipeFade { from { opacity: .3; } to { opacity: 1; } }
+#view.swipe-in-l:has(> .photo-col), #view.swipe-in-r:has(> .photo-col) { animation: none; }
+#view.swipe-in-l:has(> .photo-col) > :not(.photo-col) { animation: swipeInL .22s ease-out; }
+#view.swipe-in-r:has(> .photo-col) > :not(.photo-col) { animation: swipeInR .22s ease-out; }
+#view.swipe-in-l > .photo-col, #view.swipe-in-r > .photo-col { animation: swipeFade .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .swipe-in-l, .swipe-in-r, .swipe-in-l > *, .swipe-in-r > * { animation: none !important; } }
 .topbar-actions .cook-btn { margin: 0; width: 40px; height: 40px; }
 .topbar-actions .cancel-btn { color: var(--muted); font-weight: 500; }
 /* Dubbele lijn boven de tabbladen net zo dik als onder de kopbalk (4px double) */

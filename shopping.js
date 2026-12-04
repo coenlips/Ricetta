@@ -770,16 +770,30 @@ const Shopping = (() => {
     };
     if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
     document.addEventListener('focusin', () => setTimeout(kb, 50)); document.addEventListener('focusout', () => setTimeout(kb, 50));
-    // Tikken in het veld: de lijst blijft staan waar hij stond. iOS scrolt de pagina anders zelf weg (naar onderen,
-    // met een lege strook en zonder bovenbalk), terwijl het veld al vast boven het toetsenbord staat.
-    let keepY = null, keepUntil = 0;
-    document.addEventListener('touchstart', e => { if (small() && here() && e.target.closest?.('#shopAdd input')) { keepY = scrollY; keepUntil = Date.now() + 900; } }, { passive: true, capture: true });
+    // Typen (iPhone): de lijst zo scrollen dat de onderkant (het laatste nog te kopen item) net boven het invoerveld
+    // staat. Zo zie je wat je net hebt toegevoegd. iOS scrolt de pagina bij het openen van het toetsenbord zelf ook;
+    // daarom een korte tijd steeds terugzetten op deze plek (ook na elk toegevoegd item, als het veld weer focus krijgt).
+    const listEndY = () => {
+      const items = [...document.querySelectorAll('.shop-item:not(.done)')];
+      const last = items[items.length - 1] || [...document.querySelectorAll('.shop-item')].pop();
+      const field = document.querySelector('.shop-fix .shop-add input');
+      if (!last || !field) return null;
+      const max = document.documentElement.scrollHeight - innerHeight;
+      return Math.max(0, Math.min(max, Math.round(scrollY + last.getBoundingClientRect().bottom - field.getBoundingClientRect().top + 14)));
+    };
+    let holdUntil = 0;
     const hold = () => {
-      if (keepY === null || Date.now() > keepUntil) { keepY = null; return; }
-      if (Math.abs(scrollY - keepY) > 2) { state.quietScrollUntil = Date.now() + 300; window.scrollTo(0, keepY); }
+      if (Date.now() > holdUntil || !document.activeElement?.matches?.('#shopAdd input')) return;
+      const y = listEndY();
+      if (y !== null && Math.abs(scrollY - y) > 2) { state.quietScrollUntil = Date.now() + 300; window.scrollTo(0, y); }
       requestAnimationFrame(hold);
     };
-    document.addEventListener('focusin', e => { if (keepY !== null && e.target.matches?.('#shopAdd input')) requestAnimationFrame(hold); });
+    document.addEventListener('focusin', e => {
+      if (!small() || !here() || !e.target.matches?.('#shopAdd input')) return;
+      const run = Date.now() > holdUntil;
+      holdUntil = Date.now() + 900;
+      if (run) requestAnimationFrame(hold);
+    });
   }
   async function render(view) {
     clearTimeout(moveTimer);

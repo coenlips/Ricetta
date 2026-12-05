@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.57.0 · 5 december 2026';
+const APP_VERSION = '1.57.1 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1978,7 +1978,7 @@ async function renderEdit(id) {
 
         ${loggedIn() ? `<section class="ed-sec"><h3>Delen</h3>
           <label class="switch-row share-check"><span><b>Zichtbaar voor anderen</b><small>${(shareCache().visibility || 'none') === 'none' ? 'Je recepten zijn nu privé; dit telt zodra je ze deelt (Instellingen).' : 'Mensen met wie je je Ricette deelt, zien dit recept.'}</small></span>
-            <span class="switch"><input type="checkbox" name="shared" role="switch"${(id ? r.shared : (shareCache().visibility || 'none') !== 'none') ? ' checked' : ''}></span></label>
+            <span class="switch"><input type="checkbox" name="shared" role="switch"${(id ? r.shared : true) ? ' checked' : ''}></span></label>
         </section>` : ''}
       </div>
 
@@ -4273,7 +4273,7 @@ async function copyStarter(d, list, asked = false) {
     if (btn) btn.textContent = `Bezig… ${done + failed + 1} van ${todo.length}`;
     try {
       const full = await Sync.call('starter_recipe', { id: r.id });
-      const copy = { ...full, id: uid(), shared: false, starter: false, links: [], favorite: false, fromUser: '', fromStarter: true, createdAt: Date.now() };
+      const copy = { ...full, id: uid(), shared: true, starter: false, links: [], favorite: false, fromUser: '', fromStarter: true, createdAt: Date.now() };
       delete copy.updatedAt; delete copy._inboxId; delete copy.thumb; delete copy.thumbS; delete copy.thumbV;
       await DB.put(copy); done++;
     } catch { failed++; }

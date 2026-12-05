@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.58.0 · 5 december 2026';
+const APP_VERSION = '1.58.1 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -518,24 +518,26 @@ const Views = (() => {
 /* ---------- Sorteren van je recepten ----------
    Verrassend (willekeurig, foto's eerst), naam, datum toegevoegd of meest bekeken; nog eens tikken draait om.
    Standaard: iPad en computer Verrassend, iPhone A tot Z. Per soort scherm onthouden. */
-const SORT_KEY = () => 'ricetta-sort-' + (isWide() ? 'wide' : 'narrow');
-function getSort() {
-  try { const s = JSON.parse(localStorage.getItem(SORT_KEY())); if (s && ['random', 'name', 'date', 'views'].includes(s.mode)) return { mode: s.mode, dir: s.dir === -1 ? -1 : 1 }; } catch { /* */ }
+// scope: 'list' (je eigen recepten) of 'book' (Gedeeld: recepten van anderen); elk een eigen keuze
+const SORT_KEY = (scope = 'list') => 'ricetta-sort-' + (scope === 'list' ? '' : scope + '-') + (isWide() ? 'wide' : 'narrow');
+function getSort(scope = 'list') {
+  try { const s = JSON.parse(localStorage.getItem(SORT_KEY(scope))); if (s && ['random', 'name', 'date', 'views'].includes(s.mode)) return { mode: s.mode, dir: s.dir === -1 ? -1 : 1 }; } catch { /* */ }
   return isWide() ? { mode: 'random', dir: 1 } : { mode: 'name', dir: 1 };
 }
-const setSort = s => { try { localStorage.setItem(SORT_KEY(), JSON.stringify(s)); } catch { /* */ } };
+const setSort = (s, scope = 'list') => { try { localStorage.setItem(SORT_KEY(scope), JSON.stringify(s)); } catch { /* */ } };
 const SORT_TEXT = {
   random: { t: 'Verrassend', sub: ['Elke keer een andere volgorde', 'Elke keer een andere volgorde'] },
   name: { t: 'Naam', sub: ['Van A tot Z', 'Van Z tot A'] },
   date: { t: 'Datum toegevoegd', sub: ['Nieuwste eerst', 'Oudste eerst'] },
   views: { t: 'Meest bekeken', sub: ['Meest bekeken eerst', 'Minst bekeken eerst'] },
 };
-function sortRecipes(list, s = getSort()) {
+// viewKey: waaronder de keren bekeken geteld worden (eigen recept: id; van een ander: eigenaar/id)
+function sortRecipes(list, s = getSort(), viewKey = r => r.id) {
   if (s.mode === 'random') return Mag.order(list);
   const byName = (a, b) => a.title.localeCompare(b.title, 'nl');
   const cmp = s.mode === 'name' ? byName
     : s.mode === 'date' ? (a, b) => ((b.createdAt || 0) - (a.createdAt || 0)) || byName(a, b)
-    : (a, b) => (Views.count(b.id) - Views.count(a.id)) || byName(a, b);
+    : (a, b) => (Views.count(viewKey(b)) - Views.count(viewKey(a))) || byName(a, b);
   return [...list].sort((a, b) => cmp(a, b) * s.dir);
 }
 const SORT_ICONS = {
@@ -544,9 +546,9 @@ const SORT_ICONS = {
   date: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>',
   views: '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
 };
-function openSortMenu(btn, onChange) {
+function openSortMenu(btn, onChange, scope = 'list') {
   document.querySelector('.sort-pop')?.remove(); document.querySelector('.sort-dim')?.remove();
-  const s = getSort();
+  const s = getSort(scope);
   const dim = document.createElement('div'); dim.className = 'sort-dim';
   const pop = document.createElement('div'); pop.className = 'sort-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', 'Sorteren op');
   const arrow = '<svg class="sort-dir" viewBox="0 0 24 24"><path d="M8 4v16M4.5 16.5 8 20l3.5-3.5"/><path d="M16 20V4M12.5 7.5 16 4l3.5 3.5"/></svg>';
@@ -566,13 +568,13 @@ function openSortMenu(btn, onChange) {
   addEventListener('keydown', esc_); addEventListener('scroll', close, { once: true, passive: true });
   dim.onclick = close;
   pop.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => {
-    const k = b.dataset.sort, cur = getSort();
+    const k = b.dataset.sort, cur = getSort(scope);
     let next;
     if (k === 'random') { next = { mode: 'random', dir: 1 }; Mag.shuffle(); }
     else next = cur.mode === k ? { mode: k, dir: -cur.dir } : { mode: k, dir: 1 };
-    setSort(next);
+    setSort(next, scope);
     close();
-    toast(next.mode === 'random' ? 'Verrassende volgorde' : `Gesorteerd: ${SORT_TEXT[next.mode].sub[next.dir === -1 ? 1 : 0].toLowerCase()}`);
+    toast(next.mode === 'random' ? 'Verrassende volgorde' : `Gesorteerd: ${SORT_TEXT[next.mode].sub[next.dir === -1 ? 1 : 0].replace(/^./, c => c.toLowerCase())}`);
     onChange(next);
   });
   pop.querySelector('.on')?.focus({ preventScroll: true });
@@ -4669,7 +4671,7 @@ async function renderBooksSplit(ownerId) {
   document.body.dataset.page = 'books';
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
   const head = title => setHeader({ docTitle: title || 'Gedeeld', timer: false, actions: `
-    ${ownerId != null ? `<button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>` : ''}
+    ${ownerId != null ? `<button class="icon-btn sort-toggle" id="sortToggle" aria-haspopup="menu" aria-expanded="false" aria-label="Sorteren" title="Sorteren">${ICONS.sort}</button><button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>` : ''}
     ${accBtnHtml()}` });
   head('Gedeeld');
   const one = !BOOK_SPLIT.matches;   // iPhone en iPad staand: alleen de lijst, een kookboek opent als eigen pagina
@@ -4752,6 +4754,7 @@ async function renderBook(ownerId) {
   document.body.dataset.page = 'book';
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
   const head = title => setHeader({ title: 'Ricetta', docTitle: title, back: true, timer: false, actions: `
+    <button class="icon-btn sort-toggle" id="sortToggle" aria-haspopup="menu" aria-expanded="false" aria-label="Sorteren" title="Sorteren">${ICONS.sort}</button>
     <button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>
     ${accBtnHtml()}` });
   head('Gedeeld');
@@ -4787,7 +4790,7 @@ function showBook(ownerId, d, head, filtersOpen) {
   const nNew = bk?.new || 0, nAll = d.recipes.length;
   root.innerHTML = `<section class="book-page">
     <div class="list-head book-head${filtersOpen ? '' : ' closed'}" id="bookHead"><div class="lh-inner">
-      <div class="list-tools"><div class="search book-search">${ICONS.search}<input type="search" id="bookQ" placeholder="Zoek in deze recepten" value="${esc(f.q)}" autocomplete="off"></div>${shuffleBtnHtml('bookShuffle')}</div>
+      <div class="list-tools"><div class="search book-search">${ICONS.search}<input type="search" id="bookQ" placeholder="Zoek in deze recepten" value="${esc(f.q)}" autocomplete="off"></div>${getSort('book').mode === 'random' ? shuffleBtnHtml('bookShuffle') : ''}</div>
       ${courseNames.length ? `<div class="chips course-chips">${courseNames.map(c => `<button class="chip chip-course${f.course === c ? ' on' : ''}" data-bcourse="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
       ${chips.length > 1 ? `<div class="chips">${chips.map(([k, l]) => k.startsWith('diet:')
         ? `<button class="chip chip-diet${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${dietBadge(l, { tip: false })}</button>`
@@ -4803,13 +4806,14 @@ function showBook(ownerId, d, head, filtersOpen) {
     const q = f.q.trim().toLowerCase();
     const dot = $('#filterToggle .filter-dot');
     if (dot) dot.hidden = !(q || f.filter !== 'all' || f.course);
-    const list = all.filter(r => {
+    const sort = getSort('book');
+    const list = sortRecipes(all.filter(r => {
       if (f.course && !rCourses(r).includes(f.course)) return false;
       if (f.filter === 'diet:vegetarisch' && !dietOf(r)) return false;
       if (f.filter === 'diet:vegan' && dietOf(r) !== 'vegan') return false;
       if (f.filter !== 'all' && !f.filter.startsWith('diet:') && !rCats(r).includes(f.filter)) return false;
       return !q || [r.title, r.ingredients, ...rCourses(r), ...rCats(r)].join(' ').toLowerCase().includes(q);
-    });
+    }), sort, r => `${d.owner.id}/${r.id}`);
     const el = $('#bookCards');
     el.classList.toggle('mag', isWide());
     // iPad en laptop: als magazine, net als je eigen overzicht
@@ -4818,7 +4822,7 @@ function showBook(ownerId, d, head, filtersOpen) {
       const withPhoto = r => ({ ...r, photo: r.thumb || '' });
       setTimeout(bindKeep);
       return Mag.render(el, list.map(withPhoto), {
-        all: all.map(withPhoto), hero: f.hero || (f.hero = {}),
+        all: all.map(withPhoto), hero: f.hero || (f.hero = {}), sorted: sort.mode !== 'random',
         browsing: !q && f.filter === 'all' && !f.course,
         href: r => `#/kookboek/${d.owner.id}/${encodeURIComponent(r.id)}`,
         keep: (r, where) => where === 'hero'
@@ -4872,7 +4876,11 @@ function showBook(ownerId, d, head, filtersOpen) {
     draw();
   });
   // In- en uitklappen met het icoon in de menubalk, net als in je eigen overzicht (zelfde keuze onthouden)
-  bindShuffle($('#bookShuffle'), () => { Mag.shuffle(); f.hero = {}; draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  if ($('#bookShuffle')) bindShuffle($('#bookShuffle'), () => { Mag.shuffle(); f.hero = {}; draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  if ($('#sortToggle')) $('#sortToggle').onclick = e => openSortMenu(e.currentTarget, () => {
+    showBook(ownerId, d, head, $('#filterToggle')?.getAttribute('aria-expanded') === 'true');
+    if (root === view) window.scrollTo({ top: 0, behavior: 'smooth' }); else root.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 'book');
   $('#filterToggle').onclick = () => {
     const btn = $('#filterToggle'), open = btn.getAttribute('aria-expanded') !== 'true';
     btn.classList.toggle('on', open);
@@ -4897,6 +4905,7 @@ async function renderBookRecipe(ownerId, recipeId) {
     if (bookRecipeCache.size > 15) bookRecipeCache.delete(bookRecipeCache.keys().next().value);
     if (!owner) owner = (await loadBook(ownerId)).owner;
   } catch (err) { if (!isStale(seq)) { toast(shareErr(err)); location.hash = `#/kookboek/${ownerId}`; } return; }
+  Views.hit(`${ownerId}/${recipeId}`).catch(() => {});   // voor sorteren op Meest bekeken bij Gedeeld
   if (isStale(seq)) return;
   const already = state.recipes.find(x => x.fromUser === owner.name && x.title === r.title);
   return renderDetail(null, {

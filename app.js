@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.56.2 · 5 december 2026';
+const APP_VERSION = '1.57.0 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2976,8 +2976,8 @@ function renderWelcome() {
       </div>
     </section>`;
   Sync.bindLoginForm($('#syncForm'), user => Sync.onSignIn(user));
-  $('#requestBtn').onclick = openRequestSheet;
-  $('#requestBtnTop').onclick = openRequestSheet;
+  $('#requestBtn').onclick = () => openSignupSheet();
+  $('#requestBtnTop').onclick = () => openSignupSheet();
   $('#tryBtn').onclick = () => { setTryMode(true); route(); };
   bindInstallCard();
 }
@@ -3017,6 +3017,12 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.57.0', date: '5 december 2026', sections: [{ items: [
+    'Nieuw account aanmaken: je kiest meteen je eigen wachtwoord en bevestigt je e-mailadres met een code van 6 cijfers uit de mail (of met de knop in de mail). Geen tijdelijk wachtwoord meer.',
+    'Inloggen doe je voortaan met je e-mailadres. Inloggen met je naam werkt nog voor bestaande accounts.',
+    'Een ander e-mailadres instellen gaat ook met een code, zodat het adres altijd klopt.',
+    'De rondleiding voor nieuwe gebruikers in een logischere volgorde: eerst je kookboek (met het startkookboek), dan delen, de kookwekker met melding, en tot slot op je beginscherm zetten.',
+  ] }] },
   { v: '1.56.0', date: '5 december 2026', sections: [{ items: [
     'Een lijstje plakken bij de boodschappen: kopieer een lijstje uit Notities, WhatsApp of een mail en plak het in het invoerveld. Elke regel wordt een eigen boodschap; streepjes, bolletjes, vinkjes en nummers vooraan vallen weg. Een lijstje op één regel met komma’s (melk, eieren, brood) werkt ook.',
     'Instellingen opnieuw ingedeeld: Account & back-up, Boodschappen & koken, Toevoegen & delen, Meldingen en App. Idee insturen of fout melden staat nu op het hoofdscherm.',
@@ -3345,8 +3351,8 @@ function openForgotSheet(name = '') {
   const s = openAccSheet(`
     <div class="sheet-head"><h3>Wachtwoord vergeten</h3><button class="text-btn" data-close>Annuleer</button></div>
     <form id="fgForm" class="req-form" autocomplete="on">
-      <p class="acc-sheet-text">Vul je naam of e-mailadres in. Je krijgt dan een mail met een link om een nieuw wachtwoord te kiezen.</p>
-      <label class="sheet-label">Naam of e-mailadres<input name="who" value="${esc(name)}" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+      <p class="acc-sheet-text">Vul je e-mailadres in. Je krijgt dan een mail met een link om een nieuw wachtwoord te kiezen.</p>
+      <label class="sheet-label">E-mailadres<input name="who" value="${esc(name)}" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
       <p class="sync-msg" id="fgMsg" hidden></p>
       <button class="btn" type="submit">Stuur mij een link</button>
     </form>`, 'Wachtwoord vergeten');
@@ -3358,7 +3364,7 @@ function openForgotSheet(name = '') {
     try {
       await Sync.publicCall('forgot', { who: form.who.value.trim(), appUrl: location.origin + location.pathname });
       s.el.querySelector('.sheet').innerHTML = `<div class="sheet-head"><h3>Kijk in je mail</h3><button class="text-btn" data-close>Klaar</button></div>
-        <p class="acc-sheet-text">Als we een account met die naam of dat e-mailadres kennen, krijg je binnen een paar minuten een mail met een link. De link is een uur geldig.</p>
+        <p class="acc-sheet-text">Als we een account met dat e-mailadres kennen, krijg je binnen een paar minuten een mail met een link. De link is een uur geldig.</p>
         <p class="acc-sheet-text small-note">Geen mail gekregen? Kijk ook in je spammap, of vraag de beheerder om je inloggegevens opnieuw te sturen.</p>
         <button class="btn" data-close>Klaar</button>`;
     } catch (err) { msg.textContent = /Onbekende actie/.test(err.message) ? 'Dit werkt nog niet: vraag de beheerder om je een nieuw wachtwoord te sturen.' : err.message; btn.disabled = false; }
@@ -3396,7 +3402,7 @@ function renderResetPassword(token) {
     try {
       const r = await Sync.publicCall('reset_password', { token, password: pw });
       if (Sync.status().state === 'on') await Sync.signOut({ force: true }).catch(() => {});
-      await Sync.signIn(r.name, pw);
+      await Sync.signIn(r.email || r.name, pw);
       toast('Je nieuwe wachtwoord is opgeslagen');
       if (typeof Sync.onSignIn === 'function') Sync.onSignIn(Sync.status().user); else { location.replace('#/'); }
       if (location.hash.startsWith('#/reset')) location.replace('#/');
@@ -3408,16 +3414,25 @@ function renderResetPassword(token) {
    Nieuwe gebruikers: delen, kookwekker en (op de telefoon) op het beginscherm zetten.
    Bestaande gebruikers krijgen alleen één keer de vraag over delen. Daarna onthoudt de server het (onboarded). */
 let onbBusy = false;
-function maybeOnboard() {
+async function maybeOnboard() {
   const u = Sync.status().user;
   if (onbBusy || !loggedIn() || !u || u.mustChange || u.onboarded !== false || $('.ob')) return;
   onbBusy = true;
   const isNew = !state.recipes.some(r => !r.fromStarter) && !Sync.status().me?.recipes;
-  openOnboarding(u, isNew);
+  // Startkookboek van de beheerder (alleen voor wie nog niets heeft)
+  let starter = null;
+  if (isNew) {
+    const d = await loadStarter().catch(() => null);
+    if (d?.owner && d.recipes?.length && d.owner.id !== u.id && !state.recipes.length) starter = d;
+  }
+  openOnboarding(u, isNew, starter);
 }
-function openOnboarding(u, isNew) {
-  const steps = ['share', ...(isNew ? ['timer'] : []), ...(isNew && !isStandalone() && !isDesktop ? ['home'] : [])];
-  const pick = { share: 'all', timer: Timers.getMode() || 'app' };
+/* Volgorde: 1. welkom (je kookboek, eventueel het startkookboek) · 2. delen · 3. kookwekker (+ melding)
+   · 4. op het beginscherm zetten (alleen in de browser op een telefoon). Bestaande gebruikers: alleen delen. */
+function openOnboarding(u, isNew, starter = null) {
+  const steps = [...(isNew ? ['welcome'] : []), 'share', ...(isNew ? ['timer'] : []), ...(isNew && !isStandalone() && !isDesktop ? ['home'] : [])];
+  const canPush = isNew && isStandalone() && typeof Push !== 'undefined' && Push.supported() && !Push.on('timer');
+  const pick = { start: starter ? 'yes' : 'no', share: 'all', timer: Timers.getMode() || 'app', push: canPush };
   const plusSq = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
   const ov = document.createElement('div');
   ov.className = 'ob'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Welkom bij Ricetta');
@@ -3425,10 +3440,22 @@ function openOnboarding(u, isNew) {
   let i = 0;
   const opt = (group, v, t, sub, tag = '') => `<button type="button" class="ob-opt${pick[group] === v ? ' on' : ''}" data-g="${group}" data-v="${v}" role="radio" aria-checked="${pick[group] === v}">
     <span class="rd"></span><span><b>${t}${tag ? `<span class="ob-tag">${tag}</span>` : ''}</b><small>${sub}</small></span></button>`;
+  const n = starter ? starter.recipes.length : 0;
   const draw = () => {
     const k = steps[i], last = i === steps.length - 1;
-    const body = k === 'share' ? `
-        <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? `Welkom, ${esc(u.name)}` : 'Nieuw in Ricetta'}</p><h2>Wil je je recepten delen?</h2>
+    const body = k === 'welcome' ? `
+        <div class="ob-ic">${ICONS.book}</div><p class="ob-kick">Welkom, ${esc(u.name)}</p><h2>Dit is je kookboek</h2>
+        <p class="lead">Bewaar al je recepten op één plek, stel menu's samen en zet de boodschappen met één tik op je lijst.</p>
+        ${starter ? `<div class="ob-opts" role="radiogroup">${opt('start', 'yes', `Begin met ${n} ${n === 1 ? 'recept' : 'recepten'}`, 'Uit het startkookboek van Ricetta. Aanpassen of weggooien kan altijd.', 'Aanbevolen')}
+          ${opt('start', 'no', 'Begin met een leeg kookboek', 'Je voegt zelf je eerste recept toe.')}</div>` : ''}
+        <ul class="ob-ways">
+          <li><span class="k">${ICONS.chain}</span><span><b>Van een website</b> · plak de link</span></li>
+          <li><span class="k">${ICONS.camera}</span><span><b>Uit een kookboek of van screenshots</b> · maak een foto</span></li>
+          <li><span class="k">${ICONS.edit}</span><span><b>Zelf typen</b> · oma's recept</span></li>
+        </ul>
+        <p class="ob-note">Een recept toevoegen doe je altijd met de rode +.</p>`
+      : k === 'share' ? `
+        <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? 'Samen koken' : 'Nieuw in Ricetta'}</p><h2>Wil je je recepten delen?</h2>
         <p class="lead">Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.</p>
         <div class="ob-opts" role="radiogroup">${opt('share', 'all', 'Iedereen in Ricetta', 'Je ontdekt nieuwe gerechten bij anderen en bewaart ze met één tik.', 'Samen koken')}
           ${opt('share', 'some', 'Alleen bepaalde mensen', 'Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.')}
@@ -3439,13 +3466,16 @@ function openOnboarding(u, isNew) {
         <p class="lead">Bij een recept zet je met één tik een wekker, bijvoorbeeld "pasta 9 minuten".</p>
         <div class="ob-opts" role="radiogroup">${opt('timer', 'app', 'In de app', 'Werkt meteen. Houd Ricetta open terwijl je kookt; je scherm blijft aan.', 'Aanbevolen')}
           ${isIOS ? opt('timer', 'klok', 'In de Klok-app van je iPhone', 'Gaat ook af als Ricetta dicht is of je telefoon op slot zit. Vraagt één keer een kleine opdracht instellen.') : ''}</div>
+        ${canPush && pick.timer === 'app' ? `<label class="ob-check"><span class="switch"><input type="checkbox" id="obPush" role="switch"${pick.push ? ' checked' : ''}></span>
+          <span><b>Ook een melding</b><small>Als de wekker afloopt terwijl Ricetta dicht is of je scherm op slot staat.</small></span></label>` : ''}
         <p class="ob-note">Dit pas je later aan bij Instellingen → Boodschappen &amp; koken.</p>`
       : `
         <div class="ob-ic">${ICONS.phone}</div><p class="ob-kick">Tot slot</p><h2>Zet Ricetta op je beginscherm</h2>
         <p class="lead">Dan open je hem als een gewone app: schermvullend en ook zonder internet.</p>
         <ol class="ob-steps">${isAndroid
           ? `<li><span class="n">1</span><span>Tik in Chrome op het menu <b>⋮</b></span></li><li><span class="n">2</span><span>Kies <b>App installeren</b> of <b>Toevoegen aan startscherm</b></span></li>`
-          : `<li><span class="n">1</span><span>Tik in Safari onderin op <span class="k">${ICONS.share}</span> <b>Deel</b></span></li><li><span class="n">2</span><span>Kies <span class="k">${plusSq}</span> <b>Zet op beginscherm</b></span></li><li><span class="n">3</span><span>Tik rechtsboven op <b>Voeg toe</b></span></li>`}</ol>
+          : `<li><span class="n">1</span><span>Tik in Safari onderin op <span class="k">${ICONS.share}</span> <b>Deel</b></span></li><li><span class="n">2</span><span>Kies <span class="k">${plusSq}</span> <b>Zet op beginscherm</b></span></li><li><span class="n">3</span><span>Tik rechtsboven op <b>Voeg toe</b></span></li>`}
+          <li><span class="n">${isAndroid ? 3 : 4}</span><span>Open Ricetta vanaf je ${isAndroid ? 'startscherm' : 'beginscherm'} en log één keer in met je e-mailadres</span></li></ol>
         <p class="ob-note">Al gedaan of later? Tik op Aan de slag.</p>`;
     ov.innerHTML = `<div class="ob-card">
       <div class="ob-top"><div class="ob-dots">${steps.length > 1 ? steps.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('') : ''}</div>
@@ -3453,18 +3483,24 @@ function openOnboarding(u, isNew) {
       ${body}
       <div class="ob-foot"><button type="button" class="btn ob-next">${last ? 'Aan de slag' : 'Volgende'}</button></div></div>`;
     ov.querySelectorAll('.ob-opt').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.v; draw(); });
+    const pushBox = ov.querySelector('#obPush');
+    if (pushBox) pushBox.onchange = () => { pick.push = pushBox.checked; };
     ov.querySelector('.ob-next').onclick = async () => { await apply(k); if (last) finish(); else { i++; draw(); } };
     ov.querySelector('.ob-skip').onclick = async () => { await apply(k); finish(); };
     ov.querySelector('.ob-next').focus({ preventScroll: true });
   };
   let after = null;
   const apply = async k => {
+    if (k === 'welcome' && starter && pick.start === 'yes') {
+      copyStarter(starter, starter.recipes, true).catch(() => {});   // op de achtergrond; de rondleiding gaat door
+    }
     if (k === 'share') {
       await Sync.call('share_set', { visibility: pick.share }).catch(() => {});
       setShareCache({ visibility: pick.share });
-      if (pick.share !== 'none' && !state.recipes.some(r => r.shared)) {
-        // al je recepten zichtbaar maken (per recept later nog aan te passen)
-        for (const r of state.recipes) await DB.put({ ...r, shared: true, updatedAt: Date.now() });
+      const own = state.recipes.filter(r => !r.fromStarter);
+      if (pick.share !== 'none' && own.length && !own.some(r => r.shared)) {
+        // al je eigen recepten zichtbaar maken (per recept later nog aan te passen)
+        for (const r of own) await DB.put({ ...r, shared: true, updatedAt: Date.now() });
         await loadRecipes(); ensureThumbs(); Sync.syncNow && Sync.syncNow();
       }
       if (pick.share === 'some') after = '#/settings/delen';
@@ -3472,6 +3508,7 @@ function openOnboarding(u, isNew) {
     if (k === 'timer') {
       Timers.setMode(pick.timer);
       if (pick.timer === 'klok') after = after || '#/settings/koken/klok';
+      else if (canPush && pick.push) { try { await Push.set('timer', true); Timers.resync(); } catch { /* geen toestemming: kan later bij Meldingen */ } }
     }
   };
   const finish = () => {
@@ -3486,39 +3523,151 @@ function openOnboarding(u, isNew) {
   draw();
 }
 
-function openRequestSheet() {
+// Account aanmaken: naam, e-mailadres en een eigen wachtwoord. Daarna een code uit de mail invullen.
+function openSignupSheet(pre = {}) {
+  const tip = isIOS && !isStandalone() ? `<p class="acc-tip"><span class="acc-tip-ic" aria-hidden="true">${ICONS.phone}</span><span><b>Tip:</b> zet Ricetta eerst op je beginscherm en maak daar je account aan. Dan ben je in de app meteen ingelogd.</span></p>` : '';
   const s = openAccSheet(`
     <div class="sheet-head"><h3>Account aanmaken</h3><button class="text-btn" data-close>Annuleer</button></div>
-    <form id="reqForm" class="req-form" autocomplete="on">
-      <p class="acc-sheet-text">Vul je naam en e-mailadres in. Je krijgt meteen een mail met je inloggegevens.</p>
-      <label class="sheet-label">Naam<input name="name" maxlength="40" autocomplete="name" autocapitalize="words" required></label>
-      <label class="sheet-label">E-mailadres<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+    <form id="suForm" class="req-form" autocomplete="on">
+      ${tip}
+      <label class="sheet-label">Je naam<input name="name" maxlength="40" autocomplete="name" autocapitalize="words" value="${esc(pre.name || '')}" required><small class="field-hint">Zo zien anderen je als je recepten deelt.</small></label>
+      <label class="sheet-label">E-mailadres<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(pre.email || '')}" required><small class="field-hint">Hiermee log je in. We sturen er een code naartoe.</small></label>
+      <label class="sheet-label">Wachtwoord<span class="pw-wrap"><input name="password" type="password" autocomplete="new-password" minlength="8" value="${esc(pre.password || '')}" required><button type="button" class="pw-eye" aria-pressed="false">Toon</button></span><small class="field-hint">Minstens 8 tekens.</small></label>
       <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-      <p class="sync-msg" id="reqMsg" hidden></p>
+      <p class="sync-msg" id="suMsg" hidden></p>
       <button class="btn" type="submit">Account aanmaken</button>
-      <p class="small-note">Je e-mailadres gebruiken we alleen om je de inloggegevens te sturen, bijvoorbeeld ook als je je wachtwoord kwijt bent. Lees ook de <button type="button" class="link" data-privacy>privacyverklaring</button>.</p>
+      <p class="small-note">Gratis en zonder reclame. Je e-mailadres gebruiken we alleen om in te loggen en als je je wachtwoord kwijt bent. Lees ook de <button type="button" class="link" data-privacy>privacyverklaring</button>.</p>
     </form>`, 'Account aanmaken');
-  const form = s.$('#reqForm'), msg = s.$('#reqMsg');
-  form.name.focus({ preventScroll: true });
+  const form = s.$('#suForm'), msg = s.$('#suMsg');
+  const eye = s.$('.pw-eye');
+  eye.onclick = () => { const show = form.password.type === 'password'; form.password.type = show ? 'text' : 'password'; eye.textContent = show ? 'Verberg' : 'Toon'; eye.setAttribute('aria-pressed', show); };
+  setTimeout(() => (pre.email ? form.email : form.name).focus({ preventScroll: true }), 250);
   form.onsubmit = async e => {
     e.preventDefault();
+    const name = form.name.value.trim(), email = form.email.value.trim(), password = form.password.value;
+    msg.hidden = false;
+    if (password.length < 8) { msg.textContent = 'Kies een wachtwoord van minstens 8 tekens.'; return; }
     const btn = form.querySelector('button[type=submit]');
-    btn.disabled = true; msg.hidden = false; msg.textContent = 'Versturen…';
+    btn.disabled = true; msg.textContent = 'Bezig…';
     try {
-      const res = await Sync.requestAccount(form.name.value.trim(), form.email.value.trim(), form.website.value);
-      s.el.querySelector('.sheet').innerHTML = res && res.created ? `
-        <div class="sheet-head"><h3>Je account is klaar</h3><button class="text-btn" data-close>Klaar</button></div>
-        <p class="acc-sheet-text">Welkom, ${esc(form.name.value.trim())}! We hebben je naam en een tijdelijk wachtwoord gemaild naar <strong>${esc(form.email.value.trim())}</strong>. Log daarmee in en kies daarna je eigen wachtwoord.</p>
-        <p class="acc-sheet-text small-note">Geen mail gekregen? Kijk ook even in je map met ongewenste mail.</p>
-        <button class="btn" data-close>Naar inloggen</button>` : `
-        <div class="sheet-head"><h3>Aanvraag verstuurd</h3><button class="text-btn" data-close>Klaar</button></div>
-        <p class="acc-sheet-text">Dank je, ${esc(form.name.value.trim())}! Zodra je aanvraag is goedgekeurd, krijg je een mail op <strong>${esc(form.email.value.trim())}</strong> met je naam en een tijdelijk wachtwoord.</p>
-        <p class="acc-sheet-text small-note">Geen mail gekregen? Kijk ook even in je map met ongewenste mail.</p>
-        <button class="btn" data-close>Klaar</button>`;
+      const res = await Sync.signup(name, email, password, form.website.value);
+      s.close();
+      openVerifySheet({ email: res.email || email, name, password });
     } catch (err) { msg.textContent = err.message; btn.disabled = false; }
   };
 }
-Sync.onRequestButton = openRequestSheet;
+Sync.onRequestButton = () => openSignupSheet();
+
+// Vak voor de code uit de mail (6 cijfers), met 'Stuur een nieuwe code'
+const codeFormHtml = () => `
+  <form class="code-form" autocomplete="off">
+    <input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="······" aria-label="Code uit de mail" required>
+    <p class="sync-msg" hidden></p>
+    <button class="btn" type="submit">Bevestigen</button>
+    <p class="code-links"><button type="button" class="link" data-resend>Stuur een nieuwe code</button></p>
+  </form>`;
+function bindCodeForm(root, { submit, resend }) {
+  const form = root.querySelector('.code-form'), input = form.code, msg = form.querySelector('.sync-msg'), btn = form.querySelector('button[type=submit]');
+  const rs = form.querySelector('[data-resend]');
+  let busy = false;
+  const go = async () => {
+    const code = input.value.replace(/\D/g, '');
+    if (busy) return;
+    msg.hidden = false;
+    if (code.length !== 6) { msg.textContent = 'Vul de 6 cijfers uit de mail in.'; return; }
+    busy = true; btn.disabled = true; msg.textContent = 'Even controleren…';
+    try { await submit(code); } catch (err) { msg.textContent = err.message; input.select(); }
+    busy = false; btn.disabled = false;
+  };
+  form.onsubmit = e => { e.preventDefault(); go(); };
+  input.oninput = () => { const v = input.value.replace(/\D/g, '').slice(0, 6); if (v !== input.value) input.value = v; if (v.length === 6) go(); };
+  let wait = 0, tick = null;
+  const count = () => { rs.disabled = wait > 0; rs.textContent = wait > 0 ? `Nieuwe code over ${wait} s` : 'Stuur een nieuwe code'; };
+  rs.onclick = async () => {
+    rs.disabled = true; msg.hidden = false; msg.textContent = 'Versturen…';
+    try { await resend(); msg.textContent = 'We hebben een nieuwe code gestuurd. De vorige werkt niet meer.'; input.value = ''; input.focus(); wait = 60; }
+    catch (err) { msg.textContent = err.message; wait = 10; }
+    count(); clearInterval(tick);
+    tick = setInterval(() => { wait--; count(); if (wait <= 0 || !form.isConnected) clearInterval(tick); }, 1000);
+  };
+  setTimeout(() => input.focus({ preventScroll: true }), 250);
+}
+
+// 'Check je mail': code invullen. Bevestigt iemand met de link (ook in een ander venster), dan gaat dit scherm vanzelf verder.
+function openVerifySheet(p) {
+  document.querySelectorAll('.sheet-backdrop').forEach(b => b.remove());
+  const s = openAccSheet(`
+    <div class="sheet-head"><h3>Check je mail</h3><button class="text-btn" data-close>Sluit</button></div>
+    <div class="verify-box">
+      <div class="verify-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6.5L20.5 7"/></svg></div>
+      <p class="acc-sheet-text">${p.fromLogin ? 'Je e-mailadres is nog niet bevestigd. ' : ''}We hebben een code gestuurd naar<br><b>${esc(p.email)}</b></p>
+      <p class="acc-sheet-text">Vul de 6 cijfers hieronder in, of tik op de knop in de mail.</p>
+      ${codeFormHtml()}
+      <p class="small-note">Geen mail gekregen? Kijk ook in je map met ongewenste mail. Verkeerd adres? <button type="button" class="link" data-other>Ander e-mailadres</button></p>
+    </div>`, 'Check je mail');
+  let finished = false;
+  const done = async user => {
+    if (finished) return; finished = true;
+    clearInterval(poll); s.close();
+    if (typeof Sync.onSignIn === 'function') Sync.onSignIn(user);
+  };
+  bindCodeForm(s.el, {
+    submit: async code => { const d = await Sync.verifyEmail({ email: p.email, code }); if (d.user) await done(d.user); },
+    resend: () => Sync.publicCall('verify_resend', { email: p.email, appUrl: location.origin + location.pathname }),
+  });
+  s.$('[data-other]').onclick = () => { finished = true; clearInterval(poll); s.close(); setTimeout(() => openSignupSheet({ name: p.name, password: p.password }), 220); };
+  // Bevestigd met de link? Dan zelf inloggen met het wachtwoord dat net is ingevuld.
+  const check = async () => {
+    if (finished || document.visibilityState !== 'visible') return;
+    if (!s.el.isConnected) { clearInterval(poll); return; }
+    try {
+      const r = await Sync.publicCall('verify_poll', { email: p.email });
+      if (!r.verified || finished) return;
+      if (p.password) { const user = await Sync.signIn(p.email, p.password); await done(user); }
+      else { finished = true; clearInterval(poll); s.close(); toast('Je e-mailadres is bevestigd. Log nu in.'); }
+    } catch { /* volgende keer opnieuw */ }
+  };
+  const poll = setInterval(check, 4000);
+  document.addEventListener('visibilitychange', check);
+}
+Sync.onUnverified = p => openVerifySheet({ ...p, fromLogin: true });
+
+// Link uit de mail: e-mailadres bevestigen (een nieuw account is daarna meteen ingelogd)
+const verifyHandled = new Set();
+async function renderVerifyLink(token) {
+  document.body.dataset.page = 'welcome';
+  bareHeader();
+  if (verifyHandled.has(token)) { location.replace('#/'); return; }
+  verifyHandled.add(token);
+  view.innerHTML = `
+    <section class="acc-welcome acc-reset">
+      <h1 class="welcome-logo">Ricetta</h1>
+      <div class="login-col" id="vfBox"><p class="acc-lead">Even je e-mailadres bevestigen…</p></div>
+    </section>`;
+  const box = $('#vfBox');
+  try {
+    const d = await Sync.verifyEmail({ token });
+    if (d.purpose === 'email') {
+      if (loggedIn()) await Sync.refreshMe().catch(() => {});
+      toast('Je nieuwe e-mailadres is bevestigd');
+      location.replace(loggedIn() ? '#/settings/account' : '#/');
+      return;
+    }
+    const phoneBrowser = (isIOS || isAndroid) && !isStandalone();
+    box.innerHTML = `
+      <h2 class="login-title">Bevestigd!</h2>
+      <p class="acc-lead">Welkom bij Ricetta, ${esc(d.user.name)}. Je account is klaar.</p>
+      ${phoneBrowser ? '<p class="acc-lead">Maakte je je account aan in de app op je beginscherm? Ga daar dan terug: die gaat vanzelf verder.</p>' : ''}
+      <button class="btn" id="vfGo">${phoneBrowser ? 'Verder in de browser' : 'Aan de slag'}</button>`;
+    $('#vfGo').onclick = () => { history.replaceState(null, '', '#/'); Sync.onSignIn(d.user); };
+  } catch (err) {
+    box.innerHTML = `
+      <h2 class="login-title">Link verlopen</h2>
+      <p class="acc-lead">${esc(err.message)} Al bevestigd? Log dan in met je e-mailadres en wachtwoord. Nog niet? Log ook gewoon in: dan sturen we je een nieuwe code.</p>
+      <button class="btn" id="vfGo">Naar inloggen</button>`;
+    $('#vfGo').onclick = () => location.replace('#/');
+  }
+}
 
 // Beheerder: melding bij nieuwe accountaanvragen (stipje op het tandwiel en een berichtje)
 Sync.onChange(() => {
@@ -3729,7 +3878,7 @@ async function drawUserList(box) {
             <li>
               <div class="acc-avatar" aria-hidden="true">${esc(u.name.charAt(0).toUpperCase())}</div>
               <div class="users-text"><b>${esc(u.name)}${u.admin ? ' <span class="acc-role">beheerder</span>' : ''}${u.test ? ' <span class="acc-role test-role">test</span>' : ''}</b>
-                <small>${u.recipes} ${u.recipes === 1 ? 'recept' : 'recepten'} · ${lastSeenText(u)}${u.mustChange && u.lastSeen ? ' · moet nog een wachtwoord kiezen' : ''}</small>
+                <small>${u.recipes} ${u.recipes === 1 ? 'recept' : 'recepten'} · ${lastSeenText(u)}${u.mustChange && u.lastSeen ? ' · moet nog een wachtwoord kiezen' : ''}${u.verified === false ? ' · e-mail nog niet bevestigd' : ''}</small>
                 ${u.email ? `<a class="users-mail" href="mailto:${esc(u.email)}">${esc(u.email)}</a>` : u.test ? '' : '<small class="users-nomail">geen e-mailadres</small>'}</div>
               ${u.id === me.id ? '' : `<button class="icon-btn users-more" data-id="${u.id}" aria-label="Opties voor ${esc(u.name)}">⋯</button>`}
             </li>`).join('')}
@@ -3846,27 +3995,39 @@ function openEmailSheet(ask) {
   const s = openAccSheet(`
     <div class="sheet-head"><h3>${ask ? 'Je e-mailadres' : 'E-mailadres'}</h3><button class="text-btn" data-close>${ask ? 'Later' : 'Annuleer'}</button></div>
     <form id="emForm" autocomplete="on">
-      <p class="acc-sheet-text">${ask ? 'Mag Ricetta je e-mailadres? Dan kan de beheerder je bereiken als er iets misgaat, bijvoorbeeld bij een foutmelding die je instuurde of als je je wachtwoord kwijt bent.' : 'Zo kan de beheerder je bereiken als er iets misgaat.'}</p>
-      <label class="sheet-label">E-mailadres<input type="email" name="email" autocomplete="email" inputmode="email" value="${esc(cur)}" placeholder="naam@voorbeeld.nl"${ask ? ' required' : ''}></label>
-      <p class="small-note">Alleen de beheerder ziet je e-mailadres. Het wordt niet gedeeld en niet voor reclame gebruikt.</p>
+      <p class="acc-sheet-text">${ask ? 'Voeg je e-mailadres toe. Daarmee log je voortaan in, en je krijgt een nieuw wachtwoord als je het kwijt bent.' : 'Hiermee log je in. We sturen een code naar het nieuwe adres; pas als je die invult, gaat het nieuwe adres in.'}</p>
+      <label class="sheet-label">E-mailadres<input type="email" name="email" autocomplete="email" inputmode="email" value="${esc(cur)}" placeholder="naam@voorbeeld.nl" required></label>
+      <p class="small-note">Alleen jij en de beheerder zien je e-mailadres. Het wordt niet gedeeld en niet voor reclame gebruikt.</p>
       <p class="sync-msg" id="emMsg" hidden></p>
-      <button class="btn" type="submit">Bewaar</button>
-      ${!ask && cur ? '<button type="button" class="link danger em-remove" id="emRemove">E-mailadres weghalen</button>' : ''}
+      <button class="btn" type="submit">Stuur een code</button>
     </form>`, 'E-mailadres');
-  const save = async email => {
-    const msg = s.$('#emMsg');
+  const appUrl = location.origin + location.pathname;
+  const form = s.$('#emForm');
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const msg = s.$('#emMsg'), btn = form.querySelector('button[type=submit]');
+    msg.hidden = false; msg.textContent = 'Versturen…'; btn.disabled = true;
     try {
-      await Sync.call('set_email', { email });
+      const d = await Sync.call('set_email', { email: form.email.value.trim(), appUrl });
       try { localStorage.setItem(EMAIL_ASKED, String(Date.now())); } catch { /* */ }
-      await Sync.refreshMe().catch(() => {});
-      s.close(); toast(email ? 'E-mailadres bewaard' : 'E-mailadres weggehaald');
-    } catch (err) { msg.hidden = false; msg.textContent = /Onbekende actie/.test(err.message) ? 'Dit werkt pas als de server is bijgewerkt (nieuwe api.php).' : err.message; }
+      if (!d.pending) { s.close(); toast('Dit is al je e-mailadres'); return; }
+      s.el.querySelector('.sheet').innerHTML = `
+        <div class="sheet-head"><h3>Check je mail</h3><button class="text-btn" data-close>Annuleer</button></div>
+        <p class="acc-sheet-text">We hebben een code gestuurd naar <b>${esc(d.email)}</b>. Vul de 6 cijfers in, of tik op de knop in de mail.</p>
+        ${codeFormHtml()}`;
+      bindCodeForm(s.el, {
+        submit: async code => {
+          await Sync.call('verify_email', { code, appUrl });
+          await Sync.refreshMe().catch(() => {});
+          s.close(); toast('Je e-mailadres is bevestigd');
+        },
+        resend: () => Sync.call('verify_resend', { appUrl }),
+      });
+    } catch (err) { msg.textContent = /Onbekende actie/.test(err.message) ? 'Dit werkt pas als de server is bijgewerkt (nieuwe api.php).' : err.message; btn.disabled = false; }
   };
-  s.$('#emForm').onsubmit = e => { e.preventDefault(); save(s.$('#emForm').email.value.trim()); };
-  if (s.$('#emRemove')) s.$('#emRemove').onclick = () => save('');
   // 'Later' of wegtikken: over twee weken nog eens vragen
   if (ask) s.el.addEventListener('click', e => { if (e.target === s.el || e.target.closest('[data-close]')) { try { localStorage.setItem(EMAIL_ASKED, String(Date.now())); } catch { /* */ } } });
-  if (!ask) setTimeout(() => s.$('#emForm').email.focus(), 250);
+  if (!ask) setTimeout(() => form.email.focus(), 250);
 }
 let emailChecked = false;
 async function maybeAskEmail() {
@@ -4783,6 +4944,8 @@ async function route() {
 
   // Link uit de mail 'wachtwoord vergeten': ook zonder in te loggen
   if (page === 'reset' && id) return renderResetPassword(id);
+  // Link uit de mail 'bevestig je e-mailadres'
+  if (page === 'verify' && id) return renderVerifyLink(id);
   // Nog niet ingelogd (en niet aan het uitproberen), of eerst een eigen wachtwoord kiezen?
   const gate = accountGate();
   if (gate) return gate();

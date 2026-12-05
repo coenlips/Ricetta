@@ -54,9 +54,22 @@ const Sync = (() => {
 
   /* ---------- Account ---------- */
 
-  async function signIn(name, password) {
-    const d = await api('login', { name, password }, { auth: false });
+  const appUrl = () => location.origin + location.pathname;
+
+  // Inloggen met e-mailadres (of, bij oude accounts, de naam). Nog niet bevestigd? Dan een fout met .unverified.
+  async function signIn(who, password) {
+    const d = await api('login', who.includes('@') ? { email: who, password, appUrl: appUrl() } : { name: who, password }, { auth: false });
+    if (d.unverified) {
+      const e = new Error('Bevestig eerst je e-mailadres.');
+      e.unverified = { email: d.email, name: d.name, password };
+      throw e;
+    }
     if (!d.user) throw new Error('De server moet nog worden bijgewerkt: upload eerst de nieuwe api.php.');
+    return adopt(d);
+  }
+
+  // Nieuwe sessie overnemen (na inloggen of na het bevestigen van je e-mailadres)
+  async function adopt(d) {
     // Staan hier nog recepten van iemand anders? Die horen niet in dit account.
     const owner = read(LS.owner, null);
     if (owner != null && owner !== d.user.id) {
@@ -104,10 +117,17 @@ const Sync = (() => {
     return m;
   }
 
-  // Account aanvragen vanaf het inlogscherm (zonder in te loggen)
-  async function requestAccount(name, email, website) {
-    try { return await api('request_account', { name, email, website, appUrl: location.origin + location.pathname }, { auth: false }); }
-    catch (e) { throw /Onbekende actie/.test(e.message) ? new Error('Aanvragen kan nog niet: de server moet nog worden bijgewerkt. Vraag het de beheerder.') : e; }
+  // Account aanmaken met een eigen wachtwoord; daarna komt er een code in de mail
+  async function signup(name, email, password, website) {
+    try { return await api('signup', { name, email, password, website, appUrl: appUrl() }, { auth: false }); }
+    catch (e) { throw /Onbekende actie/.test(e.message) ? new Error('Account aanmaken kan nog niet: de server moet nog worden bijgewerkt. Vraag het de beheerder.') : e; }
+  }
+
+  // Code of link uit de mail. Bij een nieuw account ben je daarna meteen ingelogd.
+  async function verifyEmail(fields) {
+    const d = await api('verify_email', { ...fields, appUrl: appUrl() }, { auth: false });
+    if (d.token && d.user) await adopt(d);
+    return d;
   }
 
   async function changePassword(current, next) {
@@ -246,7 +266,7 @@ const Sync = (() => {
   // Inlogformulier (in Instellingen en op het welkomstscherm)
   const loginFormHtml = () => `
       <form class="acc-form" id="syncForm" autocomplete="on">
-        <label>Naam<input type="text" name="username" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" required></label>
+        <label>E-mailadres<input type="text" name="username" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="naam@voorbeeld.nl" required></label>
         <label>Wachtwoord<input type="password" name="password" autocomplete="current-password" required></label>
         <button class="btn" type="submit">Inloggen</button>
         <p class="sync-msg" id="syncMsg" hidden></p>
@@ -268,8 +288,9 @@ const Sync = (() => {
         const user = await signIn(name, password);
         onDone(user);
       } catch (err) {
-        msg.textContent = err.message;
         btn.disabled = false;
+        if (err.unverified && Sync.onUnverified) { msg.hidden = true; Sync.onUnverified(err.unverified); return; }
+        msg.textContent = err.message;
       }
     });
   }
@@ -279,7 +300,7 @@ const Sync = (() => {
     if (s.state === 'off') return `
       <p>Nog niet ingesteld. Hiervoor is de server op je eigen website nodig.</p>`;
     if (s.state === 'loggedout') return `
-      <p>Log in met je naam en wachtwoord. Je recepten worden dan automatisch online bewaard, en op een ander toestel log je in en zijn ze er weer.</p>
+      <p>Log in met je e-mailadres en wachtwoord. Je recepten worden dan automatisch online bewaard, en op een ander toestel log je in en zijn ze er weer.</p>
       ${loginFormHtml()}
       <p class="small-note">Nog geen account? <button class="link" id="requestBtn">Maak er gratis een aan</button></p>`;
     const u = s.user || { name: '' }, me = s.me;
@@ -290,7 +311,7 @@ const Sync = (() => {
           <small>${me ? `${me.recipes} ${me.recipes === 1 ? 'recept' : 'recepten'} · ` : ''}${s.busy ? 'bezig met back-up…' : `back-up ${when(s.last)}`}</small></div>
       </div>
       ${s.error ? `<p class="sync-state bad">⚠️ ${esc(s.error)}</p>` : ''}
-      <div class="acc-email"><span>E-mail</span><b>${me && me.email ? esc(me.email) : '<i>nog niet ingevuld</i>'}</b><button class="link" id="emailBtn">${me && me.email ? 'Wijzigen' : 'Invullen'}</button></div>
+      <div class="acc-email"><span>E-mail</span><b>${me && me.email ? esc(me.email) : '<i>nog niet ingevuld: je logt nu in met je naam</i>'}</b><button class="link" id="emailBtn">${me && me.email ? 'Wijzigen' : 'Invullen'}</button></div>
       <div class="acc-actions">
         <button class="btn ghost" id="pwBtn">Wachtwoord wijzigen</button>
       </div>
@@ -352,6 +373,6 @@ const Sync = (() => {
     return api(action, body, { auth: false });
   }
 
-  return { when, syncNow, cardHtml, bindCard, status, onChange, call, publicCall, signIn, signOut, refreshMe, changePassword, requestAccount, loginFormHtml, bindLoginForm,
-    onRemoteChange: null, onSignIn: null, onSignOut: null, onPasswordButton: null, onForgotButton: null, onEmailButton: null, onRequestButton: null };
+  return { when, syncNow, cardHtml, bindCard, status, onChange, call, publicCall, signIn, signOut, refreshMe, changePassword, signup, verifyEmail, adopt, loginFormHtml, bindLoginForm,
+    onRemoteChange: null, onUnverified: null, onSignIn: null, onSignOut: null, onPasswordButton: null, onForgotButton: null, onEmailButton: null, onRequestButton: null };
 })();

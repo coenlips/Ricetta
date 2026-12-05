@@ -210,6 +210,17 @@ function db(): PDO {
         endpoint_hash CHAR(64) NOT NULL, timer_id VARCHAR(20) NOT NULL, user_id INT NOT NULL, label VARCHAR(120) NOT NULL DEFAULT '',
         fire_at BIGINT NOT NULL, PRIMARY KEY (endpoint_hash, timer_id), INDEX (fire_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // E-mailadres bevestigen (nieuwe accounts en een nieuw e-mailadres). Bestaande accounts gelden als bevestigd.
+    if (!has_column($pdo, 'recepten_users', 'email_verified')) {
+        $pdo->exec("ALTER TABLE recepten_users ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 1");
+    }
+    // Lopende bevestigingen: alleen de hash van de code (6 cijfers, 30 minuten geldig) en van de link (24 uur geldig)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_verify (
+        id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, purpose VARCHAR(8) NOT NULL, email VARCHAR(190) NOT NULL,
+        code_hash CHAR(64) NOT NULL, token_hash CHAR(64) NOT NULL, tries INT NOT NULL DEFAULT 0, sends INT NOT NULL DEFAULT 1,
+        created_at BIGINT NOT NULL, sent_at BIGINT NOT NULL, code_expires BIGINT NOT NULL, expires_at BIGINT NOT NULL,
+        INDEX (user_id), INDEX (token_hash)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // Instellingen van de server zelf (o.a. de VAPID-sleutels voor pushmeldingen; worden vanzelf aangemaakt)
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_kv (
         k VARCHAR(64) NOT NULL PRIMARY KEY, v TEXT NOT NULL
@@ -415,7 +426,7 @@ function temp_password(): string {
 }
 
 function user_out(array $u): array {
-    return ['id' => (int) $u['id'], 'name' => $u['name'], 'admin' => (bool) $u['is_admin'], 'mustChange' => (bool) $u['must_change'], 'test' => !empty($u['is_test']), 'onboarded' => !empty($u['onboarded'])];
+    return ['id' => (int) $u['id'], 'name' => $u['name'], 'admin' => (bool) $u['is_admin'], 'mustChange' => (bool) $u['must_change'], 'test' => !empty($u['is_test']), 'onboarded' => !empty($u['onboarded']), 'verified' => !isset($u['email_verified']) || !empty($u['email_verified'])];
 }
 
 function new_token(int $userId): string {
@@ -531,7 +542,8 @@ function test_recipes(int $count, int $seed): array {
 }
 
 // Welkomstmail met de inloggegevens: [onderwerp, tekst, html]
-function welcome_mail(string $name, string $password, string $url): array {
+function welcome_mail(string $name, string $password, string $url, string $email = ''): array {
+    if ($password === '') return welcome_mail_verified($name, $email, $url);
     $h = fn($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
     $site = rtrim($url, '/') . '/';
     $logo = 'https://ricetta-app.nl/images/mail-logo.png';
@@ -574,10 +586,103 @@ function welcome_mail(string $name, string $password, string $url): array {
     return ['Welkom bij Ricetta: je account is klaar', $text, $html];
 }
 
+// Welkomstmail na het bevestigen van het e-mailadres (zonder wachtwoord: dat heeft de gebruiker zelf gekozen)
+function welcome_mail_verified(string $name, string $email, string $url): array {
+    $h = fn($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    $site = rtrim($url, '/') . '/';
+    $logo = 'https://ricetta-app.nl/images/mail-logo.png';
+    $text = "Hoi $name,\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe logt in met je e-mailadres ($email) en het wachtwoord dat je zelf hebt gekozen.\n\n"
+        . "Open Ricetta: $site\n\nTip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm. Log daar één keer in.\n\n"
+        . "Eet smakelijk!\nTeam Ricetta\n\n--\nVragen? Mail naar beheer@ricetta-app.nl\n";
+    $dot = 'display:inline-block;width:24px;height:24px;border-radius:12px;background:#c62d1f;color:#fff;font:700 13px/24px Helvetica,Arial,sans-serif;text-align:center;';
+    $html = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welkom bij Ricetta</title></head>'
+      . '<body style="margin:0;padding:0;background:#efe8da;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe8da;"><tr><td align="center" style="padding:28px 12px;">'
+      . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#f7f2e8;border-radius:10px;overflow:hidden;">'
+      . '<tr><td style="height:14px;font-size:0;line-height:0;background:#c62d1f;background-image:repeating-linear-gradient(90deg,#c62d1f 0 22px,#f7f2e8 22px 44px);">&nbsp;</td></tr>'
+      . '<tr><td align="center" style="padding:30px 28px 10px;"><img src="' . $logo . '" width="220" alt="Ricetta" style="display:block;width:220px;max-width:70%;height:auto;border:0;"></td></tr>'
+      . '<tr><td style="padding:0 28px;"><div style="height:2px;border-top:2px solid #5fa39a;border-bottom:2px solid #5fa39a;"></div></td></tr>'
+      . '<tr><td style="padding:26px 32px 4px;font-family:Helvetica,Arial,sans-serif;color:#2b1d14;">'
+      . '<p style="margin:0 0 6px;font:600 12px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;">Welkom bij Ricetta</p>'
+      . '<h1 style="margin:0 0 14px;font:700 26px/1.2 \'Arial Narrow\',Helvetica,Arial,sans-serif;color:#2b1d14;">Hoi ' . $h($name) . ', je account is klaar!</h1>'
+      . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">Vanaf nu staan al je recepten op één plek: bewaar ze van een website of uit een kookboek, stel menu\'s samen en zet de boodschappen met één tik op je lijst.</p></td></tr>'
+      . '<tr><td style="padding:0 32px 8px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="font:15px/1.5 Helvetica,Arial,sans-serif;color:#5b4c41;">'
+      . '<tr><td valign="top" width="34" style="padding:0 0 10px;"><span style="' . $dot . '">1</span></td><td style="padding:2px 0 10px;">Je logt in met je e-mailadres <b style="color:#2b1d14;">' . $h($email) . '</b> en het wachtwoord dat je zelf hebt gekozen.</td></tr>'
+      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">2</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>. Log daar één keer in.</td></tr>'
+      . '</table></td></tr>'
+      . '<tr><td align="center" style="padding:16px 32px 8px;"><a href="' . $h($site) . '" style="display:inline-block;background:#c62d1f;color:#ffffff;text-decoration:none;font:700 16px/1 Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:16px 34px;border-radius:4px;">Open Ricetta</a></td></tr>'
+      . '<tr><td style="padding:14px 32px 26px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">Eet smakelijk!<br><span style="color:#2b1d14;font-weight:700;">Team Ricetta</span></td></tr>'
+      . '<tr><td style="background:#efe8da;padding:16px 32px 20px;border-top:2px solid #5fa39a;font:12px/1.6 Helvetica,Arial,sans-serif;color:#8a7a6c;">'
+      . 'Vragen? Mail naar <a href="mailto:beheer@ricetta-app.nl" style="color:#c62d1f;">beheer@ricetta-app.nl</a> · <a href="' . $h($site) . '#/settings/app/privacy" style="color:#c62d1f;">Privacy</a></td></tr>'
+      . '</table></td></tr></table></body></html>';
+    return ['Welkom bij Ricetta: je account is klaar', $text, $html];
+}
+
 function clean_email(string $email): string {
     $email = strtolower(trim($email));
     if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) fail(400, 'Vul een geldig e-mailadres in.');
     return $email;
+}
+
+/* ---------- E-mailadres bevestigen ---------- */
+
+function verify_code_hash(int $userId, string $code): string { return hash('sha256', $userId . ':' . $code); }
+
+// Nieuwe accounts die na 7 dagen nog niet zijn bevestigd opruimen (de naam en het adres komen dan weer vrij)
+function cleanup_unverified(): void {
+    $old = db()->prepare('SELECT id FROM recepten_users WHERE email_verified = 0 AND created_at < ?');
+    $old->execute([now_ms() - 7 * 86400 * 1000]);
+    foreach ($old->fetchAll(PDO::FETCH_COLUMN) as $id) delete_user_all((int) $id);
+    db()->prepare('DELETE FROM recepten_verify WHERE expires_at < ?')->execute([now_ms()]);
+}
+
+// Code en link mailen. Een nieuwe code maakt de vorige ongeldig. Met $cooldown: hooguit eens per minuut en 6 keer in totaal.
+function verify_start(array $u, string $purpose, string $email, string $appUrl, bool $cooldown): bool {
+    $st = db()->prepare('SELECT * FROM recepten_verify WHERE user_id = ? AND purpose = ? ORDER BY id DESC LIMIT 1');
+    $st->execute([$u['id'], $purpose]);
+    $prev = $st->fetch();
+    $sends = 1;
+    if ($prev && (int) $prev['expires_at'] > now_ms()) {
+        if ($cooldown && now_ms() - (int) $prev['sent_at'] < 60000) fail(429, 'We hebben net een mail gestuurd. Wacht een minuutje en probeer het dan opnieuw.');
+        $sends = (int) $prev['sends'] + 1;
+        if ($sends > 6) fail(429, 'We hebben al een paar mails gestuurd. Kijk ook in je map met ongewenste mail, of probeer het morgen opnieuw.');
+    }
+    db()->prepare('DELETE FROM recepten_verify WHERE user_id = ? AND purpose = ?')->execute([$u['id'], $purpose]);
+    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    $token = bin2hex(random_bytes(24));
+    $now = now_ms();
+    db()->prepare('INSERT INTO recepten_verify (user_id, purpose, email, code_hash, token_hash, sends, created_at, sent_at, code_expires, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$u['id'], $purpose, $email, verify_code_hash((int) $u['id'], $code), hash('sha256', $token), $sends, $now, $now, $now + 30 * 60000, $now + 24 * 3600000]);
+    $link = rtrim(app_url($appUrl), '/') . '/#/verify/' . $token;
+    [$subj, $text, $html] = verify_mail((string) $u['name'], $code, $link, $purpose);
+    return send_mail($email, $subj, $text, $html);
+}
+
+function verify_mail(string $name, string $code, string $link, string $purpose): array {
+    $h = fn($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    $logo = 'https://ricetta-app.nl/images/mail-logo.png';
+    $new = $purpose === 'signup';
+    $intro = $new ? 'Nog één stap: bevestig je e-mailadres, dan is je Ricetta-account klaar.' : 'Bevestig je nieuwe e-mailadres voor Ricetta. Daarna log je ermee in.';
+    $text = "Hoi $name,\n\n$intro\n\nJe code: $code\n(Vul hem in de app in. De code is 30 minuten geldig.)\n\n"
+        . "Of open deze link (24 uur geldig):\n$link\n\n"
+        . "Heb je dit niet zelf gedaan? Dan kun je deze mail negeren.\n\nTeam Ricetta\n";
+    $html = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bevestig je e-mailadres</title></head>'
+      . '<body style="margin:0;padding:0;background:#efe8da;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe8da;"><tr><td align="center" style="padding:28px 12px;">'
+      . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#f7f2e8;border-radius:10px;overflow:hidden;">'
+      . '<tr><td style="height:14px;font-size:0;line-height:0;background:#c62d1f;background-image:repeating-linear-gradient(90deg,#c62d1f 0 22px,#f7f2e8 22px 44px);">&nbsp;</td></tr>'
+      . '<tr><td align="center" style="padding:30px 28px 10px;"><img src="' . $logo . '" width="200" alt="Ricetta" style="display:block;width:200px;max-width:70%;height:auto;border:0;"></td></tr>'
+      . '<tr><td style="padding:0 28px;"><div style="height:2px;border-top:2px solid #5fa39a;border-bottom:2px solid #5fa39a;"></div></td></tr>'
+      . '<tr><td style="padding:26px 32px 4px;font-family:Helvetica,Arial,sans-serif;color:#2b1d14;">'
+      . '<h1 style="margin:0 0 12px;font:700 24px/1.25 \'Arial Narrow\',Helvetica,Arial,sans-serif;color:#2b1d14;">Hoi ' . $h($name) . ',</h1>'
+      . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . $h($intro) . ' Vul deze code in de app in:</p></td></tr>'
+      . '<tr><td align="center" style="padding:0 32px;"><div style="display:inline-block;background:#fffdf8;border:1px solid #e4d9c6;border-radius:8px;padding:16px 26px;font:700 34px/1 \'SFMono-Regular\',Menlo,Consolas,monospace;letter-spacing:.3em;color:#2b1d14;">' . $h($code) . '</div>'
+      . '<p style="margin:10px 0 0;font:13px/1.5 Helvetica,Arial,sans-serif;color:#8a7a6c;">30 minuten geldig</p></td></tr>'
+      . '<tr><td align="center" style="padding:22px 32px 6px;font:15px/1.5 Helvetica,Arial,sans-serif;color:#5b4c41;">of tik op de knop:</td></tr>'
+      . '<tr><td align="center" style="padding:6px 32px 24px;"><a href="' . $h($link) . '" style="display:inline-block;background:#c62d1f;color:#ffffff;text-decoration:none;font:700 15px/1 Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:15px 28px;border-radius:4px;">E-mailadres bevestigen</a></td></tr>'
+      . '<tr><td style="background:#efe8da;padding:16px 32px 20px;border-top:2px solid #5fa39a;font:12px/1.6 Helvetica,Arial,sans-serif;color:#8a7a6c;">'
+      . 'Heb je dit niet zelf gedaan? Dan kun je deze mail negeren.<br>Vragen? Mail naar <a href="mailto:beheer@ricetta-app.nl" style="color:#c62d1f;">beheer@ricetta-app.nl</a></td></tr>'
+      . '</table></td></tr></table></body></html>';
+    return [$new ? "Je code voor Ricetta: $code" : "Bevestig je e-mailadres voor Ricetta: $code", $text, $html];
 }
 
 // Mail versturen via de mailfunctie van de hoster. Afzender: MAIL_FROM uit config.php,
@@ -770,7 +875,7 @@ function shared_recipes(int $ownerId): array {
 function login_failed(string $key): void {
     db()->prepare('INSERT INTO recepten_fails (name_key, ip, at) VALUES (?, ?, ?)')->execute([$key, client_ip(), now_ms()]);
     sleep(1);
-    fail(403, 'Naam of wachtwoord klopt niet.');
+    fail(403, str_contains($key, '@') ? 'E-mailadres of wachtwoord klopt niet.' : 'Naam of wachtwoord klopt niet.');
 }
 
 /* ---------- Webpagina's ophalen (voor recepten importeren) ---------- */
@@ -910,12 +1015,17 @@ switch ($action) {
 
     case 'login': {
         $b = body();
-        if (!isset($b['name'])) fail(400, 'Werk de app bij: sluit hem helemaal af en open hem opnieuw.');
-        $name = clean_name((string) $b['name']);
-        $key = name_key($name);
+        if (!isset($b['name']) && !isset($b['email'])) fail(400, 'Werk de app bij: sluit hem helemaal af en open hem opnieuw.');
+        // Inloggen met je e-mailadres; met je naam kan ook nog (accounts van vóór december 2026)
+        $who = trim((string) ($b['email'] ?? $b['name']));
+        $byEmail = str_contains($who, '@');
+        if ($byEmail && mb_strlen($who) > 190) fail(400, 'Vul een geldig e-mailadres in.');
+        $name = $byEmail ? $who : clean_name($who);
+        $key = $byEmail ? mb_strtolower($who) : name_key($name);
         $password = (string) ($b['password'] ?? '');
         throttle($key);
         $pdo = db();
+        if ($byEmail && !(int) $pdo->query('SELECT COUNT(*) FROM recepten_users')->fetchColumn()) fail(400, 'Log de eerste keer in met je naam.');
 
         // Eerste keer na het bijwerken (nog geen gebruikers): wie inlogt met het oude
         // app-wachtwoord wordt beheerder en krijgt alle bestaande recepten.
@@ -933,11 +1043,30 @@ switch ($action) {
             out(['token' => new_token($id), 'user' => user_out($u), 'firstAdmin' => true]);
         }
 
-        $st = $pdo->prepare('SELECT * FROM recepten_users WHERE name_key = ?');
-        $st->execute([$key]);
-        $u = $st->fetch();
-        if (!$u || !password_verify($password, $u['pw_hash'])) login_failed($key);
+        if ($byEmail) {
+            // Oude accounts kunnen hetzelfde adres hebben: het account waarbij het wachtwoord past
+            $st = $pdo->prepare('SELECT * FROM recepten_users WHERE email = ? ORDER BY email_verified DESC, id');
+            $st->execute([mb_strtolower($who)]);
+            $u = null;
+            foreach ($st->fetchAll() as $c) { if (password_verify($password, $c['pw_hash'])) { $u = $c; break; } }
+        } else {
+            $st = $pdo->prepare('SELECT * FROM recepten_users WHERE name_key = ?');
+            $st->execute([$key]);
+            $u = $st->fetch();
+            if ($u && !password_verify($password, $u['pw_hash'])) $u = null;
+        }
+        if (!$u) login_failed($key);
         $pdo->prepare('DELETE FROM recepten_fails WHERE name_key = ?')->execute([$key]);
+        // Nog niet bevestigd: (zo nodig) een nieuwe code sturen en de app naar het codescherm sturen
+        if (isset($u['email_verified']) && !(int) $u['email_verified']) {
+            $st = $pdo->prepare("SELECT sent_at, code_expires FROM recepten_verify WHERE user_id = ? AND purpose = 'signup'");
+            $st->execute([$u['id']]);
+            $v = $st->fetch();
+            if (!$v || (int) $v['code_expires'] < now_ms() + 5 * 60000) {
+                verify_start($u, 'signup', (string) $u['email'], (string) ($b['appUrl'] ?? ''), false);
+            }
+            out(['unverified' => true, 'email' => (string) $u['email'], 'name' => $u['name']]);
+        }
         if (password_needs_rehash($u['pw_hash'], PASSWORD_DEFAULT)) {
             $pdo->prepare('UPDATE recepten_users SET pw_hash = ? WHERE id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), $u['id']]);
         }
@@ -945,7 +1074,7 @@ switch ($action) {
         out(['token' => new_token((int) $u['id']), 'user' => user_out($u)]);
     }
 
-    // Wachtwoord vergeten: naam of e-mailadres → mail met een link om een nieuw wachtwoord te kiezen.
+    // Wachtwoord vergeten: e-mailadres (of naam) → mail met een link om een nieuw wachtwoord te kiezen.
     // Het antwoord is altijd hetzelfde, zodat niemand kan uitzoeken welke namen of adressen bestaan.
     case 'forgot': {
         $b = body();
@@ -967,7 +1096,7 @@ switch ($action) {
                 $url = rtrim(app_url((string) ($b['appUrl'] ?? '')), '/') . '/#/reset/' . $token;
                 send_mail((string) $u['email'], 'Nieuw wachtwoord voor Ricetta',
                     "Hoi {$u['name']},\n\nJe hebt gevraagd om een nieuw wachtwoord voor Ricetta. Kies het via deze link (een uur geldig):\n\n$url\n\n"
-                    . "Je naam om in te loggen is: {$u['name']}\n\nHeb je dit niet zelf gevraagd? Dan kun je deze mail negeren; je wachtwoord blijft hetzelfde.\n");
+                    . "Daarna log je in met je e-mailadres: {$u['email']}\n\nHeb je dit niet zelf gevraagd? Dan kun je deze mail negeren; je wachtwoord blijft hetzelfde.\n");
             }
         }
         out(['ok' => true]);
@@ -983,11 +1112,11 @@ switch ($action) {
         $r = $st->fetch();
         if (!$r) fail(400, 'Deze link is verlopen of al gebruikt. Vraag een nieuwe aan via "Wachtwoord vergeten?".');
         $u = find_user((int) $r['user_id']);
-        db()->prepare('UPDATE recepten_users SET pw_hash = ?, must_change = 0 WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+        db()->prepare('UPDATE recepten_users SET pw_hash = ?, must_change = 0, email_verified = 1 WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
         db()->prepare('DELETE FROM recepten_resets WHERE user_id = ?')->execute([$u['id']]);
         db()->prepare('DELETE FROM recepten_tokens WHERE user_id = ?')->execute([$u['id']]);
         db()->prepare('DELETE FROM recepten_fails WHERE name_key = ?')->execute([$u['name_key']]);
-        out(['ok' => true, 'name' => $u['name']]);
+        out(['ok' => true, 'name' => $u['name'], 'email' => (string) ($u['email'] ?? '')]);
     }
 
     case 'onboarded': {
@@ -1038,7 +1167,7 @@ switch ($action) {
 
     case 'users': {
         require_admin();
-        $rows = db()->query("SELECT u.id, u.name, u.email, u.is_admin, u.must_change, u.is_test, u.created_at, u.last_seen,
+        $rows = db()->query("SELECT u.id, u.name, u.email, u.email_verified, u.is_admin, u.must_change, u.is_test, u.created_at, u.last_seen,
             (SELECT COUNT(*) FROM recepten r WHERE r.user_id = u.id AND r.deleted = 0 AND r.id NOT LIKE '\\_\\_%') AS recipes
             FROM recepten_users u ORDER BY u.is_admin DESC, u.name")->fetchAll();
         out(array_map(fn($r) => user_out($r) + ['email' => (string) ($r['email'] ?? ''), 'recipes' => (int) $r['recipes'], 'created' => (int) $r['created_at'], 'lastSeen' => (int) $r['last_seen']], $rows));
@@ -1049,7 +1178,134 @@ switch ($action) {
         out(create_user(clean_name((string) (body()['name'] ?? ''))));
     }
 
-    /* ---------- Account aanvragen (vanaf het inlogscherm) ---------- */
+    /* ---------- Account aanmaken met een eigen wachtwoord en een bevestigd e-mailadres ---------- */
+
+    case 'signup': {
+        $b = body();
+        if (!empty($b['website'])) out(['ok' => true, 'email' => '']);   // onzichtbaar veld: alleen robots vullen dat in
+        $name = clean_name((string) ($b['name'] ?? ''));
+        $email = clean_email((string) ($b['email'] ?? ''));
+        $pw = (string) ($b['password'] ?? '');
+        check_new_password($pw);
+        $pdo = db();
+        cleanup_unverified();
+        // Hoogstens 3 nieuwe accounts per uur vanaf hetzelfde adres
+        $st = $pdo->prepare("SELECT COUNT(*) FROM recepten_fails WHERE name_key = 'account:new' AND ip = ? AND at > ?");
+        $st->execute([client_ip(), now_ms() - 3600 * 1000]);
+        if ((int) $st->fetchColumn() >= 3) fail(429, 'Je hebt net al een account aangemaakt. Probeer het over een uur nog eens.');
+        // Al een account met dit adres? Een eerdere, nooit bevestigde poging maakt plaats voor deze.
+        $st = $pdo->prepare('SELECT id, email_verified FROM recepten_users WHERE email = ?');
+        $st->execute([$email]);
+        $same = $st->fetchAll();
+        foreach ($same as $r) if ((int) $r['email_verified']) fail(409, 'Er is al een account met dit e-mailadres. Log in, of kies "Wachtwoord vergeten?".');
+        foreach ($same as $r) delete_user_all((int) $r['id']);
+        // Zelfde naam, eerder met een ander (nooit bevestigd) adres en hetzelfde wachtwoord: dat was deze persoon zelf
+        $st = $pdo->prepare('SELECT id, pw_hash FROM recepten_users WHERE name_key = ? AND email_verified = 0');
+        $st->execute([name_key($name)]);
+        foreach ($st->fetchAll() as $r) if (password_verify($pw, $r['pw_hash'])) delete_user_all((int) $r['id']);
+        if (name_taken($name)) fail(409, "Er is al iemand met de naam $name. Kies een andere naam, bijvoorbeeld met je achternaam erbij.");
+        $pdo->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES ('account:new', ?, ?)")->execute([client_ip(), now_ms()]);
+        // Nieuwe gebruikers delen standaard met iedereen in Ricetta (aan te passen bij Instellingen → Toevoegen & delen)
+        $pdo->prepare("INSERT INTO recepten_users (name, name_key, pw_hash, is_admin, must_change, share_key, created_at, last_seen, book_vis, email, email_verified)
+            VALUES (?, ?, ?, 0, 0, ?, ?, 0, 'all', ?, 0)")
+            ->execute([$name, name_key($name), password_hash($pw, PASSWORD_DEFAULT), bin2hex(random_bytes(16)), now_ms(), $email]);
+        $u = find_user((int) $pdo->lastInsertId());
+        if (!verify_start($u, 'signup', $email, (string) ($b['appUrl'] ?? ''), false)) {
+            delete_user_all((int) $u['id']);
+            fail(400, 'Het lukte niet om een mail naar dit adres te sturen. Klopt je e-mailadres?');
+        }
+        out(['ok' => true, 'email' => $email, 'name' => $name]);
+    }
+
+    // Bevestigen met de code (in de app) of met de link uit de mail
+    case 'verify_email': {
+        $b = body();
+        $pdo = db();
+        $token = (string) ($b['token'] ?? '');
+        if ($token !== '') {
+            if (!preg_match('/^[a-f0-9]{48}$/', $token)) fail(400, 'Deze link klopt niet.');
+            $st = $pdo->prepare('SELECT * FROM recepten_verify WHERE token_hash = ? AND expires_at > ?');
+            $st->execute([hash('sha256', $token), now_ms()]);
+            $v = $st->fetch();
+            if (!$v) fail(410, 'Deze link is verlopen of al gebruikt.');
+        } else {
+            $code = preg_replace('/\D/', '', (string) ($b['code'] ?? ''));
+            if (strlen($code) !== 6) fail(400, 'Vul de 6 cijfers uit de mail in.');
+            if (!empty($_SERVER['HTTP_X_TOKEN'])) {
+                $me = require_user();
+                $st = $pdo->prepare("SELECT * FROM recepten_verify WHERE user_id = ? AND purpose = 'email'");
+                $st->execute([$me['id']]);
+            } else {
+                $email = clean_email((string) ($b['email'] ?? ''));
+                throttle('verify:' . $email);
+                $st = $pdo->prepare("SELECT v.* FROM recepten_verify v JOIN recepten_users u ON u.id = v.user_id
+                    WHERE v.purpose = 'signup' AND v.email = ? AND u.email_verified = 0 ORDER BY v.id DESC LIMIT 1");
+                $st->execute([$email]);
+            }
+            $v = $st->fetch();
+            if (!$v || (int) $v['code_expires'] < now_ms()) fail(400, 'Deze code is verlopen. Tik op "Stuur een nieuwe code".');
+            if ((int) $v['tries'] >= 5) fail(429, 'Te vaak een verkeerde code. Tik op "Stuur een nieuwe code".');
+            if (!hash_equals($v['code_hash'], verify_code_hash((int) $v['user_id'], $code))) {
+                $pdo->prepare('UPDATE recepten_verify SET tries = tries + 1 WHERE id = ?')->execute([$v['id']]);
+                sleep(1);
+                $left = 4 - (int) $v['tries'];
+                fail(400, $left > 0 ? 'Deze code klopt niet. Kijk nog even goed in de mail.' : 'Te vaak een verkeerde code. Tik op "Stuur een nieuwe code".');
+            }
+        }
+        $u = find_user((int) $v['user_id']);
+        $pdo->prepare('DELETE FROM recepten_verify WHERE user_id = ? AND purpose = ?')->execute([$u['id'], $v['purpose']]);
+        if ($v['purpose'] === 'email') {
+            $st = $pdo->prepare('SELECT id, email_verified FROM recepten_users WHERE email = ? AND id <> ?');
+            $st->execute([$v['email'], $u['id']]);
+            foreach ($st->fetchAll() as $r) {
+                if ((int) $r['email_verified']) fail(409, 'Er is al een account met dit e-mailadres.');
+                delete_user_all((int) $r['id']);   // nooit bevestigde poging met dit adres
+            }
+            $pdo->prepare('UPDATE recepten_users SET email = ?, email_verified = 1 WHERE id = ?')->execute([$v['email'], $u['id']]);
+            out(['ok' => true, 'purpose' => 'email', 'email' => $v['email']]);
+        }
+        $pdo->prepare('UPDATE recepten_users SET email_verified = 1, last_seen = ? WHERE id = ?')->execute([now_ms(), $u['id']]);
+        $email = (string) $u['email'];
+        [$subj, $text, $html] = welcome_mail($u['name'], '', app_url((string) ($b['appUrl'] ?? '')), $email);
+        send_mail($email, $subj, $text, $html);
+        if (defined('ADMIN_EMAIL') && ADMIN_EMAIL) {
+            send_mail(ADMIN_EMAIL, 'Nieuw account voor Ricetta', "{$u['name']} ($email) heeft een account voor Ricetta aangemaakt en het e-mailadres bevestigd.\n\nJe ziet het account in de app bij Instellingen → Beheer → Gebruikers.\n");
+        }
+        push_admins('Nieuw account', "{$u['name']} heeft een account aangemaakt.", '#/settings/beheer');
+        $u = find_user((int) $u['id']);
+        out(['ok' => true, 'purpose' => 'signup', 'email' => $email, 'token' => new_token((int) $u['id']), 'user' => user_out($u)]);
+    }
+
+    // Nieuwe code sturen (nieuw account: met het e-mailadres; nieuw e-mailadres: ingelogd)
+    case 'verify_resend': {
+        $b = body();
+        $appUrl = (string) ($b['appUrl'] ?? '');
+        if (!empty($_SERVER['HTTP_X_TOKEN'])) {
+            $me = require_user();
+            $st = db()->prepare("SELECT email FROM recepten_verify WHERE user_id = ? AND purpose = 'email'");
+            $st->execute([$me['id']]);
+            $email = $st->fetchColumn();
+            if (!$email) fail(400, 'Vul je nieuwe e-mailadres opnieuw in.');
+            if (!verify_start($me, 'email', (string) $email, $appUrl, true)) fail(400, 'Het lukte niet om de mail te versturen.');
+            out(['ok' => true]);
+        }
+        $email = clean_email((string) ($b['email'] ?? ''));
+        $st = db()->prepare('SELECT * FROM recepten_users WHERE email = ? AND email_verified = 0 ORDER BY id DESC LIMIT 1');
+        $st->execute([$email]);
+        $u = $st->fetch();
+        if ($u && !verify_start($u, 'signup', $email, $appUrl, true)) fail(400, 'Het lukte niet om de mail te versturen.');
+        out(['ok' => true]);
+    }
+
+    // Is dit adres al bevestigd (bijv. met de link, in een ander venster)? Dan gaat het codescherm vanzelf verder.
+    case 'verify_poll': {
+        $email = clean_email((string) (body()['email'] ?? ''));
+        $st = db()->prepare('SELECT COUNT(*) FROM recepten_users WHERE email = ? AND email_verified = 1');
+        $st->execute([$email]);
+        out(['verified' => (bool) $st->fetchColumn()]);
+    }
+
+    /* ---------- Account aanvragen (vanaf het inlogscherm; oude versies van de app) ---------- */
 
     case 'request_account': {
         $b = body();
@@ -1154,11 +1410,18 @@ switch ($action) {
 
     // Eigen e-mailadres instellen of weghalen (leeg)
     case 'set_email': {
+        // Een nieuw adres geldt pas na de code uit de mail naar dat adres (zie verify_email)
         $u = require_user();
-        $raw = trim((string) (body()['email'] ?? ''));
-        $email = $raw === '' ? null : clean_email($raw);
-        db()->prepare('UPDATE recepten_users SET email = ? WHERE id = ?')->execute([$email, $u['id']]);
-        out(['ok' => true, 'email' => (string) $email]);
+        $b = body();
+        $raw = trim((string) ($b['email'] ?? ''));
+        if ($raw === '') fail(400, 'Je e-mailadres heb je nodig om in te loggen en als je je wachtwoord kwijt bent.');
+        $email = clean_email($raw);
+        if (strtolower((string) ($u['email'] ?? '')) === $email) out(['ok' => true, 'email' => $email]);
+        $st = db()->prepare('SELECT COUNT(*) FROM recepten_users WHERE email = ? AND email_verified = 1 AND id <> ?');
+        $st->execute([$email, $u['id']]);
+        if ((int) $st->fetchColumn()) fail(409, 'Er is al een account met dit e-mailadres.');
+        if (!verify_start($u, 'email', $email, (string) ($b['appUrl'] ?? ''), true)) fail(400, 'Het lukte niet om een mail naar dit adres te sturen. Klopt het adres?');
+        out(['ok' => true, 'pending' => true, 'email' => $email]);
     }
 
     case 'request_reject': {

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.14 · 5 december 2026';
+const APP_VERSION = '1.55.15 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -21,6 +21,7 @@ addEventListener('unhandledrejection', e => Trace.add('fout (async): ' + ((e.rea
 
 const ICONS = {
   bug: '<svg viewBox="0 0 24 24"><path d="M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0z"/><path d="M12 9v9M4 13h4M16 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2M10 5 9 3M14 5l1-2"/></svg>',
+  idea: '<svg viewBox="0 0 24 24"><path d="M12 5a5.5 5.5 0 0 0-3.3 9.9c.5.4.8 1 .8 1.6v.5h5v-.5c0-.6.3-1.2.8-1.6A5.5 5.5 0 0 0 12 5z"/><path d="M9.5 19.5h5M10.5 22h3"/><path d="M12 .8v2M4.3 3.6l1.4 1.4M19.7 3.6l-1.4 1.4M1.3 10.5h2M20.7 10.5h2"/></svg>',
   pdf: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 17h4"/></svg>',
   shuffle: '<svg viewBox="0 0 48 48" class="shuf"><g class="shuf-arrows"><path d="M38.7 15.5A17 17 0 0 0 9.3 15.5"/><path d="M9.3 32.5A17 17 0 0 0 38.7 32.5"/><path class="head" d="M7.2 19.1L6.6 12.1L13.5 16.1Z"/><path class="head" d="M40.8 28.9L41.4 35.9L34.5 31.9Z"/></g><g class="shuf-sq"><rect class="sq sq-a" x="15.5" y="15.5" width="11" height="11" rx="2"/><rect class="sq sq-b" x="21.5" y="21.5" width="11" height="11" rx="2"/></g></svg>',
   pot: '<svg viewBox="0 0 24 24"><path d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M3 11h18"/><path d="M6 8.5h12"/><path d="M10.5 8.5V7a1.5 1.5 0 0 1 3 0v1.5"/><path d="M3 13.5h2M19 13.5h2"/></svg>',
@@ -2400,7 +2401,7 @@ function stNewsHtml() {
   return `<a class="st-new" href="#/settings/nieuw"><span class="st-new-ic">${ICONS.news}</span><span class="st-tx"><b>Nieuw in versie ${c.v.split('.').slice(0, 2).join('.')}</b><small>${esc(short)}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>`;
 }
 // Hoofdscherm, onder 'Nieuw in versie': idee insturen of fout melden
-const stIdeaHtml = () => loggedIn() ? `<ul class="st-list st-idea">${stRow({ icon: ICONS.bug, t: 'Idee insturen of fout melden', sub: 'Wij lezen alles', tag: 'button', attrs: 'data-fb' })}</ul>` : '';
+const stIdeaHtml = () => loggedIn() ? `<ul class="st-list st-idea">${stRow({ icon: ICONS.idea, t: 'Idee insturen of fout melden', sub: 'Wij lezen alles', tag: 'button', attrs: 'data-fb' })}</ul>` : '';
 function stNav(active) {
   return `<ul class="st-list st-groups">${stGroups().map(g => stRow({ icon: g.icon, t: g.t, sub: g.sub, href: `#/settings/${g.k}`, cls: g.k === active ? 'on' : '', attrs: `data-g="${g.k}"${g.k === active ? ' aria-current="page"' : ''}`,
     right: g.n ? `<span class="st-dot">${g.n}</span>` : undefined })).join('')}</ul>`;
@@ -2413,7 +2414,7 @@ function stPage(k, sub) {
   const sync = Sync.status(), g = stGroups().find(x => x.k === k) || { k, t: '' };
   const standalone = isStandalone();
   if (k === 'nieuw') return `${stHead(ICONS.news, 'Wat is er nieuw')}
-    ${loggedIn() ? stList([stRow({ icon: ICONS.bug, t: 'Idee insturen of fout melden', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })]) : ''}
+    ${loggedIn() ? stList([stRow({ icon: ICONS.idea, t: 'Idee insturen of fout melden', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })]) : ''}
     <div class="changelog st-changelog">${changelogHtml()}</div>`;
   if (k === 'account') return `${stHead(ICONS.user, 'Account & back-up')}<div class="card-box st-card" id="syncCard">${Sync.cardHtml()}</div>
     ${stList([

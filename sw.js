@@ -1,7 +1,7 @@
 // Service worker: zorgt dat de app ook offline werkt.
 // Verhoog VERSION na elke wijziging, samen met APP_VERSION in app.js (major.minor.patch:
 // hele punt = grote vernieuwing, tiende = nieuwe functie, honderdste = kleine aanpassing of fix).
-const VERSION = 'v1.55.2';
+const VERSION = 'v1.55.3';
 const CACHE = `recepten-${VERSION}`;
 const FILES = [
   './',
@@ -67,11 +67,9 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
   const jobs = [self.registration.showNotification(d.title || 'Ricetta', {
     body: d.body || '', tag: d.tag || 'ricetta', icon: 'icons/icon-192-v.png', data: { url: d.url || '' },
-    // Wekker: blijft staan tot je erop tikt, en trilt
-    ...(d.timer ? { requireInteraction: true, renotify: true, vibrate: [400, 200, 400, 200, 400] } : {}),
   })];
   if (typeof d.badge === 'number' && 'setAppBadge' in self.navigator) jobs.push((d.badge > 0 ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {}));
-  e.waitUntil(Promise.all(jobs));
+  e.waitUntil(Promise.all(jobs.map(j => j.catch(() => {}))));
 });
 
 // Tik op een melding: open de app (of breng hem naar voren) op het juiste scherm

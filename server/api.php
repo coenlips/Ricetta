@@ -346,10 +346,14 @@ function run_due_timers(): int {
         $del = $pdo->prepare('DELETE FROM recepten_push_timers WHERE endpoint_hash = ? AND timer_id = ? AND fire_at = ?');
         $del->execute([$t['endpoint_hash'], $t['timer_id'], $t['fire_at']]);
         if ($del->rowCount() !== 1) continue;
-        if (!$t['endpoint'] || !in_array('timer', explode(',', (string) $t['kinds']), true)) continue;
+        if (!$t['endpoint'] || !in_array('timer', explode(',', (string) $t['kinds']), true)) {
+            $pdo->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('timer_last', ?)")->execute([json_encode(['at' => now_ms(), 'fire_at' => (int) $t['fire_at'], 'status' => -1])]);
+            continue;
+        }
         if (now_ms() - (int) $t['fire_at'] > 15 * 60 * 1000) continue;   // veel te laat (cronjob lag stil): niet meer sturen
         $status = push_send_one($t, ['title' => '⏰ ' . ($t['label'] !== '' ? $t['label'] : 'Wekker'), 'body' => 'De wekker is afgelopen.',
             'tag' => 'timer-' . $t['timer_id'], 'url' => '', 'timer' => 1]);
+        $pdo->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('timer_last', ?)")->execute([json_encode(['at' => now_ms(), 'fire_at' => (int) $t['fire_at'], 'status' => $status])]);
         if ($status === 404 || $status === 410) $pdo->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$t['endpoint_hash']]);
         elseif ($status >= 200 && $status < 300) $sent++;
     }
@@ -1755,7 +1759,11 @@ switch ($action) {
     case 'cron_status': {
         require_admin();
         $v = json_decode((string) db()->query("SELECT v FROM recepten_kv WHERE k = 'cron_last'")->fetchColumn(), true);
-        out(['ok' => true, 'now' => now_ms()] + (is_array($v) ? $v : []));
+        $last = json_decode((string) db()->query("SELECT v FROM recepten_kv WHERE k = 'timer_last'")->fetchColumn(), true);
+        $pending = db()->query('SELECT COUNT(*) AS n, MIN(fire_at) AS next FROM recepten_push_timers')->fetch();
+        $subs = db()->query("SELECT COUNT(*) FROM recepten_push WHERE FIND_IN_SET('timer', kinds)")->fetchColumn();
+        out(['ok' => true, 'now' => now_ms(), 'pending' => (int) $pending['n'], 'next' => (int) $pending['next'], 'timerLast' => $last ?: null, 'timerDevices' => (int) $subs]
+            + (is_array($v) ? $v : []));
     }
 
     // Testmelding naar dit toestel

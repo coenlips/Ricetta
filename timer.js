@@ -126,7 +126,10 @@ const Timers = (() => {
       const list = timers.filter(t => t.pausedLeft == null && t.endAt > now()).map(t => ({ id: t.id, label: t.label, at: t.endAt }));
       const key = JSON.stringify(list);
       if (key === pushedKey) return;
-      try { await Push.timers(list); pushedKey = key; } catch { pushedKey = null; }
+      // Uitkomst bewaren, zodat Instellingen → Beheer kan laten zien of het doorgeven lukte
+      const note = v => { try { localStorage.setItem('ricetta-timer-sync', JSON.stringify(v)); } catch { /* */ } };
+      try { await Push.timers(list); pushedKey = key; note({ at: Date.now(), n: list.length }); }
+      catch (e) { pushedKey = null; note({ at: Date.now(), n: list.length, err: e.message }); }
     }, 300);
   }
 

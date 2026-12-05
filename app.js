@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.2 · 5 december 2026';
+const APP_VERSION = '1.55.3 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2580,7 +2580,15 @@ function renderSettings(k = '', sub = '') {
     if (!c.start) { el.textContent = 'Nog nooit gelopen. Stel de cronjob in (zie LEESMIJ).'; return; }
     const ago = Math.round((c.now - c.last) / 60000), len = Math.round((c.last - c.start) / 1000);
     const t = new Date(c.start).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-    el.textContent = `Laatst gestart om ${t}, liep ${len >= 90 ? Math.round(len / 60) + ' min' : len + ' s'}${c.run ? ` (van de ${Math.round(c.run / 60)} min)` : ''}. ${ago <= 6 ? 'Draait.' : `Al ${ago} min stil.`}`;
+    const hm = ms => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    let sync = null; try { sync = JSON.parse(localStorage.getItem('ricetta-timer-sync')); } catch { /* */ }
+    const lines = [
+      `Laatst gestart om ${t}, liep ${len >= 90 ? Math.round(len / 60) + ' min' : len + ' s'}${c.run ? ` (van de ${Math.round(c.run / 60)} min)` : ''}. ${ago <= 6 ? 'Draait.' : `Al ${ago} min stil.`}`,
+      c.timerDevices != null ? `Toestellen met wekkermelding aan: ${c.timerDevices}. Wekkers in de wacht: ${c.pending || 0}${c.next ? ` (eerstvolgende ${hm(c.next)})` : ''}.` : '',
+      !('timerLast' in c) ? '' : c.timerLast ? `Laatste wekker: om ${hm(c.timerLast.at)} ${c.timerLast.status === -1 ? 'niet verstuurd (wekkermelding staat uit op dat toestel)' : c.timerLast.status >= 200 && c.timerLast.status < 300 ? 'verstuurd' : `mislukt (pushdienst gaf ${c.timerLast.status})`}.` : 'Nog geen wekker verstuurd.',
+      `Dit toestel: wekkermelding ${Push.on('timer') ? 'aan' : 'uit'}, kookwekker ${Timers.getMode() === 'app' ? '‘In de app’' : '‘Klok-app’ (dan geen melding)'}${sync ? `; laatst ${sync.n} ${sync.n === 1 ? 'wekker' : 'wekkers'} doorgegeven om ${hm(sync.at)}${sync.err ? ` — mislukt: ${sync.err}` : ''}` : '; nog geen wekker doorgegeven'}.`,
+    ];
+    el.innerHTML = lines.filter(Boolean).map(esc).join('<br>');
   }).catch(e => { const el = $('#cronState'); if (el) el.textContent = /Onbekende actie/.test(e.message) ? 'Upload eerst de nieuwe api.php.' : e.message; });
   if ($('#pushTest')) $('#pushTest').onclick = async () => { try { await Push.test(); toast('Testmelding verstuurd'); } catch (e) { toast(e.message); } };
   if ($('#badgeToggle')) $('#badgeToggle').onchange = async e => {

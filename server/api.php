@@ -13,7 +13,7 @@ declare(strict_types=1);
 $config = __DIR__ . '/config.php';
 if (!is_file($config)) fail(500, 'config.php ontbreekt op de server.');
 try {
-    require $config;
+    require_once $config;
 } catch (Throwable $e) {
     fail(500, 'Fout in config.php op regel ' . $e->getLine() . '. Controleer de aanhalingstekens (gebruik \', geen ’).');
 }
@@ -1727,7 +1727,9 @@ switch ($action) {
     // Alleen via cron.php (de cronjob): een minuut lang elke 2 seconden de wekkers versturen die aflopen
     case 'cron_timers': {
         if (!defined('RICETTA_CRON')) fail(404, 'Onbekende actie.');
-        $sent = 0; $until = microtime(true) + 57;
+        @set_time_limit(75);
+        $max = (int) ini_get('max_execution_time');   // sommige hosters staan minder dan een minuut toe
+        $sent = 0; $until = microtime(true) + ($max > 0 && $max < 62 ? max(5, $max - 5) : 57);
         do { $sent += run_due_timers(); if (microtime(true) < $until) sleep(2); } while (microtime(true) < $until);
         out(['ok' => true, 'sent' => $sent]);
     }

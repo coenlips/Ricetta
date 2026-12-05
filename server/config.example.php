@@ -29,3 +29,7 @@ const ALLOWED_ORIGINS = ['https://ricetta-app.nl', 'https://www.ricetta-app.nl',
 // const MAIL_FROM = 'beheer@ricetta-app.nl';
 // Jouw e-mailadres: je krijgt dan ook een mail bij een nieuwe aanvraag, en antwoorden op de mail komen bij jou:
 // const ADMIN_EMAIL = 'jij@voorbeeld.nl';
+
+// Optioneel: wekker als melding. Een lange willekeurige code (minstens 16 tekens) voor de cronjob-url:
+// https://api.ricetta-app.nl/cron.php?key=DEZE_CODE  (laat een cronservice die elke minuut openen)
+// const CRON_KEY = 'kies-hier-een-lange-willekeurige-code';

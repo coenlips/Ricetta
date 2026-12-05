@@ -60,8 +60,12 @@ De server heeft PHP met `openssl` en `curl` nodig (standaard bij Webreus) en moe
 
 ### Wekker als melding (cronjob)
 
-Wekkers gaan als melding af, ook als de app dicht is, als de server elke minuut `cron.php` uitvoert. Zet `cron.php` in dezelfde map als `api.php` en maak in het controlepaneel van je hoster een cronjob die elke minuut draait:
+Wekkers gaan als melding af, ook als de app dicht is, als `cron.php` elke minuut wordt uitgevoerd. Zet `cron.php` in dezelfde map als `api.php`. Het script loopt steeds ongeveer een minuut en kijkt elke 2 seconden of er een wekker afloopt.
 
-    php /pad/naar/de/map/cron.php
+Kan je hoster een cronjob elke minuut via de opdrachtregel draaien: `php /pad/naar/de/map/cron.php`.
 
-Het script loopt steeds ongeveer een minuut en kijkt elke 2 seconden of er een wekker afloopt; een wekker komt dus binnen een paar seconden. `cron.php` doet niets als je het via de browser opent.
+Staat je hoster maar één keer per paar minuten toe, of alleen via een url (zoals Webreus): zet in `config.php` een eigen code, `const CRON_KEY = '...';` (minstens 16 tekens), en laat een gratis cronservice zoals cron-job.org elke minuut deze url openen:
+
+    https://api.ricetta-app.nl/cron.php?key=JOUW_CODE
+
+Zonder de juiste code doet `cron.php` niets. Met de code kan iemand alleen wekkers laten versturen die toch al klaarstonden.

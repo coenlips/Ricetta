@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.57.1 · 5 december 2026';
+const APP_VERSION = '1.57.2 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4307,7 +4307,7 @@ function openStarterPicker(onDone) {
 }
 
 async function saveCopy(src, fromName) {
-  const copy = { ...src, id: uid(), shared: false, starter: false, links: [], favorite: false, fromUser: fromName, createdAt: Date.now() };
+  const copy = { ...src, id: uid(), shared: true, starter: false, links: [], favorite: false, fromUser: fromName, createdAt: Date.now() };
   delete copy.updatedAt; delete copy._inboxId; delete copy.thumb; delete copy.thumbS; delete copy.thumbV;
   await DB.put(copy);
   await loadRecipes();

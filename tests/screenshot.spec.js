@@ -23,3 +23,26 @@ test('drie overlappende screenshots van Allerhande worden één net recept', asy
   expect(await page.evaluate(() => document.querySelector('#photoPreview img')?.src || '')).toMatch(/^data:image\//);
   noErrors(errors);
 });
+
+test('vier screenshots van Franse uiensoep, door elkaar gekozen, worden één net recept', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = await openApp(page, { recipes: 1 });
+  await page.evaluate(() => Importer.openSheet());
+  // 1 = ingrediënten, 2 = bereiding, 3 = einde bereiding (met tip), 4 = foto en titel
+  await page.setInputFiles('#shotInput', [3, 1, 4, 2].map(i => path.join(__dirname, `ah-uiensoep-${i}.jpg`)));
+  await page.waitForFunction(() => location.hash === '#/new' || /geen recept|lukte niet|niet worden geladen/.test(document.querySelector('#addMsg')?.textContent || ''), null, { timeout: 120_000 });
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => location.hash)).toBe('#/new');
+  expect(await page.inputValue('textarea[name=title]')).toBe('Franse uiensoep');
+  const ingr = (await page.inputValue('[name=ingredients]')).split('\n');
+  expect(ingr).toEqual(['1 afbakstokbrood', '800 g middelgrote uien', '50 g ongezouten roomboter', '2 el tarwebloem',
+    '2 rundvleesbouillontabletten', '1.25 l kokend water', '4 el cognac (Gall & Gall)', '4 takjes verse tijm', '150 g Zwitserse Gruyère']);
+  const steps = (await page.evaluate(() => document.querySelector('#stepsEd').innerText)).split('\n').filter(Boolean);
+  expect(steps).toHaveLength(5);
+  expect(steps[0]).toMatch(/^Bak het stokbrood af/);
+  expect(steps[4]).toBe('Schep de soep in kommen. Leg in elke kom 2 sneetjes stokbrood. Rasp de kaas en verdeel over de sneetjes. Zet ca. 5 min. in de oven tot de kaas gesmolten is.');
+  expect(await page.inputValue('[name=notes]')).toMatch(/^Vegatip: Vervang de gruyère/);
+  expect(await page.evaluate(() => document.querySelector('[name=servings]')?.value)).toBe('4');
+  expect(await page.evaluate(() => document.querySelector('#photoPreview img')?.src || '')).toMatch(/^data:image\//);
+  noErrors(errors);
+});

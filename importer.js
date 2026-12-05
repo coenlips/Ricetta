@@ -130,6 +130,8 @@ const Importer = (() => {
   const END_STEP = /^(algemeen|meer weten over|wat vond je van|gerelateerde recepten|ontdek meer|ook te zien in|beoordeel( dit recept)?|reacties|deel dit recept|bekijk ook|lees ook|nieuwsbrief|meer recepten|vergelijkbare recepten|boodschappen|services|albert heijn|allerhande)\b/i;
   // Alleen een hoeveelheid (de rest van het ingrediënt staat op de volgende regel), bijv. "1 kg" of "2 el"
   const QTY = /^(\d+([.,]\d+)?|\d+\s*\/\s*\d+|[½¼¾⅓⅔]|\d+\s*[½¼¾])(\s*-\s*\d+)?\s*(kg|g|gr|gram|mg|l|liter|dl|cl|ml|el|eetlepels?|tl|theelepels?|st|stuks?|snufje|snuf|teen|tenen|teentjes?|blik(ken)?|pak(ken)?|zakjes?|bos(je|sen)?|takjes?|plak(ken)?|plakjes?|kopjes?|scheutje|mespunt|blaadjes?|stengels?)?\.?$/i;
+  // Kopje van een tip onder de bereiding (op een screenshot soms met een icoontje ervoor)
+  const TIP = /^[^A-Za-zÀ-ÿ]{0,3}\s*((vega|veggie|vegan|bewaar|serveer|combinatie|wijn|variatie|kook|bereidings|extra)?tips?|variatie|weetje|let op)\s*:?$/i;
   const toMin = t => { const h = t.match(/(\d+)\s*(u|uur)\b/i), m = t.match(/(\d+)\s*min/i); return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0); };
 
   function fromText(text) {
@@ -167,7 +169,7 @@ const Importer = (() => {
       else prepTime = prepTime || toMin(l);
     }
 
-    let ingredients = [], stepLines = [];
+    let ingredients = [], stepLines = [], notes = '';
     if (ii >= 0) {
       const end = all.findIndex((l, i) => i > ii && (END_ING.test(l) || i === si));
       // eerst de personenkiezer (Aantal personen − 4 +) eruit, dan hoeveelheden samenvoegen, dan pas de ruis weg
@@ -180,13 +182,26 @@ const Importer = (() => {
     if (si >= 0) {
       const end = all.findIndex((l, i) => i > si && END_STEP.test(l));
       let part = all.slice(si + 1, end > si ? end : all.length).filter(l => !/^[·•.…]+$/.test(l));
+      // Tips onder de bereiding (Vegatip, Tip, Variatie…) gaan naar de notities, niet in de laatste stap
+      const ti = part.findIndex(l => TIP.test(l));
+      if (ti >= 0) {
+        const tips = []; let cur = null;
+        for (const l of part.slice(ti)) {
+          const m = l.match(TIP);
+          if (m) tips.push(cur = capital(m[1].toLowerCase()) + ':');
+          else if (cur && !NOISE.test(l)) tips[tips.length - 1] += ' ' + l;
+        }
+        notes = tips.filter(t => !/:$/.test(t)).join('\n');
+        part = part.slice(0, ti);
+      }
       // Genummerde stappen met het nummer vooraan op dezelfde regel (zoals op een screenshot): een regel die niet met
       // het volgende stapnummer begint, hoort nog bij de vorige stap (de tekst was op het scherm alleen afgebroken)
       const num = l => +((l.match(/^(?:stap\s*)?(\d{1,2})[.):]?\s+\S/i) || [])[1] || 0);
       if (part.length && num(part[0]) === 1 && part.filter(l => num(l)).length >= 2) {
         const grouped = []; let next = 1;
         for (const l of part) {
-          if (num(l) === next) { grouped.push(l); next++; }
+          // ook als het stapnummer verkeerd is gelezen (3 als 8): een nummer met een hoofdletter erachter, na een afgesloten zin
+          if (num(l) === next || (num(l) && grouped.length && /[.!]$/.test(grouped[grouped.length - 1]) && /^\d{1,2}[.)]?\s+[A-ZÀ-Ý]/.test(l))) { grouped.push(l.replace(/^\d{1,2}/, next)); next++; }
           else if (grouped.length && !NOISE.test(l)) grouped[grouped.length - 1] += ' ' + l;
         }
         part = grouped;
@@ -206,7 +221,7 @@ const Importer = (() => {
     }
     return {
       title: capital(title), description, categories: [], tags: [], servings: servings || 4, prepTime, cookTime,
-      ingredients: ingredients.join('\n'), steps: stepLines.join('\n'), imageUrl: '',
+      ingredients: ingredients.join('\n'), steps: stepLines.join('\n'), notes, imageUrl: '',
       foundSections: ii >= 0 || si >= 0,
     };
   }
@@ -325,50 +340,78 @@ const Importer = (() => {
   // Tekst uit een of meer screenshots (in volgorde), met voortgang
   async function ocrImages(blobs, status) {
     const worker = await ocrWorkerReady(status);
-    const parts = [];
-    let photo = '';
+    const shots = [];
     for (let i = 0; i < blobs.length; i++) {
       const label = blobs.length > 1 ? `Screenshot ${i + 1} van ${blobs.length}: tekst lezen` : 'Tekst lezen';
       status(label + '…');
       ocrLog = m => { if (m.status === 'recognizing text') status(`${label}… ${Math.round(m.progress * 100)}%`); };
       const canvas = await ocrCanvas(blobs[i]);
       const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
-      if (!photo) {
-        const words = (data.blocks || []).flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || []).flatMap(l => (l.words || []).filter(w => w.confidence > 50 && /[\p{L}\d]{2}/u.test(w.text)).map(w => w.bbox))));
-        try { photo = findPhoto(canvas, words); } catch { /* zonder foto verder */ }
-      }
-      parts.push(ocrLines(data) || data.text || '');
+      let photo = '';
+      const words = (data.blocks || []).flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || []).flatMap(l => (l.words || []).filter(w => w.confidence > 50 && /[\p{L}\d]{2}/u.test(w.text)).map(w => w.bbox))));
+      try { photo = findPhoto(canvas, words); } catch { /* zonder foto verder */ }
+      const text = ocrLines(data) || data.text || '';
+      shots.push({ i, photo, text, rank: shotRank(text, photo) });
     }
     ocrLog = () => {};
-    // Screenshots die elkaar overlappen: het stuk dat bovenaan de volgende screenshot nog een keer staat, weglaten
-    const norm = l => l.toLowerCase().replace(/^[^a-z0-9à-ÿ]*(stap\s*)?\d{1,2}[.):]?\s+(?=\D)/, '').replace(/[^a-z0-9à-ÿ]/g, '');   // stapnummer telt niet mee
+    // Screenshots op volgorde van het recept zetten (je kunt ze in een andere volgorde kiezen of maken):
+    // eerst die met de foto en de titel, dan de ingrediënten, dan de bereiding en wat daarna nog komt
+    shots.sort((a, b) => a.rank - b.rank || a.i - b.i);
+    const photo = (shots.find(s => s.photo) || {}).photo || '';
+    // Screenshots die elkaar overlappen: wat al op de vorige stond, weglaten. Vergelijken op de tekst zelf
+    // (zonder spaties en leestekens), want op de ene screenshot kan een zin anders zijn afgebroken dan op de andere.
+    const norm = l => l.toLowerCase().replace(/^[^a-z0-9à-ÿ]*(stap\s*)?\d{1,2}[.):]?\s+(?=\D)/, '').replace(/[^a-z0-9à-ÿ]/g, '');
+    const stepNo = l => +((l.match(/^(?:stap\s*)?(\d{1,2})[.):]?\s+\D/i) || [])[1] || 0);
     let lines = [];
-    for (const part of parts) {
-      const next = part.split('\n').filter(l => l.trim());   // witregels tellen niet mee bij het vergelijken
-      let skip = 0;
-      const tail = lines.map(norm), head = next.map(norm);
-      for (let n = Math.min(40, tail.length, head.length); n > 0; n--) {
-        if (head.slice(0, n).every((h, i) => !h || h === tail[tail.length - n + i])) { skip = n; break; }
-      }
-      // ook als de overlap niet precies bovenaan begint (half afgesneden regel): zoek de laatste regel van de vorige
-      if (!skip && tail.length) {
-        const last = tail.filter(Boolean).slice(-2).join('|');
-        for (let i = 1; i < Math.min(30, head.length); i++) if (head.slice(i - 1, i + 1).filter(Boolean).join('|') === last && last) { skip = i + 1; break; }
-      }
-      lines = lines.concat(next.slice(skip));
+    for (const shot of shots) {
+      const next = shot.text.split('\n').filter(l => l.trim());
+      if (lines.length) {
+        const seen = lines.slice(-60).map(norm).join('');
+        // het eerste stuk dat al eerder voorkwam (en alles wat daarvóór nog half onder de kopbalk stond) overslaan
+        let skip = 0;
+        for (let i = 0; i < Math.min(next.length, 40); i++) {
+          const n = norm(next[i]);
+          if (n.length >= 12 && seen.includes(n)) skip = i + 1;
+          else if (n.length >= 12 && skip) break;
+        }
+        // Een regel die op de vorige screenshot half onder een knop verdween (bijv. 'Zet ca. 5 mi de oven…'): begint
+        // deze screenshot met dezelfde regel, dan vervangt de nieuwe versie de oude, en alles wat erna nog dubbel stond
+        let rest = next.slice(skip);
+        const start = rest.length ? norm(rest[0]).slice(0, 25) : '';
+        const k = start.length >= 15 ? lines.findIndex((l, j) => j >= lines.length - 60 && norm(l).slice(0, 25) === start) : -1;
+        if (k >= 0) lines.splice(k);
+        lines = lines.concat(rest);
+      } else lines = next;
     }
     ocrImages.photo = photo;   // de uitgeknipte foto (of leeg)
     return cleanOcr(lines.join('\n'));
   }
+  // Wat staat er op een screenshot? 0 = foto en titel, 1 = ingrediënten, 2 = bereiding, 3 = de rest (vervolg van de bereiding)
+  function shotRank(text, photo) {
+    const ls = text.split('\n').map(l => l.trim()).filter(Boolean);
+    const ing = ls.findIndex(l => ING.test(l)), step = ls.findIndex(l => STEP.test(l));
+    if (photo && (ing < 0 || ls.slice(0, ing).some(l => l.length > 50))) return 0;
+    if (ing >= 0) return 1;
+    if (step >= 0) return 2;
+    // geen foto gevonden, maar ook geen stappen of het einde van het recept: dan is het het begin (titel en omschrijving)
+    const numbered = ls.filter(l => /^(stap\s*)?\d{1,2}[.):]?\s+[A-ZÀ-Ý]/.test(l) && l.length > 30).length;
+    if (!numbered && !ls.some(l => END_STEP.test(l)) && ls.some(l => l.length > 50)) return 0;
+    const qty = ls.filter(l => /^(\d+([.,]\d+)?|[½¼¾])\s*\S*\s+\S/.test(l) && l.length < 45).length;
+    if (qty >= 3 && qty >= ls.length * 0.5) return 1.5;   // vervolg van de ingrediënten
+    return 3;
+  }
   // Regels weer aan elkaar plakken waar de tekst op het scherm alleen was afgebroken (een volle regel, met de
   // volgende regel in dezelfde alinea). Korte regels, zoals ingrediënten, blijven los. Tussen alinea's een witregel.
+  const JUNK_LINE = /^(\d{1,2}:\d{2}(\s+\S{1,4}){0,4}|.{0,15}\b(www\.)?[a-z0-9-]+\.(nl|com|be|de|org|net|eu)\b.{0,15}|annuleren|gereed|klaar)$/i;
   function ocrLines(data) {
     const lines = [];
     (data.blocks || []).forEach((b, bi) => (b.paragraphs || []).forEach((p, pi) => (p.lines || []).forEach(l => {
       const t = String(l.text || '').replace(/\s+/g, ' ').trim();
       const ws = (l.words || []).map(w => w.bbox).sort((a, b) => a.x0 - b.x0);
       const gap = ws.reduce((g, w, i) => i ? Math.max(g, w.x0 - ws[i - 1].x1) : 0, 0);   // grootste gat tussen woorden
-      if (t) lines.push({ t, x0: l.bbox.x0, x1: l.bbox.x1, gap, para: bi + '.' + pi });
+      // Onzeker gelezen (stukjes van de foto, icoontjes) en de statusbalk/adresbalk van de telefoon overslaan
+      if (!t || l.confidence < 60 || JUNK_LINE.test(t)) return;
+      lines.push({ t, x0: l.bbox.x0, x1: l.bbox.x1, gap, para: bi + '.' + pi });
     })));
     if (!lines.length) return '';
     const rights = lines.map(l => l.x1).sort((a, b) => a - b), lefts = lines.map(l => l.x0).sort((a, b) => a - b);
@@ -390,7 +433,8 @@ const Importer = (() => {
       .replace(/^\s*([|\[\]{}()©®@&#%*»«“”"'`~^_=<>¥$€£§¢ª°º✓✔☑☐▢□■●•·:;,]+\s*)+(?=\S)/, '')   // icoon of vinkje vooraan
       .replace(/^\s*(?!\d)\S{1,2}\s+(?=(\d|½|¼|¾))/, '')                                       // vinkje als 1-2 tekens gelezen, vlak voor een hoeveelheid
       .replace(/^\s*[a-z|]\s+(?=[A-Z])/, '')                                                 // stapnummer of icoon als losse letter gelezen
-      .replace(/^(\d+([.,]\d+)?)(kg|g|gr|ml|l|el|tl|cl|dl)\b/i, '$1 $3')                       // 1kg → 1 kg
+      .replace(/^(\d+([.,]\d+)?)(kg|g|gr|ml|l|el|tl|cl|dl)\b/i, '$1 $3')
+      .replace(/^(\d+([.,]\d+)?)\s*[|I]\s+(?=[a-zà-ÿ])/, '$1 l ')                               // 1.25 | water → 1.25 l (de l als | gelezen)                       // 1kg → 1 kg
       .replace(/\s{2,}/g, ' ').trim())
       .filter(l => l && /[0-9A-Za-zÀ-ÿ]/.test(l)).join('\n');
   }

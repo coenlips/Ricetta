@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.13 · 5 december 2026';
+const APP_VERSION = '1.55.14 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2374,7 +2374,7 @@ function stGroups() {
     { k: 'koken', icon: ICONS.pot, t: 'Boodschappen & koken', sub: 'Supermarktroute, gangen, kookwekker' },
     { k: 'delen', icon: ICONS.shared, t: 'Toevoegen & delen', sub: s.state === 'on' ? `iPhone-opdracht · wie je recepten ziet: ${vis}` : 'iPhone-opdracht, recepten delen' },
     { k: 'meldingen', icon: ST_ICONS.bell, t: 'Meldingen', sub: s.user?.admin ? 'Boodschappen, wekker, beheer' : 'Boodschappen, wekker' },
-    { k: 'app', icon: ST_ICONS.device, t: 'App', sub: 'Beginscherm, fout melden' },
+    { k: 'app', icon: ST_ICONS.device, t: 'App', sub: 'Beginscherm, wat is er nieuw, privacy' },
     ...(s.user?.admin ? [{ k: 'beheer', icon: ST_ICONS.shield, t: 'Beheer', n: adminN,
       sub: [me.requests ? `${me.requests} ${me.requests === 1 ? 'aanvraag' : 'aanvragen'}` : '', me.feedback ? `${me.feedback} ${me.feedback === 1 ? 'melding' : 'meldingen'}` : ''].filter(Boolean).join(' · ') || 'Gebruikers, meldingen, imports' }] : []),
   ];
@@ -2399,6 +2399,8 @@ function stNewsHtml() {
   const short = first.length > 90 ? first.slice(0, 88).replace(/\s+\S*$/, '') + '…' : first;
   return `<a class="st-new" href="#/settings/nieuw"><span class="st-new-ic">${ICONS.news}</span><span class="st-tx"><b>Nieuw in versie ${c.v.split('.').slice(0, 2).join('.')}</b><small>${esc(short)}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>`;
 }
+// Hoofdscherm, onder 'Nieuw in versie': idee insturen of fout melden
+const stIdeaHtml = () => loggedIn() ? `<ul class="st-list st-idea">${stRow({ icon: ICONS.bug, t: 'Idee insturen of fout melden', sub: 'Wij lezen alles', tag: 'button', attrs: 'data-fb' })}</ul>` : '';
 function stNav(active) {
   return `<ul class="st-list st-groups">${stGroups().map(g => stRow({ icon: g.icon, t: g.t, sub: g.sub, href: `#/settings/${g.k}`, cls: g.k === active ? 'on' : '', attrs: `data-g="${g.k}"${g.k === active ? ' aria-current="page"' : ''}`,
     right: g.n ? `<span class="st-dot">${g.n}</span>` : undefined })).join('')}</ul>`;
@@ -2411,7 +2413,7 @@ function stPage(k, sub) {
   const sync = Sync.status(), g = stGroups().find(x => x.k === k) || { k, t: '' };
   const standalone = isStandalone();
   if (k === 'nieuw') return `${stHead(ICONS.news, 'Wat is er nieuw')}
-    ${loggedIn() ? stList([stRow({ icon: ICONS.bug, t: 'Fout melden of idee insturen', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })]) : ''}
+    ${loggedIn() ? stList([stRow({ icon: ICONS.bug, t: 'Idee insturen of fout melden', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })]) : ''}
     <div class="changelog st-changelog">${changelogHtml()}</div>`;
   if (k === 'account') return `${stHead(ICONS.user, 'Account & back-up')}<div class="card-box st-card" id="syncCard">${Sync.cardHtml()}</div>
     ${stList([
@@ -2507,7 +2509,6 @@ function stPage(k, sub) {
       stRow({ icon: ICONS.news, t: 'Wat is er nieuw', sub: `Versie ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
       stRow({ icon: ICONS.shared, t: 'Over Ricetta', sub: 'Wat de app allemaal kan, om te delen met anderen', href: '/over/' }),
       stRow({ icon: ST_ICONS.shield, t: 'Privacy', sub: 'Welke gegevens Ricetta bewaart en waarom', href: '#/settings/app/privacy' }),
-      ...(loggedIn() ? [stRow({ icon: ICONS.bug, t: 'Fout melden of idee insturen', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })] : []),
     ])}
     <p class="version">Versie ${APP_VERSION}<br>© 2026 Coen Lips · alle rechten voorbehouden</p>`;
   if (k === 'meldingen') {
@@ -2550,12 +2551,12 @@ function renderSettings(k = '', sub = '') {
   view.innerHTML = `
     <section class="st-wrap ${k ? 'st-in' : 'st-root'}">
       <aside class="st-side">
-        ${wide ? '' : stNewsHtml()}
+        ${wide ? '' : stNewsHtml() + stIdeaHtml()}
         <div id="stMe">${stMeHtml()}</div>
         <div id="stNav">${stNav(active)}</div>
         <p class="st-ver">Ricetta ${esc(APP_VERSION.split(' ')[0])}</p>
       </aside>
-      <div class="st-main">${k && !sub ? crumbHtml('Instellingen', '', 'crumb-st') : ''}${wide && k !== 'nieuw' && !sub ? stNewsHtml() : ''}${active ? stPage(active, sub) : ''}</div>
+      <div class="st-main">${k && !sub ? crumbHtml('Instellingen', '', 'crumb-st') : ''}${wide && k !== 'nieuw' && !sub ? stNewsHtml() + stIdeaHtml() : ''}${active ? stPage(active, sub) : ''}</div>
     </section>`;
 
   if ($('#syncCard')) Sync.bindCard($('#syncCard'));
@@ -2567,6 +2568,7 @@ function renderSettings(k = '', sub = '') {
     $('#stNav').innerHTML = stNav(active);
   });
   if ($('#fbOpen')) $('#fbOpen').onclick = openFeedbackSheet;
+  view.querySelectorAll('[data-fb]').forEach(b => b.onclick = openFeedbackSheet);
   if ($('#fbAdmin')) drawFeedbackAdmin();
   if ($('#usersHost')) renderUsers($('#usersHost'));
   if ($('#shareSettings')) bindShareSettings();

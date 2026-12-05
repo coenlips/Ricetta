@@ -1837,6 +1837,7 @@ body.no-fab-btn .fab { display: none; }
 .st-me .st-tx { flex: 1; min-width: 0; }
 .st-me small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); }
+.st-list.st-idea { margin: 0 0 14px; }
 .st-list > li + li { border-top: 1px dashed var(--line); }
 .st-row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; color: var(--text); text-decoration: none; width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
 div.st-row { cursor: default; }

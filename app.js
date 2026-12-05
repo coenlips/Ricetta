@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.15 · 5 december 2026';
+const APP_VERSION = '1.55.16 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2552,8 +2552,8 @@ function renderSettings(k = '', sub = '') {
   view.innerHTML = `
     <section class="st-wrap ${k ? 'st-in' : 'st-root'}">
       <aside class="st-side">
-        ${wide ? '' : stNewsHtml() + stIdeaHtml()}
         <div id="stMe">${stMeHtml()}</div>
+        ${wide ? '' : stNewsHtml() + stIdeaHtml()}
         <div id="stNav">${stNav(active)}</div>
         <p class="st-ver">Ricetta ${esc(APP_VERSION.split(' ')[0])}</p>
       </aside>

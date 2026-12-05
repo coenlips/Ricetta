@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.11 · 5 december 2026';
+const APP_VERSION = '1.55.12 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -485,7 +485,7 @@ async function loadRecipes() {
 
 /* ---------- Rood bolletje op het app-icoon: aantal open boodschappen ---------- */
 // Werkt met de app op het beginscherm. Op iPhone en iPad pas na toestemming voor meldingen (eenmalig,
-// via Instellingen → Recepten & koken). Per toestel, want die toestemming is ook per toestel.
+// via Instellingen → Meldingen). Per toestel, want die toestemming is ook per toestel.
 const AppBadge = (() => {
   const KEY = 'recepten-app-badge';
   let last = 0;
@@ -2371,7 +2371,7 @@ function stGroups() {
   const vis = ({ none: 'privé', some: 'gedeeld', all: 'iedereen' })[shareCache().visibility || 'none'];
   return [
     { k: 'account', icon: ICONS.user, t: 'Account & back-up', sub: s.state === 'on' ? 'Naam, e-mail, wachtwoord, back-up' : s.state === 'off' ? 'Nog niet ingesteld' : 'Inloggen of account aanvragen' },
-    { k: 'koken', icon: ICONS.pot, t: 'Recepten & koken', sub: 'Gangen, kookwekker, supermarktroute' },
+    { k: 'koken', icon: ICONS.pot, t: 'Boodschappen & koken', sub: 'Supermarktroute, gangen, kookwekker' },
     { k: 'delen', icon: ICONS.shared, t: 'Delen', sub: s.state === 'on' ? `Wie je recepten ziet · ${vis}` : 'Log eerst in' },
     { k: 'meldingen', icon: ST_ICONS.bell, t: 'Meldingen', sub: s.user?.admin ? 'Boodschappen, wekker, beheer' : 'Boodschappen, wekker' },
     { k: 'import', icon: ST_ICONS.import, t: 'Toevoegen & importeren', sub: 'iPhone-opdracht' },
@@ -2452,16 +2452,16 @@ function stPage(k, sub) {
       <p class="small-note">De eerste keer vraagt je iPhone mogelijk of de opdracht de Klok-app mag gebruiken. Kies <strong>Sta toe</strong>.</p></div>`;
   if (k === 'koken') {
     const n = courseList().length, cl = courseList();
-    return `${stHead(ICONS.pot, 'Recepten & koken')}
-      ${stList([stRow({ icon: ICONS.plate, t: 'Gangen', sub: `${cl.slice(0, 3).join(', ')}${n > 3 ? ` en ${n - 3} meer` : ''}`, href: '#/settings/koken/gangen' })], 'Ordenen')}
+    return `${stHead(ICONS.pot, 'Boodschappen & koken')}
+      ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' }),
+        stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' })], 'Boodschappen')}
+      ${stList([stRow({ icon: ICONS.plate, t: 'Gangen', sub: `${cl.slice(0, 3).join(', ')}${n > 3 ? ` en ${n - 3} meer` : ''}`, href: '#/settings/koken/gangen' })], 'Gangen')}
       ${stList([
         stRow({ icon: ICONS.timer, t: 'Kookwekker', sub: 'Waar gaat de wekker af?', tag: 'div', cls: 'stack',
           right: `<span class="seg3" role="radiogroup" aria-label="Kookwekker">${[['app', 'In de app'], ['klok', 'Klok-app']].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
         stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: 'Eenmalig, via de app Opdrachten', href: '#/settings/koken/klok' }),
         stRow({ icon: ST_ICONS.bell, t: 'Melding als de wekker afgaat', sub: `${Push.on('timer') ? 'Staat aan' : 'Staat uit'} · instellen bij Meldingen`, href: '#/settings/meldingen' }),
       ], 'Kookwekker')}
-      ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' }),
-        stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' })], 'Boodschappen')}
       ${stList([stSoon(ST_ICONS.scale, 'Eenheden', 'Cups en ounces omrekenen naar gram')], 'Binnenkort')}`;
   }
   if (k === 'import' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', 'Importeren vanuit Safari en Chrome')}
@@ -3432,7 +3432,7 @@ function openOnboarding(u, isNew) {
         <p class="lead">Bij een recept zet je met één tik een wekker, bijvoorbeeld "pasta 9 minuten".</p>
         <div class="ob-opts" role="radiogroup">${opt('timer', 'app', 'In de app', 'Werkt meteen. Houd Ricetta open terwijl je kookt; je scherm blijft aan.', 'Aanbevolen')}
           ${isIOS ? opt('timer', 'klok', 'In de Klok-app van je iPhone', 'Gaat ook af als Ricetta dicht is of je telefoon op slot zit. Vraagt één keer een kleine opdracht instellen.') : ''}</div>
-        <p class="ob-note">Dit pas je later aan bij Instellingen → Recepten &amp; koken.</p>`
+        <p class="ob-note">Dit pas je later aan bij Instellingen → Boodschappen &amp; koken.</p>`
       : `
         <div class="ob-ic">${ICONS.phone}</div><p class="ob-kick">Tot slot</p><h2>Zet Ricetta op je beginscherm</h2>
         <p class="lead">Dan open je hem als een gewone app: schermvullend en ook zonder internet.</p>

@@ -241,6 +241,8 @@ const Timers = (() => {
       <div class="sheet" role="dialog" aria-label="Kookwekker">
         <div class="sheet-head">
           <h3>Kookwekker</h3>
+          <span class="seg3 sheet-seg" role="radiogroup" aria-label="Waar gaat de wekker af?">${[['app', 'In de app'], ['klok', 'Klok-app']].map(([v, l]) =>
+            `<button type="button" role="radio" data-smode="${v}">${l}</button>`).join('')}</span>
           <button class="text-btn" data-close>Sluit</button>
         </div>
         <div class="preset-grid">
@@ -250,11 +252,20 @@ const Timers = (() => {
           <input type="text" inputmode="decimal" name="min" placeholder="Minuten" aria-label="Aantal minuten">
           <button class="btn" type="submit">Start</button>
         </form>
-        ${getMode() === 'klok'
-          ? `<p class="sheet-mode">De wekker wordt gezet in de <strong>Klok-app</strong>. <button class="link" data-settings>Wijzigen</button></p>`
-          : `<label class="sheet-label">Naam <input name="label" value="${esc(defaultLabel)}" placeholder="Bijv. Pasta"></label>
-             <p class="sheet-mode">Liever een wekker in de Klok-app? <button class="link" data-settings>Instellen</button></p>`}
+        <div class="sheet-modebox"></div>
       </div>`;
+    // Schakelaar bovenin: deze (en volgende) wekkers in de app of in de Klok-app van iOS
+    let name = defaultLabel;
+    const showMode = () => {
+      const m = getMode();
+      wrap.querySelectorAll('[data-smode]').forEach(b => { b.classList.toggle('on', b.dataset.smode === m); b.setAttribute('aria-checked', b.dataset.smode === m); });
+      wrap.querySelector('.sheet-modebox').innerHTML = m === 'klok'
+        ? `<p class="sheet-mode">De wekker wordt gezet in de <strong>Klok-app</strong> van je iPhone, via de opdracht ‘${esc(SHORTCUT)}’. Nog niet ingesteld? <button class="link" data-settings>Zo stel je het in</button></p>`
+        : `<label class="sheet-label">Naam <input name="label" value="${esc(name)}" placeholder="Bijv. Pasta"></label>`;
+      const inp = wrap.querySelector('[name=label]');
+      if (inp) inp.addEventListener('input', () => { name = inp.value; });
+    };
+    showMode();
     document.body.appendChild(wrap);
     requestAnimationFrame(() => wrap.classList.add('open'));
 
@@ -264,7 +275,9 @@ const Timers = (() => {
       if (e.target === wrap || e.target.closest('[data-close]')) close();
       const p = e.target.closest('.preset');
       if (p) { go(+p.dataset.min, label()); close(); }
-      if (e.target.closest('[data-settings]')) { close(); location.hash = '#/settings'; }
+      const sm = e.target.closest('[data-smode]');
+      if (sm) { setMode(sm.dataset.smode); showMode(); }
+      if (e.target.closest('[data-settings]')) { close(); location.hash = '#/settings/koken/klok'; }
     });
     wrap.querySelector('form').addEventListener('submit', e => {
       e.preventDefault();

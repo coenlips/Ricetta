@@ -359,6 +359,8 @@ body.has-timers { padding-bottom: calc(110px + var(--tray-h, 0px) + var(--safe-b
 }
 .sheet-backdrop.open .sheet { transform: none; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head .sheet-seg { margin: 0 12px 0 auto; }
+.sheet-head .sheet-seg button { padding: 7px 9px; font-size: 12px; white-space: nowrap; }
 .sheet-head h3 { margin: 10px 0; }
 .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .preset {

@@ -205,6 +205,11 @@ function db(): PDO {
         p256dh VARCHAR(200) NOT NULL, auth VARCHAR(64) NOT NULL, dev VARCHAR(40) NOT NULL DEFAULT '', kinds VARCHAR(100) NOT NULL DEFAULT '',
         created_at BIGINT NOT NULL, last_ok BIGINT NOT NULL DEFAULT 0, INDEX (user_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Wekkers die als melding moeten afgaan (de cronjob verstuurt ze op tijd, ook als de app dicht is)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_push_timers (
+        endpoint_hash CHAR(64) NOT NULL, timer_id VARCHAR(20) NOT NULL, user_id INT NOT NULL, label VARCHAR(120) NOT NULL DEFAULT '',
+        fire_at BIGINT NOT NULL, PRIMARY KEY (endpoint_hash, timer_id), INDEX (fire_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // Instellingen van de server zelf (o.a. de VAPID-sleutels voor pushmeldingen; worden vanzelf aangemaakt)
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_kv (
         k VARCHAR(64) NOT NULL PRIMARY KEY, v TEXT NOT NULL
@@ -328,6 +333,24 @@ function shop_badge(int $userId): int {
     $st->execute([$userId]);
     foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) { $d = json_decode((string) $json, true); if (($d['kind'] ?? '') === 'shopping') $n += count((array) ($d['items'] ?? [])); }
     return $n;
+}
+
+// Wekkers die nu (of binnen een seconde) aflopen: melding naar het toestel dat ze zette
+function run_due_timers(): int {
+    $pdo = db();
+    $st = $pdo->prepare('SELECT t.*, p.endpoint, p.p256dh, p.auth, p.kinds FROM recepten_push_timers t LEFT JOIN recepten_push p ON p.endpoint_hash = t.endpoint_hash WHERE t.fire_at <= ? ORDER BY t.fire_at LIMIT 100');
+    $st->execute([now_ms() + 1000]);
+    $sent = 0;
+    foreach ($st->fetchAll() as $t) {
+        $pdo->prepare('DELETE FROM recepten_push_timers WHERE endpoint_hash = ? AND timer_id = ?')->execute([$t['endpoint_hash'], $t['timer_id']]);
+        if (!$t['endpoint'] || !in_array('timer', explode(',', (string) $t['kinds']), true)) continue;
+        if (now_ms() - (int) $t['fire_at'] > 15 * 60 * 1000) continue;   // veel te laat (cronjob lag stil): niet meer sturen
+        $status = push_send_one($t, ['title' => '⏰ ' . ($t['label'] !== '' ? $t['label'] : 'Wekker'), 'body' => 'De wekker is afgelopen.',
+            'tag' => 'timer-' . $t['timer_id'], 'url' => '', 'timer' => 1]);
+        if ($status === 404 || $status === 410) $pdo->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$t['endpoint_hash']]);
+        elseif ($status >= 200 && $status < 300) $sent++;
+    }
+    return $sent;
 }
 
 // Korte opsomming voor in een melding: "melk, kaas en 3 meer"
@@ -1670,7 +1693,7 @@ switch ($action) {
         $endpoint = (string) ($sub['endpoint'] ?? '');
         $p256dh = (string) ($sub['keys']['p256dh'] ?? ''); $auth = (string) ($sub['keys']['auth'] ?? '');
         if (!preg_match('#^https://[^\s]{10,990}$#', $endpoint) || strlen(b64u_dec($p256dh)) !== 65 || strlen(b64u_dec($auth)) !== 16) fail(400, 'Ongeldige aanmelding voor meldingen.');
-        $kinds = array_values(array_intersect(['shop', 'admin'], array_map('strval', (array) ($b['kinds'] ?? []))));
+        $kinds = array_values(array_intersect(['shop', 'admin', 'timer'], array_map('strval', (array) ($b['kinds'] ?? []))));
         if (!$u['is_admin']) $kinds = array_values(array_diff($kinds, ['admin']));
         $hash = hash('sha256', $endpoint);
         if (!$kinds) { db()->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$hash]); out(['ok' => true, 'kinds' => []]); }
@@ -1678,6 +1701,35 @@ switch ($action) {
             ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), p256dh = VALUES(p256dh), auth = VALUES(auth), dev = VALUES(dev), kinds = VALUES(kinds)')
             ->execute([$hash, $u['id'], $endpoint, $p256dh, $auth, substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($b['dev'] ?? '')), 0, 40), implode(',', $kinds), now_ms()]);
         out(['ok' => true, 'kinds' => $kinds]);
+    }
+
+    // Lopende wekkers van dit toestel (vervangt de vorige lijst). timers: [{ id, label, at }] met at = eindtijd in ms
+    case 'push_timers': {
+        $u = require_user();
+        $b = body();
+        $hash = hash('sha256', (string) ($b['endpoint'] ?? ''));
+        $st = db()->prepare('SELECT user_id FROM recepten_push WHERE endpoint_hash = ?');
+        $st->execute([$hash]);
+        if ((int) $st->fetchColumn() !== (int) $u['id']) fail(404, 'Dit toestel is niet aangemeld voor meldingen.');
+        db()->prepare('DELETE FROM recepten_push_timers WHERE endpoint_hash = ?')->execute([$hash]);
+        $ins = db()->prepare('INSERT INTO recepten_push_timers (endpoint_hash, timer_id, user_id, label, fire_at) VALUES (?, ?, ?, ?, ?)');
+        $n = 0;
+        foreach (array_slice((array) ($b['timers'] ?? []), 0, 20) as $t) {
+            $id = substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($t['id'] ?? '')), 0, 20);
+            $at = (int) ($t['at'] ?? 0);
+            if ($id === '' || $at < now_ms() - 60000 || $at > now_ms() + 48 * 3600 * 1000) continue;
+            $ins->execute([$hash, $id, $u['id'], mb_substr(trim((string) ($t['label'] ?? '')), 0, 120), $at]);
+            $n++;
+        }
+        out(['ok' => true, 'timers' => $n]);
+    }
+
+    // Alleen via cron.php (de cronjob): een minuut lang elke 2 seconden de wekkers versturen die aflopen
+    case 'cron_timers': {
+        if (!defined('RICETTA_CRON')) fail(404, 'Onbekende actie.');
+        $sent = 0; $until = microtime(true) + 57;
+        do { $sent += run_due_timers(); if (microtime(true) < $until) sleep(2); } while (microtime(true) < $until);
+        out(['ok' => true, 'sent' => $sent]);
     }
 
     case 'push_unsubscribe': {

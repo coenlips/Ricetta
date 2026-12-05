@@ -109,7 +109,26 @@ const Timers = (() => {
     else start(minutes, label);
   }
 
-  function stop(id) { timers = timers.filter(t => t.id !== id); changed(); }
+  function stop(id) { timers = timers.filter(t => t.id !== id); changed(); closeNote(id); }
+  // Melding van deze wekker weghalen (als die al op het scherm stond)
+  function closeNote(id) {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then(r => r.getNotifications ? r.getNotifications({ tag: 'timer-' + id }) : []).then(ns => ns.forEach(n => n.close())).catch(() => {});
+  }
+
+  // Wekker als pushmelding (via de server): stuur de eindtijden van de lopende wekkers door.
+  // Dan gaat de wekker ook af als de app dicht is of het scherm op slot staat.
+  let pushTimer = null, pushedKey = null;
+  function pushSync() {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(async () => {
+      if (typeof Push === 'undefined' || !Push.on('timer') || getMode() !== 'app') return;
+      const list = timers.filter(t => t.pausedLeft == null && t.endAt > now()).map(t => ({ id: t.id, label: t.label, at: t.endAt }));
+      const key = JSON.stringify(list);
+      if (key === pushedKey) return;
+      try { await Push.timers(list); pushedKey = key; } catch { pushedKey = null; }
+    }, 300);
+  }
 
   function addMinute(id) {
     const t = timers.find(x => x.id === id);
@@ -129,6 +148,7 @@ const Timers = (() => {
 
   function changed() {
     save();
+    pushSync();
     render();
     updateAlarm();
     if (typeof setWakeLock === 'function') setWakeLock(typeof state !== 'undefined' && !!state.cookMode);
@@ -279,6 +299,7 @@ const Timers = (() => {
   const api = {
     openUrl: url => { location.href = url; }, // apart zodat het te testen is
     start, openSheet, linkify, getMode, setMode, startClock, SHORTCUT,
+    resync: () => { pushedKey = null; pushSync(); },
     active: () => timers.some(t => !isDone(t) && t.pausedLeft == null) || timers.some(isDone),
   };
   return api;

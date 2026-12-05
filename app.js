@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.54.0 · 5 december 2026';
+const APP_VERSION = '1.55.0 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -555,6 +555,12 @@ const Push = (() => {
       write({ ...read(), at: Date.now() });
     } catch { /* volgende keer opnieuw */ }
   }
+  // Lopende wekkers van dit toestel doorgeven aan de server (die stuurt een melding als ze aflopen)
+  async function timers(list) {
+    const sub = await subscription(false);
+    if (!sub) throw new Error('niet aangemeld');
+    await Sync.call('push_timers', { endpoint: sub.endpoint, timers: list });
+  }
   async function test() {
     const sub = await subscription(false);
     if (!sub) throw new Error('Dit toestel is niet aangemeld voor meldingen.');
@@ -563,7 +569,7 @@ const Push = (() => {
   }
   // Tik op een melding: naar het juiste scherm
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && typeof e.data.go === 'string' && e.data.go.startsWith('#/')) location.hash = e.data.go; });
-  return { supported, kinds, on: k => kinds().includes(k), set, refresh, test, dev };
+  return { supported, kinds, on: k => kinds().includes(k), set, refresh, test, timers, dev };
 })();
 
 /* ---------- Kopbalk ---------- */
@@ -2445,6 +2451,8 @@ function stPage(k, sub) {
         stRow({ icon: ICONS.timer, t: 'Kookwekker', sub: 'Waar gaat de wekker af?', tag: 'div', cls: 'stack',
           right: `<span class="seg3" role="radiogroup" aria-label="Kookwekker">${[['app', 'In de app'], ['klok', 'Klok-app']].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
         stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: 'Eenmalig, via de app Opdrachten', href: '#/settings/koken/klok' }),
+        ...(loggedIn() && Push.supported() ? [stRow({ icon: ICONS.timer, t: 'Melding als de wekker afgaat', sub: 'Ook als de app dicht is of je scherm op slot staat (bij ‘In de app’)', tag: 'label',
+          right: `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="timer" role="switch"${Push.on('timer') ? ' checked' : ''}></span>` })] : []),
       ], 'Koken')}
       ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' }),
         stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' }),
@@ -2560,6 +2568,7 @@ function renderSettings(k = '', sub = '') {
     const on = t.checked; t.disabled = true;
     try {
       await Push.set(t.dataset.kind, on);
+      if (on && t.dataset.kind === 'timer') Timers.resync();
       if (on && t.dataset.kind === 'shop') { await AppBadge.enable(true); const b = $('#badgeToggle'); if (b) b.checked = AppBadge.on(); }
       toast(on ? 'Meldingen staan aan op dit toestel' : 'Meldingen staan uit op dit toestel');
     } catch (e) { t.checked = !on; toast(/Onbekende actie/.test(e.message) ? 'De server moet nog worden bijgewerkt (nieuwe api.php).' : e.message); }
@@ -2994,6 +3003,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.55.0', date: '5 december 2026', sections: [{ items: [
+    'De wekker als melding: ook als Ricetta dicht is of je scherm op slot staat, krijg je een melding als de wekker afloopt. Zet het aan bij Instellingen → Recepten & koken → Melding als de wekker afgaat.',
+  ] }] },
   { v: '1.54.0', date: '5 december 2026', sections: [{ items: [
     'Meldingen bij nieuwe boodschappen: komen er boodschappen bij via de Paklijst of op een ander toestel, dan krijg je een melding en klopt het bolletje op het app-icoon meteen, ook als Ricetta dicht is. Zet het aan bij Instellingen → Recepten & koken.',
   ] }] },

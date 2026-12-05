@@ -57,3 +57,11 @@ De server kan meldingen sturen naar toestellen waarop Ricetta op het beginscherm
 Er is niets extra's nodig in `config.php`. Bij de eerste aanmelding maakt de server zelf een sleutelpaar (VAPID) en bewaart dat in de tabel `recepten_kv`. Verwijder die regel niet: dan werken de aanmeldingen van alle toestellen niet meer en moet iedereen de meldingen opnieuw aanzetten.
 
 De server heeft PHP met `openssl` en `curl` nodig (standaard bij Webreus) en moet naar buiten kunnen verbinden met de pushdiensten van Apple (`web.push.apple.com`), Google (`fcm.googleapis.com`) en Mozilla.
+
+### Wekker als melding (cronjob)
+
+Wekkers gaan als melding af, ook als de app dicht is, als de server elke minuut `cron.php` uitvoert. Zet `cron.php` in dezelfde map als `api.php` en maak in het controlepaneel van je hoster een cronjob die elke minuut draait:
+
+    php /pad/naar/de/map/cron.php
+
+Het script loopt steeds ongeveer een minuut en kijkt elke 2 seconden of er een wekker afloopt; een wekker komt dus binnen een paar seconden. `cron.php` doet niets als je het via de browser opent.

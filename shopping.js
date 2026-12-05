@@ -888,6 +888,25 @@ const Shopping = (() => {
       clearBtn.onclick = () => { input.value = ''; hasText(); if (listening) listen(); else input.focus({ preventScroll: true }); };   // tijdens luisteren: opnieuw beginnen
       // Inspreken: de microfoon staat rechts naast het deel-icoon; de plus blijft altijd 'toevoegen'
       view.querySelectorAll('.shop-mic').forEach(mic => mic.onclick = () => { showAdd(true); listening ? stopListening() : listen(); });
+      // Een lijstje plakken (uit Notities, WhatsApp, een mail): elke regel wordt een eigen boodschap.
+      // Opsommingstekens, vinkjes en nummering vooraan vallen weg.
+      input.addEventListener('paste', async e => {
+        const text = e.clipboardData?.getData('text/plain') || '';
+        let lines = text.split(/\r?\n|;/);
+        if (lines.filter(l => l.trim()).length < 2) {
+          lines = text.split(/,\s+/);   // ook 'melk, eieren, brood' op één regel
+          if (lines.length < 3) return;   // gewoon plakken in het veld
+        }
+        e.preventDefault();
+        const clean = l => l.replace(/^\s*(?:[-–—•◦▪●○*·✓✔✗☐☑□■]|\[\s?[xX✓]?\s?\]|\d+[.)](?=\s))\s*/u, '').trim();
+        const before = list.items.length;
+        let n = 0;
+        lines.map(clean).filter(l => l && !/^(boodschappen(lijst|lijstje)?|lijstje|te koop|kopen)\s*:?$/i.test(l)).forEach(l => { if (addOne(l)) n++; });
+        if (!n) return;
+        await save(); draw();
+        const added = list.items.length - before;
+        toast(added === n ? `${n} ${n === 1 ? 'boodschap' : 'boodschappen'} toegevoegd` : `${n} boodschappen verwerkt (${n - added} samengevoegd met wat er al stond)`);
+      });
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();
         const v = input.value.trim();

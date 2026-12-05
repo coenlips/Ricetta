@@ -224,3 +224,25 @@ test('bolletje op het app-icoon: aanzetten vraagt toestemming, daarna telt het d
   expect(Number(shown)).toBeGreaterThan(0);
   noErrors(errors);
 });
+
+test('een tekstlijstje plakken: elke regel een eigen boodschap, zonder opsommingstekens', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; });
+  await page.waitForSelector('#shopAdd');
+  const paste = text => page.evaluate(text => {
+    const dt = new DataTransfer(); dt.setData('text/plain', text);
+    document.querySelector('[name=item]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, text);
+  await paste('Boodschappen\n- 2 pakken melk\n• eieren\n☐ brood\n1. 500 g gehakt\n\n[x] kaas');
+  await page.waitForTimeout(400);
+  const names = await page.evaluate(async () => (await DB.get(Shopping.ID)).items.map(i => i.name));
+  for (const n of ['melk', 'eieren', 'brood', 'gehakt', 'kaas']) expect(names.some(x => x.includes(n))).toBe(true);
+  expect(names.some(x => /[-•☐\[]/.test(x))).toBe(false);
+  expect(names.some(x => /boodschappen/i.test(x))).toBe(false);
+  await paste('appels, peren, bananen');
+  await page.waitForTimeout(400);
+  const names2 = await page.evaluate(async () => (await DB.get(Shopping.ID)).items.map(i => i.name));
+  for (const n of ['appels', 'peren', 'bananen']) expect(names2.some(x => x.includes(n))).toBe(true);
+  expect(await page.inputValue('[name=item]')).toBe('');
+  noErrors(errors);
+});

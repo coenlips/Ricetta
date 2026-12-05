@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.17 · 5 december 2026';
+const APP_VERSION = '1.56.0 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3017,6 +3017,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.56.0', date: '5 december 2026', sections: [{ items: [
+    'Een lijstje plakken bij de boodschappen: kopieer een lijstje uit Notities, WhatsApp of een mail en plak het in het invoerveld. Elke regel wordt een eigen boodschap; streepjes, bolletjes, vinkjes en nummers vooraan vallen weg. Een lijstje op één regel met komma’s (melk, eieren, brood) werkt ook.',
+    'Instellingen opnieuw ingedeeld: Account & back-up, Boodschappen & koken, Toevoegen & delen, Meldingen en App. Idee insturen of fout melden staat nu op het hoofdscherm.',
+  ] }] },
   { v: '1.55.0', date: '5 december 2026', sections: [{ items: [
     'De wekker als melding: ook als Ricetta dicht is of je scherm op slot staat, krijg je een melding als de wekker afloopt. Zet het aan bij Instellingen → Recepten & koken → Melding als de wekker afgaat.',
   ] }] },

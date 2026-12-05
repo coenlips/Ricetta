@@ -1766,8 +1766,9 @@ switch ($action) {
         $last = json_decode((string) db()->query("SELECT v FROM recepten_kv WHERE k = 'timer_last'")->fetchColumn(), true);
         $pending = db()->query('SELECT COUNT(*) AS n, MIN(fire_at) AS next FROM recepten_push_timers')->fetch();
         $subs = db()->query("SELECT COUNT(*) FROM recepten_push WHERE FIND_IN_SET('timer', kinds)")->fetchColumn();
+        $hits = json_decode((string) db()->query("SELECT v FROM recepten_kv WHERE k = 'cron_hits'")->fetchColumn(), true);
         $starts = json_decode((string) db()->query("SELECT v FROM recepten_kv WHERE k = 'cron_starts'")->fetchColumn(), true);
-        out(['ok' => true, 'now' => now_ms(), 'pending' => (int) $pending['n'], 'next' => (int) $pending['next'], 'timerLast' => $last ?: null, 'timerDevices' => (int) $subs, 'starts' => is_array($starts) ? $starts : []]
+        out(['ok' => true, 'now' => now_ms(), 'pending' => (int) $pending['n'], 'next' => (int) $pending['next'], 'timerLast' => $last ?: null, 'timerDevices' => (int) $subs, 'starts' => is_array($starts) ? $starts : [], 'hits' => is_array($hits) ? $hits : []]
             + (is_array($v) ? $v : []));
     }
 

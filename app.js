@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.4 · 5 december 2026';
+const APP_VERSION = '1.55.5 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2585,6 +2585,7 @@ function renderSettings(k = '', sub = '') {
     const lines = [
       `Laatst gestart om ${t}, liep ${len >= 90 ? Math.round(len / 60) + ' min' : len + ' s'}${c.run ? ` (van de ${Math.round(c.run / 60)} min)` : ''}. ${c.now - c.last < 10000 ? 'Loopt nu.' : `Gestopt om ${hm(c.last).slice(0, 5)}${ago > 0 ? `, ${ago} min geleden` : ''}.`}`,
       c.starts && c.starts.length ? `Laatste starts: ${c.starts.slice(-8).map(x => hm(x).slice(0, 5)).join(', ')}.` : '',
+      c.hits ? (c.hits.length ? `Aanroepen van cron.php: ${c.hits.slice(-6).reverse().map(h => `${hm(h.at).slice(0, 5)} ${h.why === 'ok' ? 'goed' : h.why}${h.run ? ` (run=${h.run})` : ' (zonder run)'}${h.ua ? `, ${h.ua.split(/[\s/]/)[0]}` : ''}`).join('; ')}.` : 'cron.php is nog niet aangeroepen sinds deze versie.') : '',
       c.timerDevices != null ? `Toestellen met wekkermelding aan: ${c.timerDevices}. Wekkers in de wacht: ${c.pending || 0}${c.next ? ` (eerstvolgende ${hm(c.next)})` : ''}.` : '',
       !('timerLast' in c) ? '' : c.timerLast ? `Laatste wekker: om ${hm(c.timerLast.at)} ${c.timerLast.status === -1 ? 'niet verstuurd (wekkermelding staat uit op dat toestel)' : c.timerLast.status >= 200 && c.timerLast.status < 300 ? 'verstuurd' : `mislukt (pushdienst gaf ${c.timerLast.status})`}.` : 'Nog geen wekker verstuurd.',
       `Dit toestel: wekkermelding ${Push.on('timer') ? 'aan' : 'uit'}, kookwekker ${Timers.getMode() === 'app' ? '‘In de app’' : '‘Klok-app’ (dan geen melding)'}${sync ? `; laatst ${sync.n} ${sync.n === 1 ? 'wekker' : 'wekkers'} doorgegeven om ${hm(sync.at)}${sync.err ? ` — mislukt: ${sync.err}` : ''}` : '; nog geen wekker doorgegeven'}.`,

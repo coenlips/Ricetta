@@ -9,7 +9,20 @@
 if (PHP_SAPI !== 'cli') {
     @include_once __DIR__ . '/config.php';
     $key = (string) ($_GET['key'] ?? '');
-    if (!defined('CRON_KEY') || strlen((string) CRON_KEY) < 16 || !hash_equals((string) CRON_KEY, $key)) { http_response_code(404); exit; }
+    $ok = defined('CRON_KEY') && strlen((string) CRON_KEY) >= 16 && hash_equals((string) CRON_KEY, $key);
+    // Elke aanroep bijhouden (tijd, of de code klopte, wie belde), zodat de beheerder kan zien of de cronjob van de hoster aankomt.
+    // De code zelf wordt niet bewaard.
+    try {
+        $pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_kv (k VARCHAR(64) NOT NULL PRIMARY KEY, v TEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $hits = json_decode((string) $pdo->query("SELECT v FROM recepten_kv WHERE k = 'cron_hits'")->fetchColumn(), true);
+        $why = $ok ? 'ok' : (!defined('CRON_KEY') ? 'geen CRON_KEY in config.php' : (strlen((string) CRON_KEY) < 16 ? 'CRON_KEY te kort' : ($key === '' ? 'geen code in de url' : 'code klopt niet (' . strlen($key) . ' tekens ontvangen, ' . strlen((string) CRON_KEY) . ' verwacht)')));
+        $hits = array_slice(array_merge(is_array($hits) ? $hits : [], [['at' => (int) round(microtime(true) * 1000), 'why' => $why,
+            'run' => (string) ($_GET['run'] ?? ''), 'ua' => substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 60)]]), -12);
+        $pdo->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_hits', ?)")->execute([json_encode($hits, JSON_UNESCAPED_UNICODE)]);
+        $pdo = null;
+    } catch (Throwable $e) { /* bijhouden mislukt: niet erg */ }
+    if (!$ok) { http_response_code(404); exit; }
     ignore_user_abort(true);   // ook doorgaan als de cronservice de verbinding na 30 seconden verbreekt
 }
 define('RICETTA_CRON', true);

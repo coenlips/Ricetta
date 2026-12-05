@@ -1740,6 +1740,10 @@ switch ($action) {
         $max = (int) ini_get('max_execution_time');   // sommige hosters staan minder toe
         $sent = 0; $until = microtime(true) + ($max > 0 && $max < $run + 2 ? max(5, $max - 5) : $run - 3);
         $start = now_ms();
+        // Laatste 12 starttijden bewaren: zo is te zien hoe vaak de hoster de cronjob echt start
+        $starts = json_decode((string) db()->query("SELECT v FROM recepten_kv WHERE k = 'cron_starts'")->fetchColumn(), true);
+        $starts = array_slice(array_merge(is_array($starts) ? $starts : [], [$start]), -12);
+        db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_starts', ?)")->execute([json_encode($starts)]);
         $mark = db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_last', ?)");
         do {
             $sent += run_due_timers();
@@ -1762,7 +1766,8 @@ switch ($action) {
         $last = json_decode((string) db()->query("SELECT v FROM recepten_kv WHERE k = 'timer_last'")->fetchColumn(), true);
         $pending = db()->query('SELECT COUNT(*) AS n, MIN(fire_at) AS next FROM recepten_push_timers')->fetch();
         $subs = db()->query("SELECT COUNT(*) FROM recepten_push WHERE FIND_IN_SET('timer', kinds)")->fetchColumn();
-        out(['ok' => true, 'now' => now_ms(), 'pending' => (int) $pending['n'], 'next' => (int) $pending['next'], 'timerLast' => $last ?: null, 'timerDevices' => (int) $subs]
+        $starts = json_decode((string) db()->query("SELECT v FROM recepten_kv WHERE k = 'cron_starts'")->fetchColumn(), true);
+        out(['ok' => true, 'now' => now_ms(), 'pending' => (int) $pending['n'], 'next' => (int) $pending['next'], 'timerLast' => $last ?: null, 'timerDevices' => (int) $subs, 'starts' => is_array($starts) ? $starts : []]
             + (is_array($v) ? $v : []));
     }
 

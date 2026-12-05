@@ -5,6 +5,7 @@
 //    Zet daarvoor in config.php: const CRON_KEY = 'een lange willekeurige code';
 //  - via de opdrachtregel: php /pad/naar/cron.php
 // Het script loopt steeds ongeveer een minuut en kijkt elke 2 seconden of er een wekker afloopt.
+// Draait de cronjob maar elke 5 minuten (zoals bij Webreus)? Zet dan &run=300 achter de url: dan loopt het 5 minuten door.
 if (PHP_SAPI !== 'cli') {
     @include_once __DIR__ . '/config.php';
     $key = (string) ($_GET['key'] ?? '');
@@ -13,5 +14,6 @@ if (PHP_SAPI !== 'cli') {
 }
 define('RICETTA_CRON', true);
 $_GET['action'] = 'cron_timers';
+if (PHP_SAPI === 'cli' && isset($argv[1]) && ctype_digit($argv[1])) $_GET['run'] = $argv[1];
 $_SERVER['REQUEST_METHOD'] = 'POST';
 require __DIR__ . '/api.php';

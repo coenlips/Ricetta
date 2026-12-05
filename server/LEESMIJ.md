@@ -68,4 +68,6 @@ Staat je hoster maar één keer per paar minuten toe, of alleen via een url (zoa
 
     https://api.ricetta-app.nl/cron.php?key=JOUW_CODE
 
+Draait de cronjob maar elke 5 minuten (bij Webreus is `*/5` het kortste), zet dan `&run=300` achter de url. Dan loopt het script 5 minuten door, tot de volgende keer. In de app zie je bij Instellingen → Beheer → Cronjob voor de wekker hoe lang het de laatste keer liep; is dat korter dan 5 minuten, dan breekt de hoster het af en komen wekkers soms te laat.
+
 Zonder de juiste code doet `cron.php` niets. Met de code kan iemand alleen wekkers laten versturen die toch al klaarstonden.

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.1 · 5 december 2026';
+const APP_VERSION = '1.55.2 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2518,7 +2518,8 @@ function stPage(k, sub) {
     return `${stHead(ST_ICONS.shield, 'Beheer')}
       ${Push.supported() ? stList([stRow({ icon: ST_ICONS.shield, t: 'Meldingen voor de beheerder', sub: 'Bij een nieuw account, een foutmelding of een idee', tag: 'label',
         right: `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="admin" role="switch"${Push.on('admin') ? ' checked' : ''}></span>` }),
-        stRow({ icon: ICONS.bell || ST_ICONS.shield, t: 'Testmelding sturen', sub: 'Naar dit toestel', tag: 'button', id: 'pushTest' })]) : ''}
+        stRow({ icon: ICONS.bell || ST_ICONS.shield, t: 'Testmelding sturen', sub: 'Naar dit toestel', tag: 'button', id: 'pushTest' }),
+        stRow({ icon: ICONS.timer, t: 'Cronjob voor de wekker', sub: '<span id="cronState">Controleren…</span>', tag: 'div', right: '' })]) : ''}
       <div id="usersHost" class="st-users">${loaderHtml('Gebruikers ophalen…')}</div>`;
   }
   return '';
@@ -2574,6 +2575,13 @@ function renderSettings(k = '', sub = '') {
     } catch (e) { t.checked = !on; toast(/Onbekende actie/.test(e.message) ? 'De server moet nog worden bijgewerkt (nieuwe api.php).' : e.message); }
     t.disabled = false;
   });
+  if ($('#cronState')) Sync.call('cron_status').then(c => {
+    const el = $('#cronState'); if (!el) return;
+    if (!c.start) { el.textContent = 'Nog nooit gelopen. Stel de cronjob in (zie LEESMIJ).'; return; }
+    const ago = Math.round((c.now - c.last) / 60000), len = Math.round((c.last - c.start) / 1000);
+    const t = new Date(c.start).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+    el.textContent = `Laatst gestart om ${t}, liep ${len >= 90 ? Math.round(len / 60) + ' min' : len + ' s'}${c.run ? ` (van de ${Math.round(c.run / 60)} min)` : ''}. ${ago <= 6 ? 'Draait.' : `Al ${ago} min stil.`}`;
+  }).catch(e => { const el = $('#cronState'); if (el) el.textContent = /Onbekende actie/.test(e.message) ? 'Upload eerst de nieuwe api.php.' : e.message; });
   if ($('#pushTest')) $('#pushTest').onclick = async () => { try { await Push.test(); toast('Testmelding verstuurd'); } catch (e) { toast(e.message); } };
   if ($('#badgeToggle')) $('#badgeToggle').onchange = async e => {
     const ok = await AppBadge.enable(e.target.checked);

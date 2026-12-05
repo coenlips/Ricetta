@@ -342,7 +342,10 @@ function run_due_timers(): int {
     $st->execute([now_ms() + 1000]);
     $sent = 0;
     foreach ($st->fetchAll() as $t) {
-        $pdo->prepare('DELETE FROM recepten_push_timers WHERE endpoint_hash = ? AND timer_id = ?')->execute([$t['endpoint_hash'], $t['timer_id']]);
+        // Eerst opeisen: lopen er twee cronjobs tegelijk, dan verstuurt er maar één deze wekker
+        $del = $pdo->prepare('DELETE FROM recepten_push_timers WHERE endpoint_hash = ? AND timer_id = ? AND fire_at = ?');
+        $del->execute([$t['endpoint_hash'], $t['timer_id'], $t['fire_at']]);
+        if ($del->rowCount() !== 1) continue;
         if (!$t['endpoint'] || !in_array('timer', explode(',', (string) $t['kinds']), true)) continue;
         if (now_ms() - (int) $t['fire_at'] > 15 * 60 * 1000) continue;   // veel te laat (cronjob lag stil): niet meer sturen
         $status = push_send_one($t, ['title' => '⏰ ' . ($t['label'] !== '' ? $t['label'] : 'Wekker'), 'body' => 'De wekker is afgelopen.',
@@ -1727,10 +1730,18 @@ switch ($action) {
     // Alleen via cron.php (de cronjob): een minuut lang elke 2 seconden de wekkers versturen die aflopen
     case 'cron_timers': {
         if (!defined('RICETTA_CRON')) fail(404, 'Onbekende actie.');
-        @set_time_limit(75);
-        $max = (int) ini_get('max_execution_time');   // sommige hosters staan minder dan een minuut toe
-        $sent = 0; $until = microtime(true) + ($max > 0 && $max < 62 ? max(5, $max - 5) : 57);
-        do { $sent += run_due_timers(); if (microtime(true) < $until) sleep(2); } while (microtime(true) < $until);
+        // Hoe lang dit keer doorlopen: standaard een minuut; met ?run=300 vijf minuten (voor een cronjob die elke 5 minuten draait)
+        $run = max(30, min(300, (int) ($_GET['run'] ?? 60)));
+        @set_time_limit($run + 20);
+        $max = (int) ini_get('max_execution_time');   // sommige hosters staan minder toe
+        $sent = 0; $until = microtime(true) + ($max > 0 && $max < $run + 2 ? max(5, $max - 5) : $run - 3);
+        $start = now_ms();
+        $mark = db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_last', ?)");
+        do {
+            $sent += run_due_timers();
+            $mark->execute([json_encode(['start' => $start, 'last' => now_ms(), 'run' => $run, 'max' => $max])]);   // om te zien hoe lang de hoster het laat lopen
+            if (microtime(true) < $until) sleep(2);
+        } while (microtime(true) < $until);
         out(['ok' => true, 'sent' => $sent]);
     }
 
@@ -1738,6 +1749,13 @@ switch ($action) {
         $u = require_user();
         db()->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ? AND user_id = ?')->execute([hash('sha256', (string) (body()['endpoint'] ?? '')), $u['id']]);
         out(['ok' => true]);
+    }
+
+    // Beheerder: wanneer liep de cronjob voor de wekker voor het laatst, en hoe lang
+    case 'cron_status': {
+        require_admin();
+        $v = json_decode((string) db()->query("SELECT v FROM recepten_kv WHERE k = 'cron_last'")->fetchColumn(), true);
+        out(['ok' => true, 'now' => now_ms()] + (is_array($v) ? $v : []));
     }
 
     // Testmelding naar dit toestel

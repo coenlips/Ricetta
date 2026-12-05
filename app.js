@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.58.2 · 5 december 2026';
+const APP_VERSION = '1.58.3 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -546,6 +546,16 @@ const SORT_ICONS = {
   date: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>',
   views: '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
 };
+// Sorteerknop: de pijl toont de richting (omlaag: A→Z, nieuwste of meest bekeken eerst), het rode rondje de soort
+function sortBtnHtml(scope = 'list') {
+  const s = getSort(scope);
+  const arrow = s.mode === 'random'
+    ? '<svg viewBox="0 0 24 24" class="sort-none"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg>'
+    : `<svg viewBox="0 0 24 24">${s.dir > 0 ? '<path d="M12 4v16M7 15l5 5 5-5"/>' : '<path d="M12 20V4M7 9l5-5 5 5"/>'}</svg>`;
+  const mini = s.mode === 'random' ? SORT_ICONS.random : s.mode === 'name' ? `<i>${s.dir > 0 ? 'AZ' : 'ZA'}</i>` : SORT_ICONS[s.mode];
+  const label = `Sorteren (nu: ${SORT_TEXT[s.mode].sub[s.dir === -1 ? 1 : 0].toLowerCase()})`;
+  return `<button class="icon-btn sort-toggle" id="sortToggle" aria-haspopup="menu" aria-expanded="false" aria-label="${label}" title="${label}">${arrow}<span class="sort-badge" aria-hidden="true">${mini}</span></button>`;
+}
 // Blijft open zodat je snel kunt wisselen; sluit pas als je ernaast tikt (of op Esc drukt)
 function openSortMenu(btn, onChange, scope = 'list') {
   document.querySelector('.sort-pop')?.remove(); document.querySelector('.sort-dim')?.remove();
@@ -845,7 +855,7 @@ $('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'me
 function renderList() {
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
   setHeader({ actions: `
-    <button class="icon-btn sort-toggle" id="sortToggle" aria-haspopup="menu" aria-expanded="false" aria-label="Sorteren" title="Sorteren">${ICONS.sort}</button>
+    ${sortBtnHtml('list')}
     <button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="listHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>
     ${accBtnHtml()}
     <button class="add-top" id="addTop" aria-label="Nieuw recept">${ICONS.plus}</button>` });
@@ -4677,7 +4687,7 @@ async function renderBooksSplit(ownerId) {
   document.body.dataset.page = 'books';
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
   const head = title => setHeader({ docTitle: title || 'Gedeeld', timer: false, actions: `
-    ${ownerId != null ? `<button class="icon-btn sort-toggle" id="sortToggle" aria-haspopup="menu" aria-expanded="false" aria-label="Sorteren" title="Sorteren">${ICONS.sort}</button><button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>` : ''}
+    ${ownerId != null ? `${sortBtnHtml('book')}<button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>` : ''}
     ${accBtnHtml()}` });
   head('Gedeeld');
   const one = !BOOK_SPLIT.matches;   // iPhone en iPad staand: alleen de lijst, een kookboek opent als eigen pagina
@@ -4760,7 +4770,7 @@ async function renderBook(ownerId) {
   document.body.dataset.page = 'book';
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
   const head = title => setHeader({ title: 'Ricetta', docTitle: title, back: true, timer: false, actions: `
-    <button class="icon-btn sort-toggle" id="sortToggle" aria-haspopup="menu" aria-expanded="false" aria-label="Sorteren" title="Sorteren">${ICONS.sort}</button>
+    ${sortBtnHtml('book')}
     <button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>
     ${accBtnHtml()}` });
   head('Gedeeld');

@@ -1185,6 +1185,7 @@ body.has-requests:not(.sync-problem) .settings-btn::after {
 .mail-result { margin: 12px 0 0 !important; color: var(--text) !important; font-size: 15px; line-height: 1.45; }
 .mail-result.good { color: #2e7d4f !important; }
 .mail-result code { font-size: 13px; background: var(--accent-soft); padding: 1px 5px; border-radius: 3px; }
+.cron-state { font-size: 15px; line-height: 1.5; margin: 0 0 12px !important; }
 
 /* ---------- Delen met andere gebruikers ---------- */
 .people-search { width: 100%; margin-top: 6px; }
@@ -1856,6 +1857,7 @@ div.st-row { cursor: default; }
 .seg3 button.on { background: var(--text); color: var(--bg); }
 .st-row.soon { opacity: .55; }
 .soon-tag { font: 500 10px var(--font-label); letter-spacing: .1em; color: var(--mustard); border: 1px solid currentColor; padding: 1px 5px; border-radius: 2px; margin-left: 6px; vertical-align: 2px; }
+.st-sec.st-sec-gap { margin-top: 28px; }
 .st-sec { margin: 22px 0 8px; font: 500 12px var(--font-label); letter-spacing: .16em; text-transform: uppercase; color: var(--mustard); }
 .st-ver { text-align: center; color: var(--muted); font-size: 13px; margin: 18px 0 0; }
 .st-h { display: flex; align-items: center; gap: 12px; margin: 4px 0 6px; }

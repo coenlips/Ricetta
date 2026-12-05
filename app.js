@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.7 · 5 december 2026';
+const APP_VERSION = '1.55.8 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2529,7 +2529,6 @@ function stPage(k, sub) {
   if (k === 'beheer' && sub === 'meldingen') return `${stCrumb(g, 'Meldingen')}${stHead('', 'Meldingen')}<div class="card-box st-card"><div id="fbAdmin">${loaderHtml()}</div></div>`;
   if (k === 'beheer') {
     return `${stHead(ST_ICONS.shield, 'Beheer')}
-      ${stList([stRow({ icon: ICONS.timer, t: 'Cronjob voor de wekker', sub: '<span id="cronState">Controleren…</span>', tag: 'div', right: '' })])}
       <div id="usersHost" class="st-users">${loaderHtml('Gebruikers ophalen…')}</div>`;
   }
   return '';
@@ -2585,23 +2584,6 @@ function renderSettings(k = '', sub = '') {
     } catch (e) { t.checked = !on; toast(/Onbekende actie/.test(e.message) ? 'De server moet nog worden bijgewerkt (nieuwe api.php).' : e.message); }
     t.disabled = false;
   });
-  if ($('#cronState')) Sync.call('cron_status').then(c => {
-    const el = $('#cronState'); if (!el) return;
-    if (!c.start) { el.textContent = 'Nog nooit gelopen. Stel de cronjob in (zie LEESMIJ).'; return; }
-    const ago = Math.round((c.now - c.last) / 60000), len = Math.round((c.last - c.start) / 1000);
-    const t = new Date(c.start).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-    const hm = ms => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    let sync = null; try { sync = JSON.parse(localStorage.getItem('ricetta-timer-sync')); } catch { /* */ }
-    const lines = [
-      `Laatst gestart om ${t}, liep ${len >= 90 ? Math.round(len / 60) + ' min' : len + ' s'}${c.run ? ` (van de ${Math.round(c.run / 60)} min)` : ''}. ${c.now - c.last < 10000 ? 'Loopt nu.' : `Gestopt om ${hm(c.last).slice(0, 5)}${ago > 0 ? `, ${ago} min geleden` : ''}.`}`,
-      c.starts && c.starts.length ? `Laatste starts: ${c.starts.slice(-8).map(x => hm(x).slice(0, 5)).join(', ')}.` : '',
-      c.hits ? (c.hits.length ? `Aanroepen van cron.php: ${c.hits.slice(-6).reverse().map(h => `${hm(h.at).slice(0, 5)} ${h.why === 'ok' ? 'goed' : h.why}${h.run ? ` (run=${h.run})` : ' (zonder run)'}${h.ua ? `, ${h.ua.split(/[\s/]/)[0]}` : ''}`).join('; ')}.` : 'cron.php is nog niet aangeroepen sinds deze versie.') : '',
-      c.timerDevices != null ? `Toestellen met wekkermelding aan: ${c.timerDevices}. Wekkers in de wacht: ${c.pending || 0}${c.next ? ` (eerstvolgende ${hm(c.next)})` : ''}.` : '',
-      !('timerLast' in c) ? '' : c.timerLast ? `Laatste wekker: om ${hm(c.timerLast.at)} ${c.timerLast.status === -1 ? 'niet verstuurd (wekkermelding staat uit op dat toestel)' : c.timerLast.status >= 200 && c.timerLast.status < 300 ? 'verstuurd' : `mislukt (pushdienst gaf ${c.timerLast.status})`}.` : 'Nog geen wekker verstuurd.',
-      `Dit toestel: wekkermelding ${Push.on('timer') ? 'aan' : 'uit'}, kookwekker ${Timers.getMode() === 'app' ? '‘In de app’' : '‘Klok-app’ (dan geen melding)'}${sync ? `; laatst ${sync.n} ${sync.n === 1 ? 'wekker' : 'wekkers'} doorgegeven om ${hm(sync.at)}${sync.err ? ` — mislukt: ${sync.err}` : ''}` : '; nog geen wekker doorgegeven'}.`,
-    ];
-    el.innerHTML = lines.filter(Boolean).map(esc).join('<br>');
-  }).catch(e => { const el = $('#cronState'); if (el) el.textContent = /Onbekende actie/.test(e.message) ? 'Upload eerst de nieuwe api.php.' : e.message; });
   if ($('#pushTest')) $('#pushTest').onclick = async () => { try { await Push.test(); toast('Testmelding verstuurd'); } catch (e) { toast(e.message); } };
   if ($('#badgeToggle')) $('#badgeToggle').onchange = async e => {
     const ok = await AppBadge.enable(e.target.checked);
@@ -3582,6 +3564,28 @@ function stFold(id, icon, t, sub, body, right = '') {
 function bindFolds(el) {
   el.querySelectorAll('details.st-fold').forEach(d => d.addEventListener('toggle', () => { d.open ? stOpen.add(d.dataset.f) : stOpen.delete(d.dataset.f); }));
 }
+// Beheer → Technische checks → Cronjob: wanneer cron.php liep en of de wekkermeldingen aankomen
+function loadCronState(el) {
+  if (!el) return;
+  el.textContent = 'Controleren…';
+  Sync.call('cron_status').then(c => {
+    if (!el.isConnected) return;
+    if (!c.start) { el.textContent = 'Nog nooit gelopen. Stel de cronjob in (zie LEESMIJ).'; return; }
+    const ago = Math.round((c.now - c.last) / 60000), len = Math.round((c.last - c.start) / 1000);
+    const t = new Date(c.start).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+    const hm = ms => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    let sync = null; try { sync = JSON.parse(localStorage.getItem('ricetta-timer-sync')); } catch { /* */ }
+    const lines = [
+      `Laatst gestart om ${t}, liep ${len >= 90 ? Math.round(len / 60) + ' min' : len + ' s'}${c.run ? ` (van de ${Math.round(c.run / 60)} min)` : ''}. ${c.now - c.last < 10000 ? 'Loopt nu.' : `Gestopt om ${hm(c.last).slice(0, 5)}${ago > 0 ? `, ${ago} min geleden` : ''}.`}`,
+      c.starts && c.starts.length ? `Laatste starts: ${c.starts.slice(-8).map(x => hm(x).slice(0, 5)).join(', ')}.` : '',
+      c.hits ? (c.hits.length ? `Aanroepen van cron.php: ${c.hits.slice(-6).reverse().map(h => `${hm(h.at).slice(0, 5)} ${h.why === 'ok' ? 'goed' : h.why}${h.run ? ` (run=${h.run})` : ' (zonder run)'}${h.ua ? `, ${h.ua.split(/[\s/]/)[0]}` : ''}`).join('; ')}.` : 'cron.php is nog niet aangeroepen sinds deze versie.') : '',
+      c.timerDevices != null ? `Toestellen met wekkermelding aan: ${c.timerDevices}. Wekkers in de wacht: ${c.pending || 0}${c.next ? ` (eerstvolgende ${hm(c.next)})` : ''}.` : '',
+      !('timerLast' in c) ? '' : c.timerLast ? `Laatste wekker: om ${hm(c.timerLast.at)} ${c.timerLast.status === -1 ? 'niet verstuurd (wekkermelding staat uit op dat toestel)' : c.timerLast.status >= 200 && c.timerLast.status < 300 ? 'verstuurd' : `mislukt (pushdienst gaf ${c.timerLast.status})`}.` : 'Nog geen wekker verstuurd.',
+      `Dit toestel: wekkermelding ${Push.on('timer') ? 'aan' : 'uit'}, kookwekker ${Timers.getMode() === 'app' ? '‘In de app’' : '‘Klok-app’ (dan geen melding)'}${sync ? `; laatst ${sync.n} ${sync.n === 1 ? 'wekker' : 'wekkers'} doorgegeven om ${hm(sync.at)}${sync.err ? ` — mislukt: ${sync.err}` : ''}` : '; nog geen wekker doorgegeven'}.`,
+    ];
+    el.innerHTML = lines.filter(Boolean).map(esc).join('<br>');
+  }).catch(e => { el.textContent = /Onbekende actie/.test(e.message) ? 'Upload eerst de nieuwe api.php.' : e.message; });
+}
 // Gebruikersbeheer, in Instellingen → Beheer (host = het vak waarin het komt)
 async function renderUsers(host) {
   const seq = routeSeq;
@@ -3621,11 +3625,20 @@ async function renderUsers(host) {
             <button class="link fail-clear" data-fail="${esc(f.site)}">Wissen</button>
           </li>`).join('')}</ul>
           <button class="btn ghost" id="failsClear">Alles wissen</button>` : '<p class="small-note">Nog geen mislukte imports. 🎉</p>'}`) : ''}
+    </ul>
+    <div class="st-sec st-sec-gap" role="heading" aria-level="3">Technische checks</div>
+    <ul class="st-list st-folds">
+      ${stFold('cron', ICONS.timer, 'Cronjob voor de wekker', 'Loopt cron.php en komen de wekkermeldingen aan?', `<p class="cron-state" id="cronState">Controleren…</p>
+        <button class="btn ghost" id="cronCheck">Opnieuw controleren</button>`)}
       ${stFold('mail', ST_ICONS.mail, 'Mail', 'Testmail versturen', `<p>Controleer of de server mail kan versturen, bijvoorbeeld de inloggegevens bij een goedgekeurde aanvraag.</p>
         <button class="btn ghost" id="mailTest">Testmail versturen</button>
         <p class="mail-result" id="mailResult" hidden></p>`)}
     </ul>`;
   bindFolds(host);
+  const cf = host.querySelector('[data-f=cron]');
+  if (cf.open) loadCronState($('#cronState'));
+  cf.addEventListener('toggle', () => { if (cf.open) loadCronState($('#cronState')); });
+  $('#cronCheck').onclick = () => loadCronState($('#cronState'));
   drawFeedbackAdmin();
   const uf = host.querySelector('[data-f=gebruik]');
   const loadUsage = () => { if (uf.dataset.loaded) return; uf.dataset.loaded = '1'; drawUsage($('#usageBox')); };

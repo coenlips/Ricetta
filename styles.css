@@ -3071,3 +3071,21 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 .ob-check > span:last-child { display: grid; gap: 2px; }
 .ob-check b { font: 500 16px/1.25 var(--font-label); text-transform: uppercase; letter-spacing: .04em; }
 .ob-check small { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+
+/* Sorteren: knop naast het filtericoon en een klein menu */
+.sort-toggle svg { fill: none; }
+.sort-toggle.on { background: var(--accent-soft); color: var(--accent); }
+.sort-dim { position: fixed; inset: 0; z-index: 399; background: rgb(30 15 5 / .08); }
+.sort-pop { position: fixed; z-index: 400; width: 268px; max-width: calc(100vw - 24px); box-sizing: border-box; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 40px -14px rgb(40 20 10 / .45); padding: 6px; animation: accIn .15s ease-out; }
+.sort-pop h4 { margin: 6px 10px; font: 500 11px var(--font-label); letter-spacing: .16em; text-transform: uppercase; color: var(--mustard); }
+.sort-pop button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; background: none; border: 0; border-radius: 6px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.sort-pop button + button { border-top: 1px dashed var(--line); border-radius: 0; }
+.sort-pop button:hover { background: var(--bg); }
+.sort-pop .ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.sort-pop .ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sort-pop .t { flex: 1; display: grid; }
+.sort-pop b { font: 500 15px var(--font-label); text-transform: uppercase; letter-spacing: .05em; }
+.sort-pop small { color: var(--muted); font-size: 12.5px; }
+.sort-pop .on b { color: var(--accent); }
+.sort-pop .tick, .sort-pop .sort-dir { width: 20px; height: 20px; flex: none; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sort-hint { margin: 4px 10px 6px; font-size: 12px; color: var(--muted); }

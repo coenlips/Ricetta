@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.57.2 · 5 december 2026';
+const APP_VERSION = '1.58.0 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -36,6 +36,7 @@ const ICONS = {
   cloud: '<svg viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.2 4.7 4.7 0 0 0 7 18.5z"/></svg>',
   dice: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  sort: '<svg viewBox="0 0 24 24"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg>',
   filter: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   plate: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12.5" r="5.5"/><circle cx="12" cy="12.5" r="2.6"/><path d="M3 4v4.5a1.5 1.5 0 0 0 3 0V4M4.5 9.5V20M21 4c-1.7 0-2.6 2.2-2.6 5.2 0 1.6.9 2.3 2.6 2.3M21 4v16"/></svg>',
   phone: '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 8.5v6M9 11.5h6"/></svg>',
@@ -452,7 +453,9 @@ const state = {
 
 async function loadRecipes() {
   // Records die met '__' beginnen (zoals de boodschappenlijst) zijn geen recepten
-  let list = (await DB.all()).filter(r => !String(r.id).startsWith('__'));
+  const everything = await DB.all();
+  Views.from(everything);
+  let list = everything.filter(r => !String(r.id).startsWith('__'));
   // Recept zonder geldige code (lege id): kan niet geopend worden. Nieuwe code geven; het oude, lege exemplaar
   // gaat weg, ook online (via de gewone synchronisatie), zodat het niet terugkomt.
   const broken = list.filter(r => r.id == null || String(r.id).trim() === '');
@@ -482,6 +485,97 @@ async function loadRecipes() {
     list = list.map(r => byId.get(r.id) || r);
   }
   state.recipes = list.sort((a, b) => a.title.localeCompare(b.title, 'nl'));
+}
+
+/* ---------- Hoe vaak je een recept opent (voor sorteren op Meest bekeken) ----------
+   Per toestel één record '__views-<toestel>' dat alleen dat toestel schrijft; via je account komen ze
+   op al je toestellen en worden ze opgeteld. Zo gaan er geen tellingen verloren tussen toestellen. */
+const Views = (() => {
+  const dev = () => {
+    let d = '';
+    try { d = localStorage.getItem('ricetta-dev') || ''; if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('ricetta-dev', d); } } catch { d = 'x'; }
+    return d;
+  };
+  let totals = new Map(), last = { id: null, at: 0 }, syncT = null;
+  function from(all) {
+    totals = new Map();
+    for (const r of all) if (String(r.id).startsWith('__views-')) for (const [k, n] of Object.entries(r.counts || {})) totals.set(k, (totals.get(k) || 0) + (+n || 0));
+  }
+  async function hit(id) {
+    if (last.id === id && Date.now() - last.at < 30 * 60000) return;   // opnieuw tekenen of terugkomen telt niet
+    last = { id, at: Date.now() };
+    totals.set(id, (totals.get(id) || 0) + 1);
+    const key = '__views-' + dev();
+    const doc = (await DB.get(key)) || { id: key, counts: {} };
+    doc.counts = { ...(doc.counts || {}), [id]: ((doc.counts || {})[id] || 0) + 1 };
+    doc.updatedAt = Date.now();
+    await DB.put(doc);
+    clearTimeout(syncT); syncT = setTimeout(() => { if (typeof Sync.syncNow === 'function') Sync.syncNow(); }, 20000);
+  }
+  return { from, hit, count: id => totals.get(id) || 0 };
+})();
+
+/* ---------- Sorteren van je recepten ----------
+   Verrassend (willekeurig, foto's eerst), naam, datum toegevoegd of meest bekeken; nog eens tikken draait om.
+   Standaard: iPad en computer Verrassend, iPhone A tot Z. Per soort scherm onthouden. */
+const SORT_KEY = () => 'ricetta-sort-' + (isWide() ? 'wide' : 'narrow');
+function getSort() {
+  try { const s = JSON.parse(localStorage.getItem(SORT_KEY())); if (s && ['random', 'name', 'date', 'views'].includes(s.mode)) return { mode: s.mode, dir: s.dir === -1 ? -1 : 1 }; } catch { /* */ }
+  return isWide() ? { mode: 'random', dir: 1 } : { mode: 'name', dir: 1 };
+}
+const setSort = s => { try { localStorage.setItem(SORT_KEY(), JSON.stringify(s)); } catch { /* */ } };
+const SORT_TEXT = {
+  random: { t: 'Verrassend', sub: ['Elke keer een andere volgorde', 'Elke keer een andere volgorde'] },
+  name: { t: 'Naam', sub: ['Van A tot Z', 'Van Z tot A'] },
+  date: { t: 'Datum toegevoegd', sub: ['Nieuwste eerst', 'Oudste eerst'] },
+  views: { t: 'Meest bekeken', sub: ['Meest bekeken eerst', 'Minst bekeken eerst'] },
+};
+function sortRecipes(list, s = getSort()) {
+  if (s.mode === 'random') return Mag.order(list);
+  const byName = (a, b) => a.title.localeCompare(b.title, 'nl');
+  const cmp = s.mode === 'name' ? byName
+    : s.mode === 'date' ? (a, b) => ((b.createdAt || 0) - (a.createdAt || 0)) || byName(a, b)
+    : (a, b) => (Views.count(b.id) - Views.count(a.id)) || byName(a, b);
+  return [...list].sort((a, b) => cmp(a, b) * s.dir);
+}
+const SORT_ICONS = {
+  random: '<svg viewBox="0 0 24 24"><path d="M3 7h3.5c4 0 7 10 11 10H21M3 17h3.5c1.6 0 3-1.6 4.3-3.6M13.2 9.6C14.5 8 15.8 7 17.5 7H21"/><path d="m18.5 4.5 2.5 2.5-2.5 2.5M18.5 14.5l2.5 2.5-2.5 2.5"/></svg>',
+  name: '<svg viewBox="0 0 24 24"><path d="M4 18 7.5 6 11 18M5.2 14h4.6"/><path d="M14 6h6l-6 12h6"/></svg>',
+  date: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>',
+  views: '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
+};
+function openSortMenu(btn, onChange) {
+  document.querySelector('.sort-pop')?.remove(); document.querySelector('.sort-dim')?.remove();
+  const s = getSort();
+  const dim = document.createElement('div'); dim.className = 'sort-dim';
+  const pop = document.createElement('div'); pop.className = 'sort-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', 'Sorteren op');
+  const arrow = '<svg class="sort-dir" viewBox="0 0 24 24"><path d="M8 4v16M4.5 16.5 8 20l3.5-3.5"/><path d="M16 20V4M12.5 7.5 16 4l3.5 3.5"/></svg>';
+  pop.innerHTML = `<h4>Sorteren op</h4>${Object.entries(SORT_TEXT).map(([k, x]) => {
+    const on = s.mode === k;
+    return `<button type="button" role="menuitemradio" aria-checked="${on}" data-sort="${k}" class="${on ? 'on' : ''}"><span class="ic">${SORT_ICONS[k]}</span>
+      <span class="t"><b>${x.t}</b><small>${x.sub[on && s.dir === -1 ? 1 : 0]}</small></span>
+      ${on ? (k === 'random' ? '<svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : arrow) : ''}</button>`;
+  }).join('')}<p class="sort-hint">${s.mode === 'random' ? 'Tik nog eens op Verrassend voor een nieuwe volgorde' : 'Tik nog eens om de volgorde om te draaien'}</p>`;
+  document.body.append(dim, pop);
+  const r = btn.getBoundingClientRect();
+  pop.style.top = Math.round(r.bottom + 8) + 'px';
+  pop.style.left = Math.round(Math.max(12, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 12))) + 'px';
+  btn.classList.add('on'); btn.setAttribute('aria-expanded', 'true');
+  const close = () => { pop.remove(); dim.remove(); btn.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); removeEventListener('keydown', esc_); removeEventListener('scroll', close); };
+  const esc_ = e => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', esc_); addEventListener('scroll', close, { once: true, passive: true });
+  dim.onclick = close;
+  pop.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => {
+    const k = b.dataset.sort, cur = getSort();
+    let next;
+    if (k === 'random') { next = { mode: 'random', dir: 1 }; Mag.shuffle(); }
+    else next = cur.mode === k ? { mode: k, dir: -cur.dir } : { mode: k, dir: 1 };
+    setSort(next);
+    close();
+    toast(next.mode === 'random' ? 'Verrassende volgorde' : `Gesorteerd: ${SORT_TEXT[next.mode].sub[next.dir === -1 ? 1 : 0].toLowerCase()}`);
+    onChange(next);
+  });
+  pop.querySelector('.on')?.focus({ preventScroll: true });
 }
 
 /* ---------- Rood bolletje op het app-icoon: aantal open boodschappen ---------- */
@@ -743,10 +837,12 @@ $('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'me
 function renderList() {
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
   setHeader({ actions: `
+    <button class="icon-btn sort-toggle" id="sortToggle" aria-haspopup="menu" aria-expanded="false" aria-label="Sorteren" title="Sorteren">${ICONS.sort}</button>
     <button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="listHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>
     ${accBtnHtml()}
     <button class="add-top" id="addTop" aria-label="Nieuw recept">${ICONS.plus}</button>` });
   $('#addTop').onclick = () => Importer.openSheet();
+  $('#sortToggle').onclick = e => openSortMenu(e.currentTarget, () => { renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   Shopping.updateBadge();
 
   const cats = catsByUse();
@@ -765,7 +861,7 @@ function renderList() {
       <input type="search" id="q" placeholder="Zoek recept of ingrediënt" value="${esc(state.query)}" autocomplete="off">
       <button class="search-clear" id="qClear" aria-label="Zoekveld leegmaken" ${state.query ? '' : 'hidden'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
-    ${shuffleBtnHtml('surprise')}
+    ${getSort().mode === 'random' ? shuffleBtnHtml('surprise') : ''}
     </div>
     ${usedCourses.length ? `<div class="chips course-chips" id="courseBar">${usedCourses.map(c =>
       `<button class="chip chip-course${state.course === c ? ' on' : ''}" data-course="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
@@ -818,7 +914,7 @@ function renderList() {
     try { localStorage.setItem('ricetta-filters-open2', open ? '1' : '0'); } catch {}
     foldFilters(head, open);
   };
-  bindShuffle($('#surprise'), () => {
+  if ($('#surprise')) bindShuffle($('#surprise'), () => {
     Mag.shuffle();
     renderCards();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -883,7 +979,7 @@ function renderCards() {
   const q = state.query.trim().toLowerCase();
   const dot = $('#filterToggle .filter-dot');
   if (dot) dot.hidden = !(q || state.filter !== 'all' || state.course);
-  const list = state.recipes.filter(r => {
+  const found = state.recipes.filter(r => {
     if (state.filter === 'fav' && !r.favorite) return false;
     if (state.filter === 'diet:vegetarisch' && !dietOf(r)) return false;      // vegan is ook vegetarisch
     if (state.filter === 'diet:vegan' && dietOf(r) !== 'vegan') return false;
@@ -893,6 +989,8 @@ function renderCards() {
     const dietWords = dietOf(r) === 'vegan' ? 'vegan veganistisch plantaardig vegetarisch vega veggie' : dietOf(r) ? 'vegetarisch vega veggie' : '';
     return [r.title, ...coursesOf(r), ...catsOf(r), r.ingredients, (r.tags || []).join(' '), dietWords].join(' ').toLowerCase().includes(q);
   });
+  const sort = getSort();
+  const list = sortRecipes(found, sort);
 
   state.listOrder = list.map(r => r.id);   // volgorde voor het vegen tussen recepten
   const el = $('#cards');
@@ -916,7 +1014,7 @@ function renderCards() {
     el.innerHTML = `<li class="none">Geen recepten gevonden.</li>`;
     return;
   }
-  if (isWide()) return Mag.render(el, list);
+  if (isWide()) return Mag.render(el, list, sort.mode === 'random' ? {} : { sorted: true });
   el.innerHTML = list.map(r => {
     const time = formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
     return `
@@ -1191,9 +1289,10 @@ const Mag = (() => {
 
   // Indeling zonder gaten: elke rij vol. Grote kaarten (2×2) staan in een "band" van twee
   // rijen, afwisselend links, midden of rechts. Blijft er een plek over, dan een tegel.
-  function plan(items, cols) {
+  // sortedOnly (gesorteerd): geen grote kaarten, zodat de volgorde precies klopt
+  function plan(items, cols, sortedOnly = false) {
     const n = items.length, withPhoto = items.filter(r => r.photo).length;
-    const band = cols >= 3 ? 1 + 2 * (cols - 2) : 0;   // kaarten in een band met één grote
+    const band = cols >= 3 && !sortedOnly ? 1 + 2 * (cols - 2) : 0;   // kaarten in een band met één grote
     let b = 0;
     if (band) {
       const want = Math.floor(n / (cols === 3 ? 7 : 9));
@@ -1257,12 +1356,12 @@ const Mag = (() => {
     const all = (opts.all || state.recipes).map(withPh);
     // Uitgelicht recept alleen als je niet zoekt of filtert
     const browsing = opts.browsing ?? (!state.query.trim() && state.filter === 'all' && !state.course);
-    const hero = browsing ? pickHero(all, opts.hero ? opts.hero.id : heroId) : null;
+    const hero = browsing && !opts.sorted ? pickHero(all, opts.hero ? opts.hero.id : heroId) : null;
     if (hero) { if (opts.hero) opts.hero.id = hero.id; else heroId = hero.id; }
-    const rest = order(list).filter(r => !hero || r.id !== hero.id);
+    const rest = (opts.sorted ? list : order(list)).filter(r => !hero || r.id !== hero.id);
     const many = all.filter(r => r.photo).length > 1;
     const start = hero ? 2 : 1, row0 = hero ? 2 : 1;
-    const cells = plan(rest, el.closest('.bk-main') ? Math.min(3, magCols()) : magCols());   // Gedeeld naast de strook: hoogstens 3 kolommen
+    const cells = plan(rest, el.closest('.bk-main') ? Math.min(3, magCols()) : magCols(), !!opts.sorted);   // Gedeeld naast de strook: hoogstens 3 kolommen
     let nr = 0;
     el.innerHTML = (hero ? heroHtml(hero, many) : '') + cells.map(cell => {
       const pos = `grid-row:${row0 + cell.row}${cell.big ? ' / span 2' : ''};grid-column:${cell.col + 1}${cell.big ? ' / span 2' : ''}`;
@@ -1330,7 +1429,7 @@ const Mag = (() => {
     }
   }
 
-  return { render, shuffle, _plan: plan }; // _plan: voor de tests
+  return { render, shuffle, order, _plan: plan }; // _plan: voor de tests
 })();
 
 /* ---------- Detail ---------- */
@@ -1551,6 +1650,7 @@ async function renderDetail(id, opts = {}) {
   if (isStale(seq)) { Trace.add(`afgebroken: nieuwer scherm (${seq} → ${routeSeq})`); return; }
   if (!r) throw new Error(`Recept niet gevonden (id ${JSON.stringify(id)}, ${state.recipes.length} recepten geladen)`);   // melding in beeld i.p.v. stil terug
   if (foreign) document.body.dataset.page = 'detail';
+  if (!foreign && !String(r.id).startsWith('__')) Views.hit(r.id).catch(() => {});
 
   const base = Math.max(1, +r.servings || 1);
   // Porties: vanuit een menu het aantal personen van dat menu; anders het aantal dat je de vorige keer koos.
@@ -3017,6 +3117,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.58.0', date: '5 december 2026', sections: [{ items: [
+    'Je recepten sorteren: tik op het pijltjes-icoon naast het filtericoon en kies Verrassend, Naam, Datum toegevoegd of Meest bekeken. Tik nog eens op dezelfde keuze om de volgorde om te draaien (bijvoorbeeld Z tot A of oudste eerst). Op de iPhone staat het standaard op A tot Z, op de iPad en computer op Verrassend.',
+    'Meest bekeken telt hoe vaak je een recept opent, op al je toestellen samen.',
+  ] }] },
   { v: '1.57.0', date: '5 december 2026', sections: [{ items: [
     'Nieuw account aanmaken: je kiest meteen je eigen wachtwoord en bevestigt je e-mailadres met een code van 6 cijfers uit de mail (of met de knop in de mail). Geen tijdelijk wachtwoord meer.',
     'Inloggen doe je voortaan met je e-mailadres. Inloggen met je naam werkt nog voor bestaande accounts.',

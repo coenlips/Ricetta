@@ -112,3 +112,29 @@ test('bovenbalk en tabbalk: weg bij naar beneden scrollen, terug bij terugscroll
   expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(false);
   noErrors(errors);
 });
+
+test('sorteren: naam heen en terug, datum, meest bekeken', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 3 });
+  await page.evaluate(async () => {
+    const all = await DB.all();
+    for (const [i, r] of all.filter(x => x.id.startsWith('x')).entries()) await DB.put({ ...r, createdAt: 1000 + i });   // x2 is het nieuwst
+    await loadRecipes(); renderList();
+  });
+  const order = () => page.evaluate(() => state.listOrder.filter(id => id.startsWith('x')).join(','));
+  const pick = async k => { await page.click('#sortToggle'); await page.click(`[data-sort=${k}]`); await page.waitForTimeout(250); };
+  await pick('date');
+  expect(await order()).toBe('x2,x1,x0');
+  await pick('date');   // nog eens: oudste eerst
+  expect(await order()).toBe('x0,x1,x2');
+  await pick('name');
+  expect(await order()).toBe('x0,x1,x2');
+  await pick('name');   // nog eens: Z tot A
+  expect(await order()).toBe('x2,x1,x0');
+  await page.reload(); await page.waitForTimeout(800);   // keuze blijft bewaard op dit toestel
+  expect(await order()).toBe('x2,x1,x0');
+  await page.evaluate(() => { location.hash = '#/r/x1'; }); await page.waitForTimeout(500);
+  await page.evaluate(() => { location.hash = '#/'; }); await page.waitForTimeout(500);
+  await pick('views');
+  expect((await order()).split(',')[0]).toBe('x1');
+  expect(errors).toEqual([]);
+});

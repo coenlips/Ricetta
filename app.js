@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.58.1 · 5 december 2026';
+const APP_VERSION = '1.58.2 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -546,37 +546,43 @@ const SORT_ICONS = {
   date: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>',
   views: '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
 };
+// Blijft open zodat je snel kunt wisselen; sluit pas als je ernaast tikt (of op Esc drukt)
 function openSortMenu(btn, onChange, scope = 'list') {
   document.querySelector('.sort-pop')?.remove(); document.querySelector('.sort-dim')?.remove();
-  const s = getSort(scope);
   const dim = document.createElement('div'); dim.className = 'sort-dim';
   const pop = document.createElement('div'); pop.className = 'sort-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', 'Sorteren op');
   const arrow = '<svg class="sort-dir" viewBox="0 0 24 24"><path d="M8 4v16M4.5 16.5 8 20l3.5-3.5"/><path d="M16 20V4M12.5 7.5 16 4l3.5 3.5"/></svg>';
-  pop.innerHTML = `<h4>Sorteren op</h4>${Object.entries(SORT_TEXT).map(([k, x]) => {
-    const on = s.mode === k;
-    return `<button type="button" role="menuitemradio" aria-checked="${on}" data-sort="${k}" class="${on ? 'on' : ''}"><span class="ic">${SORT_ICONS[k]}</span>
-      <span class="t"><b>${x.t}</b><small>${x.sub[on && s.dir === -1 ? 1 : 0]}</small></span>
-      ${on ? (k === 'random' ? '<svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : arrow) : ''}</button>`;
-  }).join('')}<p class="sort-hint">${s.mode === 'random' ? 'Tik nog eens op Verrassend voor een nieuwe volgorde' : 'Tik nog eens om de volgorde om te draaien'}</p>`;
+  const toggle = () => document.getElementById('sortToggle');   // de knop wordt bij het opnieuw tekenen vervangen
+  const mark = on => { const b = toggle(); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); } };
+  const draw = () => {
+    const s = getSort(scope);
+    pop.innerHTML = `<h4>Sorteren op</h4>${Object.entries(SORT_TEXT).map(([k, x]) => {
+      const on = s.mode === k;
+      return `<button type="button" role="menuitemradio" aria-checked="${on}" data-sort="${k}" class="${on ? 'on' : ''}"><span class="ic">${SORT_ICONS[k]}</span>
+        <span class="t"><b>${x.t}</b><small>${x.sub[on && s.dir === -1 ? 1 : 0]}</small></span>
+        ${on ? (k === 'random' ? '<svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : arrow) : ''}</button>`;
+    }).join('')}<p class="sort-hint">${s.mode === 'random' ? 'Tik nog eens op Verrassend voor een nieuwe volgorde' : 'Tik nog eens om de volgorde om te draaien'}</p>`;
+    pop.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => {
+      const k = b.dataset.sort, cur = getSort(scope);
+      let next;
+      if (k === 'random') { next = { mode: 'random', dir: 1 }; Mag.shuffle(); }
+      else next = cur.mode === k ? { mode: k, dir: -cur.dir } : { mode: k, dir: 1 };
+      setSort(next, scope);
+      onChange(next);
+      draw(); mark(true);
+      pop.querySelector(`[data-sort="${k}"]`)?.focus({ preventScroll: true });
+    });
+  };
+  draw();
   document.body.append(dim, pop);
   const r = btn.getBoundingClientRect();
   pop.style.top = Math.round(r.bottom + 8) + 'px';
   pop.style.left = Math.round(Math.max(12, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 12))) + 'px';
-  btn.classList.add('on'); btn.setAttribute('aria-expanded', 'true');
-  const close = () => { pop.remove(); dim.remove(); btn.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); removeEventListener('keydown', esc_); removeEventListener('scroll', close); };
+  mark(true);
+  const close = () => { pop.remove(); dim.remove(); mark(false); removeEventListener('keydown', esc_); removeEventListener('hashchange', close); };
   const esc_ = e => { if (e.key === 'Escape') close(); };
-  addEventListener('keydown', esc_); addEventListener('scroll', close, { once: true, passive: true });
+  addEventListener('keydown', esc_); addEventListener('hashchange', close);
   dim.onclick = close;
-  pop.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => {
-    const k = b.dataset.sort, cur = getSort(scope);
-    let next;
-    if (k === 'random') { next = { mode: 'random', dir: 1 }; Mag.shuffle(); }
-    else next = cur.mode === k ? { mode: k, dir: -cur.dir } : { mode: k, dir: 1 };
-    setSort(next, scope);
-    close();
-    toast(next.mode === 'random' ? 'Verrassende volgorde' : `Gesorteerd: ${SORT_TEXT[next.mode].sub[next.dir === -1 ? 1 : 0].replace(/^./, c => c.toLowerCase())}`);
-    onChange(next);
-  });
   pop.querySelector('.on')?.focus({ preventScroll: true });
 }
 

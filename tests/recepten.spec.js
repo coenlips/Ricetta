@@ -121,7 +121,7 @@ test('sorteren: naam heen en terug, datum, meest bekeken', async ({ page }) => {
     await loadRecipes(); renderList();
   });
   const order = () => page.evaluate(() => state.listOrder.filter(id => id.startsWith('x')).join(','));
-  const pick = async k => { await page.click('#sortToggle'); await page.click(`[data-sort=${k}]`); await page.waitForTimeout(250); };
+  const pick = async k => { if (!(await page.isVisible('.sort-pop'))) await page.click('#sortToggle'); await page.click(`[data-sort=${k}]`); await page.waitForTimeout(250); };
   await pick('date');
   expect(await order()).toBe('x2,x1,x0');
   await pick('date');   // nog eens: oudste eerst
@@ -130,8 +130,12 @@ test('sorteren: naam heen en terug, datum, meest bekeken', async ({ page }) => {
   expect(await order()).toBe('x0,x1,x2');
   await pick('name');   // nog eens: Z tot A
   expect(await order()).toBe('x2,x1,x0');
+  expect(await page.isVisible('.sort-pop')).toBe(true);   // menu blijft open om snel te wisselen
+  await page.mouse.click(5, 500); await page.waitForTimeout(200);
+  expect(await page.isVisible('.sort-pop')).toBe(false);   // ernaast tikken sluit het
   await page.reload(); await page.waitForTimeout(800);   // keuze blijft bewaard op dit toestel
   expect(await order()).toBe('x2,x1,x0');
+  await page.mouse.click(5, 500); await page.waitForTimeout(200);
   await page.evaluate(() => { location.hash = '#/r/x1'; }); await page.waitForTimeout(500);
   await page.evaluate(() => { location.hash = '#/'; }); await page.waitForTimeout(500);
   await pick('views');

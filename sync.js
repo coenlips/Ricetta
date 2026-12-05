@@ -117,7 +117,8 @@ const Sync = (() => {
     notify();
   }
 
-  const upsert = rows => api('put', { rows });
+  // dev: welk toestel dit is (dan krijgt dit toestel zelf geen melding over boodschappen die het net toevoegde)
+  const upsert = rows => api('put', { rows, dev: (read('ricetta-push', {}) || {}).dev || '' });
 
   function chunks(arr, size) {
     const out = [];

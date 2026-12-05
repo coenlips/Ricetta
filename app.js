@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.53.4 · 4 december 2026';
+const APP_VERSION = '1.54.0 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -508,6 +508,62 @@ const AppBadge = (() => {
     return on();
   }
   return { set, enable, on, supported, denied: () => 'Notification' in window && Notification.permission === 'denied' };
+})();
+
+/* ---------- Pushmeldingen (via de server): nieuwe boodschappen, en voor de beheerder nieuwe accounts en meldingen ---------- */
+// Werkt met Ricetta op het beginscherm (iPhone/iPad vanaf iOS 16.4). Per toestel; de server stuurt alleen wat je hier aanzet.
+const Push = (() => {
+  const KEY = 'ricetta-push';   // { kinds: ['shop', 'admin'], dev: 'willekeurige code van dit toestel', at }
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* geen opslag */ } };
+  const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const kinds = () => read().kinds || [];
+  const dev = () => { const v = read(); if (!v.dev) { v.dev = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); write(v); } return v.dev; };
+  const toKey = b64 => { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+  async function subscription(create) {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub && create) {
+      const { key } = await Sync.call('push_key');
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(key) });
+    }
+    return sub;
+  }
+  // Soort melding aan- of uitzetten. Geeft de soorten terug die nu aan staan.
+  async function set(kind, on) {
+    if (!supported()) throw new Error(isStandalone() ? 'Meldingen worden op dit toestel niet ondersteund.' : 'Zet Ricetta eerst op je beginscherm (Deel → Zet op beginscherm) en open de app van daaruit.');
+    const next = [...new Set(on ? [...kinds(), kind] : kinds().filter(k => k !== kind))];
+    if (on && Notification.permission !== 'granted') {
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') throw new Error('Sta meldingen voor Ricetta toe in de Instellingen van je toestel (Meldingen → Ricetta).');
+    }
+    const sub = await subscription(next.length > 0);
+    if (sub) await Sync.call('push_subscribe', { subscription: sub.toJSON(), kinds: next, dev: dev() });
+    if (!next.length && sub) await sub.unsubscribe().catch(() => {});
+    write({ ...read(), kinds: next, at: Date.now() });
+    return next;
+  }
+  // Bij het openen: aanmelding verversen (eens per dag), of opruimen als je niet meer bent ingelogd
+  async function refresh() {
+    if (!supported() || !kinds().length) return;
+    try {
+      if (!loggedIn()) { const sub = await subscription(false); if (sub) await sub.unsubscribe(); write({ ...read(), kinds: [] }); return; }
+      if (Notification.permission !== 'granted') { write({ ...read(), kinds: [] }); return; }
+      if (Date.now() - (read().at || 0) < 24 * 3600 * 1000) return;
+      const sub = await subscription(true);
+      await Sync.call('push_subscribe', { subscription: sub.toJSON(), kinds: kinds(), dev: dev() });
+      write({ ...read(), at: Date.now() });
+    } catch { /* volgende keer opnieuw */ }
+  }
+  async function test() {
+    const sub = await subscription(false);
+    if (!sub) throw new Error('Dit toestel is niet aangemeld voor meldingen.');
+    const r = await Sync.call('push_test', { endpoint: sub.endpoint });
+    if (!r.ok) throw new Error(`De pushdienst gaf een fout (${r.status}).`);
+  }
+  // Tik op een melding: naar het juiste scherm
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && typeof e.data.go === 'string' && e.data.go.startsWith('#/')) location.hash = e.data.go; });
+  return { supported, kinds, on: k => kinds().includes(k), set, refresh, test, dev };
 })();
 
 /* ---------- Kopbalk ---------- */
@@ -2393,7 +2449,9 @@ function stPage(k, sub) {
       ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' }),
         stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' }),
         ...(AppBadge.supported() ? [stRow({ icon: ICONS.basket, t: 'Bolletje op het app-icoon', sub: 'Aantal boodschappen dat nog op je lijst staat', tag: 'label',
-          right: `<span class="switch"><input type="checkbox" id="badgeToggle" role="switch"${AppBadge.on() ? ' checked' : ''}></span>` })] : [])], 'Boodschappen')}
+          right: `<span class="switch"><input type="checkbox" id="badgeToggle" role="switch"${AppBadge.on() ? ' checked' : ''}></span>` })] : []),
+        ...(loggedIn() && Push.supported() ? [stRow({ icon: ICONS.basket, t: 'Melding bij nieuwe boodschappen', sub: 'Als er boodschappen bijkomen via de Paklijst of een ander toestel', tag: 'label',
+          right: `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="shop" role="switch"${Push.on('shop') ? ' checked' : ''}></span>` })] : [])], 'Boodschappen')}
       ${stList([stSoon(ST_ICONS.scale, 'Eenheden', 'Cups en ounces omrekenen naar gram')], 'Binnenkort')}`;
   }
   if (k === 'import' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', 'Importeren vanuit Safari en Chrome')}
@@ -2450,6 +2508,9 @@ function stPage(k, sub) {
   if (k === 'beheer' && sub === 'meldingen') return `${stCrumb(g, 'Meldingen')}${stHead('', 'Meldingen')}<div class="card-box st-card"><div id="fbAdmin">${loaderHtml()}</div></div>`;
   if (k === 'beheer') {
     return `${stHead(ST_ICONS.shield, 'Beheer')}
+      ${Push.supported() ? stList([stRow({ icon: ST_ICONS.shield, t: 'Meldingen voor de beheerder', sub: 'Bij een nieuw account, een foutmelding of een idee', tag: 'label',
+        right: `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="admin" role="switch"${Push.on('admin') ? ' checked' : ''}></span>` }),
+        stRow({ icon: ICONS.bell || ST_ICONS.shield, t: 'Testmelding sturen', sub: 'Naar dit toestel', tag: 'button', id: 'pushTest' })]) : ''}
       <div id="usersHost" class="st-users">${loaderHtml('Gebruikers ophalen…')}</div>`;
   }
   return '';
@@ -2495,6 +2556,16 @@ function renderSettings(k = '', sub = '') {
     Timers.setMode(b.dataset.tmode);
     view.querySelectorAll('[data-tmode]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
   });
+  view.querySelectorAll('.push-toggle').forEach(t => t.onchange = async () => {
+    const on = t.checked; t.disabled = true;
+    try {
+      await Push.set(t.dataset.kind, on);
+      if (on && t.dataset.kind === 'shop') { await AppBadge.enable(true); const b = $('#badgeToggle'); if (b) b.checked = AppBadge.on(); }
+      toast(on ? 'Meldingen staan aan op dit toestel' : 'Meldingen staan uit op dit toestel');
+    } catch (e) { t.checked = !on; toast(/Onbekende actie/.test(e.message) ? 'De server moet nog worden bijgewerkt (nieuwe api.php).' : e.message); }
+    t.disabled = false;
+  });
+  if ($('#pushTest')) $('#pushTest').onclick = async () => { try { await Push.test(); toast('Testmelding verstuurd'); } catch (e) { toast(e.message); } };
   if ($('#badgeToggle')) $('#badgeToggle').onchange = async e => {
     const ok = await AppBadge.enable(e.target.checked);
     if (e.target.checked && !ok) { e.target.checked = false; toast(AppBadge.denied() ? 'Sta meldingen voor Ricetta toe in de Instellingen van je iPhone' : 'Zet Ricetta eerst op je beginscherm'); }
@@ -2923,6 +2994,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.54.0', date: '5 december 2026', sections: [{ items: [
+    'Meldingen bij nieuwe boodschappen: komen er boodschappen bij via de Paklijst of op een ander toestel, dan krijg je een melding en klopt het bolletje op het app-icoon meteen, ook als Ricetta dicht is. Zet het aan bij Instellingen → Recepten & koken.',
+  ] }] },
   { v: '1.53.0', date: '4 december 2026', sections: [{ items: [
     'Kookplanning met je eigen AI: tik bij een menu op het klembord-icoon. Ricetta zet het menu en alle recepten (voor het aantal personen van het menu) in één prompt. Plak die in ChatGPT, Claude of Gemini en je krijgt een planning terug: wat je de dagen vooraf al kunt doen en een tijdschema voor de dag zelf. Ricetta stuurt zelf niets naar een AI.',
   ] }] },
@@ -4763,6 +4837,7 @@ function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    setTimeout(() => Push.refresh(), 3000);   // aanmelding voor meldingen verversen (of opruimen na uitloggen)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') reg.update().catch(() => {});
     });

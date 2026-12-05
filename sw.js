@@ -1,7 +1,7 @@
 // Service worker: zorgt dat de app ook offline werkt.
 // Verhoog VERSION na elke wijziging, samen met APP_VERSION in app.js (major.minor.patch:
 // hele punt = grote vernieuwing, tiende = nieuwe functie, honderdste = kleine aanpassing of fix).
-const VERSION = 'v1.53.4';
+const VERSION = 'v1.54.0';
 const CACHE = `recepten-${VERSION}`;
 const FILES = [
   './',
@@ -59,4 +59,26 @@ self.addEventListener('fetch', e => {
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
+});
+
+// Pushmeldingen van de server (nieuwe boodschappen, of voor de beheerder). iOS wil dat elke push een melding laat zien.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  const jobs = [self.registration.showNotification(d.title || 'Ricetta', {
+    body: d.body || '', tag: d.tag || 'ricetta', icon: 'icons/icon-192-v.png', data: { url: d.url || '' },
+  })];
+  if (typeof d.badge === 'number' && 'setAppBadge' in self.navigator) jobs.push((d.badge > 0 ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {}));
+  e.waitUntil(Promise.all(jobs));
+});
+
+// Tik op een melding: open de app (of breng hem naar voren) op het juiste scherm
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const c = list[0];
+    if (c) return c.focus().then(w => { if (url) (w || c).postMessage({ go: url }); });
+    return self.clients.openWindow('./' + url);
+  }));
 });

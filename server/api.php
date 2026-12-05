@@ -199,7 +199,150 @@ function db(): PDO {
         done TINYINT(1) NOT NULL DEFAULT 0, app_version VARCHAR(40) NOT NULL DEFAULT '', device VARCHAR(255) NOT NULL DEFAULT '',
         created_at BIGINT NOT NULL, INDEX (user_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Pushmeldingen: per toestel een abonnement (adres van de pushdienst van Apple/Google/Mozilla + sleutels van dat toestel)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_push (
+        endpoint_hash CHAR(64) NOT NULL PRIMARY KEY, user_id INT NOT NULL, endpoint VARCHAR(1000) NOT NULL,
+        p256dh VARCHAR(200) NOT NULL, auth VARCHAR(64) NOT NULL, dev VARCHAR(40) NOT NULL DEFAULT '', kinds VARCHAR(100) NOT NULL DEFAULT '',
+        created_at BIGINT NOT NULL, last_ok BIGINT NOT NULL DEFAULT 0, INDEX (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Instellingen van de server zelf (o.a. de VAPID-sleutels voor pushmeldingen; worden vanzelf aangemaakt)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_kv (
+        k VARCHAR(64) NOT NULL PRIMARY KEY, v TEXT NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     return $pdo;
+}
+
+/* ---------- Pushmeldingen (Web Push met VAPID, versleuteld volgens RFC 8291; geen extra bibliotheken nodig) ---------- */
+
+function b64u(string $bin): string { return rtrim(strtr(base64_encode($bin), '+/', '-_'), '='); }
+function b64u_dec(string $s): string { return (string) base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }
+
+// Ruwe openbare sleutel (65 bytes, 0x04 || x || y) → PEM, zodat openssl ermee kan rekenen
+function p256_pub_pem(string $raw): string {
+    $der = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . $raw;
+    return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n";
+}
+function p256_raw_pub($key): string {
+    $d = openssl_pkey_get_details($key)['ec'];
+    return "\x04" . str_pad($d['x'], 32, "\0", STR_PAD_LEFT) . str_pad($d['y'], 32, "\0", STR_PAD_LEFT);
+}
+
+// Sleutelpaar van deze server voor pushmeldingen. Wordt één keer gemaakt en in de database bewaard (niet in de code).
+function vapid_keys(): array {
+    static $keys = null;
+    if ($keys) return $keys;
+    $pdo = db();
+    $pem = (string) $pdo->query("SELECT v FROM recepten_kv WHERE k = 'vapid_private'")->fetchColumn();
+    if ($pem === '') {
+        $key = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        if (!$key) fail(500, 'Kan geen sleutel voor pushmeldingen maken (openssl).');
+        openssl_pkey_export($key, $pem);
+        $pdo->prepare("INSERT IGNORE INTO recepten_kv (k, v) VALUES ('vapid_private', ?)")->execute([$pem]);
+        $pem = (string) $pdo->query("SELECT v FROM recepten_kv WHERE k = 'vapid_private'")->fetchColumn();
+    }
+    $priv = openssl_pkey_get_private($pem);
+    return $keys = ['private' => $priv, 'public' => b64u(p256_raw_pub($priv))];
+}
+
+// DER-handtekening (ECDSA) → 64 bytes r || s, zoals JWT (ES256) die wil
+function der_to_raw_sig(string $der): string {
+    $pos = 2; if (ord($der[1]) & 0x80) $pos += ord($der[1]) & 0x7f;
+    $out = '';
+    for ($i = 0; $i < 2; $i++) {
+        $len = ord($der[$pos + 1]); $int = substr($der, $pos + 2, $len); $pos += 2 + $len;
+        $out .= str_pad(ltrim($int, "\0"), 32, "\0", STR_PAD_LEFT);
+    }
+    return $out;
+}
+
+function vapid_header(string $endpoint): string {
+    $k = vapid_keys();
+    $p = parse_url($endpoint);
+    $claims = ['aud' => $p['scheme'] . '://' . $p['host'], 'exp' => time() + 12 * 3600,
+               'sub' => (defined('ADMIN_EMAIL') && ADMIN_EMAIL) ? 'mailto:' . ADMIN_EMAIL : 'https://ricetta-app.nl/'];
+    $data = b64u('{"typ":"JWT","alg":"ES256"}') . '.' . b64u(json_encode($claims, JSON_UNESCAPED_SLASHES));
+    openssl_sign($data, $sig, $k['private'], OPENSSL_ALGO_SHA256);
+    return 'vapid t=' . $data . '.' . b64u(der_to_raw_sig($sig)) . ', k=' . $k['public'];
+}
+
+// Versleutel de inhoud voor één toestel (aes128gcm, RFC 8188/8291)
+function push_encrypt(string $payload, string $uaPubB64, string $authB64): string {
+    $uaPub = b64u_dec($uaPubB64); $auth = b64u_dec($authB64);
+    if (strlen($uaPub) !== 65 || strlen($auth) !== 16) throw new RuntimeException('ongeldige sleutels');
+    $local = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+    $asPub = p256_raw_pub($local);
+    $shared = openssl_pkey_derive(openssl_pkey_get_public(p256_pub_pem($uaPub)), $local, 32);
+    if ($shared === false) throw new RuntimeException('sleuteluitwisseling mislukt');
+    $hmac = fn($key, $data) => hash_hmac('sha256', $data, $key, true);
+    $ikm = $hmac($hmac($auth, $shared), "WebPush: info\0" . $uaPub . $asPub . "\x01");
+    $salt = random_bytes(16);
+    $prk = $hmac($salt, $ikm);
+    $cek = substr($hmac($prk, "Content-Encoding: aes128gcm\0\x01"), 0, 16);
+    $nonce = substr($hmac($prk, "Content-Encoding: nonce\0\x01"), 0, 12);
+    $cipher = openssl_encrypt($payload . "\x02", 'aes-128-gcm', $cek, OPENSSL_RAW_DATA, $nonce, $tag);
+    return $salt . pack('N', 4096) . chr(65) . $asPub . $cipher . $tag;
+}
+
+// Stuur een melding naar één abonnement. Geeft de HTTP-status van de pushdienst terug (201 = gelukt).
+function push_send_one(array $sub, array $payload): int {
+    try { $body = push_encrypt(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $sub['p256dh'], $sub['auth']); }
+    catch (Throwable $e) { return 0; }
+    $ch = curl_init($sub['endpoint']);
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', 'TTL: 86400', 'Urgency: normal',
+            'Authorization: ' . vapid_header($sub['endpoint'])]]);
+    curl_exec($ch);
+    $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return $status;
+}
+
+// Melding naar alle toestellen van deze gebruikers die dit soort melding aan hebben ($exceptDev: niet naar het toestel dat het zelf deed)
+function push_notify(array $userIds, string $kind, array $payload, string $exceptDev = ''): int {
+    $userIds = array_values(array_unique(array_filter(array_map('intval', $userIds))));
+    if (!$userIds || !function_exists('curl_init')) return 0;
+    $pdo = db();
+    $in = implode(',', array_fill(0, count($userIds), '?'));
+    $st = $pdo->prepare("SELECT * FROM recepten_push WHERE user_id IN ($in)");
+    $st->execute($userIds);
+    $sent = 0;
+    foreach ($st->fetchAll() as $sub) {
+        if (!in_array($kind, explode(',', $sub['kinds']), true) || ($exceptDev !== '' && $sub['dev'] === $exceptDev)) continue;
+        $p = $payload;
+        if (isset($p['badgeFor'])) { $p['badge'] = shop_badge((int) $sub['user_id']); unset($p['badgeFor']); }
+        $status = push_send_one($sub, $p);
+        if ($status === 404 || $status === 410) $pdo->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$sub['endpoint_hash']]);
+        elseif ($status >= 200 && $status < 300) { $sent++; $pdo->prepare('UPDATE recepten_push SET last_ok = ? WHERE endpoint_hash = ?')->execute([now_ms(), $sub['endpoint_hash']]); }
+    }
+    return $sent;
+}
+
+// Aantal boodschappen dat nog open staat (op de lijst + nog in het postvak, bijv. van de Paklijst)
+function shop_badge(int $userId): int {
+    $pdo = db();
+    $st = $pdo->prepare("SELECT data FROM recepten WHERE user_id = ? AND id = '__shopping' AND deleted = 0");
+    $st->execute([$userId]);
+    $list = json_decode((string) $st->fetchColumn(), true);
+    $n = count(array_filter((array) ($list['items'] ?? []), fn($i) => is_array($i) && empty($i['checked'])));
+    $st = $pdo->prepare('SELECT data FROM recepten_inbox WHERE user_id = ?');
+    $st->execute([$userId]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) { $d = json_decode((string) $json, true); if (($d['kind'] ?? '') === 'shopping') $n += count((array) ($d['items'] ?? [])); }
+    return $n;
+}
+
+// Korte opsomming voor in een melding: "melk, kaas en 3 meer"
+function short_list(array $names): string {
+    $names = array_values(array_filter(array_map(fn($n) => trim((string) $n), $names)));
+    if (count($names) <= 3) return count($names) > 1 ? implode(', ', array_slice($names, 0, -1)) . ' en ' . end($names) : ($names[0] ?? '');
+    return implode(', ', array_slice($names, 0, 2)) . ' en ' . (count($names) - 2) . ' meer';
+}
+
+// Melding voor de beheerder(s)
+function push_admins(string $title, string $text, string $url): void {
+    try {
+        $ids = db()->query('SELECT id FROM recepten_users WHERE is_admin = 1')->fetchAll(PDO::FETCH_COLUMN);
+        push_notify($ids, 'admin', ['title' => $title, 'body' => $text, 'tag' => 'admin-' . now_ms(), 'url' => $url]);
+    } catch (Throwable $e) { /* een melding mag het verzoek zelf nooit laten mislukken */ }
 }
 
 function body(): array {
@@ -904,6 +1047,7 @@ switch ($action) {
         if (defined('ADMIN_EMAIL') && ADMIN_EMAIL) {
             send_mail(ADMIN_EMAIL, 'Nieuw account voor Ricetta', "$name ($email) heeft een account voor Ricetta aangemaakt.\n\nDe inloggegevens zijn naar $email gestuurd. Je ziet het account in de app bij Instellingen → Beheer → Gebruikers.\n");
         }
+        push_admins('Nieuw account', "$name heeft een account aangemaakt.", '#/settings/beheer');
         out(['ok' => true, 'created' => true]);
     }
 
@@ -958,6 +1102,7 @@ switch ($action) {
             send_mail(ADMIN_EMAIL, $kind === 'idee' ? 'Nieuw idee voor Ricetta' : 'Foutmelding in Ricetta',
                 "{$u['name']} stuurde " . ($kind === 'idee' ? 'een idee' : 'een foutmelding') . ":\n\n$text\n\nJe vindt alle meldingen in de app bij Instellingen → Wat is er nieuw.\n");
         }
+        if (!$u['is_admin']) push_admins($kind === 'idee' ? "Idee van {$u['name']}" : "Foutmelding van {$u['name']}", mb_strimwidth($text, 0, 140, '…'), '#/settings/beheer/meldingen');
         out(['ok' => true]);
     }
 
@@ -1069,7 +1214,16 @@ switch ($action) {
 
     case 'put': {
         $u = require_user();
-        $rows = (array) (body()['rows'] ?? []);
+        $b = body();
+        $rows = (array) ($b['rows'] ?? []);
+        // Boodschappenlijst: welke items stonden er al open? (om andere toestellen te melden wat erbij kwam)
+        $shopBefore = null;
+        foreach ($rows as $r) if (is_array($r) && ($r['id'] ?? '') === '__shopping') {
+            $st0 = db()->prepare("SELECT data, updated_at FROM recepten WHERE user_id = ? AND id = '__shopping'");
+            $st0->execute([$u['id']]);
+            $old0 = $st0->fetch() ?: ['data' => null, 'updated_at' => 0];
+            $shopBefore = ['ids' => array_map(fn($i) => (string) ($i['id'] ?? ''), (array) (json_decode((string) $old0['data'], true)['items'] ?? [])), 'at' => (int) $old0['updated_at']];
+        }
         // Alleen overschrijven als de nieuwe versie minstens zo recent is.
         $st = db()->prepare('INSERT INTO recepten (user_id, id, data, deleted, updated_at, shared, meta, thumb, thumb_s, light_v) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
@@ -1094,6 +1248,18 @@ switch ($action) {
                 ...($deleted ? [0, null, null, null] : light_cols($r['data'] ?? null)),
                 LIGHT_V,
             ]);
+        }
+        if ($shopBefore !== null) {
+            foreach ($rows as $r) {
+                if (!is_array($r) || ($r['id'] ?? '') !== '__shopping' || !empty($r['deleted']) || (int) ($r['updated_at'] ?? 0) < $shopBefore['at']) continue;
+                $new = array_filter((array) ($r['data']['items'] ?? []), fn($i) => is_array($i) && empty($i['checked']) && !in_array((string) ($i['id'] ?? ''), $shopBefore['ids'], true));
+                if (!$new || $shopBefore['at'] === 0) continue;
+                $names = array_map(fn($i) => (string) ($i['name'] ?? $i['text'] ?? ''), $new);
+                try {
+                    push_notify([$u['id']], 'shop', ['title' => 'Boodschappen', 'body' => 'Erbij: ' . short_list($names), 'tag' => 'shop', 'url' => '#/boodschappen', 'badgeFor' => 1],
+                        substr((string) ($b['dev'] ?? ''), 0, 40));
+                } catch (Throwable $e) { /* melding mislukt: de back-up zelf is wel gelukt */ }
+            }
         }
         out(['ok' => true]);
     }
@@ -1443,6 +1609,12 @@ switch ($action) {
             if ((int) $st->fetchColumn() >= 50) fail(429, 'Het postvak is vol. Open eerst Ricetta.');
             $pdo->prepare('INSERT INTO recepten_inbox (user_id, created_at, data) VALUES (?, ?, ?)')
                 ->execute([$userId, now_ms(), json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)]);
+            try {
+                $names = array_map(fn($it) => is_array($it) ? $it['text'] : $it, $items);
+                push_notify([$userId], 'shop', ['title' => 'Boodschappen' . ($data['title'] !== '' ? ' · ' . $data['title'] : ''),
+                    'body' => count($items) . (count($items) === 1 ? ' boodschap' : ' boodschappen') . ' erbij: ' . short_list($names),
+                    'tag' => 'shop', 'url' => '#/boodschappen', 'badgeFor' => 1]);
+            } catch (Throwable $e) { /* melding mislukt: de boodschappen staan wel in het postvak */ }
             out(['ok' => true, 'message' => count($items) . (count($items) === 1 ? ' boodschap' : ' boodschappen') . ' naar Ricetta gestuurd']);
         }
         if (!is_array($data)) {
@@ -1483,6 +1655,48 @@ switch ($action) {
         $u = require_user();
         db()->prepare('DELETE FROM recepten_inbox WHERE id = ? AND user_id = ?')->execute([(int) (body()['id'] ?? 0), $u['id']]);
         out(['ok' => true]);
+    }
+
+    // Pushmeldingen: openbare sleutel van de server (nodig om je aan te melden)
+    case 'push_key': {
+        out(['key' => vapid_keys()['public']]);
+    }
+
+    // Dit toestel aanmelden (of de soorten meldingen bijwerken). kinds: shop (boodschappen), admin (beheerder)
+    case 'push_subscribe': {
+        $u = require_user();
+        $b = body();
+        $sub = (array) ($b['subscription'] ?? []);
+        $endpoint = (string) ($sub['endpoint'] ?? '');
+        $p256dh = (string) ($sub['keys']['p256dh'] ?? ''); $auth = (string) ($sub['keys']['auth'] ?? '');
+        if (!preg_match('#^https://[^\s]{10,990}$#', $endpoint) || strlen(b64u_dec($p256dh)) !== 65 || strlen(b64u_dec($auth)) !== 16) fail(400, 'Ongeldige aanmelding voor meldingen.');
+        $kinds = array_values(array_intersect(['shop', 'admin'], array_map('strval', (array) ($b['kinds'] ?? []))));
+        if (!$u['is_admin']) $kinds = array_values(array_diff($kinds, ['admin']));
+        $hash = hash('sha256', $endpoint);
+        if (!$kinds) { db()->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$hash]); out(['ok' => true, 'kinds' => []]); }
+        db()->prepare('INSERT INTO recepten_push (endpoint_hash, user_id, endpoint, p256dh, auth, dev, kinds, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), p256dh = VALUES(p256dh), auth = VALUES(auth), dev = VALUES(dev), kinds = VALUES(kinds)')
+            ->execute([$hash, $u['id'], $endpoint, $p256dh, $auth, substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($b['dev'] ?? '')), 0, 40), implode(',', $kinds), now_ms()]);
+        out(['ok' => true, 'kinds' => $kinds]);
+    }
+
+    case 'push_unsubscribe': {
+        $u = require_user();
+        db()->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ? AND user_id = ?')->execute([hash('sha256', (string) (body()['endpoint'] ?? '')), $u['id']]);
+        out(['ok' => true]);
+    }
+
+    // Testmelding naar dit toestel
+    case 'push_test': {
+        $u = require_user();
+        $st = db()->prepare('SELECT * FROM recepten_push WHERE endpoint_hash = ? AND user_id = ?');
+        $st->execute([hash('sha256', (string) (body()['endpoint'] ?? '')), $u['id']]);
+        $sub = $st->fetch();
+        if (!$sub) fail(404, 'Dit toestel is niet aangemeld voor meldingen.');
+        $status = push_send_one($sub, ['title' => 'Ricetta', 'body' => 'Meldingen werken op dit toestel.', 'tag' => 'test', 'badge' => shop_badge((int) $u['id'])]);
+        if ($status === 404 || $status === 410) { db()->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$sub['endpoint_hash']]);
+            fail(410, 'De aanmelding van dit toestel is verlopen. Zet de melding uit en weer aan.'); }
+        out(['ok' => $status >= 200 && $status < 300, 'status' => $status]);
     }
 
     default:

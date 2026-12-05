@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.6 · 5 december 2026';
+const APP_VERSION = '1.55.7 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2362,6 +2362,7 @@ const ST_ICONS = {
   refresh: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>',
   people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a6 6 0 0 1 3 6"/></svg>',
   servings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/></svg>',
+  bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
   scale: '<svg viewBox="0 0 24 24"><path d="M5 20h14M12 4v16M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0zM19 8l-2.5 6a3 3 0 0 0 5 0z"/></svg>',
 };
 function stGroups() {
@@ -2372,6 +2373,7 @@ function stGroups() {
     { k: 'account', icon: ICONS.user, t: 'Account', sub: s.state === 'on' ? 'Naam, e-mail, wachtwoord' : s.state === 'off' ? 'Nog niet ingesteld' : 'Inloggen of account aanvragen' },
     { k: 'delen', icon: ICONS.shared, t: 'Delen', sub: s.state === 'on' ? `Wie je recepten ziet · ${vis}` : 'Log eerst in' },
     { k: 'koken', icon: ICONS.pot, t: 'Recepten & koken', sub: 'Gangen, kookwekker, supermarktroute' },
+    { k: 'meldingen', icon: ST_ICONS.bell, t: 'Meldingen', sub: s.user?.admin ? 'Boodschappen, wekker, beheer' : 'Boodschappen, wekker' },
     { k: 'import', icon: ST_ICONS.import, t: 'Toevoegen & importeren', sub: 'iPhone-opdracht, back-up' },
     { k: 'app', icon: ST_ICONS.device, t: 'App', sub: 'Beginscherm, fout melden' },
     ...(s.user?.admin ? [{ k: 'beheer', icon: ST_ICONS.shield, t: 'Beheer', n: adminN,
@@ -2451,15 +2453,9 @@ function stPage(k, sub) {
         stRow({ icon: ICONS.timer, t: 'Kookwekker', sub: 'Waar gaat de wekker af?', tag: 'div', cls: 'stack',
           right: `<span class="seg3" role="radiogroup" aria-label="Kookwekker">${[['app', 'In de app'], ['klok', 'Klok-app']].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
         stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: 'Eenmalig, via de app Opdrachten', href: '#/settings/koken/klok' }),
-        ...(loggedIn() && Push.supported() ? [stRow({ icon: ICONS.timer, t: 'Melding als de wekker afgaat', sub: 'Ook als de app dicht is of je scherm op slot staat (bij ‘In de app’)', tag: 'label',
-          right: `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="timer" role="switch"${Push.on('timer') ? ' checked' : ''}></span>` })] : []),
       ], 'Koken')}
       ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' }),
-        stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' }),
-        ...(AppBadge.supported() ? [stRow({ icon: ICONS.basket, t: 'Bolletje op het app-icoon', sub: 'Aantal boodschappen dat nog op je lijst staat', tag: 'label',
-          right: `<span class="switch"><input type="checkbox" id="badgeToggle" role="switch"${AppBadge.on() ? ' checked' : ''}></span>` })] : []),
-        ...(loggedIn() && Push.supported() ? [stRow({ icon: ICONS.basket, t: 'Melding bij nieuwe boodschappen', sub: 'Als er boodschappen bijkomen via de Paklijst of een ander toestel', tag: 'label',
-          right: `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="shop" role="switch"${Push.on('shop') ? ' checked' : ''}></span>` })] : [])], 'Boodschappen')}
+        stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' })], 'Boodschappen')}
       ${stList([stSoon(ST_ICONS.scale, 'Eenheden', 'Cups en ounces omrekenen naar gram')], 'Binnenkort')}`;
   }
   if (k === 'import' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', 'Importeren vanuit Safari en Chrome')}
@@ -2513,13 +2509,27 @@ function stPage(k, sub) {
       ...(loggedIn() ? [stRow({ icon: ICONS.bug, t: 'Fout melden of idee insturen', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })] : []),
     ])}
     <p class="version">Versie ${APP_VERSION}<br>© 2026 Coen Lips · alle rechten voorbehouden</p>`;
+  if (k === 'meldingen') {
+    const push = loggedIn() && Push.supported();
+    const sw = kind => `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="${kind}" role="switch"${Push.on(kind) ? ' checked' : ''}></span>`;
+    const why = !Push.supported()
+      ? (isStandalone() ? 'Dit toestel ondersteunt geen meldingen van Ricetta.' : 'Meldingen werken alleen als Ricetta op je beginscherm staat. Zet hem erop via <a class="link" href="#/settings/app/beginscherm">App → Op je beginscherm</a> en open de app van daaruit.')
+      : !loggedIn() ? 'Log in om meldingen te krijgen. Ze komen via je account binnen, ook op je andere toestellen.' : '';
+    return `${stHead(ST_ICONS.bell, 'Meldingen', 'Kies waarvoor Ricetta een melding stuurt, ook als de app dicht is.')}
+      ${why ? `<div class="card-box st-card"><p>${why}</p></div>` : ''}
+      ${AppBadge.supported() || push ? stList([
+        ...(AppBadge.supported() ? [stRow({ icon: ICONS.basket, t: 'Bolletje op het app-icoon', sub: 'Aantal boodschappen dat nog op je lijst staat', tag: 'label',
+          right: `<span class="switch"><input type="checkbox" id="badgeToggle" role="switch"${AppBadge.on() ? ' checked' : ''}></span>` })] : []),
+        ...(push ? [stRow({ icon: ICONS.basket, t: 'Nieuwe boodschappen', sub: 'Als er boodschappen bijkomen via de Paklijst of een ander toestel', tag: 'label', right: sw('shop') })] : []),
+      ], 'Boodschappen') : ''}
+      ${push ? stList([stRow({ icon: ICONS.timer, t: 'Als de wekker afgaat', sub: 'Ook als de app dicht is of je scherm op slot staat (bij kookwekker ‘In de app’)', tag: 'label', right: sw('timer') })], 'Koken') : ''}
+      ${push && Sync.status().user?.admin ? stList([stRow({ icon: ST_ICONS.shield, t: 'Meldingen voor de beheerder', sub: 'Bij een nieuw account, een foutmelding of een idee', tag: 'label', right: sw('admin') })], 'Beheer') : ''}
+      ${push ? stList([stRow({ icon: ST_ICONS.bell, t: 'Testmelding sturen', sub: 'Naar dit toestel', tag: 'button', id: 'pushTest' })]) : ''}`;
+  }
   if (k === 'beheer' && sub === 'meldingen') return `${stCrumb(g, 'Meldingen')}${stHead('', 'Meldingen')}<div class="card-box st-card"><div id="fbAdmin">${loaderHtml()}</div></div>`;
   if (k === 'beheer') {
     return `${stHead(ST_ICONS.shield, 'Beheer')}
-      ${Push.supported() ? stList([stRow({ icon: ST_ICONS.shield, t: 'Meldingen voor de beheerder', sub: 'Bij een nieuw account, een foutmelding of een idee', tag: 'label',
-        right: `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="admin" role="switch"${Push.on('admin') ? ' checked' : ''}></span>` }),
-        stRow({ icon: ICONS.bell || ST_ICONS.shield, t: 'Testmelding sturen', sub: 'Naar dit toestel', tag: 'button', id: 'pushTest' }),
-        stRow({ icon: ICONS.timer, t: 'Cronjob voor de wekker', sub: '<span id="cronState">Controleren…</span>', tag: 'div', right: '' })]) : ''}
+      ${stList([stRow({ icon: ICONS.timer, t: 'Cronjob voor de wekker', sub: '<span id="cronState">Controleren…</span>', tag: 'div', right: '' })])}
       <div id="usersHost" class="st-users">${loaderHtml('Gebruikers ophalen…')}</div>`;
   }
   return '';

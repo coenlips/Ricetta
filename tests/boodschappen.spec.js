@@ -212,7 +212,7 @@ test('bolletje op het app-icoon: aanzetten vraagt toestemming, daarna telt het d
     window.Notification = { permission: 'default', requestPermission: async () => { window.Notification.permission = 'granted'; return 'granted'; } };
   });
   const errors = await openApp(page, { recipes: 2 });
-  await page.evaluate(() => { location.hash = '#/settings/koken'; }); await page.waitForSelector('#badgeToggle', { state: 'attached' });
+  await page.evaluate(() => { location.hash = '#/settings/meldingen'; }); await page.waitForSelector('#badgeToggle', { state: 'attached' });
   expect(await page.isChecked('#badgeToggle')).toBe(false);   // nog geen toestemming
   await page.locator('.st-row:has(#badgeToggle)').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/badge-instelling.png' });

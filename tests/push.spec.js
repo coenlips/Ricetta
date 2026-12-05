@@ -14,7 +14,7 @@ test('melding bij nieuwe boodschappen: aanzetten meldt het toestel aan, uitzette
       getSubscription: async () => current, subscribe: async o => { window.__calls.push(['subscribe', o.userVisibleOnly, o.applicationServerKey.length]); return current = fakeSub; } } }),
       addEventListener() {}, register: async () => ({}) }, configurable: true });
     Sync.call = async (action, body) => { window.__calls.push([action, body && body.kinds]); return action === 'push_key' ? { key: 'BA' + 'A'.repeat(85) } : { ok: true }; };
-    location.hash = '#/settings/koken';
+    location.hash = '#/settings/meldingen';
   });
   await page.waitForSelector('.push-toggle[data-kind=shop]', { state: 'attached' });
   await page.click('.st-row:has(.push-toggle[data-kind=shop])'); await page.waitForTimeout(400);
@@ -40,7 +40,7 @@ test('melding als de wekker afgaat: lopende wekkers gaan naar de server, stoppen
     Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve({ getNotifications: async () => [], pushManager: { getSubscription: async () => fakeSub, subscribe: async () => fakeSub } }),
       addEventListener() {}, register: async () => ({}) }, configurable: true });
     Sync.call = async (action, body) => { window.__calls.push([action, body && (body.timers || body.kinds)]); return action === 'push_key' ? { key: 'BA' + 'A'.repeat(85) } : { ok: true }; };
-    location.hash = '#/settings/koken';
+    location.hash = '#/settings/meldingen';
   });
   await page.waitForSelector('.push-toggle[data-kind=timer]', { state: 'attached' });
   await page.click('.st-row:has(.push-toggle[data-kind=timer])'); await page.waitForTimeout(300);

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.9 · 5 december 2026';
+const APP_VERSION = '1.55.10 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2370,11 +2370,11 @@ function stGroups() {
   const adminN = (me.requests || 0) + (me.feedback || 0);
   const vis = ({ none: 'privé', some: 'gedeeld', all: 'iedereen' })[shareCache().visibility || 'none'];
   return [
-    { k: 'account', icon: ICONS.user, t: 'Account', sub: s.state === 'on' ? 'Naam, e-mail, wachtwoord' : s.state === 'off' ? 'Nog niet ingesteld' : 'Inloggen of account aanvragen' },
+    { k: 'account', icon: ICONS.user, t: 'Account & back-up', sub: s.state === 'on' ? 'Naam, e-mail, wachtwoord, back-up' : s.state === 'off' ? 'Nog niet ingesteld' : 'Inloggen of account aanvragen' },
     { k: 'koken', icon: ICONS.pot, t: 'Recepten & koken', sub: 'Gangen, kookwekker, supermarktroute' },
     { k: 'delen', icon: ICONS.shared, t: 'Delen', sub: s.state === 'on' ? `Wie je recepten ziet · ${vis}` : 'Log eerst in' },
     { k: 'meldingen', icon: ST_ICONS.bell, t: 'Meldingen', sub: s.user?.admin ? 'Boodschappen, wekker, beheer' : 'Boodschappen, wekker' },
-    { k: 'import', icon: ST_ICONS.import, t: 'Toevoegen & importeren', sub: 'iPhone-opdracht, back-up' },
+    { k: 'import', icon: ST_ICONS.import, t: 'Toevoegen & importeren', sub: 'iPhone-opdracht' },
     { k: 'app', icon: ST_ICONS.device, t: 'App', sub: 'Beginscherm, fout melden' },
     ...(s.user?.admin ? [{ k: 'beheer', icon: ST_ICONS.shield, t: 'Beheer', n: adminN,
       sub: [me.requests ? `${me.requests} ${me.requests === 1 ? 'aanvraag' : 'aanvragen'}` : '', me.feedback ? `${me.feedback} ${me.feedback === 1 ? 'melding' : 'meldingen'}` : ''].filter(Boolean).join(' · ') || 'Gebruikers, meldingen, imports' }] : []),
@@ -2414,7 +2414,12 @@ function stPage(k, sub) {
   if (k === 'nieuw') return `${stHead(ICONS.news, 'Wat is er nieuw')}
     ${loggedIn() ? stList([stRow({ icon: ICONS.bug, t: 'Fout melden of idee insturen', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })]) : ''}
     <div class="changelog st-changelog">${changelogHtml()}</div>`;
-  if (k === 'account') return `${stHead(ICONS.user, 'Account')}<div class="card-box st-card" id="syncCard">${Sync.cardHtml()}</div>`;
+  if (k === 'account') return `${stHead(ICONS.user, 'Account & back-up')}<div class="card-box st-card" id="syncCard">${Sync.cardHtml()}</div>
+    ${stList([
+      stRow({ icon: ICONS.cloud, t: 'Back-up exporteren', sub: `Je ${state.recipes.length} ${state.recipes.length === 1 ? 'recept' : 'recepten'} als bestand, bijv. voor iCloud Drive`, tag: 'button', id: 'exportBtn' }),
+      `<li><label class="st-row"><span class="st-ic">${ST_ICONS.import}</span><span class="st-tx"><b>Back-up importeren</b><small>Recepten uit een back-upbestand terugzetten</small></span><span class="st-right"><span class="st-chev">${ST_ICONS.next}</span></span><input type="file" accept="application/json,.json" id="importInput" hidden></label></li>`,
+    ], 'Back-up als bestand')}
+    <p class="small-note st-note">Ben je ingelogd, dan worden je recepten ook al automatisch online bewaard.</p>`;
   if (k === 'delen') return `${stHead(ICONS.shared, 'Delen', 'Bepaal wie jouw recepten mag zien en wat je van anderen ontvangt.')}
     ${sync.state === 'on' ? `<div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>Log eerst in om recepten met anderen te delen.</p><a class="btn" href="#/settings/account">Naar Account</a></div>`}
     ${stList([stSoon(Menus.MENU_ICON, 'Menu’s delen', 'Een menu met je gasten delen'), stSoon(ICONS.basket, 'Gedeelde boodschappenlijst', 'Samen boodschappen doen')], 'Binnenkort')}`;
@@ -2487,12 +2492,7 @@ function stPage(k, sub) {
         <button class="btn ghost" id="copyShareJs">Kopieer de code</button>
       </details></div>`;
   if (k === 'import') return `${stHead(ST_ICONS.import, 'Toevoegen & importeren')}
-    ${stList([stRow({ icon: ICONS.share, t: 'iPhone-opdracht', sub: 'Recepten delen vanuit Safari en Chrome', href: '#/settings/import/opdracht' })], 'Importeren')}
-    ${stList([
-      stRow({ icon: ICONS.cloud, t: 'Back-up exporteren', sub: `Je ${state.recipes.length} ${state.recipes.length === 1 ? 'recept' : 'recepten'} als bestand, bijv. voor iCloud Drive`, tag: 'button', id: 'exportBtn' }),
-      `<li><label class="st-row"><span class="st-ic">${ST_ICONS.import}</span><span class="st-tx"><b>Back-up importeren</b><small>Recepten uit een back-upbestand terugzetten</small></span><span class="st-right"><span class="st-chev">${ST_ICONS.next}</span></span><input type="file" accept="application/json,.json" id="importInput" hidden></label></li>`,
-    ], 'Back-up als bestand')}
-    <p class="small-note st-note">Ben je ingelogd, dan worden je recepten ook al automatisch online bewaard.</p>`;
+    ${stList([stRow({ icon: ICONS.share, t: 'iPhone-opdracht', sub: 'Recepten delen vanuit Safari en Chrome', href: '#/settings/import/opdracht' })], 'Importeren')}`;
   if (k === 'app' && sub === 'privacy') return `${stCrumb(g, 'Privacy')}${stHead('', 'Privacy')}<div class="card-box st-card">${privacyHtml()}</div>`;
   if (k === 'app' && sub === 'beginscherm') return `${stCrumb(g, 'Op je beginscherm')}${stHead('', 'Op je beginscherm zetten')}
     <div class="card-box st-card"><ol class="howto">

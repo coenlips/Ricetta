@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.16 · 5 december 2026';
+const APP_VERSION = '1.55.17 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2398,10 +2398,9 @@ function stMeHtml() {
 function stNewsHtml() {
   const c = CHANGELOG[0], first = (c.sections[0]?.items[0] || '').replace(/<[^>]+>/g, '').replace(/\s*\([^)]*\)/g, '');
   const short = first.length > 90 ? first.slice(0, 88).replace(/\s+\S*$/, '') + '…' : first;
-  return `<a class="st-new" href="#/settings/nieuw"><span class="st-new-ic">${ICONS.news}</span><span class="st-tx"><b>Nieuw in versie ${c.v.split('.').slice(0, 2).join('.')}</b><small>${esc(short)}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>`;
+  const fb = loggedIn() ? `<button type="button" class="st-new st-fb" data-fb><span class="st-new-ic">${ICONS.idea}</span><span class="st-tx"><b>Idee insturen of fout melden</b><small>Wij lezen alles</small></span><span class="st-chev">${ST_ICONS.next}</span></button>` : '';
+  return `<div class="st-newbox"><a class="st-new" href="#/settings/nieuw"><span class="st-new-ic">${ICONS.news}</span><span class="st-tx"><b>Nieuw in versie ${c.v.split('.').slice(0, 2).join('.')}</b><small>${esc(short)}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>${fb}</div>`;
 }
-// Hoofdscherm, onder 'Nieuw in versie': idee insturen of fout melden
-const stIdeaHtml = () => loggedIn() ? `<ul class="st-list st-idea">${stRow({ icon: ICONS.idea, t: 'Idee insturen of fout melden', sub: 'Wij lezen alles', tag: 'button', attrs: 'data-fb' })}</ul>` : '';
 function stNav(active) {
   return `<ul class="st-list st-groups">${stGroups().map(g => stRow({ icon: g.icon, t: g.t, sub: g.sub, href: `#/settings/${g.k}`, cls: g.k === active ? 'on' : '', attrs: `data-g="${g.k}"${g.k === active ? ' aria-current="page"' : ''}`,
     right: g.n ? `<span class="st-dot">${g.n}</span>` : undefined })).join('')}</ul>`;
@@ -2553,11 +2552,11 @@ function renderSettings(k = '', sub = '') {
     <section class="st-wrap ${k ? 'st-in' : 'st-root'}">
       <aside class="st-side">
         <div id="stMe">${stMeHtml()}</div>
-        ${wide ? '' : stNewsHtml() + stIdeaHtml()}
+        ${wide ? '' : stNewsHtml()}
         <div id="stNav">${stNav(active)}</div>
         <p class="st-ver">Ricetta ${esc(APP_VERSION.split(' ')[0])}</p>
       </aside>
-      <div class="st-main">${k && !sub ? crumbHtml('Instellingen', '', 'crumb-st') : ''}${wide && k !== 'nieuw' && !sub ? stNewsHtml() + stIdeaHtml() : ''}${active ? stPage(active, sub) : ''}</div>
+      <div class="st-main">${k && !sub ? crumbHtml('Instellingen', '', 'crumb-st') : ''}${wide && k !== 'nieuw' && !sub ? stNewsHtml() : ''}${active ? stPage(active, sub) : ''}</div>
     </section>`;
 
   if ($('#syncCard')) Sync.bindCard($('#syncCard'));

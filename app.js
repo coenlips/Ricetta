@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.12 · 5 december 2026';
+const APP_VERSION = '1.55.13 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2372,9 +2372,8 @@ function stGroups() {
   return [
     { k: 'account', icon: ICONS.user, t: 'Account & back-up', sub: s.state === 'on' ? 'Naam, e-mail, wachtwoord, back-up' : s.state === 'off' ? 'Nog niet ingesteld' : 'Inloggen of account aanvragen' },
     { k: 'koken', icon: ICONS.pot, t: 'Boodschappen & koken', sub: 'Supermarktroute, gangen, kookwekker' },
-    { k: 'delen', icon: ICONS.shared, t: 'Delen', sub: s.state === 'on' ? `Wie je recepten ziet · ${vis}` : 'Log eerst in' },
+    { k: 'delen', icon: ICONS.shared, t: 'Toevoegen & delen', sub: s.state === 'on' ? `iPhone-opdracht · wie je recepten ziet: ${vis}` : 'iPhone-opdracht, recepten delen' },
     { k: 'meldingen', icon: ST_ICONS.bell, t: 'Meldingen', sub: s.user?.admin ? 'Boodschappen, wekker, beheer' : 'Boodschappen, wekker' },
-    { k: 'import', icon: ST_ICONS.import, t: 'Toevoegen & importeren', sub: 'iPhone-opdracht' },
     { k: 'app', icon: ST_ICONS.device, t: 'App', sub: 'Beginscherm, fout melden' },
     ...(s.user?.admin ? [{ k: 'beheer', icon: ST_ICONS.shield, t: 'Beheer', n: adminN,
       sub: [me.requests ? `${me.requests} ${me.requests === 1 ? 'aanvraag' : 'aanvragen'}` : '', me.feedback ? `${me.feedback} ${me.feedback === 1 ? 'melding' : 'meldingen'}` : ''].filter(Boolean).join(' · ') || 'Gebruikers, meldingen, imports' }] : []),
@@ -2420,7 +2419,10 @@ function stPage(k, sub) {
       `<li><label class="st-row"><span class="st-ic">${ST_ICONS.import}</span><span class="st-tx"><b>Back-up importeren</b><small>Recepten uit een back-upbestand terugzetten</small></span><span class="st-right"><span class="st-chev">${ST_ICONS.next}</span></span><input type="file" accept="application/json,.json" id="importInput" hidden></label></li>`,
     ], 'Back-up als bestand')}
     <p class="small-note st-note">Ben je ingelogd, dan worden je recepten ook al automatisch online bewaard.</p>`;
-  if (k === 'delen') return `${stHead(ICONS.shared, 'Delen', 'Bepaal wie jouw recepten mag zien en wat je van anderen ontvangt.')}
+  if (k === 'delen' && !sub) return `${stHead(ICONS.shared, 'Toevoegen & delen')}
+    ${stList([stRow({ icon: ICONS.share, t: 'iPhone-opdracht', sub: 'Recepten toevoegen vanuit Safari en Chrome', href: '#/settings/delen/opdracht' })], 'Toevoegen')}
+    <h3 class="st-sec">Delen</h3>
+    <p class="st-intro">Bepaal wie jouw recepten mag zien en wat je van anderen ontvangt.</p>
     ${sync.state === 'on' ? `<div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>Log eerst in om recepten met anderen te delen.</p><a class="btn" href="#/settings/account">Naar Account</a></div>`}
     ${stList([stSoon(Menus.MENU_ICON, 'Menu’s delen', 'Een menu met je gasten delen'), stSoon(ICONS.basket, 'Gedeelde boodschappenlijst', 'Samen boodschappen doen')], 'Binnenkort')}`;
   if (k === 'koken' && sub === 'route') return `${stCrumb(g, 'Supermarktroute')}${stHead('', 'Supermarktroute')}<div class="card-box st-card"><div id="aisleSettings"></div></div>`;
@@ -2464,7 +2466,7 @@ function stPage(k, sub) {
       ], 'Kookwekker')}
       ${stList([stSoon(ST_ICONS.scale, 'Eenheden', 'Cups en ounces omrekenen naar gram')], 'Binnenkort')}`;
   }
-  if (k === 'import' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', 'Importeren vanuit Safari en Chrome')}
+  if (k === 'delen' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', 'Importeren vanuit Safari en Chrome')}
     <div class="card-box st-card">
       <p>Met een opdracht zet je een recept met <strong>Deel → Ricetta importeren</strong> klaar in de app. Je iPhone haalt de pagina zelf op, dus dat werkt vaak ook bij sites die automatisch ophalen blokkeren. Je moet hiervoor ingelogd zijn.</p>
       <ol class="howto">
@@ -2491,8 +2493,6 @@ function stPage(k, sub) {
         </ol>
         <button class="btn ghost" id="copyShareJs">Kopieer de code</button>
       </details></div>`;
-  if (k === 'import') return `${stHead(ST_ICONS.import, 'Toevoegen & importeren')}
-    ${stList([stRow({ icon: ICONS.share, t: 'iPhone-opdracht', sub: 'Recepten delen vanuit Safari en Chrome', href: '#/settings/import/opdracht' })], 'Importeren')}`;
   if (k === 'app' && sub === 'privacy') return `${stCrumb(g, 'Privacy')}${stHead('', 'Privacy')}<div class="card-box st-card">${privacyHtml()}</div>`;
   if (k === 'app' && sub === 'beginscherm') return `${stCrumb(g, 'Op je beginscherm')}${stHead('', 'Op je beginscherm zetten')}
     <div class="card-box st-card"><ol class="howto">
@@ -2537,6 +2537,7 @@ function stPage(k, sub) {
 
 function renderSettings(k = '', sub = '') {
   const groups = stGroups();
+  if (k === 'import') { location.replace(`#/settings/delen${sub ? '/' + sub : ''}`); return; }   // oude adressen
   if (k && k !== 'nieuw' && !groups.some(g => g.k === k)) { location.replace('#/settings'); return; }
   const wide = matchMedia('(min-width: 700px)').matches;
   // Laptop zonder gekozen groep: toon Account (de zijbalk staat er al naast)
@@ -4410,7 +4411,7 @@ async function renderBooksSplit(ownerId) {
         <div class="covers">${bookCovers(b)}</div>
         <div><span class="mm-tag">Le Ricette di</span><b>${esc(b.name)}</b>
         <small>${b.count} ${b.count === 1 ? 'recept' : 'recepten'}${b.new ? ` · <span class="bk-new">${b.new} nieuw</span>` : ''}</small></div></a>`).join('')
-        : `<p class="mm-none">Er deelt nog niemand recepten met je. Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Delen</a>.</p>`}
+        : `<p class="mm-none">Er deelt nog niemand recepten met je. Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.</p>`}
     </aside>`;
     if (one) { view.innerHTML = `<div class="mm-one">${strip}</div>`; return null; }
     view.innerHTML = `<div class="mm bk-split">${strip}<div class="mm-main bk-main" id="bkMain">${sel != null ? loaderHtml('Recepten openen…') : ''}</div></div>`;
@@ -4461,7 +4462,7 @@ function showBooks(books) {
     ${books.length ? `<ul class="books">${books.map(b => `
       <li><a class="book" href="#/kookboek/${b.id}"><div class="covers">${covers(b)}</div>
         <div><b>Le Ricette di ${esc(b.name)}</b><small>${b.count} ${b.count === 1 ? 'recept' : 'recepten'}${b.new ? ` · ${b.new} nieuw deze week` : ''}</small></div></a></li>`).join('')}</ul>`
-      : `<div class="card-box"><p>Er deelt nog niemand recepten met je.</p><p>Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Delen</a>.</p></div>`}
+      : `<div class="card-box"><p>Er deelt nog niemand recepten met je.</p><p>Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.</p></div>`}
   </section>`;
 }
 

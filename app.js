@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.55.8 · 5 december 2026';
+const APP_VERSION = '1.55.9 · 5 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2371,8 +2371,8 @@ function stGroups() {
   const vis = ({ none: 'privé', some: 'gedeeld', all: 'iedereen' })[shareCache().visibility || 'none'];
   return [
     { k: 'account', icon: ICONS.user, t: 'Account', sub: s.state === 'on' ? 'Naam, e-mail, wachtwoord' : s.state === 'off' ? 'Nog niet ingesteld' : 'Inloggen of account aanvragen' },
-    { k: 'delen', icon: ICONS.shared, t: 'Delen', sub: s.state === 'on' ? `Wie je recepten ziet · ${vis}` : 'Log eerst in' },
     { k: 'koken', icon: ICONS.pot, t: 'Recepten & koken', sub: 'Gangen, kookwekker, supermarktroute' },
+    { k: 'delen', icon: ICONS.shared, t: 'Delen', sub: s.state === 'on' ? `Wie je recepten ziet · ${vis}` : 'Log eerst in' },
     { k: 'meldingen', icon: ST_ICONS.bell, t: 'Meldingen', sub: s.user?.admin ? 'Boodschappen, wekker, beheer' : 'Boodschappen, wekker' },
     { k: 'import', icon: ST_ICONS.import, t: 'Toevoegen & importeren', sub: 'iPhone-opdracht, back-up' },
     { k: 'app', icon: ST_ICONS.device, t: 'App', sub: 'Beginscherm, fout melden' },
@@ -2453,6 +2453,7 @@ function stPage(k, sub) {
         stRow({ icon: ICONS.timer, t: 'Kookwekker', sub: 'Waar gaat de wekker af?', tag: 'div', cls: 'stack',
           right: `<span class="seg3" role="radiogroup" aria-label="Kookwekker">${[['app', 'In de app'], ['klok', 'Klok-app']].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
         stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: 'Eenmalig, via de app Opdrachten', href: '#/settings/koken/klok' }),
+        stRow({ icon: ST_ICONS.bell, t: 'Melding als de wekker afgaat', sub: `${Push.on('timer') ? 'Staat aan' : 'Staat uit'} · instellen bij Meldingen`, href: '#/settings/meldingen' }),
       ], 'Koken')}
       ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' }),
         stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' })], 'Boodschappen')}

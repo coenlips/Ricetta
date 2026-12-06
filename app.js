@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.58.5 · 6 december 2026';
+const APP_VERSION = '1.58.6 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3552,9 +3552,12 @@ async function maybeOnboard() {
 /* Volgorde: 1. welkom (je kookboek, eventueel het startkookboek) · 2. delen · 3. kookwekker (+ melding)
    · 4. op het beginscherm zetten (alleen in de browser op een telefoon). Bestaande gebruikers: alleen delen. */
 function openOnboarding(u, isNew, starter = null) {
-  const steps = [...(isNew ? ['welcome'] : []), 'share', ...(isNew ? ['timer'] : []), ...(isNew && !isStandalone() && !isDesktop ? ['home'] : [])];
+  // Kies je 'Alleen bepaalde mensen', dan komt direct daarna een stap om die mensen te kiezen
+  const stepsOf = () => [...(isNew ? ['welcome'] : []), 'share', ...(pick.share === 'some' ? ['people'] : []), ...(isNew ? ['timer'] : []), ...(isNew && !isStandalone() && !isDesktop ? ['home'] : [])];
+  let steps;
   const canPush = isNew && isStandalone() && typeof Push !== 'undefined' && Push.supported() && !Push.on('timer');
-  const pick = { start: starter ? 'yes' : 'no', share: 'all', timer: Timers.getMode() || 'app', push: canPush };
+  const pick = { start: starter ? 'yes' : 'no', share: 'all', timer: Timers.getMode() || 'app', push: canPush, people: new Set() };
+  let peopleData = null;
   const plusSq = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
   const ov = document.createElement('div');
   ov.className = 'ob'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Welkom bij Ricetta');
@@ -3564,8 +3567,14 @@ function openOnboarding(u, isNew, starter = null) {
     <span class="rd"></span><span><b>${t}${tag ? `<span class="ob-tag">${tag}</span>` : ''}</b><small>${sub}</small></span></button>`;
   const n = starter ? starter.recipes.length : 0;
   const draw = () => {
+    steps = stepsOf();
     const k = steps[i], last = i === steps.length - 1;
-    const body = k === 'welcome' ? `
+    const body = k === 'people' ? `
+        <div class="ob-ic">${ICONS.people}</div><p class="ob-kick">Delen</p><h2>Met wie deel je?</h2>
+        <p class="lead">Kies de mensen die jouw recepten mogen bekijken. Je kunt dit later altijd aanpassen.</p>
+        <div class="ob-people" id="obPeople"><p class="people-none">Laden…</p></div>
+        <p class="ob-note" id="obPeopleNote">${pick.people.size ? `${pick.people.size} gekozen` : 'Nog niemand gekozen'}</p>`
+      : k === 'welcome' ? `
         <div class="ob-ic">${ICONS.book}</div><p class="ob-kick">Welkom, ${esc(u.name)}</p><h2>Dit is je kookboek</h2>
         <p class="lead">Bewaar al je recepten op één plek, stel menu's samen en zet de boodschappen met één tik op je lijst.</p>
         ${starter ? `<div class="ob-opts" role="radiogroup">${opt('start', 'yes', `Begin met ${n} ${n === 1 ? 'recept' : 'recepten'}`, 'Uit het startkookboek van Ricetta. Aanpassen of weggooien kan altijd.', 'Aanbevolen')}
@@ -3608,8 +3617,19 @@ function openOnboarding(u, isNew, starter = null) {
     const pushBox = ov.querySelector('#obPush');
     if (pushBox) pushBox.onchange = () => { pick.push = pushBox.checked; };
     ov.querySelector('.ob-next').onclick = async () => { await apply(k); if (last) finish(); else { i++; draw(); } };
-    ov.querySelector('.ob-skip').onclick = async () => { await apply(k); finish(); };
-    ov.querySelector('.ob-next').focus({ preventScroll: true });
+    ov.querySelector('.ob-skip').onclick = async () => { await apply(k); if (k === 'share' && pick.share === 'some') after = '#/settings/delen'; finish(); };
+    if (k === 'people') showPeople();
+    else ov.querySelector('.ob-next').focus({ preventScroll: true });
+  };
+  const showPeople = async () => {
+    const box = ov.querySelector('#obPeople');
+    try { peopleData = peopleData || await loadPeople(); }
+    catch (err) { if (box.isConnected) box.innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; return; }
+    if (!box.isConnected) return;
+    if (!peopleData.people.length) { box.innerHTML = '<p class="people-none">Er zijn nog geen andere mensen in Ricetta. Kies later bij Instellingen → Toevoegen &amp; delen.</p>'; return; }
+    peoplePicker(box, { people: peopleData.people, top: peopleData.top, selected: pick.people, onChange: () => {
+      const n = ov.querySelector('#obPeopleNote'); if (n) n.textContent = pick.people.size ? `${pick.people.size} gekozen` : 'Nog niemand gekozen';
+    } });
   };
   let after = null;
   const apply = async k => {
@@ -3625,8 +3645,8 @@ function openOnboarding(u, isNew, starter = null) {
         for (const r of own) await DB.put({ ...r, shared: true, updatedAt: Date.now() });
         await loadRecipes(); ensureThumbs(); Sync.syncNow && Sync.syncNow();
       }
-      if (pick.share === 'some') after = '#/settings/delen';
     }
+    if (k === 'people') await Sync.call('share_set', { people: [...pick.people] }).catch(() => {});
     if (k === 'timer') {
       Timers.setMode(pick.timer);
       if (pick.timer === 'klok') after = after || '#/settings/koken/klok';
@@ -3640,7 +3660,7 @@ function openOnboarding(u, isNew, starter = null) {
     ov.classList.add('out'); document.body.classList.remove('ob-open');
     setTimeout(() => ov.remove(), 200);
     onbBusy = false;
-    if (after) { if (after === '#/settings/delen') toast('Kies hier met wie je je recepten deelt'); location.hash = after; }
+    if (after) location.hash = after;
   };
   draw();
 }

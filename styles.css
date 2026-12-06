@@ -3095,3 +3095,13 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 .sort-badge { position: absolute; top: 1px; right: -1px; width: 17px; height: 17px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
 .sort-badge svg { width: 11px !important; height: 11px !important; fill: none; stroke: #fff !important; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .sort-badge i { font: 600 8px/1 var(--font-label); font-style: normal; letter-spacing: -.02em; }
+
+/* Rondleiding: mensen kiezen om mee te delen */
+.ob-people { text-align: left; margin-top: 4px; }
+.ob-people input {
+  font: 17px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 3px; padding: 11px 12px; width: 100%; box-sizing: border-box; outline: none;
+}
+.ob-people input:focus { border-color: var(--accent); }
+.ob-people .people { max-height: 42vh; overflow-y: auto; }
+.ob-people .people-none { text-align: center; color: var(--muted); font-size: 14px; }

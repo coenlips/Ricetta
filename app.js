@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.58.7 · 6 december 2026';
+const APP_VERSION = '1.58.8 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3674,7 +3674,7 @@ function openSignupSheet(pre = {}) {
       ${tip}
       <label class="sheet-label">Je naam<input name="name" maxlength="40" autocomplete="name" autocapitalize="words" value="${esc(pre.name || '')}" required><small class="field-hint">Zo zien anderen je als je recepten deelt.</small></label>
       <label class="sheet-label">E-mailadres<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(pre.email || '')}" required><small class="field-hint">Hiermee log je in. We sturen er een code naartoe.</small></label>
-      <div class="sheet-label"><label for="suPw">Wachtwoord</label><div class="pw-wrap"><input id="suPw" name="password" type="password" autocomplete="new-password" minlength="8" value="${esc(pre.password || '')}" required><button type="button" class="pw-eye" aria-controls="suPw" aria-pressed="false">Toon</button></div><small class="field-hint">Minstens 8 tekens.</small></div>
+      <div class="sheet-label"><label for="suPw">Wachtwoord</label><div class="pw-wrap"><input id="suPw" name="password" type="password" autocomplete="new-password" minlength="8" value="${esc(pre.password || '')}" required><input class="pw-plain" type="text" tabindex="-1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Wachtwoord (zichtbaar)" hidden><button type="button" class="pw-eye" aria-controls="suPw" aria-pressed="false">Toon</button></div><small class="field-hint">Minstens 8 tekens.</small></div>
       <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <p class="sync-msg" id="suMsg" hidden></p>
       <button class="btn" type="submit">Account aanmaken</button>
@@ -3684,17 +3684,17 @@ function openSignupSheet(pre = {}) {
   const eye = s.$('.pw-eye');
   // Safari op de iPhone: een gewone tik sluit eerst het toetsenbord, het venster schuift en de tik mist de knop.
   // Daarom al bij het neerdrukken wisselen en de focus in het veld houden (toetsenbord blijft open).
-  // Safari blijft bolletjes tonen als je alleen het type van een actief veld wijzigt. Daarom een nieuw veld met
-  // dezelfde inhoud in de plaats zetten; dat tekent Safari wel opnieuw.
+  // Safari blijft bolletjes tonen als je alleen het type van een actief veld wijzigt, en vraagt om het wachtwoord
+  // te bewaren zodra een wachtwoordveld uit het scherm verdwijnt. Daarom blijft het echte veld altijd staan en
+  // leggen we er bij 'Toon' een gewoon tekstveld overheen dat dezelfde inhoud toont en bijhoudt.
+  const pw = form.querySelector('#suPw'), plain = form.querySelector('.pw-plain');
+  plain.addEventListener('input', () => { pw.value = plain.value; });
   const flip = () => {
-    const old = form.querySelector('#suPw'), show = old.type === 'password', had = document.activeElement === old;
-    const pos = old.value.length;
-    const neu = old.cloneNode(false);
-    neu.type = show ? 'text' : 'password';
-    if (show) { neu.setAttribute('autocapitalize', 'off'); neu.setAttribute('autocorrect', 'off'); neu.setAttribute('spellcheck', 'false'); }
-    neu.value = old.value;
-    old.replaceWith(neu);
-    if (had) { neu.focus({ preventScroll: true }); try { neu.setSelectionRange(pos, pos); } catch { /* */ } }
+    const show = plain.hidden, from = show ? pw : plain, to = show ? plain : pw;
+    const had = document.activeElement === from, pos = from.value.length;
+    if (show) plain.value = pw.value; else pw.value = plain.value;
+    plain.hidden = !show;
+    if (had) { to.focus({ preventScroll: true }); try { to.setSelectionRange(pos, pos); } catch { /* */ } }
     eye.textContent = show ? 'Verberg' : 'Toon'; eye.setAttribute('aria-pressed', String(show));
   };
   eye.addEventListener('pointerdown', e => { e.preventDefault(); flip(); });
@@ -3702,7 +3702,8 @@ function openSignupSheet(pre = {}) {
   setTimeout(() => (pre.email ? form.email : form.name).focus({ preventScroll: true }), 250);
   form.onsubmit = async e => {
     e.preventDefault();
-    const name = form.name.value.trim(), email = form.email.value.trim(), password = form.password.value;
+    if (!plain.hidden) pw.value = plain.value;
+    const name = form.name.value.trim(), email = form.email.value.trim(), password = pw.value;
     msg.hidden = false;
     if (password.length < 8) { msg.textContent = 'Kies een wachtwoord van minstens 8 tekens.'; return; }
     const btn = form.querySelector('button[type=submit]');

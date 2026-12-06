@@ -2338,7 +2338,7 @@ body.has-requests:not(.sync-problem) .acc-btn::after { background: var(--mustard
 .acc-pop-id { display: flex; align-items: flex-start; gap: 12px; border-top: 1px solid var(--line); }
 .acc-pop-id dl { flex: 1; min-width: 0; }
 .lang-flag { flex: none; margin: 10px 0 0 auto; padding: 4px; border: 0; background: none; cursor: pointer; line-height: 0; }
-.lang-flag svg { display: block; width: 26px; height: 17px; }
+.lang-flag svg { display: block; width: 26px; height: 17px; stroke: none; }
 .lang-flag:active { transform: scale(.94); }
 .acc-pop dl { margin: 0; padding: 12px 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
 .acc-pop dt { font: 500 11px/20px var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--mustard); }

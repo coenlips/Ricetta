@@ -142,3 +142,27 @@ test('sorteren: naam heen en terug, datum, meest bekeken', async ({ page }) => {
   expect((await order()).split(',')[0]).toBe('x1');
   expect(errors).toEqual([]);
 });
+
+test('ingrediënten delen: alleen wat niet is afgevinkt', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => {
+    window.__shared = null;
+    navigator.share = async d => { window.__shared = d; };
+  });
+  await page.locator('#cards li a').first().click();
+  await page.waitForSelector('#ingShareBtn');
+  const items = page.locator('.ingredients li[data-i]');
+  const n = await items.count();
+  const first = (await items.nth(0).textContent()).trim(), second = (await items.nth(1).textContent()).trim();
+  await items.nth(0).click(); await items.nth(1).click();
+  await page.click('#ingShareBtn');
+  const shared = await page.evaluate(() => window.__shared);
+  expect(shared, 'gedeeld').toBeTruthy();
+  const bullets = shared.text.split('\n').filter(l => l.startsWith('• '));
+  expect(bullets.length).toBe(n - 2);
+  expect(shared.text).not.toContain('• ' + first);
+  expect(shared.text).not.toContain('• ' + second);
+  expect(shared.text.split('\n')[0]).toContain(await title(page));
+  await page.screenshot({ path: 'test-results/ingredienten-delen.png' });
+  noErrors(errors);
+});

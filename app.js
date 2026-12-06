@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.59.3 · 6 december 2026';
+const APP_VERSION = '1.59.4 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1733,7 +1733,7 @@ async function renderDetail(id, opts = {}) {
         <h2 class="page-title detail-name">${esc(r.title)}</h2>
         <div class="section-head">
           <h3>Ingrediënten</h3>
-          <button class="icon-btn copy-btn" id="copyBtn" aria-label="Op de boodschappenlijst zetten" title="Op de boodschappenlijst">${ICONS.basketPlus}</button>
+          <span class="ing-tools"><button class="icon-btn copy-btn" id="copyBtn" aria-label="Op de boodschappenlijst zetten" title="Op de boodschappenlijst">${ICONS.basketPlus}</button><button class="icon-btn copy-btn" id="ingShareBtn" aria-label="Ingrediënten delen" title="Ingrediënten delen (wat niet is afgevinkt)">${ICONS.share}</button></span>
           <div class="stepper" aria-label="Aantal porties">
             <button id="minus" aria-label="Minder porties">−</button>
             <span>${ICONS.people} ${servings}</span>
@@ -1872,6 +1872,7 @@ async function renderDetail(id, opts = {}) {
     if ($('#saveCopy')) $('#saveCopy').onclick = async e => { e.currentTarget.disabled = true; try { await opts.onSave(); } catch (err) { toast(err.message); e.currentTarget.disabled = false; } };
     if ($('#discardCopy')) $('#discardCopy').onclick = () => opts.onDiscard();
     $('#copyBtn').onclick = () => openShopSheet(r, ingr, done, factor);
+    $('#ingShareBtn').onclick = () => shareIngredients(r, ingr, done, servings, factor);
     markStepIngredients(view, ingr);
     Trace.add('getekend');
   }
@@ -2017,6 +2018,27 @@ function shareIntro(link) {
   const pitch = 'Ricetta, de receptenapp met kookstand, timers en een slimme boodschappenlijst';
   return `${link ? `🍝 Open dit recept direct in ${pitch}:\n${link}` : `🍝 Gedeeld met ${pitch}: ${shortUrl(APP_URL())}`}\n\n────────────`;
 }
+// Ingrediënten delen (bijv. via WhatsApp): alleen wat je nog niet hebt afgevinkt, voor het gekozen aantal porties
+async function shareIngredients(r, ingr, done, servings, factor) {
+  const tmp = document.createElement('div');
+  const out = [];
+  let head = null;
+  ingr.forEach((l, i) => {
+    if (l.startsWith('#')) { head = l.replace(/^#+\s*/, ''); return; }
+    if (done.has('i' + i)) return;
+    if (head) { out.push(`\n${head}:`); head = null; }
+    tmp.innerHTML = scaleLine(l, factor);
+    out.push('• ' + tmp.textContent.trim());
+  });
+  if (!out.length) { toast('Je hebt alles al afgevinkt'); return; }
+  const text = `${r.title} (${servings} ${servings === 1 ? 'portie' : 'porties'}):\n${out.join('\n')}`;
+  if (navigator.share) {
+    try { await navigator.share({ text }); } catch { /* geannuleerd */ }
+  } else {
+    try { await navigator.clipboard.writeText(text); toast('Ingrediënten gekopieerd'); } catch { toast('Kopiëren lukte niet'); }
+  }
+}
+
 async function shareRecipe(r, servings, factor, link = '') {
   const text = `${shareIntro(link)}\n\n${recipeAsText(r, servings, factor)}`;
   if (navigator.share) {

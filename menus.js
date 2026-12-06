@@ -749,7 +749,9 @@ ${blocks.join('\n\n---\n\n')}
       s.$('#mpSearch').oninput = () => { s.$('#mpClear').hidden = !s.$('#mpSearch').value; drawPick(); };
       s.$('#mpClear').onclick = () => { s.$('#mpSearch').value = ''; s.$('#mpClear').hidden = true; drawPick(); s.$('#mpSearch').focus({ preventScroll: true }); };
       drawPick();
-      s.$('#mpSearch').focus({ preventScroll: true });
+      // Alleen op de computer meteen in het zoekveld; op de telefoon niet, anders schuift het toetsenbord
+      // (met de iOS-balk ˄ ˅ ✓) over de lijst. Eerst bladeren en aantikken, zoeken pas als je op het veld tikt.
+      if (matchMedia('(hover: hover) and (pointer: fine)').matches) s.$('#mpSearch').focus({ preventScroll: true });
     };
     draw();
     if (wide) { view.querySelector('#meQ').oninput = drawPanel; setTimeout(() => dragHint(view), 500); }

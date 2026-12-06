@@ -166,3 +166,13 @@ test('ingrediënten delen: alleen wat niet is afgevinkt', async ({ page }) => {
   await page.screenshot({ path: 'test-results/ingredienten-delen.png' });
   noErrors(errors);
 });
+
+test('wekker-icoon bovenaan een recept opent de kookwekker', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.locator('#cards li a').first().click();
+  const btn = page.locator('.crumb-row:visible [data-timer]').first();
+  await btn.click();
+  await expect(page.locator('.sheet')).toBeVisible();
+  await page.screenshot({ path: 'test-results/wekker-icoon.png' });
+  noErrors(errors);
+});

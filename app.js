@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.59.4 · 6 december 2026';
+const APP_VERSION = '1.59.5 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1677,9 +1677,10 @@ async function renderDetail(id, opts = {}) {
   let servings = inMenu ? +state.fromMenuPersons : (!foreign && servPref(r.id)) || base;
   const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? ['Recepten', ''] : recipeCrumb());
-  // Kruimelpad met rechts hartje, koksmuts en potlood (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
+  // Kruimelpad met rechts hartje, wekker, stolp (menu), delen en potlood (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
   const crumbRow = cls => `<div class="crumb-row ${cls}">${crumb ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">
     ${foreign ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="Favoriet" title="Favoriet">${ICONS.heart}</button>`}
+    <button class="icon-btn" data-timer aria-label="Kookwekker zetten" title="Kookwekker zetten">${ICONS.timer}</button>
     ${foreign ? '' : `<button class="icon-btn" data-tomenu aria-label="Toevoegen aan menu" title="Toevoegen aan menu">${Menus.MENU_PLUS}</button>`}
     ${foreign ? '' : `<button class="icon-btn" data-share aria-label="Delen" title="Delen">${ICONS.share}</button>`}
     ${foreign ? '' : `<button class="icon-btn" data-go="#/edit/${esc(r.id)}" aria-label="Bewerken" title="Bewerken">${ICONS.edit}</button>`}</span></div>`;

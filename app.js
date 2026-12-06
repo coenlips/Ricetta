@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.58.10 · 6 december 2026';
+const APP_VERSION = '1.59.0 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2562,14 +2562,7 @@ function stPage(k, sub) {
   if (k === 'koken' && sub === 'gangen') return `${stCrumb(g, 'Gangen')}${stHead('', 'Gangen')}<div class="card-box st-card"><div id="courseSettings"></div></div>`;
   if (k === 'koken' && sub === 'klok') return `${stCrumb(g, 'Klok-app')}${stHead('', 'Wekker in de Klok-app')}
     <div class="card-box st-card"><p>Eenmalig instellen, daarna zet Ricetta je wekkers in de Klok-app. Die gaan ook af met je scherm op slot.</p>
-      <ol class="howto">
-        <li>Open de app <strong>Opdrachten</strong> en tik rechtsboven op <strong>+</strong>.</li>
-        <li>Tik bovenaan op de naam en noem de opdracht precies <strong>${Timers.SHORTCUT}</strong>.</li>
-        <li>Tik op <strong>Zoek naar taken</strong>, typ <strong>timer</strong> en kies <strong>Start timer</strong>.</li>
-        <li>Tik in die taak op het getal (<em>30</em>) en kies in de balk boven het toetsenbord <strong>Invoer opdracht</strong>. Laat de eenheid op <strong>minuten</strong> staan.</li>
-        <li>Staat er bovenaan iets als <em>Ontvang … invoer van Nergens</em>? Tik dan op <em>Nergens</em> en zet <strong>Opdrachtenbalk</strong> of <strong>Deelpaneel</strong> aan.</li>
-        <li>Tik op <strong>Gereed</strong>. Kom terug hier en tik op <strong>Test</strong>.</li>
-      </ol>
+      ${klokHowto()}
       <button class="btn ghost" id="testClock">Test: wekker van 1 minuut in de Klok-app</button>
       <p class="small-note">De eerste keer vraagt je iPhone mogelijk of de opdracht de Klok-app mag gebruiken. Kies <strong>Sta toe</strong>.</p></div>`;
   if (k === 'koken') {
@@ -3135,6 +3128,12 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.59.0', date: '6 december 2026', sections: [{ items: [
+    'Nieuwe rondleiding voor nieuwe accounts: in Safari begint die met Ricetta op je beginscherm zetten, daarna gaat de rondleiding in de app verder.',
+    'Kies je bij delen Alleen bepaalde mensen, dan kies je die mensen meteen in de rondleiding.',
+    'Kookwekker in de rondleiding: kies In Ricetta (met een melding als Ricetta dicht is) of de Klok-app. Bij de Klok-app krijg je meteen de uitleg om de opdracht in te stellen, met een testknop.',
+    'Overslaan slaat alleen die stap over; de rondleiding gaat door.',
+  ] }] },
   { v: '1.58.0', date: '5 december 2026', sections: [{ items: [
     'Je recepten sorteren: tik op het pijltjes-icoon naast het filtericoon en kies Verrassend, Naam, Datum toegevoegd of Meest bekeken. Tik nog eens op dezelfde keuze om de volgorde om te draaien (bijvoorbeeld Z tot A of oudste eerst). Op de iPhone staat het standaard op A tot Z, op de iPad en computer op Verrassend.',
     'Meest bekeken telt hoe vaak je een recept opent, op al je toestellen samen.',
@@ -3536,6 +3535,16 @@ function renderResetPassword(token) {
    Nieuwe gebruikers: delen, kookwekker en (op de telefoon) op het beginscherm zetten.
    Bestaande gebruikers krijgen alleen één keer de vraag over delen. Daarna onthoudt de server het (onboarded). */
 let onbBusy = false;
+// Uitleg om de opdracht voor de Klok-app te maken (Instellingen en rondleiding)
+const klokHowto = () => `<ol class="howto">
+        <li>Open de app <strong>Opdrachten</strong> en tik rechtsboven op <strong>+</strong>.</li>
+        <li>Tik bovenaan op de naam en noem de opdracht precies <strong>${Timers.SHORTCUT}</strong>.</li>
+        <li>Tik op <strong>Zoek naar taken</strong>, typ <strong>timer</strong> en kies <strong>Start timer</strong>.</li>
+        <li>Tik in die taak op het getal (<em>30</em>) en kies in de balk boven het toetsenbord <strong>Invoer opdracht</strong>. Laat de eenheid op <strong>minuten</strong> staan.</li>
+        <li>Staat er bovenaan iets als <em>Ontvang … invoer van Nergens</em>? Tik dan op <em>Nergens</em> en zet <strong>Opdrachtenbalk</strong> of <strong>Deelpaneel</strong> aan.</li>
+        <li>Tik op <strong>Gereed</strong>. Kom terug hier en tik op <strong>Test</strong>.</li>
+      </ol>`;
+
 async function maybeOnboard() {
   const u = Sync.status().user;
   if (onbBusy || !loggedIn() || !u || u.mustChange || u.onboarded !== false || $('.ob')) return;
@@ -3549,11 +3558,14 @@ async function maybeOnboard() {
   }
   openOnboarding(u, isNew, starter);
 }
-/* Volgorde: 1. welkom (je kookboek, eventueel het startkookboek) · 2. delen · 3. kookwekker (+ melding)
-   · 4. op het beginscherm zetten (alleen in de browser op een telefoon). Bestaande gebruikers: alleen delen. */
+/* Volgorde: 1. op het beginscherm zetten (alleen in de browser op een telefoon; wie dat doet, krijgt de rest
+   van de rondleiding in de app) · 2. welkom (je kookboek, eventueel het startkookboek) · 3. delen (+ mensen kiezen)
+   · 4. kookwekker (+ melding, of de Klok-app instellen). Bestaande gebruikers: alleen delen. */
 function openOnboarding(u, isNew, starter = null) {
   // Kies je 'Alleen bepaalde mensen', dan komt direct daarna een stap om die mensen te kiezen
-  const stepsOf = () => [...(isNew ? ['welcome'] : []), 'share', ...(pick.share === 'some' ? ['people'] : []), ...(isNew ? ['timer'] : []), ...(isNew && !isStandalone() && !isDesktop ? ['home'] : [])];
+  const inBrowser = !isStandalone() && !isDesktop;
+  const stepsOf = () => [...(isNew && inBrowser ? ['home'] : []), ...(isNew ? ['welcome'] : []), 'share', ...(pick.share === 'some' ? ['people'] : []),
+    ...(isNew ? ['timer'] : []), ...(isNew && isIOS && pick.timer === 'klok' ? ['klok'] : [])];
   let steps;
   const canPush = isNew && isStandalone() && typeof Push !== 'undefined' && Push.supported() && !Push.on('timer');
   const pick = { start: starter ? 'yes' : 'no', share: 'all', timer: Timers.getMode() || 'app', push: canPush, people: new Set() };
@@ -3593,21 +3605,29 @@ function openOnboarding(u, isNew, starter = null) {
           ${opt('share', 'none', 'Niemand', 'Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.')}</div>
         <p class="ob-note">Per recept kun je ook later nog kiezen of het zichtbaar is.</p>`
       : k === 'timer' ? `
-        <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">Koken</p><h2>Waar gaat je kookwekker af?</h2>
+        <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">Koken</p><h2>Hoe hoor je je kookwekker?</h2>
         <p class="lead">Bij een recept zet je met één tik een wekker, bijvoorbeeld "pasta 9 minuten".</p>
-        <div class="ob-opts" role="radiogroup">${opt('timer', 'app', 'In de app', 'Werkt meteen. Houd Ricetta open terwijl je kookt; je scherm blijft aan.', 'Aanbevolen')}
-          ${isIOS ? opt('timer', 'klok', 'In de Klok-app van je iPhone', 'Gaat ook af als Ricetta dicht is of je telefoon op slot zit. Vraagt één keer een kleine opdracht instellen.') : ''}</div>
-        ${canPush && pick.timer === 'app' ? `<label class="ob-check"><span class="switch"><input type="checkbox" id="obPush" role="switch"${pick.push ? ' checked' : ''}></span>
-          <span><b>Ook een melding</b><small>Als de wekker afloopt terwijl Ricetta dicht is of je scherm op slot staat.</small></span></label>` : ''}
+        <div class="ob-opts" role="radiogroup">
+          <div class="ob-opt-wrap${pick.timer === 'app' ? ' on' : ''}">${opt('timer', 'app', 'In Ricetta', 'Werkt meteen. Je ziet de tijd aflopen en hoort een signaal.', 'Aanbevolen')}
+            ${pick.timer !== 'app' ? '' : canPush ? `<label class="ob-check ob-sub"><span class="switch"><input type="checkbox" id="obPush" role="switch"${pick.push ? ' checked' : ''}></span>
+              <span><b>Ook een melding</b><small>Gaat ook af als Ricetta dicht is of je scherm op slot staat.</small></span></label>`
+            : inBrowser ? `<p class="ob-sub ob-info">Een melding als Ricetta dicht is, kan zodra Ricetta op je beginscherm staat. Zet hem dan aan bij Instellingen → Meldingen.</p>` : ''}</div>
+          ${isIOS ? opt('timer', 'klok', 'In de Klok-app', 'De wekker loopt in de Klok-app, met je eigen wekkergeluid. Vraagt één keer een opdracht instellen.') : ''}</div>
         <p class="ob-note">Dit pas je later aan bij Instellingen → Boodschappen &amp; koken.</p>`
+      : k === 'klok' ? `
+        <div class="ob-ic">${ICONS.clock}</div><p class="ob-kick">Koken</p><h2>Klok-app instellen</h2>
+        <p class="lead">Eén keer instellen, daarna zet Ricetta je wekkers in de Klok-app. Die gaan ook af met je scherm op slot.</p>
+        <div class="ob-howto">${klokHowto()}</div>
+        <button type="button" class="btn ghost" id="obTestClock">Test: wekker van 1 minuut</button>
+        <p class="ob-note">Lukt het nu niet? Je vindt deze uitleg later bij Instellingen → Boodschappen &amp; koken → Klok-app.</p>`
       : `
-        <div class="ob-ic">${ICONS.phone}</div><p class="ob-kick">Tot slot</p><h2>Zet Ricetta op je beginscherm</h2>
-        <p class="lead">Dan open je hem als een gewone app: schermvullend en ook zonder internet.</p>
+        <div class="ob-ic">${ICONS.phone}</div><p class="ob-kick">Eerst dit</p><h2>Zet Ricetta op je beginscherm</h2>
+        <p class="lead">Dan werkt Ricetta als een echte app: schermvullend, ook zonder internet en met meldingen voor je kookwekker.</p>
         <ol class="ob-steps">${isAndroid
           ? `<li><span class="n">1</span><span>Tik in Chrome op het menu <b>⋮</b></span></li><li><span class="n">2</span><span>Kies <b>App installeren</b> of <b>Toevoegen aan startscherm</b></span></li>`
           : `<li><span class="n">1</span><span>Tik in Safari onderin op <span class="k">${ICONS.share}</span> <b>Deel</b></span></li><li><span class="n">2</span><span>Kies <span class="k">${plusSq}</span> <b>Zet op beginscherm</b></span></li><li><span class="n">3</span><span>Tik rechtsboven op <b>Voeg toe</b></span></li>`}
-          <li><span class="n">${isAndroid ? 3 : 4}</span><span>Open Ricetta vanaf je ${isAndroid ? 'startscherm' : 'beginscherm'} en log één keer in met je e-mailadres</span></li></ol>
-        <p class="ob-note">Al gedaan of later? Tik op Aan de slag.</p>`;
+          <li><span class="n">${isAndroid ? 3 : 4}</span><span>Open Ricetta vanaf je ${isAndroid ? 'startscherm' : 'beginscherm'} en log in met je e-mailadres. Daar gaat de rondleiding verder.</span></li></ol>
+        <p class="ob-note">Liever eerst hier rondkijken? Tik op Volgende.</p>`;
     ov.innerHTML = `<div class="ob-card">
       <div class="ob-top"><div class="ob-dots">${steps.length > 1 ? steps.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('') : ''}</div>
         <button type="button" class="ob-skip">${last ? '' : 'Overslaan'}</button></div>
@@ -3616,6 +3636,8 @@ function openOnboarding(u, isNew, starter = null) {
     ov.querySelectorAll('.ob-opt').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.v; draw(); });
     const pushBox = ov.querySelector('#obPush');
     if (pushBox) pushBox.onchange = () => { pick.push = pushBox.checked; };
+    const testBtn = ov.querySelector('#obTestClock');
+    if (testBtn) testBtn.onclick = () => Timers.startClock(1);
     ov.querySelector('.ob-next').onclick = async () => { await apply(k); if (last) finish(); else { i++; draw(); } };
     // Overslaan: deze stap niet toepassen en door naar de volgende stap (op de laatste stap: klaar)
     ov.querySelector('.ob-skip').onclick = () => {
@@ -3653,8 +3675,7 @@ function openOnboarding(u, isNew, starter = null) {
     if (k === 'people') await Sync.call('share_set', { people: [...pick.people] }).catch(() => {});
     if (k === 'timer') {
       Timers.setMode(pick.timer);
-      if (pick.timer === 'klok') after = after || '#/settings/koken/klok';
-      else if (canPush && pick.push) { try { await Push.set('timer', true); Timers.resync(); } catch { /* geen toestemming: kan later bij Meldingen */ } }
+      if (pick.timer === 'app' && canPush && pick.push) { try { await Push.set('timer', true); Timers.resync(); } catch { /* geen toestemming: kan later bij Meldingen */ } }
     }
   };
   const finish = () => {

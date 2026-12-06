@@ -3107,3 +3107,14 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 .ob-people input:focus { border-color: var(--accent); }
 .ob-people .people { max-height: 42vh; overflow-y: auto; }
 .ob-people .people-none { text-align: center; color: var(--muted); font-size: 14px; }
+
+/* Rondleiding kookwekker: melding hoort bij de keuze 'In Ricetta' en staat in dezelfde kaart */
+.ob-opt-wrap { background: var(--surface); border: 1.5px solid var(--line); border-radius: 8px; }
+.ob-opt-wrap.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ob-opt-wrap > .ob-opt, .ob-opt-wrap > .ob-opt.on { border: 0; box-shadow: none; background: none; }
+.ob-opt-wrap .ob-sub { margin: 0 16px 0 50px; padding: 12px 0 14px; border: 0; border-top: 1px dashed var(--line); border-radius: 0; background: none; }
+.ob-opt-wrap .ob-check.ob-sub { margin-top: 0; }
+.ob-opt-wrap .ob-check b { font-size: 14px; }
+.ob-info { font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.ob-howto { text-align: left; font-size: 15px; line-height: 1.45; margin: 4px 0 16px; }
+.ob-howto .howto li { margin: 0 0 8px; }

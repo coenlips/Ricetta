@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.62.4 · 6 december 2026';
+const APP_VERSION = '1.62.5 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1471,6 +1471,7 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- Kookstand met twee schermen ---------- */
 
 function setCookMode(on) {
+  if (!on && state.cookMode) cookScroll[state.cookTab] = scrollY;   // onthoud waar je was
   state.cookMode = on;
   // Zelfde recept nog open: verder op de kant (ingrediënten/bereiding) waar je was; ander recept: opnieuw beginnen
   if (on && state.cookTabFor !== location.hash) { state.cookTab = 'ingr'; for (const k in cookScroll) delete cookScroll[k]; }
@@ -1483,7 +1484,8 @@ function setCookMode(on) {
   $('#cookSwitch').hidden = !on;
   document.querySelectorAll('[data-cook]').forEach(btn => { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); });
   showCookTab(state.cookTab || 'ingr');
-  if (on && detailWideMQ.matches) window.scrollTo(0, 0);   // iPad/laptop: beide kolommen scrollen zelf
+  // Aanzetten: bovenaan de pagina beginnen; zelfde recept opnieuw: terug naar waar je op die kant was
+  if (on) { const y = detailWideMQ.matches ? 0 : (cookScroll[state.cookTab] || 0); requestAnimationFrame(() => window.scrollTo(0, y)); }
   if (!on) setWakeLock(false);
 }
 

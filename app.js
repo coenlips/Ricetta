@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.59.0 · 6 december 2026';
+const APP_VERSION = '1.59.1 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3535,6 +3535,55 @@ function renderResetPassword(token) {
    Nieuwe gebruikers: delen, kookwekker en (op de telefoon) op het beginscherm zetten.
    Bestaande gebruikers krijgen alleen één keer de vraag over delen. Daarna onthoudt de server het (onboarded). */
 let onbBusy = false;
+/* Proef: in één keer ingelogd in de app op het beginscherm (iPhone).
+   De app op het beginscherm heeft zijn eigen opslag en weet dus niet dat je in Safari al bent ingelogd. Zolang het
+   scherm 'Zet Ricetta op je beginscherm' openstaat, zetten we een eenmalige inlogsleutel (30 minuten geldig) in het
+   adres en in het startadres van de app. Opent de app op het beginscherm met die sleutel, dan logt hij meteen in. */
+const START_KEY = 'ricetta-start-key';
+let origManifest = null;
+async function offerStartKey() {
+  if (!loggedIn()) return;
+  let k = null;
+  try { k = JSON.parse(sessionStorage.getItem(START_KEY) || 'null'); } catch { /* */ }
+  if (!k || k.expires < Date.now() + 5 * 60000) {
+    try { const d = await Sync.call('login_link', {}); k = { key: d.key, expires: d.expires }; } catch { return; }   // oude server: gewoon zonder
+    try { sessionStorage.setItem(START_KEY, JSON.stringify(k)); } catch { /* */ }
+  }
+  if (!document.querySelector('.ob')) return;
+  const url = new URL(location.href); url.searchParams.set('k', k.key);
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  // Ook het startadres in het manifest, voor iPhones die dat gebruiken in plaats van het adres van de pagina
+  const link = document.querySelector('link[rel=manifest]');
+  if (!link) return;
+  try {
+    origManifest = origManifest || link.getAttribute('href');
+    const base = new URL(origManifest, location.href);
+    const m = await (await fetch(base, { cache: 'no-cache' })).json();
+    const abs = v => new URL(v, base).href;
+    const start = new URL(abs(m.start_url || './')); start.searchParams.set('k', k.key);
+    const out = { ...m, id: abs(m.id || m.start_url || './'), start_url: start.href, scope: abs(m.scope || './'),
+      icons: (m.icons || []).map(i => ({ ...i, src: abs(i.src) })) };
+    if (Array.isArray(m.shortcuts)) out.shortcuts = m.shortcuts.map(c => ({ ...c, url: abs(c.url), icons: (c.icons || []).map(i => ({ ...i, src: abs(i.src) })) }));
+    if (document.querySelector('.ob')) link.setAttribute('href', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(out)));
+  } catch { /* dan alleen via het adres van de pagina */ }
+}
+function withdrawStartKey() {
+  const url = new URL(location.href);
+  if (url.searchParams.has('k')) { url.searchParams.delete('k'); history.replaceState(history.state, '', url.pathname + url.search + url.hash); }
+  const link = document.querySelector('link[rel=manifest]');
+  if (link && origManifest) link.setAttribute('href', origManifest);
+}
+// Bij het opstarten: staat er een inlogsleutel in het adres? Dan daarmee inloggen en de sleutel uit het adres halen.
+async function useStartKey() {
+  const url = new URL(location.href), key = url.searchParams.get('k');
+  if (!key) return;
+  url.searchParams.delete('k');
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  if (loggedIn() || !isStandalone()) return;   // alleen de app op het beginscherm logt zo in
+  try { await Sync.useLoginLink(key); toast('Je bent ingelogd'); }
+  catch (err) { toast(err.message); }
+}
+
 // Uitleg om de opdracht voor de Klok-app te maken (Instellingen en rondleiding)
 const klokHowto = () => `<ol class="howto">
         <li>Open de app <strong>Opdrachten</strong> en tik rechtsboven op <strong>+</strong>.</li>
@@ -3644,6 +3693,7 @@ function openOnboarding(u, isNew, starter = null) {
       if (k === 'share') pick.share = 'skip';   // dan ook geen stap om mensen te kiezen
       if (last) finish(); else { i++; draw(); }
     };
+    if (k === 'home' && isIOS) offerStartKey(); else withdrawStartKey();
     if (k === 'people') showPeople();
     else ov.querySelector('.ob-next').focus({ preventScroll: true });
   };
@@ -3682,6 +3732,7 @@ function openOnboarding(u, isNew, starter = null) {
     Sync.call('onboarded', {}).catch(() => {});
     const s = Sync.status(); if (s.user) s.user.onboarded = true;
     try { const sess = JSON.parse(localStorage.getItem('recepten-sync-session') || 'null'); if (sess?.user) { sess.user.onboarded = true; localStorage.setItem('recepten-sync-session', JSON.stringify(sess)); } } catch { /* */ }
+    withdrawStartKey();
     ov.classList.add('out'); document.body.classList.remove('ob-open');
     setTimeout(() => ov.remove(), 200);
     onbBusy = false;
@@ -5369,6 +5420,7 @@ Sync.onRemoteChange = async () => {
   vv.addEventListener('resize', set); vv.addEventListener('scroll', set); set();
 })();
 const startApp = async () => {
+  await useStartKey();
   await loadRecipes();
   await AppSettings.load();
   await migrateCoursesOnce();

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.59.2 · 6 december 2026';
+const APP_VERSION = '1.59.3 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3629,13 +3629,20 @@ function openOnboarding(u, isNew, starter = null) {
           <li><span class="n">${isAndroid ? 3 : 4}</span><span>Open Ricetta vanaf je ${isAndroid ? 'startscherm' : 'beginscherm'} en log in${isAndroid ? ' met je e-mailadres' : '. Tik op het e-mailveld: je iPhone vult je e-mailadres en wachtwoord voor je in'}. Daar gaat de rondleiding verder.</span></li></ol>
         <p class="ob-note">Liever eerst hier rondkijken? Tik op Volgende.</p>`;
     ov.innerHTML = `<div class="ob-card">
-      <div class="ob-top"><div class="ob-dots">${steps.length > 1 ? steps.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('') : ''}</div>
+      <div class="ob-top"><button type="button" class="ob-back"${i ? '' : ' hidden'}>‹ Terug</button><div class="ob-dots">${steps.length > 1 ? steps.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('') : ''}</div>
         <button type="button" class="ob-skip">${last ? '' : 'Overslaan'}</button></div>
       ${body}
       <div class="ob-foot"><button type="button" class="btn ob-next">${last ? 'Aan de slag' : 'Volgende'}</button></div></div>`;
     ov.querySelectorAll('.ob-opt').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.v; draw(); });
     const pushBox = ov.querySelector('#obPush');
     if (pushBox) pushBox.onchange = () => { pick.push = pushBox.checked; };
+    // Terug: vorige stap; je eerdere keuze staat er nog en kun je aanpassen
+    ov.querySelector('.ob-back').onclick = () => {
+      if (!i) return;
+      i--;
+      if (stepsOf()[i] === 'share' && pick.share === 'skip') pick.share = 'all';
+      draw();
+    };
     const testBtn = ov.querySelector('#obTestClock');
     if (testBtn) testBtn.onclick = () => Timers.startClock(1);
     ov.querySelector('.ob-next').onclick = async () => { await apply(k); if (last) finish(); else { i++; draw(); } };
@@ -3657,9 +3664,10 @@ function openOnboarding(u, isNew, starter = null) {
       const n = ov.querySelector('#obPeopleNote'); if (n) n.textContent = pick.people.size ? `${pick.people.size} gekozen` : 'Nog niemand gekozen';
     } });
   };
-  let after = null;
+  let after = null, starterDone = false;
   const apply = async k => {
-    if (k === 'welcome' && starter && pick.start === 'yes') {
+    if (k === 'welcome' && starter && pick.start === 'yes' && !starterDone) {
+      starterDone = true;   // ook als je terug gaat en opnieuw op Volgende tikt maar één keer
       copyStarter(starter, starter.recipes, true).catch(() => {});   // op de achtergrond; de rondleiding gaat door
     }
     if (k === 'share') {

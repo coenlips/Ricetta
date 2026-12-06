@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.58.3 · 5 december 2026';
+const APP_VERSION = '1.58.4 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3654,7 +3654,7 @@ function openSignupSheet(pre = {}) {
       ${tip}
       <label class="sheet-label">Je naam<input name="name" maxlength="40" autocomplete="name" autocapitalize="words" value="${esc(pre.name || '')}" required><small class="field-hint">Zo zien anderen je als je recepten deelt.</small></label>
       <label class="sheet-label">E-mailadres<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(pre.email || '')}" required><small class="field-hint">Hiermee log je in. We sturen er een code naartoe.</small></label>
-      <label class="sheet-label">Wachtwoord<span class="pw-wrap"><input name="password" type="password" autocomplete="new-password" minlength="8" value="${esc(pre.password || '')}" required><button type="button" class="pw-eye" aria-pressed="false">Toon</button></span><small class="field-hint">Minstens 8 tekens.</small></label>
+      <div class="sheet-label"><label for="suPw">Wachtwoord</label><div class="pw-wrap"><input id="suPw" name="password" type="password" autocomplete="new-password" minlength="8" value="${esc(pre.password || '')}" required><button type="button" class="pw-eye" aria-controls="suPw" aria-pressed="false">Toon</button></div><small class="field-hint">Minstens 8 tekens.</small></div>
       <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <p class="sync-msg" id="suMsg" hidden></p>
       <button class="btn" type="submit">Account aanmaken</button>
@@ -3662,7 +3662,15 @@ function openSignupSheet(pre = {}) {
     </form>`, 'Account aanmaken');
   const form = s.$('#suForm'), msg = s.$('#suMsg');
   const eye = s.$('.pw-eye');
-  eye.onclick = () => { const show = form.password.type === 'password'; form.password.type = show ? 'text' : 'password'; eye.textContent = show ? 'Verberg' : 'Toon'; eye.setAttribute('aria-pressed', show); };
+  // Safari op de iPhone: een gewone tik sluit eerst het toetsenbord, het venster schuift en de tik mist de knop.
+  // Daarom al bij het neerdrukken wisselen en de focus in het veld houden (toetsenbord blijft open).
+  const flip = () => {
+    const show = form.password.type === 'password';
+    form.password.type = show ? 'text' : 'password';
+    eye.textContent = show ? 'Verberg' : 'Toon'; eye.setAttribute('aria-pressed', String(show));
+  };
+  eye.addEventListener('pointerdown', e => { e.preventDefault(); flip(); });
+  eye.addEventListener('click', e => { e.preventDefault(); if (e.detail === 0) flip(); });   // met het toetsenbord (Enter of spatie)
   setTimeout(() => (pre.email ? form.email : form.name).focus({ preventScroll: true }), 250);
   form.onsubmit = async e => {
     e.preventDefault();

@@ -3131,3 +3131,6 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 .ob-info { font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .ob-howto { text-align: left; font-size: 15px; line-height: 1.45; margin: 4px 0 16px; }
 .ob-howto .howto li { margin: 0 0 8px; }
+
+/* Kookstand-knop: buiten de kookstand bij de knoppen onder de foto, in de kookstand in de bovenbalk */
+body:not(.cook) #topActions .cook-btn { display: none; }

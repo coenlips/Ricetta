@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.62.3 · 6 december 2026';
+const APP_VERSION = '1.62.4 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1476,6 +1476,8 @@ function setCookMode(on) {
   if (on && state.cookTabFor !== location.hash) { state.cookTab = 'ingr'; for (const k in cookScroll) delete cookScroll[k]; }
   if (on) state.cookTabFor = location.hash;
   document.body.classList.toggle('cook', on);
+  // bovenbalk altijd terug bij aan/uit (was hij weggeschoven door omlaag scrollen, dan zag je de kookbalk niet)
+  document.body.classList.remove('tabs-hidden'); state.quietScrollUntil = Date.now() + 500;
   { const [, pg, , sb] = (location.hash || '#/').split('/'); updateTabs(pg, sb); if (!on && document.body.classList.contains('brand-head')) { $('#title').textContent = 'Ricetta'; } }
   $('#cookTabs').hidden = !on;
   $('#cookSwitch').hidden = !on;

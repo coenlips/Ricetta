@@ -590,6 +590,7 @@ details.fold > summary h3 { font: 500 17px var(--font-label); text-transform: up
 .shop-item.done .shop-text { color: var(--done); text-decoration: line-through; }
 .shop-item.done .shop-text small { text-decoration: none; }
 .shop-del { flex: none; width: 32px; height: 28px; margin: -3px -6px 0 0; color: var(--muted); font-size: 22px; line-height: 1; }
+.shop-del svg { width: 19px; height: 19px; stroke-width: 1.8; display: block; margin: 0 auto; }
 .shop-done-head { display: flex; align-items: baseline; justify-content: space-between; margin-top: 22px; }
 .shop-done-head h3 { margin: 0; font: 500 15px var(--font-label); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .shop-actions { display: grid; gap: 10px; justify-items: center; margin-top: 26px; }

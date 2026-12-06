@@ -853,7 +853,7 @@ const Shopping = (() => {
           <span class="check"></span>
           ${emojiOf(i.name) ? `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>` : ''}
           <span class="shop-text">${amount(i) ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.from.length ? `<small>voor ${esc(i.from.join(', '))}</small>` : ''}</span>
-          <button class="shop-del" aria-label="Verwijderen">×</button>
+          <button class="shop-del" aria-label="Verwijderen" title="Verwijderen">${ICONS.trash}</button>
         </li>`;
       view.innerHTML = `
         <section class="shop">

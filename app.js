@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.60.12 · 6 december 2026';
+const APP_VERSION = '1.61.0 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -690,7 +690,7 @@ const Push = (() => {
 
 // close: kruisje links om snel terug te gaan naar je eigen overzicht; lead: iconen vóór de wekker
 function setHeader({ title = 'Ricetta', back = false, close = false, lead = '', actions = '', timer = false, timerLabel = '', docTitle = '' } = {}) {
-  document.querySelectorAll('body > .mr-bar').forEach(b => b.remove());
+  document.querySelectorAll('body > .mr-bar, body > .cook-fab').forEach(b => b.remove());
   // In de menubalk alleen de naam Ricetta (op het overzicht); andere schermen geen titel, alleen de iconen.
   // De schermtitel blijft wel de titel van het tabblad en voor voorleessoftware.
   const brand = document.body.classList.contains('brand-head');   // iPad/laptop: altijd het logo
@@ -1678,14 +1678,13 @@ async function renderDetail(id, opts = {}) {
   let servings = inMenu ? +state.fromMenuPersons : (!foreign && servPref(r.id)) || base;
   const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());
-  // Kruimelpad met rechts hartje, wekker, stolp (menu), delen en potlood (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
+  // Kruimelpad met rechts stolp (menu) en potlood (hartje en delen staan op de foto; zonder foto hier); kookstand is de zwevende knop (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
   const favBtn = cls => `<button class="icon-btn fav-btn ${cls}${r.favorite ? ' active' : ''}" data-fav aria-pressed="${!!r.favorite}" aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`;
   const crumbRow = cls => `<div class="crumb-row ${cls}">${crumb ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">
     ${foreign || (cls === 'crumb-photo' && r.photo) ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`}
-    <button class="icon-btn" data-timer aria-label="${tt('Kookwekker zetten')}" title="${tt('Kookwekker zetten')}">${ICONS.timerPlus}</button>
     ${foreign ? '' : `<button class="icon-btn" data-tomenu aria-label="${tt('Toevoegen aan menu')}" title="${tt('Toevoegen aan menu')}">${Menus.MENU_PLUS}</button>`}
-    ${foreign ? '' : `<button class="icon-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}
-    <button class="icon-btn cook-btn" data-cook aria-pressed="false" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>
+    ${foreign || (cls === 'crumb-photo' && r.photo) ? '' : `<button class="icon-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}
+    ${foreign ? `<button class="icon-btn cook-btn" data-cook aria-pressed="false" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>` : ''}
     ${foreign ? '' : `<button class="icon-btn" data-go="#/edit/${esc(r.id)}" aria-label="${tt('Bewerken')}" title="${tt('Bewerken')}">${ICONS.edit}</button>`}</span></div>`;
   const done = new Set();
   let curStep = null; // kookstand: de stap waar je nu bent (bijv. 's3')
@@ -1698,6 +1697,8 @@ async function renderDetail(id, opts = {}) {
       ${foreign ? '' : accBtnHtml()}`,
   });
   const mrRail = foreign ? '' : menuRailHtml(r);   // vegen tussen de recepten van het menu
+  // Kookstand: zwevende knop rechtsonder (op de plek van de plusknop); in de body, zodat vegen hem niet meeschuift
+  if (!foreign) document.body.insertAdjacentHTML('beforeend', `<button class="cook-fab cook-btn" data-cook aria-pressed="false" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>`);
   Shopping.updateBadge();
 
   const ingr = lines(r.ingredients);
@@ -1715,7 +1716,7 @@ async function renderDetail(id, opts = {}) {
     view.innerHTML = `${mrRail}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
-        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${r.photo}" alt="">${foreign ? '' : favBtn('hero-fav')}</div>` : ''}
+        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${r.photo}" alt="">${foreign ? '' : `<div class="hero-acts">${favBtn('hero-btn')}<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button></div>`}</div>` : ''}
         ${crumbRow('crumb-photo')}
         <div class="photo-cap">
         <h2 class="detail-title">${esc(r.title)}</h2>
@@ -1858,7 +1859,7 @@ async function renderDetail(id, opts = {}) {
       }
     });
     view.querySelectorAll('[data-timer]').forEach(b => b.onclick = () => Timers.openSheet(r.title));
-    document.querySelectorAll('#topActions [data-cook], .crumb-acts [data-cook]').forEach(b => b.onclick = async () => {
+    document.querySelectorAll('#topActions [data-cook], .crumb-acts [data-cook], body > .cook-fab').forEach(b => b.onclick = async () => {
       setCookMode(!state.cookMode);
       const ok = await setWakeLock(state.cookMode);
       if (state.cookMode && (!ok || !('wakeLock' in navigator))) toast(tt('Scherm-aan wordt niet ondersteund op dit toestel'));
@@ -3183,6 +3184,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.61.0', date: '6 december 2026', sections: [{ items: [
+    'Rustiger recept: hartje en delen staan rechtsonder op de foto, de kookstand start je met de ronde knop rechtsonder.',
+    'De kookwekker zet je bij de bereiding.',
+  ] }] },
   { v: '1.60.0', date: '6 december 2026', sections: [{ items: [
     'Ricetta in het Engels: de app kiest vanzelf de taal van je browser (Nederlands bij een Nederlandse browser, anders Engels). Wisselen kan bij Instellingen → App → Taal.',
     'In het Engels begrijpt Ricetta ook Engelse ingrediënten: cups, tablespoons, ounces en meer, en de boodschappenlijst voegt ze samen en zet ze op de juiste afdeling.',

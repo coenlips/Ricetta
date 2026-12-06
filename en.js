@@ -1272,5 +1272,7 @@ const I18N_EN = {
 "{n} boodschap": "{n} item",
 "{n} boodschappen": "{n} items",
 "{n} recept gedeeld": "{n} recipe shared",
-"{n} recepten gedeeld": "{n} recipes shared"
+"{n} recepten gedeeld": "{n} recipes shared",
+  'Rustiger recept: hartje en delen staan rechtsonder op de foto, de kookstand start je met de ronde knop rechtsonder.': 'Calmer recipe page: the heart and share buttons sit at the bottom right of the photo, and you start cooking mode with the round button at the bottom right.',
+  'De kookwekker zet je bij de bereiding.': 'Set the kitchen timer next to the method.',
 };

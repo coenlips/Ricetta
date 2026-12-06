@@ -30,7 +30,14 @@ const Shopping = (() => {
     ['zakje', /^(zakjes?|zak)\b/i], ['bosje', /^(bosjes?|bos)\b/i], ['plakjes', /^plakjes?\b/i], ['snufje', /^(snufje|snuf)\b/i],
     ['pak', /^(pakken|pakjes?|pak)\b/i], ['pot', /^(potjes?|pot)\b/i], ['takjes', /^takjes?\b/i], ['handje', /^(handje|handvol)\b/i],
     ['kopje', /^(kopjes?|kop)\b/i], ['scheutje', /^scheutje\b/i], ['bakje', /^bakjes?\b/i],
+    // Engels
+    ['g', /^grams?\b/i], ['kg', /^(kilos?|kilograms?)\b/i], ['ml', /^(millilitres?|milliliters?)\b/i], ['l', /^(litres?|liters?)\b/i],
+    ['fl oz', /^(fl\.? ?oz|fluid ounces?)\b\.?/i], ['cup', /^cups?\b/i], ['tbsp', /^(tbsps?|tbs|tablespoons?)\b\.?/i], ['tsp', /^(tsps?|teaspoons?)\b\.?/i],
+    ['oz', /^(oz|ounces?)\b\.?/i], ['lb', /^(lbs?|pounds?)\b\.?/i], ['pint', /^pints?\b/i], ['cloves', /^cloves?\b/i], ['can', /^(cans?|tins?)\b/i],
+    ['pinch', /^pinch(es)?\b/i], ['bunch', /^bunch(es)?\b/i], ['pack', /^(packs?|packets?|packages?)\b/i], ['jar', /^jars?\b/i],
+    ['handful', /^handfuls?\b/i], ['slices', /^slices?\b/i], ['sprigs', /^sprigs?\b/i], ['stalks', /^(stalks?|sticks?)\b/i], ['dash', /^(dash|splash)\b/i],
   ];
+  const NO_ROUND = ['g', 'ml', 'kg', 'l', 'el', 'tl', 'cup', 'tbsp', 'tsp', 'oz', 'lb', 'pint', 'fl oz'];
 
   function parse(line) {
     let text = String(line).replace(/\s+/g, ' ').trim();
@@ -40,6 +47,8 @@ const Shopping = (() => {
       const n = parseNum(m[2] || m[1]);   // bij "2-3" de bovenste waarde, dan heb je genoeg
       if (!isNaN(n)) { qty = n; text = text.slice(m[0].length).trim(); }
     }
+    // "1 x 400g tin chopped tomatoes" → 1 tin chopped tomatoes
+    text = text.replace(/^x\s*\d+\s*(g|ml)\s+(?=(tins?|cans?|packs?|jars?)\b)/i, '');
     for (const [u, re] of UNITS) {
       const um = text.match(re);
       if (um) { unit = u; text = text.slice(um[0].length).trim(); break; }
@@ -55,12 +64,16 @@ const Shopping = (() => {
 
   // Enkelvoud en meervoud herkennen (1 ui + 2 uien, 1 tomaat + 2 tomaten, 1 wortel + 3 wortels),
   // zodat ze samen één boodschap worden. Kijkt alleen naar het laatste woord.
-  const IRREG = { eieren: 'ei', eitjes: 'eitje', kinderen: 'kind' };
+  const IRREG = { eieren: 'ei', eitjes: 'eitje', kinderen: 'kind', leaves: 'leaf', halves: 'half', loaves: 'loaf', knives: 'knife' };
   // Alle mogelijke enkelvouden van een woord (plus het woord zelf)
   function forms(w) {
     const out = new Set([w]);
     if (IRREG[w]) out.add(IRREG[w]);
     if (/'s$/.test(w)) out.add(w.slice(0, -2));                                     // avocado's
+    // Engels: berries → berry, tomatoes → tomato, peaches → peach, eggs → egg
+    if (/ies$/.test(w) && w.length > 4) out.add(w.slice(0, -3) + 'y');
+    if (/(o|ch|sh|x|ss)es$/.test(w)) out.add(w.slice(0, -2));
+    if (/[^s]s$/.test(w) && w.length > 3) out.add(w.slice(0, -1));
     if (/[^s]s$/.test(w) && w.length > 3 && /(el|er|en|em|je|ie|[aeiouy])s$/.test(w)) out.add(w.slice(0, -1));   // wortels
     if (/en$/.test(w) && w.length > 3) {
       let t = w.slice(0, -2);
@@ -96,8 +109,10 @@ const Shopping = (() => {
     if (q != null && u === 'g' && q >= 1000) { q /= 1000; u = 'kg'; }
     else if (q != null && u === 'ml' && q >= 1000) { q /= 1000; u = 'l'; }
     // per stuk (eieren, blikken, pakken…) naar boven afronden: 4½ ei wordt 5 eieren
-    if (q != null && !['g', 'ml', 'kg', 'l', 'el', 'tl'].includes(u)) q = Math.max(1, Math.ceil(q - 0.01));
-    const qs = q == null ? '' : (['kg', 'l'].includes(u) ? String(Math.round(q * 100) / 100).replace('.', ',') : fmtQty(q, u));
+    if (q != null && !NO_ROUND.includes(u)) q = Math.max(1, Math.ceil(q - 0.01));
+    const qs = q == null ? '' : (['kg', 'l'].includes(u) ? String(Math.round(q * 100) / 100).replace('.', I18N.lang === 'en' ? '.' : ',') : fmtQty(q, u));
+    const UP = { cup: 'cups', pint: 'pints', can: 'cans', pack: 'packs', jar: 'jars', pinch: 'pinches', bunch: 'bunches', handful: 'handfuls', dash: 'dashes' };
+    if (q != null && q > 1 && UP[u]) u = UP[u];
     return [qs, u].filter(Boolean).join(' ');
   }
   const label = i => [amount(i), i.name].filter(Boolean).join(' ');
@@ -108,13 +123,21 @@ const Shopping = (() => {
     const t = String(line).trim();
     if (!t || t.startsWith('#')) return true;
     const p = parse(t);
-    return p.qty == null && !p.unit && (/:\s*$/.test(t) || /^(voor|van) (de|het|een)\b/i.test(t));
+    return p.qty == null && !p.unit && (/:\s*$/.test(t) || /^(voor|van) (de|het|een)\b/i.test(t) || /^(for|to) (the|serve|garnish)\b/i.test(t));
   };
 
   // Meervoud maken van het naamwoord, als 1 stuk door omrekenen of optellen meer wordt (3 sjalot → 3 sjalotten)
   const PLURAL_EXCEPT = { champignon: 'champignons', ei: 'eieren', croissant: 'croissants' };
+  const PLURAL_EN = { leaf: 'leaves', half: 'halves', loaf: 'loaves', potato: 'potatoes', tomato: 'tomatoes', mango: 'mangoes', egg: 'eggs' };
   function pluralWord(w) {
     const lw = w.toLowerCase();
+    if (I18N.lang === 'en') {
+      if (PLURAL_EN[lw]) return PLURAL_EN[lw];
+      if (/s$/.test(lw)) return w;
+      if (/[^aeiou]y$/.test(lw)) return w.slice(0, -1) + 'ies';
+      if (/(ch|sh|x|z)$/.test(lw)) return w + 'es';
+      return w + 's';
+    }
     if (PLURAL_EXCEPT[lw]) return PLURAL_EXCEPT[lw];
     if (/blad$/.test(lw)) return w + 'eren';                                 // laurierblad → laurierbladeren
     if (/je$/.test(lw)) return w + 's';                                      // stukje → stukjes
@@ -328,7 +351,33 @@ const Shopping = (() => {
     // Huishouden
     '🧻': 'wc-papier, toiletpapier, keukenpapier, keukenrol, keukenrollen',
   };
+  // Dezelfde emoji voor Engelse namen
+  const EMOJI_EN = {
+    '🍇': 'grapes, red grapes, green grapes, seedless grapes', '🍈': 'melon, melons, honeydew melon, cantaloupe', '🍉': 'watermelon, watermelons',
+    '🍊': 'orange, oranges, mandarin, mandarins, clementine, clementines, satsuma, satsumas', '🍋': 'lemon, lemons', '🍋‍🟩': 'lime, limes', '🍌': 'banana, bananas',
+    '🍍': 'pineapple, pineapples', '🥭': 'mango, mangoes, mangos', '🍎': 'apple, apples, red apple, red apples', '🍏': 'green apple, green apples',
+    '🍐': 'pear, pears', '🍑': 'peach, peaches, nectarine, nectarines', '🍒': 'cherry, cherries', '🍓': 'strawberry, strawberries',
+    '🫐': 'blueberries, blueberry, redcurrants, blackcurrants', '🥝': 'kiwi, kiwis, kiwi fruit', '🥥': 'coconut, coconuts',
+    '🍅': 'tomato, tomatoes, cherry tomatoes, cherry tomato, vine tomatoes, plum tomatoes', '🫒': 'olive, olives, green olives, black olives, kalamata olives',
+    '🥑': 'avocado, avocados', '🍆': 'aubergine, aubergines, eggplant, eggplants', '🥔': 'potato, potatoes, new potatoes, baby potatoes, floury potatoes, waxy potatoes',
+    '🥕': 'carrot, carrots', '🌽': 'corn, sweetcorn, corn on the cob', '🌶️': 'chilli, chillies, chili, chilis, red chilli, green chilli, jalapeno, jalapenos',
+    '🫑': 'pepper, peppers, bell pepper, bell peppers, red pepper, red peppers, green pepper, yellow pepper', '🥒': 'cucumber, cucumbers',
+    '🥬': 'lettuce, spinach, kale, bok choy, pak choi, cabbage, rocket, arugula', '🥦': 'broccoli, tenderstem broccoli', '🧄': 'garlic, garlic cloves',
+    '🧅': 'onion, onions, red onion, red onions, shallot, shallots, spring onion, spring onions', '🍄': 'mushroom, mushrooms, button mushrooms, chestnut mushrooms',
+    '🥜': 'peanuts, peanut', '🫘': 'beans, kidney beans, black beans, chickpeas, butter beans', '🌰': 'chestnuts, chestnut', '🫚': 'ginger, fresh ginger',
+    '🫛': 'peas, sugar snap peas, mangetout, edamame', '🍠': 'sweet potato, sweet potatoes', '🌿': 'basil, parsley, coriander, cilantro, mint, thyme, rosemary, dill, chives, sage',
+    '🍞': 'bread, loaf, sourdough, white bread, brown bread', '🥐': 'croissant, croissants', '🥖': 'baguette, baguettes, french stick',
+    '🫓': 'flatbread, pitta, pita, naan, wraps, tortillas', '🥯': 'bagel, bagels', '🧀': 'cheese, cheddar, parmesan, mozzarella, feta, goat cheese, brie, gruyere',
+    '🍗': 'chicken, chicken thighs, chicken breast, chicken breasts, chicken drumsticks, chicken wings', '🥩': 'steak, beef, minced beef, ground beef, mince, lamb, pork',
+    '🥓': 'bacon, pancetta, bacon lardons, lardons', '🌭': 'sausage, sausages', '🥚': 'egg, eggs, free-range eggs', '🧈': 'butter, unsalted butter, salted butter',
+    '🧂': 'salt, sea salt', '🥫': 'tinned tomatoes, chopped tomatoes, canned tomatoes, passata', '🍚': 'rice, basmati rice, risotto rice, jasmine rice',
+    '🍝': 'pasta, spaghetti, penne, tagliatelle, linguine, fusilli, lasagne sheets', '🍜': 'noodles, egg noodles, rice noodles, ramen',
+    '🐟': 'fish, salmon, cod, tuna, haddock, sea bass', '🦐': 'prawns, prawn, shrimp, king prawns', '🦑': 'squid, calamari', '🦪': 'mussels, oysters, clams',
+    '🍦': 'ice cream', '🍪': 'biscuits, cookies', '🍫': 'chocolate, dark chocolate, milk chocolate', '🍯': 'honey', '🥛': 'milk, whole milk, semi-skimmed milk, cream, double cream, single cream, yoghurt, yogurt',
+    '☕': 'coffee, espresso', '🍵': 'tea, green tea', '🍷': 'wine, red wine, white wine', '🍺': 'beer', '🧃': 'juice, orange juice, apple juice', '🧻': 'toilet paper, kitchen roll, paper towels',
+  };
   const EMOJI = new Map();
+  Object.entries(EMOJI_EN).forEach(([emo, names]) => names.split(',').forEach(n => EMOJI.set(n.trim(), emo)));
   Object.entries(EMOJI_LIST).forEach(([emo, names]) => names.split(',').forEach(n => EMOJI.set(n.trim(), emo)));
   const emojiOf = name => EMOJI.get(String(name).toLowerCase().replace(/\s+/g, ' ').trim()) || '';
 
@@ -354,6 +403,23 @@ const Shopping = (() => {
   const OTHER = 'Overig';
   const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
   // Losse woorden (of samenstellingen die ermee eindigen/beginnen) herkennen: 'rode ui', 'kippendijen', 'cherrytomaten'
+  // Engelse woorden per afdeling (zelfde volgorde als AISLES)
+  const AISLES_EN = [
+    ['coconut milk, stock, stock cubes, passata, tomato puree, tomato paste, chopped tomatoes, tinned tomatoes, canned tomatoes, tomato sauce, pasta sauce, soy sauce, fish sauce, oyster sauce, curry paste, mayonnaise, olive oil, sunflower oil, vegetable oil, vinegar, balsamic', 'ketchup,mustard,pesto,sriracha,tahini,oil'],
+    ['', 'fruit,vegetables,lettuce,spinach,rocket,arugula,kale,cabbage,broccoli,cauliflower,leek,leeks,onion,onions,shallot,shallots,garlic,ginger,carrot,carrots,parsnip,celery,celeriac,fennel,courgette,zucchini,aubergine,eggplant,pepper,peppers,chilli,chillies,tomato,tomatoes,cucumber,avocado,avocados,mushroom,mushrooms,potato,potatoes,lemon,lemons,lime,limes,apple,apples,banana,bananas,orange,oranges,pear,pears,berries,strawberries,blueberries,raspberries,grapes,herbs,basil,parsley,coriander,cilantro,mint,thyme,rosemary,dill,chives,sage,beetroot,asparagus,beans,peas,corn,sweetcorn,squash,pumpkin,radish'],
+    ['', 'bread,loaf,baguette,croissant,croissants,rolls,ciabatta,focaccia,pitta,pita,naan,wraps,tortillas,bagel,bagels,crackers,sourdough,brioche,buns'],
+    ['', 'meat,mince,beef,chicken,turkey,duck,steak,pork,lamb,sausage,sausages,bacon,pancetta,chorizo,fish,salmon,cod,tuna,haddock,prawns,shrimp,mussels,squid,tofu,tempeh'],
+    ['', 'cheese,parmesan,pecorino,mozzarella,burrata,feta,brie,camembert,gorgonzola,gruyere,cheddar,ricotta,mascarpone,ham,prosciutto,salami'],
+    ['crème fraîche, creme fraiche, sour cream, double cream, single cream, whipping cream, cream cheese', 'milk,buttermilk,yoghurt,yogurt,cream,butter,margarine,egg,eggs'],
+    ['', 'pasta,spaghetti,penne,tagliatelle,macaroni,fusilli,linguine,lasagne,gnocchi,rice,couscous,bulgur,quinoa,noodles,lentils,chickpeas,beans'],
+    ['', 'salt,pepper,flour,sugar,baking powder,yeast,cinnamon,cumin,paprika,turmeric,oregano,nutmeg,vanilla,honey,oats,cereal,muesli,jam,nuts,almonds,walnuts,seeds,chocolate,cocoa,cornflour,spices'],
+    ['', 'biscuits,cookies,cake,sweets,crisps,chips,popcorn'],
+    ['', 'water,juice,coffee,tea,soda,cola,lemonade,tonic'],
+    ['', 'beer,wine,prosecco,champagne,port,sherry,whisky,rum,gin,vodka'],
+    ['', 'frozen,ice,ice cream,frozen peas,puff pastry,filo'],
+    ['', 'toilet paper,kitchen roll,washing-up liquid,dishwasher tablets,detergent,bin bags,foil,baking paper,cling film,toothpaste,shampoo,soap'],
+  ];
+  AISLES.forEach((a, i) => { const e = AISLES_EN[i]; if (e) { a[1] = [a[1], e[0]].filter(Boolean).join(', '); a[2] = [a[2], e[1]].filter(Boolean).join(','); } });
   const AISLE_RULES = AISLES.map(([name, phrases, words]) => ({
     name,
     phrases: phrases.split(',').map(x => norm(x)).filter(Boolean),
@@ -428,8 +494,8 @@ const Shopping = (() => {
   const micEls = () => ({ input: document.querySelector('#shopAdd [name=item]'), clear: document.querySelector('#shopClear') });
   function micUi(on) {
     const { input, clear } = micEls();
-    document.querySelectorAll('.shop-mic').forEach(mic => { mic.classList.toggle('listening', on); mic.setAttribute('aria-label', on ? 'Stop met luisteren' : 'Inspreken'); mic.title = on ? 'Stop met luisteren' : 'Inspreken'; });
-    if (input) input.placeholder = on ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk';
+    document.querySelectorAll('.shop-mic').forEach(mic => { mic.classList.toggle('listening', on); mic.setAttribute('aria-label', on ? tt('Stop met luisteren') : tt('Inspreken')); mic.title = on ? tt('Stop met luisteren') : tt('Inspreken'); });
+    if (input) input.placeholder = on ? tt('Zeg wat je nodig hebt…') : 'Voeg toe, bijv. 2 pakken melk';
     if (input && clear) clear.hidden = !input.value;
     input?.closest('.shop-field')?.classList.toggle('has-text', !!input.value);
   }
@@ -464,7 +530,7 @@ const Shopping = (() => {
   function getRec(SR) {
     if (recog) return recog;
     const me = recog = new SR();
-    me.lang = 'nl-NL'; me.interimResults = true; me.continuous = true; me.maxAlternatives = 1;
+    me.lang = I18N.locale; me.interimResults = true; me.continuous = true; me.maxAlternatives = 1;
     me.onresult = e => {
       heardLen = e.results.length;
       if (!listening) return;
@@ -482,8 +548,8 @@ const Shopping = (() => {
       listening = false; micUi(false);
     };
     me.onerror = e => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Geen toegang tot de microfoon. Sta het toe in de instellingen, of gebruik de microfoon op je toetsenbord.');
-      else if (e.error === 'no-speech' && listening) toast('Ik hoorde niets. Tik op de microfoon om het nog eens te proberen.');
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast(tt('Geen toegang tot de microfoon. Sta het toe in de instellingen, of gebruik de microfoon op je toetsenbord.'));
+      else if (e.error === 'no-speech' && listening) toast(tt('Ik hoorde niets. Tik op de microfoon om het nog eens te proberen.'));
       if (e.error !== 'aborted' && e.error !== 'no-speech') { listening = false; alive = false; wantStart = false; micUi(false); }
     };
     return me;
@@ -493,7 +559,7 @@ const Shopping = (() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {   // geen spraakherkenning in de browser: de microfoon van het toetsenbord kan het ook
       micEls().input?.focus();
-      toast('Tik op de microfoon op je toetsenbord om in te spreken');
+      toast(tt('Tik op de microfoon op je toetsenbord om in te spreken'));
       return;
     }
     clearTimeout(idleTimer);
@@ -516,10 +582,10 @@ const Shopping = (() => {
     if (!cs.length) return '';   // nog geen kaarten: toevoegen via het kaartje met plusje in de menubalk
     return `<div class="loyal-rail" id="cardRail">
         ${cs.map(c => `<div class="loyal" data-card="${esc(c.id)}" style="--c:${esc(colorOf(c))};--ink:${inkOn(colorOf(c))}">
-          <div class="loyal-head"><b>${esc(c.name)}</b><button type="button" class="loyal-edit" data-edit="${esc(c.id)}" aria-label="${esc(c.name)} wijzigen">${ICONS.edit}</button></div>
+          <div class="loyal-head"><b>${esc(c.name)}</b><button type="button" class="loyal-edit" data-edit="${esc(c.id)}" aria-label="${tt('{n} wijzigen', { n: esc(c.name) })}">${ICONS.edit}</button></div>
           <div class="loyal-code">${Barcode.svg(c.number)}<span>${esc(groupNum(c.number))}</span></div>
         </div>`).join('')}
-        <button type="button" class="loyal loyal-add" id="cardAdd" aria-label="Klantkaart toevoegen"><span>+</span>Kaart toevoegen</button>
+        <button type="button" class="loyal loyal-add" id="cardAdd" aria-label="${tt('Klantkaart toevoegen')}"><span>+</span>${tt('Kaart toevoegen')}</button>
       </div>
       ${cs.length > 1 ? `<div class="loyal-dots" aria-hidden="true">${cs.map(c => `<i data-dot="${esc(c.id)}"></i>`).join('')}</div>` : ''}`;
   }
@@ -555,20 +621,20 @@ const Shopping = (() => {
     let color = colorOf(card);
     const custom = () => !STORES.some(([, c]) => c.toLowerCase() === color.toLowerCase());
     const sh = openAccSheet(`
-      <div class="sheet-head"><h3>${isNew ? 'Klantkaart toevoegen' : 'Klantkaart wijzigen'}</h3><button class="text-btn" data-close>Annuleer</button></div>
-      <button type="button" class="btn scan-btn${isNew ? '' : ' ghost'}" id="cardScan">${SCAN_ICON} ${isNew ? 'Scan je kaart' : 'Opnieuw scannen'}</button>
-      ${isNew ? '<p class="scan-or">of kies de winkel en typ het nummer</p>' : ''}
-      <p class="tm-q">Winkel</p>
+      <div class="sheet-head"><h3>${isNew ? tt('Klantkaart toevoegen') : tt('Klantkaart wijzigen')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+      <button type="button" class="btn scan-btn${isNew ? '' : ' ghost'}" id="cardScan">${SCAN_ICON} ${isNew ? tt('Scan je kaart') : tt('Opnieuw scannen')}</button>
+      ${isNew ? tt('<p class="scan-or">of kies de winkel en typ het nummer</p>') : ''}
+      <p class="tm-q">${tt('Winkel')}</p>
       <div class="chips card-stores">${STORES.map(([n, c]) => `<button type="button" class="chip${card.name === n ? ' on' : ''}" data-store="${esc(n)}"><i class="swatch" style="background:${c}"></i>${esc(n)}</button>`).join('')}</div>
-      <label class="sheet-label">Naam<input id="cardName" value="${esc(card.name)}" placeholder="Bijv. Albert Heijn" autocomplete="off"></label>
-      <p class="tm-q">Kleur</p>
-      <div class="card-colors">${STORES.map(([n, c]) => `<button type="button" class="swatch-btn" data-color="${c}" style="background:${c}" aria-label="Kleur van ${esc(n)}" title="${esc(n)}"></button>`).join('')}
-        <label class="swatch-btn swatch-other" title="Andere kleur"><input type="color" id="cardColor" value="${esc(color)}" aria-label="Andere kleur kiezen">${PIPET}</label></div>
-      <label class="sheet-label">Nummer<input id="cardNum" value="${esc(card.number)}" placeholder="Het nummer onder de streepjescode" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="sheet-label">${tt('Naam')}<input id="cardName" value="${esc(card.name)}" placeholder="${tt('Bijv. Albert Heijn')}" autocomplete="off"></label>
+      <p class="tm-q">${tt('Kleur')}</p>
+      <div class="card-colors">${STORES.map(([n, c]) => `<button type="button" class="swatch-btn" data-color="${c}" style="background:${c}" aria-label="${tt('Kleur van {n}', { n: esc(n) })}" title="${esc(n)}"></button>`).join('')}
+        <label class="swatch-btn swatch-other" title="${tt('Andere kleur')}"><input type="color" id="cardColor" value="${esc(color)}" aria-label="${tt('Andere kleur kiezen')}">${PIPET}</label></div>
+      <label class="sheet-label">Nummer<input id="cardNum" value="${esc(card.number)}" placeholder="${tt('Het nummer onder de streepjescode')}" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <p class="small-note" id="cardHint"></p>
       <div class="loyal loyal-preview" id="cardPrev"><div class="loyal-head"><b></b></div><div class="loyal-code"></div></div>
-      <button class="btn" id="cardSave" style="width:100%;margin-top:12px">Bewaar</button>
-      ${isNew ? '' : '<button class="link danger" id="cardDel" style="margin:14px auto 0;display:block">Kaart verwijderen</button>'}`, 'Klantkaart');
+      <button class="btn" id="cardSave" style="width:100%;margin-top:12px">${tt('Bewaar')}</button>
+      ${isNew ? '' : tt('<button class="link danger" id="cardDel" style="margin:14px auto 0;display:block">Kaart verwijderen</button>')}`, tt('Klantkaart'));
     sh.el.classList.add('card-edit');
     const nameIn = sh.$('#cardName'), numIn = sh.$('#cardNum'), colIn = sh.$('#cardColor'), prev = sh.$('#cardPrev');
     const preview = () => {
@@ -576,17 +642,17 @@ const Shopping = (() => {
       let svgHtml = '';
       try { svgHtml = v ? Barcode.svg(v) : ''; } catch { svgHtml = ''; }
       prev.style.setProperty('--c', color); prev.style.setProperty('--ink', inkOn(color));
-      prev.querySelector('b').textContent = nameIn.value.trim() || 'Klantkaart';
-      prev.querySelector('.loyal-code').innerHTML = svgHtml ? `${svgHtml}<span>${esc(groupNum(v))}</span>` : '<span class="loyal-empty">Je streepjescode verschijnt hier</span>';
+      prev.querySelector('b').textContent = nameIn.value.trim() || tt('Klantkaart');
+      prev.querySelector('.loyal-code').innerHTML = svgHtml ? `${svgHtml}<span>${esc(groupNum(v))}</span>` : tt('<span class="loyal-empty">Je streepjescode verschijnt hier</span>');
       sh.el.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('on', x.dataset.color.toLowerCase() === color.toLowerCase()));
       sh.$('.swatch-other').classList.toggle('on', custom());
       sh.$('.swatch-other').style.background = custom() ? color : '';
       sh.$('.swatch-other').style.color = custom() ? inkOn(color) : '';
       const bad13 = /^\d{13}$/.test(v) && !Barcode.isEan13(v);
       sh.$('#cardHint').classList.toggle('found-note', !!v && v === scanned);
-      sh.$('#cardHint').textContent = v && v === scanned ? `✓ Gescand. Kijk het nummer nog even na${nameIn.value.trim() ? '' : ' en kies hierboven de winkel'}.` : !v ? 'Typ het nummer over dat onder de streepjescode op je kaart staat. Bij de Bonuskaart van AH zijn dat 13 cijfers.'
-        : bad13 ? 'Controleer het nummer: bij 13 cijfers klopt het laatste cijfer meestal niet bij de rest.'
-        : !svgHtml ? 'Gebruik alleen cijfers en letters.' : '';
+      sh.$('#cardHint').textContent = v && v === scanned ? `${tt('✓ Gescand. Kijk het nummer nog even na')}${nameIn.value.trim() ? '' : tt(' en kies hierboven de winkel')}.` : !v ? tt('Typ het nummer over dat onder de streepjescode op je kaart staat. Bij de Bonuskaart van AH zijn dat 13 cijfers.')
+        : bad13 ? tt('Controleer het nummer: bij 13 cijfers klopt het laatste cijfer meestal niet bij de rest.')
+        : !svgHtml ? tt('Gebruik alleen cijfers en letters.') : '';
     };
     let scanned = '';
     sh.$('#cardScan').onclick = async () => {
@@ -605,7 +671,7 @@ const Shopping = (() => {
     nameIn.addEventListener('input', preview);
     numIn.addEventListener('input', preview); preview();
     sh.$('#cardSave').onclick = async () => {
-      const number = numIn.value.replace(/\s+/g, ''), name = nameIn.value.trim() || 'Klantkaart';
+      const number = numIn.value.replace(/\s+/g, ''), name = nameIn.value.trim() || tt('Klantkaart');
       if (!number) { numIn.focus(); return; }
       try { Barcode.svg(number); } catch { numIn.focus(); return; }
       Object.assign(card, { name, number, color });
@@ -624,7 +690,7 @@ const Shopping = (() => {
 
   const forDish = title => list.items.filter(i => i.from.includes(title));
   let selDish = null;   // het aangetikte gerecht
-  const shortDate = d => d ? new Date(d + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }).replace('.', '') : '';
+  const shortDate = d => d ? new Date(d + 'T12:00').toLocaleDateString(I18N.locale, { day: 'numeric', month: 'short' }).replace('.', '') : '';
 
   function dishesHtml() {
     const titles = [...new Set(list.items.flatMap(i => i.from))];
@@ -636,10 +702,10 @@ const Shopping = (() => {
       const its = forDish(s.title), left = its.filter(i => !i.checked).length;
       const img = r ? (r.photo || placeholder(r.id)) : placeholder(s.title);
       const info = [s.servings ? `${s.servings} ${s.servings === 1 ? 'portie' : 'porties'}` : '', s.sub || '',
-        left ? `${left} ${left === 1 ? 'boodschap' : 'boodschappen'}` : '✓ alles in je mandje'].filter(Boolean).join(' · ');
+        left ? `${left} ${left === 1 ? 'boodschap' : 'boodschappen'}` : tt('✓ alles in je mandje')].filter(Boolean).join(' · ');
       return `<div class="dish${selDish === s.title ? ' on' : ''}" data-dish="${esc(s.title)}" role="button" tabindex="0" aria-pressed="${selDish === s.title}">
-          <img src="${esc(img)}" alt="" loading="lazy"><span class="dt"><b>${esc(s.title)}</b><small>${esc(info)}</small>${r ? `<a class="dish-open" href="#/r/${encodeURIComponent(r.id)}">Recept bekijken ›</a>` : ''}</span>
-          <button type="button" class="dx" data-dx="${esc(s.title)}" aria-label="Boodschappen voor ${esc(s.title)} weghalen">×</button></div>`;
+          <img src="${esc(img)}" alt="" loading="lazy"><span class="dt"><b>${esc(s.title)}</b><small>${esc(info)}</small>${r ? `<a class="dish-open" href="#/r/${encodeURIComponent(r.id)}">${tt('Recept bekijken')} ›</a>` : ''}</span>
+          <button type="button" class="dx" data-dx="${esc(s.title)}" aria-label="${tt('Boodschappen voor {t} weghalen', { t: esc(s.title) })}">×</button></div>`;
     };
     // Per menu een blok, daarin per gang; de rest onder Losse recepten
     const menus = [];
@@ -649,17 +715,17 @@ const Shopping = (() => {
       const order = [...new Set([...(s.courses || []), ...dishes.map(d => d.course || '')])];
       const meta = [shortDate(s.menuDate), s.persons ? `${s.persons} ${s.persons === 1 ? 'persoon' : 'personen'}` : ''].filter(Boolean).join(' · ');
       return `<section class="dish-blk">
-        <header><b>${s.menuEmoji ? `${s.menuEmoji} ` : ''}${esc(s.menuTitle || 'Menu')}</b>${meta ? `<span>${esc(meta)}</span>` : ''}</header>
-        ${order.map(c => { const ds = dishes.filter(d => (d.course || '') === c); return ds.length ? `${c ? `<p class="gang">${esc(c)}</p>` : ''}${ds.map(dish).join('')}` : ''; }).join('')}
+        <header><b>${s.menuEmoji ? `${s.menuEmoji} ` : ''}${esc(s.menuTitle || tt('Menu'))}</b>${meta ? `<span>${esc(meta)}</span>` : ''}</header>
+        ${order.map(c => { const ds = dishes.filter(d => (d.course || '') === c); return ds.length ? `${c ? `<p class="gang">${esc(tt(c))}</p>` : ''}${ds.map(dish).join('')}` : ''; }).join('')}
       </section>`;
     };
     const extra = list.items.filter(i => !i.from.length && !i.checked).length;
-    return `<aside class="dishes" aria-label="Gerechten">
-        <h2 class="page-title">Gerechten</h2>
-        <p class="dishes-sub">Waar je boodschappen voor zijn. Tik op een gerecht om de boodschappen ervan te zien.</p>
+    return `<aside class="dishes" aria-label="${tt('Gerechten')}">
+        <h2 class="page-title">${tt('Gerechten')}</h2>
+        <p class="dishes-sub">${tt('Waar je boodschappen voor zijn. Tik op een gerecht om de boodschappen ervan te zien.')}</p>
         ${menus.map(menuBlk).join('')}
-        ${loose.length ? `<section class="dish-blk"><header><b>${menus.length ? 'Losse recepten' : 'Recepten'}</b></header>${loose.map(dish).join('')}</section>` : ''}
-        ${extra ? `<div class="dish-extra"><span>Overige boodschappen</span><b>${extra}</b></div>` : ''}
+        ${loose.length ? `<section class="dish-blk"><header><b>${menus.length ? tt('Losse recepten') : tt('Recepten')}</b></header>${loose.map(dish).join('')}</section>` : ''}
+        ${extra ? `<div class="dish-extra"><span>${tt('Overige boodschappen')}</span><b>${extra}</b></div>` : ''}
       </aside>`;
   }
 
@@ -696,7 +762,7 @@ const Shopping = (() => {
     view.querySelectorAll('[data-dx]').forEach(b => b.onclick = async e => {
       e.stopPropagation();
       const t = b.dataset.dx;
-      if (!confirm(`Boodschappen voor ${t} van de lijst halen?\nWat je ook voor een ander gerecht nodig hebt, blijft staan.`)) return;
+      if (!confirm(tt('Boodschappen voor {t} van de lijst halen?\nWat je ook voor een ander gerecht nodig hebt, blijft staan.', { t }))) return;
       list.items = list.items.filter(i => !(i.from.includes(t) && i.from.length === 1));
       list.items.forEach(i => { if (i.from.includes(t)) i.from = i.from.filter(f => f !== t); });
       clearTimeout(moveTimer);
@@ -730,7 +796,7 @@ const Shopping = (() => {
     const order = aisleOrder();
     const groups = new Map(order.map(a => [a, []]));
     todo.forEach(i => groups.get(aisleOf(i.name)).push(i));
-    return order.filter(a => groups.get(a).length).map(a => `<h4 class="shop-aisle">${esc(a)}</h4><ul class="shop-list">${groups.get(a).map(row).join('')}</ul>`).join('');
+    return order.filter(a => groups.get(a).length).map(a => `<h4 class="shop-aisle">${esc(tt(a))}</h4><ul class="shop-list">${groups.get(a).map(row).join('')}</ul>`).join('');
   }
 
   let moveTimer = null;
@@ -852,28 +918,28 @@ const Shopping = (() => {
         <li class="shop-item${i.checked ? ' done' : ''}" data-id="${esc(i.id)}">
           <span class="check"></span>
           ${emojiOf(i.name) ? `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>` : ''}
-          <span class="shop-text">${amount(i) ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.from.length ? `<small>voor ${esc(i.from.join(', '))}</small>` : ''}</span>
-          <button class="shop-del" aria-label="Verwijderen" title="Verwijderen">${ICONS.trash}</button>
+          <span class="shop-text">${amount(i) ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.from.length ? `<small>${tt('voor {t}', { t: esc(i.from.join(', ')) })}</small>` : ''}</span>
+          <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;
       view.innerHTML = `
         <section class="shop">
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${ScrollFold.hidden('cardToggle') ? ' scroll-away' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
-          <div class="shop-title-row"><h2 class="page-title">Boodschappen</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="Lijst delen" title="Lijst delen">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></div>
+          <div class="shop-title-row"><h2 class="page-title">${tt('Boodschappen')}</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
-            <span class="shop-field"><input name="item" placeholder="${listening ? 'Zeg wat je nodig hebt…' : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="Veld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? 'Stop met luisteren' : 'Inspreken'}" title="${listening ? 'Stop met luisteren' : 'Inspreken'}">${MIC}</button></span>
-            <button class="btn small" aria-label="Toevoegen"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10"/><path d="M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 13.5v3.5M12 13.5v3.5M15 13.5v3.5"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg></button>
+            <span class="shop-field"><input name="item" placeholder="${listening ? tt('Zeg wat je nodig hebt…') : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="${tt('Veld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></span>
+            <button class="btn small" aria-label="${tt('Toevoegen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10"/><path d="M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 13.5v3.5M12 13.5v3.5M15 13.5v3.5"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg></button>
           </form>
           </div>
-          ${list.items.length ? '' : `<div class="empty"><h2>Nog niets nodig</h2><p>Voeg boodschappen toe, of tik in een recept op <strong>Op boodschappenlijst</strong>.</p></div>`}
+          ${list.items.length ? '' : `<div class="empty"><h2>${tt('Nog niets nodig')}</h2><p>${tt('Voeg boodschappen toe, of tik in een recept op <strong>Op boodschappenlijst</strong>.')}</p></div>`}
           ${todo.length ? (routeOn() ? routeHtml(todo, row) : `<ul class="shop-list">${todo.map(row).join('')}</ul>`) : ''}
           ${done.length ? `
-            <div class="shop-done-head"><h3>In je mandje (${done.length})</h3><button class="link" id="clearDone">Wissen</button></div>
+            <div class="shop-done-head"><h3>${tt('In je mandje')} (${done.length})</h3><button class="link" id="clearDone">${tt('Wissen')}</button></div>
             <ul class="shop-list">${done.map(row).join('')}</ul>` : ''}
           ${list.items.length ? `
             <div class="shop-actions">
-              <button class="link danger" id="clearAll">Hele lijst leegmaken</button>
+              <button class="link danger" id="clearAll">${tt('Hele lijst leegmaken')}</button>
             </div>` : ''}
           </div>${dishesHtml()}</div>
         </section>`;
@@ -905,7 +971,7 @@ const Shopping = (() => {
         if (!n) return;
         await save(); draw();
         const added = list.items.length - before;
-        toast(added === n ? `${n} ${n === 1 ? 'boodschap' : 'boodschappen'} toegevoegd` : `${n} boodschappen verwerkt (${n - added} samengevoegd met wat er al stond)`);
+        toast(added === n ? tn(n, '{n} boodschap toegevoegd', '{n} boodschappen toegevoegd') : tt('{n} boodschappen verwerkt ({m} samengevoegd met wat er al stond)', { n, m: n - added }));
       });
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();
@@ -950,34 +1016,34 @@ const Shopping = (() => {
       // Sorteren op supermarktroute: net als filteren een weergave-keuze, dus in de menubalk
       acts.querySelector('#shopRoute')?.remove();
       if (list.items.length) {
-        acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="Sorteren op supermarktroute" title="Sorteren op supermarktroute">${ROUTE_ICON}</button>`);
-        acts.querySelector('#shopRoute').onclick = () => { const on = !routeOn(); setRoute(on); draw(); toast(on ? 'Gesorteerd op supermarktroute' : 'Weer in je eigen volgorde'); };
+        acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button>`);
+        acts.querySelector('#shopRoute').onclick = () => { const on = !routeOn(); setRoute(on); draw(); toast(on ? tt('Gesorteerd op supermarktroute') : tt('Weer in je eigen volgorde')); };
       }
       if (!cards().length) {
-        acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn card-toggle" id="cardToggle" aria-label="Klantkaart toevoegen" title="Klantkaart toevoegen">${CARDS_PLUS}</button>`);
+        acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn card-toggle" id="cardToggle" aria-label="${tt('Klantkaart toevoegen')}" title="${tt('Klantkaart toevoegen')}">${CARDS_PLUS}</button>`);
         acts.querySelector('#cardToggle').onclick = () => editCard(null, draw);
       } else {
-        acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn card-toggle${cardsHidden() ? '' : ' on'}" id="cardToggle" aria-expanded="${!cardsHidden()}" aria-label="${cardsHidden() ? 'Klantkaarten tonen' : 'Klantkaarten verbergen'}">${CARDS_ICON}</button>`);
+        acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn card-toggle${cardsHidden() ? '' : ' on'}" id="cardToggle" aria-expanded="${!cardsHidden()}" aria-label="${cardsHidden() ? tt('Klantkaarten tonen') : tt('Klantkaarten verbergen')}">${CARDS_ICON}</button>`);
         // In- en uitklappen met dezelfde animatie als het filtermenu
         acts.querySelector('#cardToggle').onclick = e => {
           const open = cardsHidden(), btn = e.currentTarget;
           setCardsHidden(!open);
           btn.classList.toggle('on', open);
           btn.setAttribute('aria-expanded', open);
-          btn.setAttribute('aria-label', open ? 'Klantkaarten verbergen' : 'Klantkaarten tonen');
+          btn.setAttribute('aria-label', open ? tt('Klantkaarten verbergen') : tt('Klantkaarten tonen'));
           foldFilters(view.querySelector('#loyalWrap'), open, { clip: foldBehind && !open });
           foldBehind = false;
         };
       }
       on('#clearDone', async () => { list.items = list.items.filter(i => !i.checked); await save(); draw(); });
       on('#clearAll', async () => {
-        if (!confirm('Hele boodschappenlijst leegmaken?')) return;
+        if (!confirm(tt('Hele boodschappenlijst leegmaken?'))) return;
         list.items = []; await save(); draw();
       });
       const shareList = async () => {
-        const text = 'Boodschappen\n' + list.items.filter(i => !i.checked).map(i => '• ' + label(i)).join('\n');
-        if (navigator.share) { try { await navigator.share({ title: 'Boodschappen', text }); } catch { /* geannuleerd */ } }
-        else { await navigator.clipboard.writeText(text); toast('Lijst gekopieerd'); }
+        const text = tt('Boodschappen') + '\n' + list.items.filter(i => !i.checked).map(i => '• ' + label(i)).join('\n');
+        if (navigator.share) { try { await navigator.share({ title: tt('Boodschappen'), text }); } catch { /* geannuleerd */ } }
+        else { await navigator.clipboard.writeText(text); toast(tt('Lijst gekopieerd')); }
       };
       on('#shareTop', shareList);
     };

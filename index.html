@@ -38,7 +38,7 @@
 </head>
 <body>
   <noscript><h1>Ricetta</h1><p>Ricetta is een gratis receptenapp zonder advertenties: bewaar recepten van elke website, stel menu's samen, kook met de kookstand en timers en zet de boodschappen met één tik op je lijst. Zet JavaScript aan om de app te gebruiken.</p><p><a href="/over/">Lees meer over Ricetta</a></p></noscript>
-  <nav class="tabbar" id="tabbar" hidden aria-label="Onderdelen"></nav>
+  <nav class="tabbar" id="tabbar" hidden aria-label="Navigatie"></nav>
   <header class="topbar">
     <button class="icon-btn" id="closeBtn" hidden aria-label="Naar je eigen recepten" title="Naar je eigen recepten">
       <svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
@@ -48,7 +48,7 @@
     </button>
     <h1 id="title">Ricetta</h1>
     <div class="cook-title" id="cookTitle" aria-hidden="true"></div>
-    <nav class="toptabs" id="topTabs" hidden aria-label="Onderdelen"></nav>
+    <nav class="toptabs" id="topTabs" hidden aria-label="Navigatie"></nav>
     <div class="topbar-actions" id="topActions"></div>
     <nav class="cook-tabs" id="cookTabs" hidden aria-label="Kookstand">
       <button class="icon-btn cook-btn on" id="cookOff" aria-label="Kookstand uit" title="Kookstand uit"></button>
@@ -57,8 +57,8 @@
   <!-- Kookstand (iPhone en iPad staand): kiezen tussen ingrediënten en bereiding, onder de dubbele streep -->
   <div class="cook-switch" id="cookSwitch" hidden>
     <div class="segmented" role="tablist" aria-label="Kookstand">
-      <button role="tab" data-tab="ingr">Ingrediënten</button>
-      <button role="tab" data-tab="steps">Bereiding</button>
+      <button role="tab" data-tab="ingr" data-i18n>Ingrediënten</button>
+      <button role="tab" data-tab="steps" data-i18n>Bereiding</button>
     </div>
   </div>
 

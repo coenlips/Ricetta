@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.59.10 · 6 december 2026';
+const APP_VERSION = '1.59.11 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -377,7 +377,7 @@ function formatTime(min) {
   min = Number(min) || 0;
   if (!min) return '';
   const h = Math.floor(min / 60), m = min % 60;
-  return h ? `${h} u${m ? ' ' + m + ' min' : ''}` : `${m} min`;
+  return h ? `${h} ${I18N.lang === 'en' ? 'h' : 'u'}${m ? ' ' + m + ' min' : ''}` : `${m} min`;
 }
 
 /* ---------- Hoeveelheden omrekenen ---------- */
@@ -405,7 +405,7 @@ function formatNum(n) {
     if (Math.abs(frac - v) < 0.02) return (whole || '') + sym;
   }
   if (frac < 0.02) return String(whole);
-  return (Math.round(n * 10) / 10).toString().replace('.', ',');
+  return (Math.round(n * 10) / 10).toString().replace('.', I18N.lang === 'en' ? '.' : ',');
 }
 
 function scaleLine(line, factor) {
@@ -755,7 +755,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-back]')) $
 function recipeCrumb() {
   const prev = state.backStack?.length && state.recipes.find(x => x.id === state.backStack[state.backStack.length - 1]);
   if (prev) return [prev.title, ''];
-  if (state.fromMenu) return [state.fromMenuTitle || tt('Menu'), state.fromMenuCourse ? `gang ${state.fromMenuCourse}` : ''];
+  if (state.fromMenu) return [state.fromMenuTitle || tt('Menu'), state.fromMenuCourse ? tt('gang {c}', { c: tt(state.fromMenuCourse).toLowerCase() }) : ''];
   return [tt('Recepten'), ''];
 }
 
@@ -1519,7 +1519,7 @@ $('#cookOff').innerHTML = ICONS.cook;
 const COOK_FS = [0.8, 0.9, 1, 1.15, 1.3, 1.5], COOK_FS_KEY = 'ricetta-cook-fs';
 { let i = (() => { try { const v = +localStorage.getItem(COOK_FS_KEY); return COOK_FS.includes(v) ? COOK_FS.indexOf(v) : 2; } catch { return 2; } })();
   const box = document.createElement('div'); box.className = 'stepper cook-fs'; box.id = 'cookFs'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', tt('Tekstgrootte'));
-  box.innerHTML = '<button type="button" data-fs="-1" aria-label="Tekst kleiner" title="Tekst kleiner"><span class="fs-s">A</span></button><button type="button" data-fs="1" aria-label="Tekst groter" title="Tekst groter"><span class="fs-l">A</span></button>';
+  box.innerHTML = `<button type="button" data-fs="-1" aria-label="${tt('Tekst kleiner')}" title="${tt('Tekst kleiner')}"><span class="fs-s">A</span></button><button type="button" data-fs="1" aria-label="${tt('Tekst groter')}" title="${tt('Tekst groter')}"><span class="fs-l">A</span></button>`;
   const apply = () => {
     document.documentElement.style.setProperty('--cook-fs', COOK_FS[i]);
     box.querySelector('[data-fs="-1"]').disabled = i === 0; box.querySelector('[data-fs="1"]').disabled = i === COOK_FS.length - 1;
@@ -1720,8 +1720,8 @@ async function renderDetail(id, opts = {}) {
         ${r.description ? `<p class="lead">${esc(r.description)}</p>` : ''}
         <div class="meta">
           ${dietBadge(dietOf(r))}
-          ${coursesOf(r).map(c => `<span class="pill pill-course">${esc(c)}</span>`).join('')}
-          ${catsOf(r).map(c => `<span class="pill">${esc(c)}</span>`).join('')}
+          ${coursesOf(r).map(c => `<span class="pill pill-course">${esc(tt(c))}</span>`).join('')}
+          ${catsOf(r).map(c => `<span class="pill">${esc(tt(c))}</span>`).join('')}
           ${r.prepTime ? `<span>${ICONS.clock} ${r.cookTime ? tt('Voorbereiden') : tt('Bereidingstijd')} ${formatTime(r.prepTime)}</span>` : ''}
           ${r.cookTime ? `<span>${ICONS.clock} Koken ${formatTime(r.cookTime)}</span>` : ''}
           ${(r.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}
@@ -1955,7 +1955,7 @@ function openShopSheet(r, ingr, done, factor) {
         <div class="shop-head"><label class="shop-part"><input type="checkbox" data-part="${esc(p.id)}"${partOn.has(p.id) ? ' checked' : ''}><b>Onderdeel: ${esc(p.title)}</b></label>${partOn.has(p.id) ? stepper(p.id) : ''}</div>
         ${partOn.has(p.id) ? `<div class="shop-tools">${allBtn(p.id)}</div>${group(p.id).map(row).join('')}` : ''}</div>`).join('')}`;
     const n = rows.filter(x => x.key && x.buy && (x.g === 'main' || partOn.has(x.g))).length;
-    for (const id of ['#shopAdd', '#shopAddTop']) { s.$(id).textContent = n ? `Toevoegen (${n})` : tt('Niets toevoegen'); s.$(id).disabled = !n; }
+    for (const id of ['#shopAdd', '#shopAddTop']) { s.$(id).textContent = n ? `${tt('Toevoegen')} (${n})` : tt('Niets toevoegen'); s.$(id).disabled = !n; }
     s.el.querySelectorAll('.shop-row').forEach(b => b.onclick = () => { const x = rows.find(y => y.key === b.dataset.k); x.buy = !x.buy; draw(); });
     s.el.querySelectorAll('[data-all]').forEach(b => b.onclick = () => {
       const list = group(b.dataset.all).filter(x => x.key), all = list.every(x => x.buy);
@@ -2096,12 +2096,12 @@ async function renderEdit(id) {
         <section class="ed-sec"><h3>${tt('Soort gerecht')}</h3>
           <span class="ed-sub">${tt('Gang')}</span>
           <div class="chips" id="courseChoices">
-            ${courseList().map(c => `<button type="button" class="chip chip-course${coursesOf(r).includes(c) ? ' on' : ''}" data-course-pick="${esc(c)}">${esc(c)}</button>`).join('')}
+            ${courseList().map(c => `<button type="button" class="chip chip-course${coursesOf(r).includes(c) ? ' on' : ''}" data-course-pick="${esc(c)}">${esc(tt(c))}</button>`).join('')}
           </div>
           <span class="ed-sub">${tt('Categorie')}</span>
           <input type="hidden" name="category" value="${esc(catsOf(r).join(', '))}">
           <div class="chips cat-choices" id="catChoices">
-            ${[...new Set([...catChoices, ...catsOf(r)])].map(c => `<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
+            ${[...new Set([...catChoices, ...catsOf(r)])].map(c => `<button type="button" class="chip" data-cat="${esc(c)}">${esc(tt(c))}</button>`).join('')}
             <input class="chip chip-new" id="catNew" placeholder="${tt('+ Nieuwe')}" aria-label="${tt('Nieuwe categorie')}" enterkeyhint="done" autocapitalize="sentences" autocomplete="off">
           </div>
           <span class="ed-sub">${tt('Dieet')}</span>
@@ -2458,7 +2458,7 @@ async function drawFeedbackAdmin() {
   try { list = await Sync.call('feedback_list'); } catch { box.innerHTML = ''; return; }
   if (!box.isConnected) return;
   const open = list.filter(f => !f.done).length;
-  const day = t => new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  const day = t => new Date(t).toLocaleDateString(I18N.locale, { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
   box.innerHTML = `<h4 class="fb-head">${tt('Meldingen')} <small>${list.length ? `${open} open · ${list.length - open} afgehandeld` : tt('nog geen')}</small></h4>
     ${list.length ? `<ul class="fb-list">${list.map(f => `
       <li class="fb-item${f.done ? ' done' : ''}">
@@ -2495,6 +2495,7 @@ function syncBadge() {
 // iPhone: lagen (overzicht → groep → onderdeel). Laptop: zijbalk met groepen, inhoud ernaast.
 const ST_ICONS = {
   import: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>',
+  globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.3 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.3-3.8-8.5s1.2-6.1 3.8-8.5z"/></svg>',
   device: '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
   shield: '<svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
@@ -2535,10 +2536,10 @@ function stMeHtml() {
   const s = Sync.status(), u = s.user;
   if (s.state !== 'on') return `<a class="st-me" href="#/settings/account"><span class="st-av">${ICONS.user}</span><span class="st-tx"><b>${s.state === 'off' ? 'Ricetta' : tt('Inloggen')}</b><small>${s.state === 'off' ? tt('Online bewaren is nog niet ingesteld') : tt('Bewaar je recepten online en deel ze')}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>`;
   const mail = s.me?.email;
-  return `<a class="st-me" href="#/settings/account"><span class="st-av">${esc((u.name || '?').charAt(0).toUpperCase())}</span><span class="st-tx"><b>${esc(u.name)}</b><small>${[mail ? esc(mail) : '', u.admin ? 'beheerder' : ''].filter(Boolean).join(' · ') || tt('Je account')}</small></span>${s.error ? '<span class="st-warn">⚠️</span>' : ''}<span class="st-chev">${ST_ICONS.next}</span></a>`;
+  return `<a class="st-me" href="#/settings/account"><span class="st-av">${esc((u.name || '?').charAt(0).toUpperCase())}</span><span class="st-tx"><b>${esc(u.name)}</b><small>${[mail ? esc(mail) : '', u.admin ? tt('beheerder') : ''].filter(Boolean).join(' · ') || tt('Je account')}</small></span>${s.error ? '<span class="st-warn">⚠️</span>' : ''}<span class="st-chev">${ST_ICONS.next}</span></a>`;
 }
 function stNewsHtml() {
-  const c = CHANGELOG[0], first = (c.sections[0]?.items[0] || '').replace(/<[^>]+>/g, '').replace(/\s*\([^)]*\)/g, '');
+  const c = CHANGELOG[0], first = tt(c.sections[0]?.items[0] || '').replace(/<[^>]+>/g, '').replace(/\s*\([^)]*\)/g, '');
   const short = first.length > 90 ? first.slice(0, 88).replace(/\s+\S*$/, '') + '…' : first;
   const fb = loggedIn() ? `<button type="button" class="st-new st-fb" data-fb><span class="st-new-ic">${ICONS.idea}</span><span class="st-tx">${tt('<b>Idee insturen of fout melden</b>')}<small>${tt('Wij lezen alles')}</small></span><span class="st-chev">${ST_ICONS.next}</span></button>` : '';
   return `<div class="st-newbox"><a class="st-new" href="#/settings/nieuw"><span class="st-new-ic">${ICONS.news}</span><span class="st-tx"><b>${tt('Nieuw in versie {v}', { v: c.v.split('.').slice(0, 2).join('.') })}</b><small>${esc(short)}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>${fb}</div>`;
@@ -2564,7 +2565,7 @@ function stPage(k, sub) {
     ], 'Back-up als bestand')}
     <p class="small-note st-note">${tt('Ben je ingelogd, dan worden je recepten ook al automatisch online bewaard.')}</p>`;
   if (k === 'delen' && !sub) return `${stHead(ICONS.shared, tt('Toevoegen & delen'))}
-    ${stList([stRow({ icon: ICONS.share, t: 'iPhone-opdracht', sub: tt('Recepten toevoegen vanuit Safari en Chrome'), href: '#/settings/delen/opdracht' })], tt('Toevoegen'))}
+    ${stList([stRow({ icon: ICONS.share, t: tt('iPhone-opdracht'), sub: tt('Recepten toevoegen vanuit Safari en Chrome'), href: '#/settings/delen/opdracht' })], tt('Toevoegen'))}
     <h3 class="st-sec">${tt('Delen')}</h3>
     <p class="st-intro">${tt('Bepaal wie jouw recepten mag zien en wat je van anderen ontvangt.')}</p>
     ${sync.state === 'on' ? `<div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}
@@ -2597,8 +2598,8 @@ function stPage(k, sub) {
       ${stList([stRow({ icon: ICONS.plate, t: tt('Gangen'), sub: `${cl.slice(0, 3).join(', ')}${n > 3 ? ` en ${n - 3} meer` : ''}`, href: '#/settings/koken/gangen' })], tt('Gangen'))}
       ${stList([
         stRow({ icon: ICONS.timer, t: tt('Kookwekker'), sub: tt('Waar gaat de wekker af?'), tag: 'div', cls: 'stack',
-          right: `<span class="seg3" role="radiogroup" aria-label="${tt('Kookwekker')}">${[['app', tt('In de app')], ['klok', 'Klok-app']].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
-        stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: tt('Eenmalig, via de app Opdrachten'), href: '#/settings/koken/klok' }),
+          right: `<span class="seg3" role="radiogroup" aria-label="${tt('Kookwekker')}">${[['app', tt('In de app')], ['klok', tt('Klok-app')]].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
+        stRow({ icon: ICONS.clock, t: tt('Klok-app instellen'), sub: tt('Eenmalig, via de app Opdrachten'), href: '#/settings/koken/klok' }),
         stRow({ icon: ST_ICONS.bell, t: tt('Melding als de wekker afgaat'), sub: `${Push.on('timer') ? tt('Staat aan') : tt('Staat uit')} · ${tt('instellen bij Meldingen')}`, href: '#/settings/meldingen' }),
       ], tt('Kookwekker'))}
       ${stList([stSoon(ST_ICONS.scale, tt('Eenheden'), tt('Cups en ounces omrekenen naar gram'))], tt('Binnenkort'))}`;
@@ -2638,13 +2639,15 @@ function stPage(k, sub) {
     </ol></div>`;
   if (k === 'app') return `${stHead(ST_ICONS.device, 'App')}
     ${stList([
+      stRow({ icon: ST_ICONS.globe, t: 'Taal · Language', sub: I18N.LANGS[I18N.lang], tag: 'div', cls: 'stack',
+        right: `<span class="seg3" role="radiogroup" aria-label="Taal · Language">${Object.entries(I18N.LANGS).map(([v, l]) => `<button type="button" role="radio" data-lang="${v}" lang="${v}" class="${I18N.lang === v ? 'on' : ''}" aria-checked="${I18N.lang === v}">${l}</button>`).join('')}</span>` }),
       ...(standalone ? [stRow({ icon: ICONS.check, t: tt('Op je beginscherm'), sub: tt('Ricetta is als app geïnstalleerd'), tag: 'div', right: '' })]
         : [stRow({ icon: ICONS.phone, t: tt('Op je beginscherm zetten'), sub: tt('Ricetta openen als een gewone app'), href: '#/settings/app/beginscherm' })]),
-      stRow({ icon: ICONS.news, t: tt('Wat is er nieuw'), sub: `Versie ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
-      stRow({ icon: ICONS.shared, t: 'Over Ricetta', sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: '/over/' }),
+      stRow({ icon: ICONS.news, t: tt('Wat is er nieuw'), sub: `${tt('Versie')} ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
+      stRow({ icon: ICONS.shared, t: tt('Over Ricetta'), sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: '/over/' }),
       stRow({ icon: ST_ICONS.shield, t: 'Privacy', sub: tt('Welke gegevens Ricetta bewaart en waarom'), href: '#/settings/app/privacy' }),
     ])}
-    <p class="version">${tt('Versie')} ${APP_VERSION}<br>© 2026 Coen Lips · ${tt('alle rechten voorbehouden')}</p>`;
+    <p class="version">${tt('Versie')} ${I18N.date(APP_VERSION)}<br>© 2026 Coen Lips · ${tt('alle rechten voorbehouden')}</p>`;
   if (k === 'meldingen') {
     const push = loggedIn() && Push.supported();
     const sw = kind => `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="${kind}" role="switch"${Push.on(kind) ? ' checked' : ''}></span>`;
@@ -2708,6 +2711,12 @@ function renderSettings(k = '', sub = '') {
   if ($('#shareSettings')) bindShareSettings();
   if ($('#exportBtn')) $('#exportBtn').onclick = exportBackup;
   if ($('#importInput')) $('#importInput').onchange = e => importBackup(e.target.files[0]);
+  view.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
+    if (b.dataset.lang === I18N.lang) return;
+    I18N.set(b.dataset.lang);
+    // Opnieuw laden in de nieuwe taal (zonder ?lang= in het adres)
+    setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.toString()); }, 150);
+  });
   view.querySelectorAll('[data-tmode]').forEach(b => b.onclick = () => {
     Timers.setMode(b.dataset.tmode);
     view.querySelectorAll('[data-tmode]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
@@ -2755,9 +2764,9 @@ function renderAisleSettings() {
     <ul class="course-admin aisle-admin">
       ${list.map((a, i) => `
         <li data-i="${i}">
-          <span class="aa-n">${i + 1}</span><span class="ca-name">${esc(a)}</span>
-          <button class="ca-btn" data-act="up" aria-label="${esc(a)} omhoog" ${i === 0 ? 'disabled' : ''}>↑</button>
-          <button class="ca-btn" data-act="down" aria-label="${esc(a)} omlaag" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
+          <span class="aa-n">${i + 1}</span><span class="ca-name">${esc(tt(a))}</span>
+          <button class="ca-btn" data-act="up" aria-label="${tt('{n} omhoog', { n: esc(tt(a)) })}" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button class="ca-btn" data-act="down" aria-label="${tt('{n} omlaag', { n: esc(tt(a)) })}" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
         </li>`).join('')}
     </ul>
     ${own ? `<button class="link" id="aisleReset">${tt('Standaardvolgorde terugzetten')}</button>` : ''}`;
@@ -2782,7 +2791,7 @@ function renderCourseSettings() {
     <ul class="course-admin">
       ${list.map((c, i) => `
         <li data-i="${i}">
-          <span class="ca-name">${esc(c)}<small>${used(c) ? `${used(c)} recept${used(c) === 1 ? '' : 'en'}` : ''}</small></span>
+          <span class="ca-name">${esc(tt(c))}<small>${used(c) ? tn(used(c), '{n} recept', '{n} recepten') : ''}</small></span>
           <button class="ca-btn ca-edit" data-act="edit" aria-label="${tt('Naam aanpassen')}">${ICONS.edit}</button>
           <button class="ca-btn" data-act="up" aria-label="${tt('Omhoog')}" ${i === 0 ? 'disabled' : ''}>↑</button>
           <button class="ca-btn" data-act="down" aria-label="${tt('Omlaag')}" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
@@ -2895,20 +2904,41 @@ async function importBackup(file) {
 
 /* ---------- Voorbeeld ---------- */
 
+// Het voorbeeldrecept in het Engels
+const SAMPLE_EN = {
+  ingredients: ['# Sauce', '250 g pancetta (or bacon lardons)', '2 carrots (cut into small cubes)', '4 celery sticks (cut into small cubes)', '2 onions (finely chopped)',
+    '400 g minced beef', '400 g minced veal (optional, otherwise use 800 g minced beef in total)', '300 ml white wine', '1000 g peeled tomatoes (tinned is fine)',
+    '2 beef stock cubes', 'pepper', 'salt', 'olive oil', 'milk (a splash)', '# To serve', 'Parmesan (shaved or grated)', 'tagliatelle or pappardelle pasta (preferably fresh!)',
+    '# Equipment', 'Large casserole or slow cooker.', 'pasta plates'],
+  steps: ['# Sauce', 'Cut the onion, carrot and celery into small cubes of about half a centimetre.', 'Heat a layer of olive oil in a large casserole.',
+    'Once the oil is hot, add the chopped vegetables together with the pancetta (or bacon). Fry everything for about 10 minutes over low heat, until the vegetables are soft.',
+    'Add the minced beef and veal and fry for another ten minutes over low heat, until the meat is cooked. Break up the mince by stirring regularly with a wooden spoon. Season with some pepper and salt.',
+    'Pour in the white wine. Let everything simmer gently over low heat until the liquid has evaporated.',
+    'Cut the tomatoes into pieces and add them to the pan. Now crumble in the stock cubes as well.',
+    'Bring to the boil and let it reduce. Remember to stir regularly so the sauce doesn\'t burn.',
+    'Now it\'s best to put the pan with the sauce in an oven at 150 degrees (Celsius). This way the sauce can simmer gently, which is very important for developing the right flavour.',
+    'After 2 to 3 hours, take the pan out of the oven. If needed, reduce the sauce a little more over medium heat. Then stir a splash of milk into the sauce and let it simmer gently for a little longer.',
+    'No oven? You can also let this sauce simmer over low heat on the hob with a simmer plate or heat diffuser.',
+    'You can also make the bolognese sauce in a slow cooker. A slow cooker has the advantage that you can leave it on more easily while you\'re out. And it uses a lot less energy than your oven, so it\'s more sustainable too!',
+    '# Pasta', 'Bring a large pan of water to the boil. Add plenty of salt; the water should be as salty as the sea.',
+    'Add the pasta (tagliatelle or pappardelle) and cook it according to the instructions on the packet. Dried tagliatelle takes 7 to 10 minutes. Fresh tagliatelle only takes a few minutes, so keep an eye on it.',
+    'Drain the pasta. Now add the bolognese sauce and mix it with the pasta.',
+    'Serve the pasta with bolognese sauce preferably on nice deep pasta plates, ideally warmed. Sprinkle with grated or shaved Parmesan.', 'Buon appetito!'],
+};
 async function addSample() {
   // De foto staat bij de app; als data-URL opslaan zodat hij net als je eigen foto's meesynct
   const photo = await resizeImage('images/bolognese.jpg').catch(() => '');
   await DB.put({
     id: uid(),
     title: 'Ragù alla Bolognese',
-    description: 'Bolognesesaus, hét originele recept',
+    description: I18N.lang === 'en' ? 'Bolognese sauce, the original recipe' : 'Bolognesesaus, hét originele recept',
     categories: ['Italiaans'],
     courses: ['Hoofdgerecht'],
-    tags: ['klassieker'],
+    tags: [I18N.lang === 'en' ? 'classic' : 'klassieker'],
     servings: 8,
     prepTime: 30,
     cookTime: 180,
-    ingredients: [
+    ingredients: (I18N.lang === 'en' ? SAMPLE_EN.ingredients : [
       '# Saus',
       '250 g pancetta (alternatief: spekblokjes)',
       '2 st winterpeen (in kleine blokjes gesneden)',
@@ -2929,8 +2959,8 @@ async function addSample() {
       '# Benodigdheden',
       'Grote braadpan of slowcooker.',
       'pasta borden',
-    ].join('\n'),
-    steps: [
+    ]).join('\n'),
+    steps: (I18N.lang === 'en' ? SAMPLE_EN.steps : [
       '# Saus',
       "Snij de ui, de winterpeen en bleekselderij in kleine blokjes, van zo'n halve centimeter.",
       'Verhit een laagje olijfolie in een grote braadpan.',
@@ -2949,7 +2979,7 @@ async function addSample() {
       'Giet de pasta af. Voeg nu de bolognesesaus toe en meng deze met de pasta.',
       'Serveer de pasta met bolognesesaus bij voorkeur op mooie diepe pastaborden, liefst voorverwarmd. Strooi er geraspte / geschaafde Parmezaanse kaas over.',
       'Buon appetito!',
-    ].join('\n'),
+    ]).join('\n'),
     notes: '',
     photo,
     favorite: false,
@@ -3382,11 +3412,11 @@ const CHANGELOG = [
     outro: 'Veel kookplezier!' },
 ];
 const NEWS_SEEN = 'ricetta-news-seen';
-const changeHtml = c => `${c.intro ? `<p class="news-intro">${c.intro}</p>` : ''}${c.sections.map(s => `
-  ${s.h ? `<h4>${s.h}</h4>` : ''}<ul>${s.items.map(i => `<li>${i}</li>`).join('')}</ul>`).join('')}${c.outro ? `<p class="news-outro">${c.outro}</p>` : ''}`;
+const changeHtml = c => `${c.intro ? `<p class="news-intro">${tt(c.intro)}</p>` : ''}${c.sections.map(s => `
+  ${s.h ? `<h4>${tt(s.h)}</h4>` : ''}<ul>${s.items.map(i => `<li>${tt(i)}</li>`).join('')}</ul>`).join('')}${c.outro ? `<p class="news-outro">${tt(c.outro)}</p>` : ''}`;
 function changelogHtml() {
   return CHANGELOG.map((c, i) => `
-    <details class="change"${i === 0 ? ' open' : ''}><summary><b>Versie ${c.v.split('.').slice(0, 2).join('.')}</b><small>${c.date}</small><span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>
+    <details class="change"${i === 0 ? ' open' : ''}><summary><b>${tt('Versie')} ${c.v.split('.').slice(0, 2).join('.')}</b><small>${I18N.date(c.date)}</small><span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>
       <div class="change-body">${changeHtml({ ...c, intro: '', outro: '' })}</div></details>`).join('');
 }
 // Eén keer de nieuwsmelding tonen (alleen als je ingelogd bent of de app uitprobeert, tot en met de einddatum).
@@ -3400,10 +3430,10 @@ function maybeShowNews() {
   try { if (localStorage.getItem(NEWS_SEEN) === c.v) return; localStorage.setItem(NEWS_SEEN, c.v); } catch { return; }
   setTimeout(() => {
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>${c.title}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
+      <div class="sheet-head"><h3>${tt(c.title)}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
       <div class="news">${changeHtml(c)}</div>
       <button class="btn" data-close>${tt('Aan de slag')}</button>
-      <p class="small-note news-later">${tt('Dit overzicht vind je later terug bij')} <span class="nowrap">${tt('Instellingen → App → Wat is er nieuw.')}</span></p>`, c.title);
+      <p class="small-note news-later">${tt('Dit overzicht vind je later terug bij')} <span class="nowrap">${tt('Instellingen → App → Wat is er nieuw.')}</span></p>`, tt(c.title));
     s.el.classList.add('news-sheet');
   }, 600);
 }
@@ -3911,7 +3941,7 @@ async function drawUsage(box) {
   box.innerHTML = loaderHtml(tt('Cijfers ophalen…'));
   let st;
   try { st = await Sync.call('stats'); } catch (err) { box.innerHTML = `<p class="small-note">${esc(/Onbekende actie/.test(err.message) ? tt('Zet eerst de nieuwe api.php op de server.') : err.message)}</p>`; return; }
-  const since = st.since ? new Date(String(st.since).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const since = st.since ? new Date(String(st.since).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') + 'T12:00').toLocaleDateString(I18N.locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const tile = (t, d) => `<div class="us-tile"><b>${d.devices}</b><span>${t}</span><small>${tt('{n} met account', { n: d.account })}<br>${tt('{n} zonder', { n: d.devices - d.account })}</small></div>`;
   box.innerHTML = `<div class="us-grid">${tile(tt('Vandaag'), st.today)}${tile(tt('7 dagen'), st.week)}${tile(tt('30 dagen'), st.month)}${tile(tt('12 maanden'), st.year)}</div>
     <p class="small-note">${tt('Geteld worden <b>toestellen</b>: wie Ricetta op telefoon én laptop gebruikt, telt twee keer.')} ${tn(st.month.installed, '{n} toestel heeft de app op het beginscherm.', '{n} toestellen hebben de app op het beginscherm.')} ${tn(st.activeAccounts30, '{n} account was de afgelopen 30 dagen actief.', '{n} accounts waren de afgelopen 30 dagen actief.')}${since ? ' ' + tt('Geteld sinds {d}.', { d: since }) : ''}</p>`;
@@ -3944,8 +3974,8 @@ function loadCronState(el) {
     if (!el.isConnected) return;
     if (!c.start) { el.textContent = tt('Nog nooit gelopen. Stel de cronjob in (zie LEESMIJ).'); return; }
     const ago = Math.round((c.now - c.last) / 60000), len = Math.round((c.last - c.start) / 1000);
-    const t = new Date(c.start).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-    const hm = ms => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const t = new Date(c.start).toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit' });
+    const hm = ms => new Date(ms).toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     let sync = null; try { sync = JSON.parse(localStorage.getItem('ricetta-timer-sync')); } catch { /* */ }
     const lines = [
       `${tt('Laatst gestart om {t}, liep', { t })} ${len >= 90 ? Math.round(len / 60) + ' min' : len + ' s'}${c.run ? ` (${tt('van de {n} min', { n: Math.round(c.run / 60) })})` : ''}. ${c.now - c.last < 10000 ? tt('Loopt nu.') : `${tt('Gestopt om {t}', { t: hm(c.last).slice(0, 5) })}${ago > 0 ? `, ${tt('{n} min geleden', { n: ago })}` : ''}.`}`,
@@ -4298,7 +4328,7 @@ function menuRailHtml(r) {
   const list = menuList(r); if (!list) return '';
   return `<div class="mr-bar"><a class="mr-menu" href="#/menu/${encodeURIComponent(state.fromMenu)}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || tt('Menu'))}</b></a><div class="mr-rail" id="mrRail" aria-label="${tt('Recepten van {t}', { t: esc(state.fromMenuTitle || tt('het menu')) })}">${list.map((d, i) => { const x = recipeById(d.id);
     return `<button type="button" class="mr-card${d.id === r.id ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(d.course)}"${d.id === r.id ? ' aria-current="true"' : ''}>
-      <img src="${x.photo || placeholder(x.id)}" alt=""><span><small>${esc(d.course)} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
+      <img src="${x.photo || placeholder(x.id)}" alt=""><span><small>${esc(tt(d.course))} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
 }
 // Smalle schermen (iPhone, iPad staand): de strook staat bóven de knoppen Ingrediënten/Bereiding van de kookstand,
 // daarom verhuist hij naar vlak onder de kopbalk. Breder: blijft in de pagina (rechterkolom of boven beide kolommen).

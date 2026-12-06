@@ -118,10 +118,10 @@ const Importer = (() => {
 
   /* ---------- Geplakte tekst ---------- */
 
-  const ING = /^(ingredi[eë]nt(en)?|benodigdheden|wat heb je nodig)\b[:\s]*(\S{1,4})?\s*$/i;
+  const ING = /^(ingredi[eë]nt(en|s)?|benodigdheden|wat heb je nodig|you will need|what you need)\b[:\s]*(\S{1,4})?\s*$/i;
   // Kopjes mogen een kort 'staartje' hebben: op een screenshot staat er vaak een icoontje naast (bijv. ··· of ⌄),
   // dat als een paar losse tekens wordt gelezen
-  const STEP = /^(bereiding(swijze)?|werkwijze|instructies|zo maak je het|aan de slag|stappen)\b[:\s]*(\S{1,4})?\s*$/i;
+  const STEP = /^(bereiding(swijze)?|werkwijze|instructies|zo maak je het|aan de slag|stappen|method|instructions|directions|preparation|steps|how to make it)\b[:\s]*(\S{1,4})?\s*$/i;
   // Losse regels van een webpagina die niets met het recept te maken hebben (menu, knoppen, reclame, beoordelingen)
   const NOISE = /^(aantal personen\b.*|inloggen|registreren|account|menu|zoeken|waar ben je naar op zoek\??|overzicht|home|delen|print(en)?|bewaren|opslaan|favoriet|advertentie|bekijk het recept|receptvariaties|\d+ andere? recept(en)?|wat is nutri-?score\??|nutri-?score|aantal personen|personen|[−\-–+×x•·…]+|\d+(\s*\/\s*\d+)?|[a-e]|\d+([.,]\d)?\/5( \(\d+\))?|\(\d+\)|\d+ kcal|meer tonen|minder tonen|verstoring:.*|naar de ah app|elke dag persoonlijke receptinspiratie\.?)$/i;
   // Hier houden de ingrediënten op (knoppen en blokken direct eronder)
@@ -129,10 +129,10 @@ const Importer = (() => {
   // Hier houdt de bereiding op (blokken onder het recept)
   const END_STEP = /^(algemeen|meer weten over|wat vond je van|gerelateerde recepten|ontdek meer|ook te zien in|beoordeel( dit recept)?|reacties|deel dit recept|bekijk ook|lees ook|nieuwsbrief|meer recepten|vergelijkbare recepten|boodschappen|services|albert heijn|allerhande)\b/i;
   // Alleen een hoeveelheid (de rest van het ingrediënt staat op de volgende regel), bijv. "1 kg" of "2 el"
-  const QTY = /^(\d+([.,]\d+)?|\d+\s*\/\s*\d+|[½¼¾⅓⅔]|\d+\s*[½¼¾])(\s*-\s*\d+)?\s*(kg|g|gr|gram|mg|l|liter|dl|cl|ml|el|eetlepels?|tl|theelepels?|st|stuks?|snufje|snuf|teen|tenen|teentjes?|blik(ken)?|pak(ken)?|zakjes?|bos(je|sen)?|takjes?|plak(ken)?|plakjes?|kopjes?|scheutje|mespunt|blaadjes?|stengels?)?\.?$/i;
+  const QTY = /^(\d+([.,]\d+)?|\d+\s*\/\s*\d+|[½¼¾⅓⅔]|\d+\s*[½¼¾])(\s*-\s*\d+)?\s*(kg|g|gr|gram|grams|mg|l|liter|litres?|dl|cl|ml|el|eetlepels?|tl|theelepels?|tbsp|tsp|tablespoons?|teaspoons?|cups?|oz|lbs?|cloves?|pinch|st|stuks?|snufje|snuf|teen|tenen|teentjes?|blik(ken)?|pak(ken)?|zakjes?|bos(je|sen)?|takjes?|plak(ken)?|plakjes?|kopjes?|scheutje|mespunt|blaadjes?|stengels?)?\.?$/i;
   // Kopje van een tip onder de bereiding (op een screenshot soms met een icoontje ervoor)
   const TIP = /^[^A-Za-zÀ-ÿ]{0,3}\s*((vega|veggie|vegan|bewaar|serveer|combinatie|wijn|variatie|kook|bereidings|extra)?tips?|variatie|weetje|let op)\s*:?$/i;
-  const toMin = t => { const h = t.match(/(\d+)\s*(u|uur)\b/i), m = t.match(/(\d+)\s*min/i); return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0); };
+  const toMin = t => { const h = t.match(/(\d+)\s*(u|uur|h|hrs?|hours?)\b/i), m = t.match(/(\d+)\s*min/i); return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0); };
 
   function fromText(text) {
     const all = String(text).split(/\r?\n/).map(l => l.replace(/[​­]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -158,7 +158,7 @@ const Importer = (() => {
     const headText = head.join('\n');
 
     // Personen: "4 personen", of "Aantal personen" met het getal op een van de regels erna
-    let servings = parseInt((all.join(' ').match(/(\d+)\s*(personen|persoon|porties|pers\.)/i) || [])[1], 10) || 0;
+    const sv = all.join(' '); let servings = parseInt((sv.match(/(\d+)\s*(personen|persoon|porties|pers\.|servings|people|portions)/i) || sv.match(/\b(?:serves|servings:?|makes)\s*(\d+)/i) || [])[1], 10) || 0;
     const ap = all.findIndex(l => /^aantal personen$/i.test(l));
     if (!servings && ap >= 0) servings = +(all.slice(ap + 1, ap + 4).join(' ').match(/\d+/) || [])[0] || 0;
     // Tijden: "30 min. bereiden" is voorbereiden; oventijd, wachten, koken telt als kooktijd
@@ -237,16 +237,16 @@ const Importer = (() => {
 
   async function importUrl(url, status) {
     url = url.trim();
-    if (!url) throw new Error('Plak eerst een adres.');
+    if (!url) throw new Error(tt('Plak eerst een adres.'));
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
     const existing = state.recipes.find(r => r.source && r.source.replace(/\/$/, '') === url.replace(/\/$/, ''));
     if (existing) return { duplicate: existing };
 
-    status('Pagina ophalen…');
+    status(tt('Pagina ophalen…'));
     const page = await Sync.call('fetch', { url });
     const site = hostOf(page.url || url);
     if (page.blocked || [401, 403, 405, 429].includes(page.status)) { reportFail(page.url || url, 'blocked', page.status); return { blocked: site }; }
-    if (page.status >= 400) { reportFail(page.url || url, 'http', page.status); throw new Error(`De pagina gaf een foutmelding (${page.status}). Klopt het adres?`); }
+    if (page.status >= 400) { reportFail(page.url || url, 'http', page.status); throw new Error(tt('De pagina gaf een foutmelding ({s}). Klopt het adres?', { s: page.status })); }
 
     const recipe = findRecipe(page.jsonld || []);
     if (!recipe) { reportFail(page.url || url, 'norecipe', page.status); return { noRecipe: site }; }
@@ -254,7 +254,7 @@ const Importer = (() => {
     draft.source = page.url || url;
 
     if (draft.imageUrl) {
-      status('Foto ophalen…');
+      status(tt('Foto ophalen…'));
       try {
         const img = await Sync.call('image', { url: new URL(draft.imageUrl, draft.source).href });
         draft.photo = await resizeImage(img.data);
@@ -267,12 +267,12 @@ const Importer = (() => {
   // Tesseract (open source) draait in de browser. De bestanden staan bij de app (vendor/tesseract) en worden
   // pas geladen als je dit voor het eerst gebruikt; daarna bewaart de browser ze.
   let ocrWorker = null, ocrLog = () => {};
-  const loadScript = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('Het leesprogramma kon niet worden geladen. Heb je internet?')); document.head.append(s); });
+  const loadScript = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error(tt('Het leesprogramma kon niet worden geladen. Heb je internet?'))); document.head.append(s); });
   async function ocrWorkerReady(status) {
     if (ocrWorker) return ocrWorker;
     const base = new URL('vendor/tesseract/', location.href).href;
-    if (!window.Tesseract) { status('Leesprogramma laden (de eerste keer ongeveer 7 MB)…'); await loadScript(base + 'tesseract.min.js'); }
-    status('Leesprogramma klaarzetten…');
+    if (!window.Tesseract) { status(tt('Leesprogramma laden (de eerste keer ongeveer 7 MB)…')); await loadScript(base + 'tesseract.min.js'); }
+    status(tt('Leesprogramma klaarzetten…'));
     ocrWorker = await Tesseract.createWorker('nld', 1, {
       workerPath: base + 'worker.min.js', corePath: base, langPath: base + 'lang', gzip: true,
       logger: m => ocrLog(m),
@@ -283,7 +283,7 @@ const Importer = (() => {
   async function ocrCanvas(blob) {
     const url = URL.createObjectURL(blob);
     try {
-      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('Dit is geen afbeelding die de app kan lezen.')); i.src = url; });
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error(tt('Dit is geen afbeelding die de app kan lezen.'))); i.src = url; });
       const scale = img.width < 900 ? 2 : img.width > 1600 ? 1600 / img.width : 1;
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
@@ -342,7 +342,7 @@ const Importer = (() => {
     const worker = await ocrWorkerReady(status);
     const shots = [];
     for (let i = 0; i < blobs.length; i++) {
-      const label = blobs.length > 1 ? `Screenshot ${i + 1} van ${blobs.length}: tekst lezen` : 'Tekst lezen';
+      const label = blobs.length > 1 ? tt('Screenshot {i} van {n}: tekst lezen', { i: i + 1, n: blobs.length }) : tt('Tekst lezen');
       status(label + '…');
       ocrLog = m => { if (m.status === 'recognizing text') status(`${label}… ${Math.round(m.progress * 100)}%`); };
       const canvas = await ocrCanvas(blobs[i]);
@@ -445,42 +445,42 @@ const Importer = (() => {
     const wrap = document.createElement('div');
     wrap.className = 'sheet-backdrop';
     wrap.innerHTML = `
-      <div class="sheet add-sheet" role="dialog" aria-label="Recept toevoegen">
+      <div class="sheet add-sheet" role="dialog" aria-label="${tt('Recept toevoegen')}">
         <div class="sheet-head">
-          <h3>Recept toevoegen</h3>
-          <button class="text-btn" data-close>Sluit</button>
+          <h3>${tt('Recept toevoegen')}</h3>
+          <button class="text-btn" data-close>${tt('Sluit')}</button>
         </div>
 
         <section class="add-part" id="partUrl">
-          <h4>Van een website</h4>
+          <h4>${tt('Van een website')}</h4>
           <form class="add-row" id="urlForm" autocomplete="off">
-            <input type="url" name="url" inputmode="url" placeholder="Plak het adres van het recept" autocapitalize="off" autocorrect="off">
-            <button type="button" class="btn ghost small" id="pasteBtn">Plak</button>
+            <input type="url" name="url" inputmode="url" placeholder="${tt('Plak het adres van het recept')}" autocapitalize="off" autocorrect="off">
+            <button type="button" class="btn ghost small" id="pasteBtn">${tt('Plak')}</button>
           </form>
-          <button class="btn" id="fetchBtn">Recept ophalen</button>
+          <button class="btn" id="fetchBtn">${tt('Recept ophalen')}</button>
           <p class="add-msg" id="addMsg" hidden></p>
         </section>
 
         <section class="add-part" id="partText" hidden>
-          <h4>Tekst plakken</h4>
-          <p class="add-help">Open het recept in Safari, selecteer de tekst en kies <strong>Kopieer</strong>. De hele pagina mag ook: menu's, reclame en knoppen haalt Ricetta er zelf uit. Een foto kun je daarna in het bewerkscherm plakken met <strong>Plak</strong>.</p>
-          <textarea id="pasteText" rows="7" placeholder="Plak hier de recepttekst"></textarea>
-          <button class="btn" id="textBtn">Recept maken van tekst</button>
+          <h4>${tt('Tekst plakken')}</h4>
+          <p class="add-help">${tt('Open het recept in Safari, selecteer de tekst en kies <strong>Kopieer</strong>. De hele pagina mag ook: menu\'s, reclame en knoppen haalt Ricetta er zelf uit. Een foto kun je daarna in het bewerkscherm plakken met <strong>Plak</strong>.')}</p>
+          <textarea id="pasteText" rows="7" placeholder="${tt('Plak hier de recepttekst')}"></textarea>
+          <button class="btn" id="textBtn">${tt('Recept maken van tekst')}</button>
         </section>
 
         <section class="add-part" id="partShot">
-          <h4>Van een screenshot</h4>
-          <p class="add-help">Maak screenshots van het recept (één lange of een paar achter elkaar) en kies of plak ze hier. Ricetta leest de tekst en maakt er een recept van.</p>
+          <h4>${tt('Van een screenshot')}</h4>
+          <p class="add-help">${tt('Maak screenshots van het recept (één lange of een paar achter elkaar) en kies of plak ze hier. Ricetta leest de tekst en maakt er een recept van.')}</p>
           <div class="add-shot-btns">
-            <label class="btn ghost" id="shotPick"><input type="file" accept="image/*" multiple id="shotInput" hidden>Kies screenshot</label>
-            <button type="button" class="btn ghost" id="shotPaste">Plak screenshot</button>
+            <label class="btn ghost" id="shotPick"><input type="file" accept="image/*" multiple id="shotInput" hidden>${tt('Kies screenshot')}</label>
+            <button type="button" class="btn ghost" id="shotPaste">${tt('Plak screenshot')}</button>
           </div>
         </section>
 
         <div class="add-or"><span>of</span></div>
         <div class="add-alt">
-          <button class="btn ghost" id="manualBtn">Zelf invullen</button>
-          <button class="link" id="showText">Recepttekst plakken</button>
+          <button class="btn ghost" id="manualBtn">${tt('Zelf invullen')}</button>
+          <button class="link" id="showText">${tt('Recepttekst plakken')}</button>
         </div>
       </div>`;
     document.body.appendChild(wrap);
@@ -489,7 +489,7 @@ const Importer = (() => {
     const $$ = s => wrap.querySelector(s);
     const close = () => { wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 200); };
     const msg = (text, kind = '') => { const m = $$('#addMsg'); m.hidden = !text; m.className = 'add-msg ' + kind; m.innerHTML = text; };
-    const busy = on => { $$('#fetchBtn').disabled = on; $$('#fetchBtn').textContent = on ? 'Bezig…' : 'Recept ophalen'; };
+    const busy = on => { $$('#fetchBtn').disabled = on; $$('#fetchBtn').textContent = on ? tt('Bezig…') : tt('Recept ophalen'); };
     const showText = () => { $$('#partText').hidden = false; $$('#showText').hidden = true; $$('#pasteText').focus(); };
     const openDraft = draft => {
       delete draft.imageUrl; delete draft.foundSections; delete draft.fromScreenshot;
@@ -513,20 +513,20 @@ const Importer = (() => {
       try {
         const res = await importUrl($$('[name=url]').value, t => msg(t));
         if (res.duplicate) {
-          msg(`Dit recept staat er al: <a href="#/r/${esc(res.duplicate.id)}">${esc(res.duplicate.title)}</a>.`, 'warn');
+          msg(`${tt('Dit recept staat er al:')} <a href="#/r/${esc(res.duplicate.id)}">${esc(res.duplicate.title)}</a>.`, 'warn');
           wrap.querySelector('.add-msg a').onclick = close;
         } else if (res.blocked) {
-          msg(`<strong>${esc(res.blocked)}</strong> laat automatisch ophalen niet toe. Plak de recepttekst hieronder.`, 'warn');
+          msg(tt('<strong>{s}</strong> laat automatisch ophalen niet toe. Plak de recepttekst hieronder.', { s: esc(res.blocked) }), 'warn');
           showText();
         } else if (res.noRecipe) {
-          msg(`Op deze pagina van <strong>${esc(res.noRecipe)}</strong> staat geen recept dat de app kan lezen. Plak de recepttekst hieronder.`, 'warn');
+          msg(tt('Op deze pagina van <strong>{s}</strong> staat geen recept dat de app kan lezen. Plak de recepttekst hieronder.', { s: esc(res.noRecipe) }), 'warn');
           showText();
         } else {
           openDraft(res.draft);
         }
       } catch (e) {
         const u = $$('[name=url]').value.trim();
-        if (!/foutmelding \(\d+\)|Plak eerst|Log eerst/.test(e.message) && /\S+\.\S+/.test(u)) reportFail(u, 'error');
+        if (!/foutmelding \(\d+\)|returned an error \(\d+\)|Plak eerst|Paste an address|Log eerst|Log in first/.test(e.message) && /\S+\.\S+/.test(u)) reportFail(u, 'error');
         msg(esc(e.message), 'bad');
       } finally {
         busy(false);
@@ -545,17 +545,17 @@ const Importer = (() => {
         const text = await ocrImages(blobs, t => msg(esc(t)));
         const draft = fromText(text);
         if (!draft || (!draft.ingredients && !draft.steps)) {
-          msg('In deze screenshot vond Ricetta geen recept. De gelezen tekst staat hieronder; pas hem aan of plak zelf de tekst.', 'warn');
+          msg(tt('In deze screenshot vond Ricetta geen recept. De gelezen tekst staat hieronder; pas hem aan of plak zelf de tekst.'), 'warn');
           showText(); $$('#pasteText').value = text;
           return;
         }
         draft.fromScreenshot = true;
         if (ocrImages.photo) { try { draft.photo = await resizeImage(ocrImages.photo); } catch { /* zonder foto */ } }
-        if (!draft.foundSections) toast('Geen kopjes gevonden: controleer ingrediënten en bereiding');
+        if (!draft.foundSections) toast(tt('Geen kopjes gevonden: controleer ingrediënten en bereiding'));
         openDraft(draft);
-        toast('Recept gelezen: kijk het even na');
+        toast(tt('Recept gelezen: kijk het even na'));
       } catch (e) {
-        msg(esc(e.message || 'Het lezen van de screenshot lukte niet.'), 'bad');
+        msg(esc(e.message || tt('Het lezen van de screenshot lukte niet.')), 'bad');
       } finally {
         shotBusy = false; $$('#partShot')?.classList.remove('busy');
       }
@@ -569,9 +569,9 @@ const Importer = (() => {
           const type = item.types.find(t => t.startsWith('image/'));
           if (type) blobs.push(await item.getType(type));
         }
-        if (!blobs.length) return msg('Er staat geen screenshot op het klembord. Maak een screenshot, tik erop en kies Kopieer.', 'warn');
+        if (!blobs.length) return msg(tt('Er staat geen screenshot op het klembord. Maak een screenshot, tik erop en kies Kopieer.'), 'warn');
         fromShots(blobs);
-      } catch { msg('Plakken lukt hier niet; kies de screenshot met Kies screenshot.', 'warn'); }
+      } catch { msg(tt('Plakken lukt hier niet; kies de screenshot met Kies screenshot.'), 'warn'); }
     };
     const onPaste = e => {
       if (!document.body.contains(wrap)) return document.removeEventListener('paste', onPaste);
@@ -585,7 +585,7 @@ const Importer = (() => {
     $$('#textBtn').onclick = () => {
       const draft = fromText($$('#pasteText').value);
       if (!draft) { $$('#pasteText').focus(); return; }
-      if (!draft.foundSections) toast('Geen kopjes gevonden: controleer ingrediënten en bereiding');
+      if (!draft.foundSections) toast(tt('Geen kopjes gevonden: controleer ingrediënten en bereiding'));
       openDraft(draft);
     };
   }
@@ -622,7 +622,7 @@ const Importer = (() => {
         await Shopping.addLinked(lines, item.data.title || 'Paklijst');
         n += lines.length;
       }
-      if (n) toast(`${n} ${n === 1 ? 'boodschap' : 'boodschappen'} uit de Paklijst op je lijst gezet`);
+      if (n) toast(tn(n, '{n} boodschap uit de Paklijst op je lijst gezet', '{n} boodschappen uit de Paklijst op je lijst gezet'));
       if ((location.hash || '').startsWith('#/boodschappen')) Shopping.render(document.getElementById('view'));
     }
     renderBanner();
@@ -639,7 +639,7 @@ const Importer = (() => {
     if (first.kind === 'recipe') {   // recept van een andere gebruiker
       el.innerHTML = `
         <div class="acc-avatar inbox-av" aria-hidden="true">${esc((first.from?.name || '?').charAt(0).toUpperCase())}</div>
-        <div class="inbox-text"><strong>${esc(first.from?.name || 'Iemand')} stuurde je een recept${inbox.length > 1 ? ` <span class="req-count">+${inbox.length - 1}</span>` : ''}</strong>
+        <div class="inbox-text"><strong>${tt('{n} stuurde je een recept', { n: esc(first.from?.name || tt('Iemand')) })}${inbox.length > 1 ? ` <span class="req-count">+${inbox.length - 1}</span>` : ''}</strong>
           <small>${esc(oneLine(first.title || ''))}${first.message ? ` · “${esc(first.message)}”` : ''}</small></div>
         <a class="btn small" href="#/ontvangen/${inbox[0].id}">Bekijken</a>`;
       return;
@@ -647,11 +647,11 @@ const Importer = (() => {
     el.innerHTML = `
       <div class="inbox-text"><strong>${inbox.length} ${inbox.length === 1 ? 'recept' : 'recepten'} gedeeld</strong>
         <small>${esc(oneLine(first.title || '').slice(0, 60))}</small></div>
-      <button class="btn small" id="inboxOpen">Bekijken</button>
-      <button class="inbox-del" id="inboxDel" aria-label="Weggooien">×</button>`;
+      <button class="btn small" id="inboxOpen">${tt('Bekijken')}</button>
+      <button class="inbox-del" id="inboxDel" aria-label="${tt('Weggooien')}">×</button>`;
     el.querySelector('#inboxOpen').onclick = () => openInboxItem(inbox[0]);
     el.querySelector('#inboxDel').onclick = async () => {
-      if (!confirm(`"${oneLine(first.title || 'Dit recept')}" uit het postvak weggooien?`)) return;
+      if (!confirm(tt('"{t}" uit het postvak weggooien?', { t: oneLine(first.title || tt('Dit recept')) }))) return;
       await Sync.call('inbox_delete', { id: inbox[0].id }).catch(() => {});
       inbox.shift(); renderBanner();
     };
@@ -660,10 +660,10 @@ const Importer = (() => {
   async function openInboxItem(item) {
     const page = item.data || {};
     const btn = document.getElementById('inboxOpen');
-    if (btn) { btn.disabled = true; btn.textContent = 'Bezig…'; }
+    if (btn) { btn.disabled = true; btn.textContent = tt('Bezig…'); }
     try {
       const same = state.recipes.find(r => r.source && r.source.replace(/\/$/, '') === String(page.url).replace(/\/$/, ''));
-      if (same && !confirm(`"${same.title}" staat er al. Toch nog een keer toevoegen?`)) {
+      if (same && !confirm(tt('"{t}" staat er al. Toch nog een keer toevoegen?', { t: same.title }))) {
         await Sync.call('inbox_delete', { id: item.id }).catch(() => {});
         inbox = inbox.filter(x => x !== item); renderBanner();
         return;
@@ -679,7 +679,7 @@ const Importer = (() => {
           reportFail(page.url, 'iphone');
           await Sync.call('inbox_delete', { id: item.id }).catch(() => {});
           inbox = inbox.filter(x => x !== item); renderBanner();
-          openSheet({ url: page.url, message: `<strong>${esc(site)}</strong> laat automatisch ophalen niet toe. Open het recept, kopieer de tekst en plak hem hieronder.` });
+          openSheet({ url: page.url, message: tt('<strong>{s}</strong> laat automatisch ophalen niet toe. Open het recept, kopieer de tekst en plak hem hieronder.', { s: esc(site) }) });
           return;
         }
       }
@@ -690,7 +690,7 @@ const Importer = (() => {
       } else {
         // Geen receptgegevens op de pagina: de tekst van de pagina proberen
         draft = fromText(page.text || page.title || '') || { title: page.title || '' };
-        toast('Geen receptgegevens gevonden: controleer naam, ingrediënten en bereiding');
+        toast(tt('Geen receptgegevens gevonden: controleer naam, ingrediënten en bereiding'));
         draft.imageUrl = (page.og || {})['og:image'] || '';
       }
       draft.source = page.url;
@@ -705,7 +705,7 @@ const Importer = (() => {
       state.draft = draft;
       location.hash = '#/new';
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Bekijken'; }
+      if (btn) { btn.disabled = false; btn.textContent = tt('Bekijken'); }
     }
   }
 

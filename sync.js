@@ -32,23 +32,23 @@ const Sync = (() => {
     if (auth) headers['X-Token'] = session.token;
     let res;
     try {
-      res = await fetch(`${cfg.api}?action=${action}`, {
+      res = await fetch(`${cfg.api}?action=${action}&lang=${I18N.lang}`, {
         method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), cache: 'no-store',
       });
     } catch {
-      throw new Error(navigator.onLine === false ? 'Geen internet; de back-up volgt later.' : 'Geen verbinding met de server.');
+      throw new Error(navigator.onLine === false ? tt('Geen internet; de back-up volgt later.') : tt('Geen verbinding met de server.'));
     }
     const data = await res.json().catch(() => null);
-    if (res.status === 401 && auth) { expire(); throw new Error('Je bent uitgelogd. Log opnieuw in.'); }
+    if (res.status === 401 && auth) { expire(); throw new Error(tt('Je bent uitgelogd. Log opnieuw in.')); }
     // Storing op de server (bijv. database even weg): begrijpelijke melding voor iedereen;
     // de beheerder ziet er de technische oorzaak bij.
     if (res.status >= 500 || (!res.ok && !data)) {
       const detail = (data && data.error) || `serverfout ${res.status}`;
       const admin = session && session.user && session.user.admin;
-      throw new Error('De server is tijdelijk niet bereikbaar. Je wijzigingen blijven op dit toestel bewaard; de back-up volgt vanzelf.'
-        + (admin ? ` (Voor de beheerder: ${detail})` : ''));
+      throw new Error(tt('De server is tijdelijk niet bereikbaar. Je wijzigingen blijven op dit toestel bewaard; de back-up volgt vanzelf.')
+        + (admin ? ` (${tt('Voor de beheerder:')} ${detail})` : ''));
     }
-    if (!res.ok || !data) throw new Error((data && data.error) || `Serverfout ${res.status}`);
+    if (!res.ok || !data) throw new Error(data && data.error ? tt(data.error) : `${tt('Serverfout')} ${res.status}`);
     return data;
   }
 
@@ -60,11 +60,11 @@ const Sync = (() => {
   async function signIn(who, password) {
     const d = await api('login', who.includes('@') ? { email: who, password, appUrl: appUrl() } : { name: who, password }, { auth: false });
     if (d.unverified) {
-      const e = new Error('Bevestig eerst je e-mailadres.');
+      const e = new Error(tt('Bevestig eerst je e-mailadres.'));
       e.unverified = { email: d.email, name: d.name, password };
       throw e;
     }
-    if (!d.user) throw new Error('De server moet nog worden bijgewerkt: upload eerst de nieuwe api.php.');
+    if (!d.user) throw new Error(tt('De server moet nog worden bijgewerkt: upload eerst de nieuwe api.php.'));
     return adopt(d);
   }
 
@@ -120,7 +120,7 @@ const Sync = (() => {
   // Account aanmaken met een eigen wachtwoord; daarna komt er een code in de mail
   async function signup(name, email, password, website) {
     try { return await api('signup', { name, email, password, website, appUrl: appUrl() }, { auth: false }); }
-    catch (e) { throw /Onbekende actie/.test(e.message) ? new Error('Account aanmaken kan nog niet: de server moet nog worden bijgewerkt. Vraag het de beheerder.') : e; }
+    catch (e) { throw /Onbekende actie/.test(e.message) ? new Error(tt('Account aanmaken kan nog niet: de server moet nog worden bijgewerkt. Vraag het de beheerder.')) : e; }
   }
 
   // Code of link uit de mail. Bij een nieuw account ben je daarna meteen ingelogd.
@@ -254,11 +254,11 @@ const Sync = (() => {
   }
 
   function when(ts) {
-    if (!ts) return 'nog niet';
+    if (!ts) return tt('nog niet');
     const d = new Date(ts), now = new Date();
-    const time = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-    if (d.toDateString() === now.toDateString()) return `vandaag om ${time}`;
-    return `${d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })} om ${time}`;
+    const time = d.toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit' });
+    if (d.toDateString() === now.toDateString()) return tt('vandaag om {t}', { t: time });
+    return `${d.toLocaleDateString(I18N.locale, { day: 'numeric', month: 'long' })} om ${time}`;
   }
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -266,11 +266,11 @@ const Sync = (() => {
   // Inlogformulier (in Instellingen en op het welkomstscherm)
   const loginFormHtml = () => `
       <form class="acc-form" id="syncForm" autocomplete="on">
-        <label>E-mailadres<input type="text" name="username" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="naam@voorbeeld.nl" required></label>
-        <label>Wachtwoord<input type="password" name="password" autocomplete="current-password" required></label>
-        <button class="btn" type="submit">Inloggen</button>
+        <label>${tt('E-mailadres')}<input type="text" name="username" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${tt('naam@voorbeeld.nl')}" required></label>
+        <label>${tt('Wachtwoord')}<input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="btn" type="submit">${tt('Inloggen')}</button>
         <p class="sync-msg" id="syncMsg" hidden></p>
-        <p class="forgot-row"><button type="button" class="link" id="forgotBtn">Wachtwoord vergeten?</button></p>
+        <p class="forgot-row"><button type="button" class="link" id="forgotBtn">${tt('Wachtwoord vergeten?')}</button></p>
       </form>`;
 
   function bindLoginForm(form, onDone) {
@@ -283,7 +283,7 @@ const Sync = (() => {
       if (!name || !password) return;
       const btn = form.querySelector('button');
       btn.disabled = true;
-      msg.hidden = false; msg.textContent = 'Inloggen…';
+      msg.hidden = false; msg.textContent = tt('Inloggen…');
       try {
         const user = await signIn(name, password);
         onDone(user);
@@ -298,26 +298,26 @@ const Sync = (() => {
   function cardHtml() {
     const s = status();
     if (s.state === 'off') return `
-      <p>Nog niet ingesteld. Hiervoor is de server op je eigen website nodig.</p>`;
+      <p>${tt('Nog niet ingesteld. Hiervoor is de server op je eigen website nodig.')}</p>`;
     if (s.state === 'loggedout') return `
-      <p>Log in met je e-mailadres en wachtwoord. Je recepten worden dan automatisch online bewaard, en op een ander toestel log je in en zijn ze er weer.</p>
+      <p>${tt('Log in met je e-mailadres en wachtwoord. Je recepten worden dan automatisch online bewaard, en op een ander toestel log je in en zijn ze er weer.')}</p>
       ${loginFormHtml()}
-      <p class="small-note">Nog geen account? <button class="link" id="requestBtn">Maak er gratis een aan</button></p>`;
+      <p class="small-note">${tt('Nog geen account?')} <button class="link" id="requestBtn">${tt('Maak er gratis een aan')}</button></p>`;
     const u = s.user || { name: '' }, me = s.me;
     return `
       <div class="acc-who">
         <div class="acc-avatar" aria-hidden="true">${esc((u.name || '?').charAt(0).toUpperCase())}</div>
         <div><b>${esc(u.name)}${u.admin ? ' <span class="acc-role">beheerder</span>' : ''}</b>
-          <small>${me ? `${me.recipes} ${me.recipes === 1 ? 'recept' : 'recepten'} · ` : ''}${s.busy ? 'bezig met back-up…' : `back-up ${when(s.last)}`}</small></div>
+          <small>${me ? `${me.recipes} ${me.recipes === 1 ? 'recept' : 'recepten'} · ` : ''}${s.busy ? tt('bezig met back-up…') : `back-up ${when(s.last)}`}</small></div>
       </div>
       ${s.error ? `<p class="sync-state bad">⚠️ ${esc(s.error)}</p>` : ''}
-      <div class="acc-email"><span>E-mail</span><b>${me && me.email ? esc(me.email) : '<i>nog niet ingevuld: je logt nu in met je naam</i>'}</b><button class="link" id="emailBtn">${me && me.email ? 'Wijzigen' : 'Invullen'}</button></div>
+      <div class="acc-email"><span>${tt('E-mail')}</span><b>${me && me.email ? esc(me.email) : tt('<i>nog niet ingevuld: je logt nu in met je naam</i>')}</b><button class="link" id="emailBtn">${me && me.email ? tt('Wijzigen') : tt('Invullen')}</button></div>
       <div class="acc-actions">
-        <button class="btn ghost" id="pwBtn">Wachtwoord wijzigen</button>
+        <button class="btn ghost" id="pwBtn">${tt('Wachtwoord wijzigen')}</button>
       </div>
-      <button class="link" id="syncNowBtn">Nu back-up maken</button>
-      <button class="link" id="signOutBtn">Uitloggen</button>
-      <p class="small-note">Bij uitloggen worden je recepten van dit toestel gehaald. Online blijven ze bewaard: log weer in en ze komen terug.</p>`;
+      <button class="link" id="syncNowBtn">${tt('Nu back-up maken')}</button>
+      <button class="link" id="signOutBtn">${tt('Uitloggen')}</button>
+      <p class="small-note">${tt('Bij uitloggen worden je recepten van dit toestel gehaald. Online blijven ze bewaard: log weer in en ze komen terug.')}</p>`;
   }
 
   function bindCard(el) {
@@ -340,9 +340,9 @@ const Sync = (() => {
     el.querySelector('#usersBtn')?.addEventListener('click', () => { location.hash = '#/gebruikers'; });
     el.querySelector('#requestBtn')?.addEventListener('click', () => Sync.onRequestButton && Sync.onRequestButton());
     el.querySelector('#signOutBtn')?.addEventListener('click', async () => {
-      if (!confirm('Uitloggen? Je recepten worden van dit toestel gehaald. Online blijven ze bewaard.')) return;
+      if (!confirm(tt('Uitloggen? Je recepten worden van dit toestel gehaald. Online blijven ze bewaard.'))) return;
       let done = await signOut();
-      if (!done && confirm('De laatste back-up lukte niet, dus wijzigingen van dit toestel kunnen verloren gaan. Toch uitloggen?')) done = await signOut({ force: true });
+      if (!done && confirm(tt('De laatste back-up lukte niet, dus wijzigingen van dit toestel kunnen verloren gaan. Toch uitloggen?'))) done = await signOut({ force: true });
       if (done && typeof Sync.onSignOut === 'function') Sync.onSignOut();
     });
   }
@@ -363,13 +363,13 @@ const Sync = (() => {
 
   // Voor andere onderdelen (bijv. recepten importeren) die de server nodig hebben
   function call(action, body) {
-    if (!configured() || !session) return Promise.reject(new Error('Log eerst in (tandwiel → Account) om recepten van websites te kunnen ophalen.'));
+    if (!configured() || !session) return Promise.reject(new Error(tt('Log eerst in (tandwiel → Account) om recepten van websites te kunnen ophalen.')));
     return api(action, body);
   }
 
   // Zonder inloggen (bijv. een gedeeld recept via een QR-code openen)
   function publicCall(action, body) {
-    if (!configured()) return Promise.reject(new Error('Deze app is niet met een server verbonden.'));
+    if (!configured()) return Promise.reject(new Error(tt('Deze app is niet met een server verbonden.')));
     return api(action, body, { auth: false });
   }
 

@@ -85,7 +85,7 @@ const Timers = (() => {
     unlockAudio();
     const ms = Math.round(minutes * 60000);
     if (!(ms > 0)) return;
-    timers.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), label: label || 'Wekker', endAt: now() + ms, total: ms });
+    timers.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), label: label || tt('Wekker'), endAt: now() + ms, total: ms });
     changed();
   }
 
@@ -178,12 +178,12 @@ const Timers = (() => {
       const pct = done ? 100 : 100 - (remaining(t) / t.total) * 100;
       return `
         <div class="timer${done ? ' done' : ''}${paused ? ' paused' : ''}" data-id="${t.id}" style="--pct:${Math.min(100, pct)}%">
-          <button class="timer-main" data-act="pause" aria-label="${paused ? 'Hervatten' : 'Pauzeren'}">
+          <button class="timer-main" data-act="pause" aria-label="${paused ? tt('Hervatten') : tt('Pauzeren')}">
             <span class="timer-label">${esc(t.label)}</span>
-            <span class="timer-time">${done ? 'Klaar!' : fmt(remaining(t))}${paused ? ' ‖' : ''}</span>
+            <span class="timer-time">${done ? tt('Klaar!') : fmt(remaining(t))}${paused ? ' ‖' : ''}</span>
           </button>
           ${done ? '' : '<button class="timer-btn" data-act="plus" aria-label="Eén minuut erbij">+1</button>'}
-          <button class="timer-btn" data-act="stop" aria-label="Wekker stoppen">${done ? 'Stop' : '×'}</button>
+          <button class="timer-btn" data-act="stop" aria-label="${tt('Wekker stoppen')}">${done ? tt('Stop') : '×'}</button>
         </div>`;
     }).join('');
     document.body.classList.toggle('has-timers', timers.length > 0);
@@ -238,19 +238,19 @@ const Timers = (() => {
     const wrap = document.createElement('div');
     wrap.className = 'sheet-backdrop';
     wrap.innerHTML = `
-      <div class="sheet" role="dialog" aria-label="Kookwekker">
+      <div class="sheet" role="dialog" aria-label="${tt('Kookwekker')}">
         <div class="sheet-head">
-          <h3>Kookwekker</h3>
-          <span class="seg3 sheet-seg" role="radiogroup" aria-label="Waar gaat de wekker af?">${[['app', 'In de app'], ['klok', 'Klok-app']].map(([v, l]) =>
+          <h3>${tt('Kookwekker')}</h3>
+          <span class="seg3 sheet-seg" role="radiogroup" aria-label="${tt('Waar gaat de wekker af?')}">${[['app', tt('In de app')], ['klok', 'Klok-app']].map(([v, l]) =>
             `<button type="button" role="radio" data-smode="${v}">${l}</button>`).join('')}</span>
-          <button class="text-btn" data-close>Sluit</button>
+          <button class="text-btn" data-close>${tt('Sluit')}</button>
         </div>
         <div class="preset-grid">
-          ${presets.map(m => `<button class="preset" data-min="${m}">${m < 60 ? m + ' min' : '1 uur'}</button>`).join('')}
+          ${presets.map(m => `<button class="preset" data-min="${m}">${m < 60 ? m + ' min' : tt('1 uur')}</button>`).join('')}
         </div>
         <form class="sheet-custom" autocomplete="off">
-          <input type="text" inputmode="decimal" name="min" placeholder="Minuten" aria-label="Aantal minuten">
-          <button class="btn" type="submit">Start</button>
+          <input type="text" inputmode="decimal" name="min" placeholder="${tt('Minuten')}" aria-label="${tt('Aantal minuten')}">
+          <button class="btn" type="submit">${tt('Start')}</button>
         </form>
         <div class="sheet-modebox"></div>
       </div>`;
@@ -260,8 +260,8 @@ const Timers = (() => {
       const m = getMode();
       wrap.querySelectorAll('[data-smode]').forEach(b => { b.classList.toggle('on', b.dataset.smode === m); b.setAttribute('aria-checked', b.dataset.smode === m); });
       wrap.querySelector('.sheet-modebox').innerHTML = m === 'klok'
-        ? `<p class="sheet-mode">De wekker wordt gezet in de <strong>Klok-app</strong> van je iPhone, via de opdracht ‘${esc(SHORTCUT)}’. Nog niet ingesteld? <button class="link" data-settings>Zo stel je het in</button></p>`
-        : `<label class="sheet-label">Naam <input name="label" value="${esc(name)}" placeholder="Bijv. Pasta"></label>`;
+        ? `<p class="sheet-mode">${tt('De wekker wordt gezet in de <strong>Klok-app</strong> van je iPhone, via de opdracht ‘{s}’. Nog niet ingesteld?', { s: esc(SHORTCUT) })} <button class="link" data-settings>${tt('Zo stel je het in')}</button></p>`
+        : `<label class="sheet-label">Naam <input name="label" value="${esc(name)}" placeholder="${tt('Bijv. Pasta')}"></label>`;
       const inp = wrap.querySelector('[name=label]');
       if (inp) inp.addEventListener('input', () => { name = inp.value; });
     };
@@ -270,7 +270,7 @@ const Timers = (() => {
     requestAnimationFrame(() => wrap.classList.add('open'));
 
     const close = () => { wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 200); };
-    const label = () => wrap.querySelector('[name=label]')?.value.trim() || 'Wekker';
+    const label = () => wrap.querySelector('[name=label]')?.value.trim() || tt('Wekker');
     wrap.addEventListener('click', e => {
       if (e.target === wrap || e.target.closest('[data-close]')) close();
       const p = e.target.closest('.preset');

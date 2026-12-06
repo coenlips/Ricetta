@@ -19,7 +19,7 @@ const Scanner = (() => {
             .then(() => resolve(ZXingWASM), reject);
         } catch (e) { reject(e); }
       };
-      s.onerror = () => reject(new Error('De scanner kon niet geladen worden. Ben je online?'));
+      s.onerror = () => reject(new Error(tt('De scanner kon niet geladen worden. Ben je online?')));
       document.head.appendChild(s);
     }).catch(e => { ready = null; throw e; });
     return ready;
@@ -39,14 +39,14 @@ const Scanner = (() => {
       const wrap = document.createElement('div');
       wrap.className = 'scan-view';
       wrap.setAttribute('role', 'dialog');
-      wrap.setAttribute('aria-label', 'Scan je kaart');
+      wrap.setAttribute('aria-label', tt('Scan je kaart'));
       wrap.innerHTML = `
         <video class="cam" playsinline muted autoplay></video>
-        <div class="scan-top"><button type="button" id="scanCancel">Annuleer</button><b>Scan je kaart</b><span></span></div>
+        <div class="scan-top"><button type="button" id="scanCancel">${tt('Annuleer')}</button>${tt('<b>Scan je kaart</b>')}<span></span></div>
         <div class="scan-frame"><div class="scan-line"></div></div>
-        <p class="scan-hint" id="scanHint">Camera starten…</p>
+        <p class="scan-hint" id="scanHint">${tt('Camera starten…')}</p>
         <div class="scan-bottom">
-          <label class="btn ghost scan-photo">📷 Of maak een foto<input type="file" accept="image/*" capture="environment" id="scanFile" hidden></label>
+          <label class="btn ghost scan-photo">${tt('📷 Of maak een foto')}<input type="file" accept="image/*" capture="environment" id="scanFile" hidden></label>
         </div>`;
       document.body.appendChild(wrap);
       document.body.classList.add('scanning');
@@ -73,10 +73,10 @@ const Scanner = (() => {
       wrap.querySelector('#scanFile').addEventListener('change', async e => {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
-        hint.textContent = 'Foto bekijken…';
+        hint.textContent = tt('Foto bekijken…');
         try {
           const v = await fromImage(f);
-          if (v) finish(v); else hint.textContent = 'Geen streepjescode gevonden. Probeer het nog eens, wat dichterbij en met genoeg licht.';
+          if (v) finish(v); else hint.textContent = tt('Geen streepjescode gevonden. Probeer het nog eens, wat dichterbij en met genoeg licht.');
         } catch (err) { hint.textContent = err.message; }
         e.target.value = '';
       });
@@ -102,7 +102,7 @@ const Scanner = (() => {
         let Z;
         try { Z = await load(); } catch (e) { hint.textContent = e.message; return; }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          hint.textContent = 'Live scannen kan hier niet. Maak een foto van de streepjescode.';
+          hint.textContent = tt('Live scannen kan hier niet. Maak een foto van de streepjescode.');
           return;
         }
         try {
@@ -110,10 +110,10 @@ const Scanner = (() => {
           if (done) { stream.getTracks().forEach(t => t.stop()); return; }
           video.srcObject = stream;
           await video.play().catch(() => {});
-          hint.textContent = 'Houd de streepjescode in het kader';
+          hint.textContent = tt('Houd de streepjescode in het kader');
           tick(Z);
         } catch {
-          hint.textContent = 'Geen toegang tot de camera. Sta de camera toe, of maak een foto van de streepjescode.';
+          hint.textContent = tt('Geen toegang tot de camera. Sta de camera toe, of maak een foto van de streepjescode.');
         }
       })();
     });

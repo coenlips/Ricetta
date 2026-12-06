@@ -2,10 +2,10 @@
 // Een menu wordt bewaard als record '__menu-…' (gaat mee met de online back-up, maar is geen recept).
 const Menus = (() => {
   const KINDS = {
-    kerst: { label: 'Kerst', emoji: '🎄', title: () => `Kerstdiner ${nextDate(11, 24).slice(0, 4)}`, date: () => nextDate(11, 24), courses: ['Voorgerecht', 'Hoofdgerecht', 'Nagerecht'] },
-    pasen: { label: 'Pasen', emoji: '🐣', title: () => `Paasbrunch ${easter().slice(0, 4)}`, date: () => easter(), courses: ['Ontbijt', 'Lunch', 'Nagerecht'] },
-    etentje: { label: 'Etentje', emoji: '🍷', title: () => 'Etentje', date: () => '', courses: ['Voorgerecht', 'Hoofdgerecht', 'Nagerecht'] },
-    anders: { label: 'Anders', emoji: '', title: () => 'Nieuw menu', date: () => '', courses: ['Voorgerecht', 'Hoofdgerecht', 'Nagerecht'] },
+    kerst: { label: tt('Kerst'), emoji: '🎄', title: () => tt('Kerstdiner {y}', { y: nextDate(11, 24).slice(0, 4) }), date: () => nextDate(11, 24), courses: ['Voorgerecht', 'Hoofdgerecht', 'Nagerecht'] },
+    pasen: { label: tt('Pasen'), emoji: '🐣', title: () => tt('Paasbrunch {y}', { y: easter().slice(0, 4) }), date: () => easter(), courses: ['Ontbijt', 'Lunch', 'Nagerecht'] },
+    etentje: { label: tt('Etentje'), emoji: '🍷', title: () => tt('Etentje'), date: () => '', courses: ['Voorgerecht', 'Hoofdgerecht', 'Nagerecht'] },
+    anders: { label: tt('Anders'), emoji: '', title: () => tt('Nieuw menu'), date: () => '', courses: ['Voorgerecht', 'Hoofdgerecht', 'Nagerecht'] },
   };
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const today = () => iso(new Date());
@@ -18,7 +18,7 @@ const Menus = (() => {
     const date = iso(new Date(year, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1));
     return date < today() ? easter(year + 1) : date;
   }
-  const fmtDate = (s, long = true) => s ? new Date(s + 'T12:00').toLocaleDateString('nl-NL', long ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' }) : '';
+  const fmtDate = (s, long = true) => s ? new Date(s + 'T12:00').toLocaleDateString(I18N.locale, long ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' }) : '';
   const all = async () => (await DB.all()).filter(r => String(r.id).startsWith('__menu-') && !r.deleted);
   const dishesOf = m => (m.dishes || []).map(d => ({ ...d, r: recipeById(d.id) })).filter(d => d.r);
   const coursesOfMenu = m => {
@@ -53,19 +53,19 @@ const Menus = (() => {
   // Vanuit een recept: kies een menu, dan een gang
   async function openAddSheet(r) {
     const menus = sortMenus(await all());
-    const s = openAccSheet(`<div id="tmBody"></div>`, 'Toevoegen aan menu');
+    const s = openAccSheet(`<div id="tmBody"></div>`, tt('Toevoegen aan menu'));
     const body = s.$('#tmBody');
-    const short = d => d ? new Date(d + 'T12:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+    const short = d => d ? new Date(d + 'T12:00').toLocaleDateString(I18N.locale, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
     const step1 = () => {
-      body.innerHTML = `<div class="sheet-head"><h3>Toevoegen aan menu</h3><button class="text-btn" data-close>Annuleer</button></div>
+      body.innerHTML = `<div class="sheet-head"><h3>${tt('Toevoegen aan menu')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
         <p class="tm-sub">${esc(r.title)}</p>
         ${menus.length ? `<ul class="tm-list">${menus.map(m => {
           const n = dishesOf(m).length, inIt = (m.dishes || []).some(d => d.id === r.id);
           return `<li><button type="button" class="tm-row${m.date && m.date < today() ? ' past' : ''}" data-m="${esc(m.id)}"><span class="tm-covers">${coverImgs(m).map(x => `<img src="${x}" alt="" loading="lazy">`).join('')}</span>
-            <span class="tm-tx"><small>${esc([KINDS[m.kind]?.label, short(m.date)].filter(Boolean).join(' · '))}</small><b>${esc(m.title || 'Menu')}</b><span>${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'} · ${n ? `${n} ${n === 1 ? 'gerecht' : 'gerechten'}` : 'nog leeg'}</span></span>
+            <span class="tm-tx"><small>${esc([KINDS[m.kind]?.label, short(m.date)].filter(Boolean).join(' · '))}</small><b>${esc(m.title || tt('Menu'))}</b><span>${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'} · ${n ? `${n} ${n === 1 ? 'gerecht' : 'gerechten'}` : tt('nog leeg')}</span></span>
             ${inIt ? '<span class="tm-in">✓ staat erin</span>' : ''}<span class="tm-chev">${NEXT}</span></button></li>`;
-        }).join('')}</ul>` : '<p class="tm-sub">Je hebt nog geen menu\'s.</p>'}
-        <button type="button" class="btn ghost tm-new" id="tmNew">${MENU_ICON} Nieuw menu met dit recept</button>`;
+        }).join('')}</ul>` : tt('<p class="tm-sub">Je hebt nog geen menu\'s.</p>')}
+        <button type="button" class="btn ghost tm-new" id="tmNew">${MENU_ICON} ${tt('Nieuw menu met dit recept')}</button>`;
       body.querySelectorAll('[data-m]').forEach(b => b.onclick = () => step2(menus.find(m => m.id === b.dataset.m)));
       body.querySelector('#tmNew').onclick = async () => {
         const course = (r.courses || []).find(c => courseList().includes(c)) || courseList()[0] || 'Hoofdgerecht';
@@ -81,11 +81,11 @@ const Menus = (() => {
       const draw = () => {
         const shown = extra ? [...courses, ...courseList().filter(c => !courses.includes(c))] : courses;
         const already = (m.dishes || []).some(d => d.id === r.id && d.course === pick);
-        body.innerHTML = `<div class="sheet-head"><h3>${esc(m.title || 'Menu')}</h3><button class="text-btn" data-close>Annuleer</button></div>
-          ${menus.length > 1 ? '<button type="button" class="tm-back" id="tmBack">‹ Ander menu</button>' : ''}
-          <p class="tm-q">In welke gang?</p>
+        body.innerHTML = `<div class="sheet-head"><h3>${esc(m.title || tt('Menu'))}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+          ${menus.length > 1 ? tt('<button type="button" class="tm-back" id="tmBack">‹ Ander menu</button>') : ''}
+          <p class="tm-q">${tt('In welke gang?')}</p>
           <div class="tm-courses">${shown.map(c => `<button type="button" class="chip${c === pick ? ' on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}${extra ? '' : '<button type="button" class="chip" id="tmMore">+ Andere gang</button>'}</div>
-          <button type="button" class="btn tm-go" id="tmGo"${already || !pick ? ' disabled' : ''}>${already ? `Staat al bij ${esc(pick)}` : `Toevoegen aan ${esc(pick || '')}`}</button>`;
+          <button type="button" class="btn tm-go" id="tmGo"${already || !pick ? ' disabled' : ''}>${already ? tt('Staat al bij {c}', { c: esc(tt(pick)) }) : tt('Toevoegen aan {c}', { c: esc(tt(pick || '')) })}</button>`;
         body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { pick = b.dataset.c; draw(); });
         if (body.querySelector('#tmMore')) body.querySelector('#tmMore').onclick = () => { extra = true; draw(); };
         if (body.querySelector('#tmBack')) body.querySelector('#tmBack').onclick = step1;
@@ -93,7 +93,7 @@ const Menus = (() => {
           m.dishes = [...(m.dishes || []), { id: r.id, course: pick }];
           if (!(m.courses || []).includes(pick)) m.courses = [...coursesOfMenu(m).filter(c => c !== pick), pick];
           await save(m); s.close();
-          toast(`Toegevoegd aan ${m.title || 'menu'} · ${pick}`);
+          toast(`${tt('Toegevoegd aan {t}', { t: m.title || tt('menu') })} · ${tt(pick)}`);
         };
       };
       draw();
@@ -115,22 +115,22 @@ const Menus = (() => {
     return renderSplit(view, null);   // zelfde stijl op alle schermen; de oude opzet hieronder wordt niet meer gebruikt
     const seq = routeSeq;
     document.body.dataset.page = 'menus';
-    setHeader({ docTitle: "Menu's", timer: false, actions: `${accBtnHtml()}` });
+    setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
     const menus = sortMenus(await all());
     if (isStale(seq)) return;
     const t = today();
     view.innerHTML = `<section class="mx">
-      <div class="page-flag">${flagHtml("Menu's")}</div>
-      <p class="mx-intro">Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.</p>
+      <div class="page-flag">${flagHtml(tt("Menu's"))}</div>
+      <p class="mx-intro">${tt('Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.')}</p>
       <div class="mx-new">
         ${['kerst', 'pasen', 'etentje'].map(k => `<button class="chip" data-new="${k}">${KINDS[k].emoji} ${KINDS[k].label}</button>`).join('')}
       </div>
       ${menus.length ? `<ul class="mx-list">${menus.map(m => {
         const n = dishesOf(m).length;
         return `<li><a class="mx-card${m.date && m.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(m.id)}"><div class="covers">${coverImgs(m).map(s => `<img src="${s}" alt="" loading="lazy">`).join('')}</div>
-          <div><span class="mx-tag">${esc([KINDS[m.kind]?.label, fmtDate(m.date, false)].filter(Boolean).join(' · '))}</span><b>${esc(m.title || 'Menu')}</b>
+          <div><span class="mx-tag">${esc([KINDS[m.kind]?.label, fmtDate(m.date, false)].filter(Boolean).join(' · '))}</span><b>${esc(m.title || tt('Menu'))}</b>
           <small>${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'} · ${n} ${n === 1 ? 'gerecht' : 'gerechten'}</small></div></a></li>`;
-      }).join('')}</ul>` : `<div class="card-box mx-empty"><p>Nog geen menu's. Kies hierboven waarvoor je een menu wilt maken, of tik op de plusknop.</p></div>`}
+      }).join('')}</ul>` : `<div class="card-box mx-empty"><p>${tt('Nog geen menu\'s. Kies hierboven waarvoor je een menu wilt maken, of tik op de plusknop.')}</p></div>`}
     </section>`;
     view.querySelectorAll('[data-new]').forEach(b => b.onclick = () => create(b.dataset.new));
   }
@@ -147,14 +147,14 @@ const Menus = (() => {
     const item = x => { const n = dishesOf(x).length, on = x.id === selId;
       return `<a class="mm-item${on ? ' on' : ''}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
         <div class="covers">${coverImgs(x).map(src => `<img src="${src}" alt="" loading="lazy">`).join('')}</div>
-        <div>${kindTag(x) ? `<span class="mm-tag">${esc(kindTag(x))}</span>` : ''}<b>${esc(x.title || 'Menu')}</b>
+        <div>${kindTag(x) ? `<span class="mm-tag">${esc(kindTag(x))}</span>` : ''}<b>${esc(x.title || tt('Menu'))}</b>
         <small>${x.persons} ${x.persons === 1 ? 'persoon' : 'personen'} · ${n} ${n === 1 ? 'gerecht' : 'gerechten'}</small></div></a>`; };
-    return `<aside class="mm-side" aria-label="Alle menu's">
-      <h2 class="page-title">Menu's</h2>
+    return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
+      <h2 class="page-title">${tt('Menu\'s')}</h2>
       <div class="mm-new">${['kerst', 'pasen', 'etentje'].map(k => `<button class="chip" data-new="${k}">${KINDS[k].emoji} ${KINDS[k].label}</button>`).join('')}</div>
-      ${menus.length ? `${upcoming.length ? `<div class="mm-h">Binnenkort</div>${upcoming.map(item).join('')}` : ''}
-        ${past.length ? `<div class="mm-h">Geweest</div>${past.map(item).join('')}` : ''}`
-        : `<p class="mm-none">Nog geen menu's. Kies hierboven waarvoor je een menu wilt maken, of tik op de plusknop.</p>`}
+      ${menus.length ? `${upcoming.length ? `<div class="mm-h">${tt('Binnenkort')}</div>${upcoming.map(item).join('')}` : ''}
+        ${past.length ? `<div class="mm-h">${tt('Geweest')}</div>${past.map(item).join('')}` : ''}`
+        : `<p class="mm-none">${tt('Nog geen menu\'s. Kies hierboven waarvoor je een menu wilt maken, of tik op de plusknop.')}</p>`}
     </aside>`;
   }
   function bindStrip(view, beforeLeave, page) {
@@ -173,10 +173,10 @@ const Menus = (() => {
     if (isStale(seq)) return;
     const m = (id && menus.find(x => x.id === id)) || (!id && !one && menus[0]) || null;
     if (id && !m) { location.replace('#/menus'); return; }
-    if (one && m) { setHeader({ title: m.title || 'Menu', back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge(); }
-    else setHeader({ docTitle: "Menu's", timer: false, actions: `${accBtnHtml()}` });
+    if (one && m) { setHeader({ title: m.title || tt('Menu'), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge(); }
+    else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
     const side = stripHtml(menus, m && m.id);
-    let main = `<div class="mm-main"><p class="mm-intro">Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.</p></div>`;
+    let main = `<div class="mm-main"><p class="mm-intro">${tt('Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.')}</p></div>`;
     let dishes = [], courses = [];
     if (m) {
       dishes = dishesOf(m);
@@ -184,26 +184,26 @@ const Menus = (() => {
       const timeOf = r => formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
       const kick = [m.kind && m.kind !== 'anders' ? `${KINDS[m.kind]?.emoji || ''} ${KINDS[m.kind]?.label || ''}` : '', fmtDate(m.date)].filter(s => s.trim()).join(' · ');
       main = `<div class="mm-main">
-        <div class="mm-head"><div class="mm-ht">${kick ? `<div class="mm-kick">${esc(kick)}</div>` : ''}<h1>${esc(m.title || 'Menu')}</h1>
+        <div class="mm-head"><div class="mm-ht">${kick ? `<div class="mm-kick">${esc(kick)}</div>` : ''}<h1>${esc(m.title || tt('Menu'))}</h1>
           <p>${[`${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}`, `${dishes.length} ${dishes.length === 1 ? 'gerecht' : 'gerechten'}`, courses.length ? `${courses.length} ${courses.length === 1 ? 'gang' : 'gangen'}` : ''].filter(Boolean).join(' · ')}</p></div>
           <div class="mm-acts">
-            <button class="icon-btn" id="mkShop" aria-label="Boodschappen op de lijst zetten" title="Boodschappen op de lijst"${dishes.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
-            <button class="icon-btn" id="mkPdf" aria-label="Menu als pdf" title="Menu als pdf (menukaart, met of zonder recepten)"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
-            <button class="icon-btn" id="mkPlan" aria-label="Kookplanning met AI" title="Kookplanning met je eigen AI"${dishes.length ? '' : ' disabled'}>${PLAN_ICON}</button>
-            <button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="Menu aanpassen" title="Menu aanpassen">${ICONS.edit}</button>
+            <button class="icon-btn" id="mkShop" aria-label="${tt('Boodschappen op de lijst zetten')}" title="${tt('Boodschappen op de lijst')}"${dishes.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
+            <button class="icon-btn" id="mkPdf" aria-label="${tt('Menu als pdf')}" title="${tt('Menu als pdf (menukaart, met of zonder recepten)')}"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
+            <button class="icon-btn" id="mkPlan" aria-label="${tt('Kookplanning met AI')}" title="${tt('Kookplanning met je eigen AI')}"${dishes.length ? '' : ' disabled'}>${PLAN_ICON}</button>
+            <button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>
           </div></div>
-        ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(c)}</h3><div class="mm-grid">${dishes.filter(d => d.course === c).map(d => `
+        ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(tt(c))}</h3><div class="mm-grid">${dishes.filter(d => d.course === c).map(d => `
           <a class="mm-dish" href="#/r/${encodeURIComponent(d.r.id)}" data-course="${esc(c)}"><div class="ph"><img src="${d.r.photo || placeholder(d.r.id)}" alt="" loading="lazy"></div>
             <b>${esc(d.r.title)}</b>${timeOf(d.r) ? `<small>${timeOf(d.r)}</small>` : ''}</a>`).join('')}</div></section>`).join('')
-          : `<div class="mm-empty"><p>Nog geen gerechten in dit menu.</p><button class="btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk">${ICONS.edit} Gerechten kiezen</button></div>`}
+          : `<div class="mm-empty"><p>${tt('Nog geen gerechten in dit menu.')}</p><button class="btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk">${ICONS.edit} ${tt('Gerechten kiezen')}</button></div>`}
       </div>`;
     }
     if (one && !m) { view.innerHTML = `<div class="mm-one">${side}</div>`; bindStrip(view, null, true); }
-    else if (one) view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml("Menu's")}</div>${main}</div>`;
+    else if (one) view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}</div>${main}</div>`;
     else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view); }
     if (m) {
       view.querySelectorAll('.mm-dish').forEach(el => el.addEventListener('click', () => {
-        state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
+        state.fromMenu = m.id; state.fromMenuTitle = m.title || tt('Menu'); state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
       }));
       $('#mkShop').onclick = () => openShop(m, dishes);
       $('#mkPdf').onclick = () => openPdf(m, dishes, courses);
@@ -227,9 +227,10 @@ const Menus = (() => {
   };
 
   function planPrompt(m, dishes, courses, o) {
+    if (I18N.lang === 'en') return planPromptEn(m, dishes, courses, o);
     const persons = +m.persons || 4, time = o.time || '19:00', guests = o.guests || clockMinus(time, 60), cooks = +o.cooks || 1;
     const date = m.date ? new Date(m.date + 'T12:00') : null;
-    const dayBefore = n => { if (!date) return `${n} ${n === 1 ? 'dag' : 'dagen'} van tevoren`; const d = new Date(date); d.setDate(d.getDate() - n); return `${DAYS_NL[d.getDay()]} ${d.getDate()} ${d.toLocaleDateString('nl-NL', { month: 'long' })}`; };
+    const dayBefore = n => { if (!date) return `${n} ${n === 1 ? 'dag' : 'dagen'} van tevoren`; const d = new Date(date); d.setDate(d.getDate() - n); return `${DAYS_NL[d.getDay()]} ${d.getDate()} ${d.toLocaleDateString(I18N.locale, { month: 'long' })}`; };
     const mins = v => (+v || 0) ? formatTime(+v) : '';
     const recipeBlock = (r, label) => {
       const base = Math.max(1, +r.servings || 1), f = persons / base;
@@ -243,11 +244,11 @@ const Menus = (() => {
     }));
     const menuList = courses.map(c => `- ${c}: ${dishes.filter(d => d.course === c).map(d => d.r.title).join(', ')}`).join('\n');
     const who = cooks === 1 ? 'Ik kook alleen.' : `We koken met ${cooks} personen (${['kok A', 'kok B', 'kok C'].slice(0, cooks).join(', ').replace(/, ([^,]*)$/, ' en $1')}).`;
-    const ovens = +o.ovens === 1 ? '1 oven' : `${o.ovens} ovens`, burners = +o.burners >= 6 ? '6 of meer kookpitten' : `${o.burners} kookpitten`;
+    const ovens = +o.ovens === 1 ? '1 oven' : `${o.ovens} ovens`, burners = +o.burners >= 6 ? tt('6 of meer kookpitten') : `${o.burners} kookpitten`;
     return `Je bent een ervaren chef-kok en een strakke planner. Ik kook thuis het menu hieronder en wil een praktische kookplanning, zodat alles op tijd en op de juiste temperatuur op tafel staat, en de koks zoveel mogelijk bij de gasten kunnen zijn.
 
 ## Mijn situatie
-- Menu: ${m.title || 'Menu'}${date ? `\n- Datum: ${DAYS_NL[date.getDay()]} ${fmtDate(m.date, false)} ${date.getFullYear()}` : ''}
+- Menu: ${m.title || tt('Menu')}${date ? `\n- Datum: ${DAYS_NL[date.getDay()]} ${fmtDate(m.date, false)} ${date.getFullYear()}` : ''}
 - Aantal personen: ${persons} (de hoeveelheden in de recepten zijn al omgerekend naar ${persons} personen)
 - De gasten komen om: ${guests}
 - We gaan aan tafel om: ${time}
@@ -259,7 +260,7 @@ ${o.notes ? `- Verder: ${o.notes}\n` : ''}
 - Plan binnen de capaciteit van ${ovens} en ${burners}. Zie je een moment waarop er meer nodig is dan er is (bijvoorbeeld twee oventemperaturen tegelijk, of meer pannen dan pitten), los dat op in de planning en zeg hoe.
 - Schat zelf aan de hand van het aantal porties hoeveel pannen, ovenschalen en bakplaten er per gerecht nodig zijn, en reken met de ovenruimte die dat kost. Zet het aantal erbij.
 - Gerechten worden in de keuken op borden opgemaakt. Staat er een gerecht tussen dat net zo goed (of beter) in schalen aan tafel kan, zeg dat dan; dat scheelt tijd in de keuken.
-- De koks zijn graag bij de gasten. Alles wat vooraf kan, gebeurt vóór ${guests}. Vanaf dat moment ${cooks > 1 ? 'blijft er hooguit één kok af en toe in de keuken; de rest is bij de gasten' : 'wil ik zo weinig mogelijk in de keuken staan'}. Alleen als het echt niet anders kan, plan je meer keukentijd; zeg dan waarom.
+- De koks zijn graag bij de gasten. Alles wat vooraf kan, gebeurt vóór ${guests}. Vanaf dat moment ${cooks > 1 ? tt('blijft er hooguit één kok af en toe in de keuken; de rest is bij de gasten') : tt('wil ik zo weinig mogelijk in de keuken staan')}. Alleen als het echt niet anders kan, plan je meer keukentijd; zeg dan waarom.
 
 ## Het menu
 ${menuList}
@@ -287,27 +288,89 @@ ${blocks.join('\n\n---\n\n')}
 `;
   }
 
+  // Dezelfde prompt in het Engels
+  function planPromptEn(m, dishes, courses, o) {
+    const persons = +m.persons || 4, time = o.time || '19:00', guests = o.guests || clockMinus(time, 60), cooks = +o.cooks || 1;
+    const date = m.date ? new Date(m.date + 'T12:00') : null;
+    const dayBefore = n => { if (!date) return `${n} ${n === 1 ? 'day' : 'days'} ahead`; const d = new Date(date); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); };
+    const mins = v => (+v || 0) ? formatTime(+v) : '';
+    const recipeBlock = (r, label) => {
+      const base = Math.max(1, +r.servings || 1), f = persons / base;
+      const times = [mins(r.prepTime) && `prep ${mins(r.prepTime)}`, mins(r.cookTime) && `cooking/oven ${mins(r.cookTime)}`].filter(Boolean).join(', ');
+      return [`### ${label}`, times ? `(Times according to the recipe: ${times})` : '', recipeAsText(r, persons, f)].filter(Boolean).join('\n');
+    };
+    const blocks = [];
+    courses.forEach(c => dishes.filter(d => d.course === c).forEach(({ r }) => {
+      blocks.push(recipeBlock(r, `${tt(c)}: ${r.title}`));
+      relatedOf(r).parts.filter(Boolean).forEach(p => blocks.push(recipeBlock(p, `${tt(c)}: ${p.title} (part of ${r.title})`)));
+    }));
+    const menuList = courses.map(c => `- ${tt(c)}: ${dishes.filter(d => d.course === c).map(d => d.r.title).join(', ')}`).join('\n');
+    const who = cooks === 1 ? 'I cook alone.' : `We cook with ${cooks} people (${['cook A', 'cook B', 'cook C'].slice(0, cooks).join(', ').replace(/, ([^,]*)$/, ' and $1')}).`;
+    const ovens = +o.ovens === 1 ? '1 oven' : `${o.ovens} ovens`, burners = +o.burners >= 6 ? '6 or more burners' : `${o.burners} burners`;
+    return `You are an experienced chef and a tight planner. I'm cooking the menu below at home and want a practical cooking plan, so that everything is on the table on time and at the right temperature, and the cooks can spend as much time as possible with the guests.
+
+## My situation
+- Menu: ${m.title || 'Menu'}${date ? `\n- Date: ${date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
+- Number of people: ${persons} (the quantities in the recipes are already scaled to ${persons} people)
+- Guests arrive at: ${guests}
+- We sit down to eat at: ${time}
+- ${who}
+- Kitchen: ${ovens} and ${burners}
+${o.notes ? `- Also: ${o.notes}\n` : ''}
+## Assume this
+- The cooks are fairly experienced home cooks with more than the standard equipment: a probe thermometer, food processor, hand blender, good knives and plenty of pans and oven dishes. Use them where it helps; for meat and fish give the core temperature rather than just a time.
+- Plan within the capacity of ${ovens} and ${burners}. If you see a moment where more is needed than is available (for example two oven temperatures at once, or more pans than burners), solve it in the plan and say how.
+- Estimate from the number of servings how many pans, oven dishes and baking trays each dish needs, and account for the oven space that takes. Include the numbers.
+- Dishes are plated in the kitchen. If a dish could just as well (or better) be served in bowls at the table, say so; it saves time in the kitchen.
+- The cooks like to be with the guests. Everything that can be done ahead happens before ${guests}. From that moment ${cooks > 1 ? 'at most one cook pops into the kitchen now and then; the rest is with the guests' : 'I want to spend as little time in the kitchen as possible'}. Only plan more kitchen time if there's really no other way, and say why.
+
+## The menu
+${menuList}
+
+## What I want from you
+Use only the recipes below. Don't change any quantities and don't invent extra dishes. If something is missing (for example an oven temperature or a resting time), make a reasonable assumption and state it clearly.
+
+Make the plan in this order, in English, short and clear:
+
+1. **At a glance**: at most 5 lines. What can be done ahead, what's the busiest moment, and what should I watch out for.
+
+2. **Days ahead**: what can I make earlier without the taste or texture suffering? Think of marinating, making dough, making stock or sauce, desserts that need to set, cutting vegetables, taking meat out of the freezer. List it per day (for example ${dayBefore(2)}, ${dayBefore(1)}) and say for each task how to store it (fridge, freezer, covered, separate from the sauce). Don't plan anything ahead that's better fresh.
+
+3. **On the day itself, until the guests arrive**: a schedule with real clock times until ${guests}. Use a table with the columns Time | Task | Dish${cooks > 1 ? ' | Who' : ''} | Oven/burners. Also include: getting fresh bread if needed, taking meat out of the fridge in time, setting out plates and dishes, preheating or chilling, laying the table, tidying the kitchen and a moment to catch your breath.
+
+4. **From ${guests} through dessert**: the same kind of table, with per course what needs to happen in the kitchen (finishing, reheating, plating, serving), who does it and how long that cook is away from the table. Assume about 30 to 45 minutes per course, unless the menu calls for something else.
+
+5. **Pans, dishes and appliances**: per dish what's needed and how many (your estimate for ${persons} people), and where ovens or burners get in each other's way.
+
+End with the three most important tips to make this evening stress-free.
+
+## The recipes
+
+${blocks.join('\n\n---\n\n')}
+`;
+  }
+
   function openPlan(m, dishes, courses) {
     const P = planOf(m);
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>Kookplanning met AI</h3><button class="text-btn" data-close>Sluit</button></div>
+      <div class="sheet-head"><h3>${tt('Kookplanning met AI')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
       <div id="planBody">
-        <p class="acc-sheet-text">Ricetta zet het menu en alle recepten (voor ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}) in één prompt. Plak die in je eigen AI, zoals ChatGPT, Claude of Gemini. Je krijgt een planning terug: wat je de dagen vooraf al kunt doen, en een tijdschema voor de dag zelf.</p>
+        <p class="acc-sheet-text">${tn(m.persons, 'Ricetta zet het menu en alle recepten (voor {n} persoon) in één prompt. Plak die in je eigen AI, zoals ChatGPT, Claude of Gemini. Je krijgt een planning terug: wat je de dagen vooraf al kunt doen, en een tijdschema voor de dag zelf.', 'Ricetta zet het menu en alle recepten (voor {n} personen) in één prompt. Plak die in je eigen AI, zoals ChatGPT, Claude of Gemini. Je krijgt een planning terug: wat je de dagen vooraf al kunt doen, en een tijdschema voor de dag zelf.')}</p>
         <div class="plan-form">
-          <label><span>Gasten komen om</span><input type="time" id="planGuests" value="${esc(P.guests)}"></label>
-          <label><span>Aan tafel om</span><input type="time" id="planTime" value="${esc(P.time)}"></label>
+          <label><span>${tt('Gasten komen om')}</span><input type="time" id="planGuests" value="${esc(P.guests)}"></label>
+          <label><span>${tt('Aan tafel om')}</span><input type="time" id="planTime" value="${esc(P.time)}"></label>
           <div class="plan-row3">
-            <label><span>Koks</span><select id="planCooks">${[1, 2, 3].map(n => `<option value="${n}"${P.cooks === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-            <label><span>Ovens</span><select id="planOvens">${[1, 2, 3].map(n => `<option value="${n}"${P.ovens === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-            <label><span>Kookpitten</span><select id="planBurners">${[2, 3, 4, 5, 6].map(n => `<option value="${n}"${P.burners === n ? ' selected' : ''}>${n === 6 ? '6+' : n}</option>`).join('')}</select></label>
+            <label><span>${tt('Koks')}</span><select id="planCooks">${[1, 2, 3].map(n => `<option value="${n}"${P.cooks === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+            <label><span>${tt('Ovens')}</span><select id="planOvens">${[1, 2, 3].map(n => `<option value="${n}"${P.ovens === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+            <label><span>${tt('Kookpitten')}</span><select id="planBurners">${[2, 3, 4, 5, 6].map(n => `<option value="${n}"${P.burners === n ? ' selected' : ''}>${n === 6 ? '6+' : n}</option>`).join('')}</select></label>
           </div>
-          <label class="plan-notes"><span>Iets dat de AI moet weten? <small>(niet verplicht)</small></span>
-            <textarea id="planNotes" rows="2" placeholder="Bijv. het dessert moet glutenvrij, één gast eet geen vis">${esc(P.notes)}</textarea></label>
+          <label class="plan-notes"><span>${tt('Iets dat de AI moet weten?')} <small>${tt('(niet verplicht)')}</small></span>
+            <textarea id="planNotes" rows="2" placeholder="${tt('Bijv. het dessert moet glutenvrij, één gast eet geen vis')}">${esc(P.notes)}</textarea></label>
         </div>
-        <button class="btn" id="planCopy">${ICONS.copy || ''} Kopieer de prompt</button>
-        <button class="btn ghost" id="planFile">${ICONS.pdf} Als tekstbestand bewaren of delen</button>
-        <p class="small-note">Ricetta stuurt zelf niets naar een AI. Jij bepaalt waar je de tekst plakt.</p>
-      </div>`, 'Kookplanning met AI');
+        <button class="btn" id="planCopy">${ICONS.copy || ''} ${tt('Kopieer de prompt')}</button>
+        <button class="btn ghost" id="planFile">${ICONS.pdf} ${tt('Als tekstbestand bewaren of delen')}</button>
+        <p class="small-note">${tt('Ricetta stuurt zelf niets naar een AI. Jij bepaalt waar je de tekst plakt.')}</p>
+      </div>`, tt('Kookplanning met AI'));
     const opts = () => ({ time: s.$('#planTime').value, guests: s.$('#planGuests').value, cooks: +s.$('#planCooks').value || 1,
       ovens: +s.$('#planOvens').value || 1, burners: +s.$('#planBurners').value || 4, notes: s.$('#planNotes').value.trim() });
     // Gasten standaard een uur voor het eten, zolang je dat veld zelf niet hebt aangepast
@@ -321,8 +384,8 @@ ${blocks.join('\n\n---\n\n')}
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
     s.$('#planCopy').onclick = async () => {
       const text = planPrompt(m, dishes, courses, opts()); remember();
-      try { await navigator.clipboard.writeText(text); s.$('#planCopy').textContent = '✓ Gekopieerd. Plak de prompt in je AI'; }
-      catch { toast('Kopiëren lukte niet. Bewaar de prompt als bestand.'); }
+      try { await navigator.clipboard.writeText(text); s.$('#planCopy').textContent = tt('✓ Gekopieerd. Plak de prompt in je AI'); }
+      catch { toast(tt('Kopiëren lukte niet. Bewaar de prompt als bestand.')); }
     };
     s.$('#planFile').onclick = async () => {
       const text = planPrompt(m, dishes, courses, opts()); remember();
@@ -352,25 +415,25 @@ ${blocks.join('\n\n---\n\n')}
     const courses = coursesOfMenu(m).filter(c => dishes.some(d => d.course === c));
     const timeOf = r => formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
     view.innerHTML = `<section class="mx-wide">
-      <div class="crumb-row crumb-top">${crumbHtml("Menu's")}<span class="crumb-acts">
-        <button class="icon-btn" id="mkPdf" aria-label="Menu als pdf" title="Menu als pdf (menukaart, met of zonder recepten)"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
-        <button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="Menu aanpassen" title="Menu aanpassen">${ICONS.edit}</button></span></div>
+      <div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}<span class="crumb-acts">
+        <button class="icon-btn" id="mkPdf" aria-label="${tt('Menu als pdf')}" title="${tt('Menu als pdf (menukaart, met of zonder recepten)')}"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
+        <button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button></span></div>
       <div class="mk-wrap"><div class="mk mk-${kind}">${DECOR[kind] ? DECOR[kind]('l') + DECOR[kind]('r') : ''}
-        <div class="mk-kicker">Menu</div>
-        <h1>${esc(m.title || 'Menu')}</h1>
+        <div class="mk-kicker">${tt('Menu')}</div>
+        <h1>${esc(m.title || tt('Menu'))}</h1>
         <p class="mk-sub">${[fmtDate(m.date), `${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}`].filter(Boolean).map(t => `<span class="nowrap">${esc(t)}</span>`).join(' · ')}</p>
         <div class="mk-orn" aria-hidden="true">✦ ✦ ✦</div>
-        ${courses.length ? courses.map(c => `<div class="mk-course"><h4>${esc(c)}</h4>${dishes.filter(d => d.course === c).map(d => `
+        ${courses.length ? courses.map(c => `<div class="mk-course"><h4>${esc(tt(c))}</h4>${dishes.filter(d => d.course === c).map(d => `
           <a class="mk-dish" href="#/r/${encodeURIComponent(d.r.id)}"><img src="${d.r.photo || placeholder(d.r.id)}" alt=""><span><b>${esc(d.r.title)}</b>${timeOf(d.r) ? `<small>${timeOf(d.r)}</small>` : ''}</span></a>`).join('')}</div>`).join('')
-          : '<p class="mk-none">Nog geen gerechten. Tik op <b>Menu aanpassen</b> om recepten toe te voegen.</p>'}
+          : tt('<p class="mk-none">Nog geen gerechten. Tik op <b>Menu aanpassen</b> om recepten toe te voegen.</p>')}
         <div class="mk-orn" aria-hidden="true">✦ ✦ ✦</div>
       </div></div>
       <div class="mk-actions">
-        <button class="btn" id="mkShop"${dishes.length ? '' : ' disabled'}>${ICONS.basket} Boodschappen voor ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}</button>
+        <button class="btn" id="mkShop"${dishes.length ? '' : ' disabled'}>${ICONS.basket} ${tn(m.persons, 'Boodschappen voor {n} persoon', 'Boodschappen voor {n} personen')}</button>
       </div>
     </section>`;
     view.querySelectorAll('.mk-dish').forEach(el => el.addEventListener('click', () => {
-      state.fromMenu = m.id; state.fromMenuTitle = m.title || 'Menu'; state.fromMenuCourse = el.closest('.mk-course')?.querySelector('h4')?.textContent || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
+      state.fromMenu = m.id; state.fromMenuTitle = m.title || tt('Menu'); state.fromMenuCourse = el.closest('.mk-course')?.querySelector('h4')?.textContent || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
     }));
     $('#mkShop').onclick = () => openShop(m, dishes);
     $('#mkPdf').onclick = () => openPdf(m, dishes, courses);
@@ -385,7 +448,7 @@ ${blocks.join('\n\n---\n\n')}
       const parts = relatedOf(r).parts.filter(Boolean);
       const linked = ingredientLinks(lines(r.ingredients), parts);
       groups.push({ g: r.id, src: r, title: r.title, course, skip: new Set(linked.keys()) });
-      parts.forEach(p => groups.push({ g: r.id + '>' + p.id, src: p, title: p.title, course, sub: `onderdeel van ${r.title}`, skip: new Set() }));
+      parts.forEach(p => groups.push({ g: r.id + '>' + p.id, src: p, title: p.title, course, sub: tt('onderdeel van {t}', { t: r.title }), skip: new Set() }));
     });
     groups.forEach(gr => { gr.base = Math.max(1, +gr.src.servings || 1); gr.serv = m.persons; });
     const rows = [];
@@ -397,24 +460,24 @@ ${blocks.join('\n\n---\n\n')}
     const tmp = document.createElement('div');
     const textOf = x => { tmp.innerHTML = scaleLine(x.line, x.gr.serv / x.gr.base); return tmp.textContent; };
     const s = openAccSheet(`
-      <div class="sheet-head shop-sheet-head"><button class="text-btn" data-close>Annuleer</button><button class="btn small" id="shopAddTop"></button></div>
-      <h3 class="shop-title">Boodschappen voor ${esc(m.title)}</h3>
-      <p class="acc-sheet-text">Omgerekend naar ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.</p>
+      <div class="sheet-head shop-sheet-head"><button class="text-btn" data-close>${tt('Annuleer')}</button><button class="btn small" id="shopAddTop"></button></div>
+      <h3 class="shop-title">${tt('Boodschappen voor {t}', { t: esc(m.title) })}</h3>
+      <p class="acc-sheet-text">${tn(m.persons, 'Omgerekend naar {n} persoon; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.', 'Omgerekend naar {n} personen; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.')}</p>
       <div class="shop-pick" id="shopPick"></div>
-      <button class="btn" id="shopAdd"></button>`, 'Boodschappen voor het menu');
+      <button class="btn" id="shopAdd"></button>`, tt('Boodschappen voor het menu'));
     const draw = () => {
       s.$('#shopPick').innerHTML = groups.map(gr => {
         const rs = rows.filter(x => x.gr === gr);
         if (!rs.length) return '';
         return `<div class="shop-group">
           <div class="shop-head mx-shop-head"><span class="mx-shop-title"><b>${esc(gr.title)}</b>${gr.sub ? `<small>${esc(gr.sub)}</small>` : ''}</span>
-            <span class="stepper shop-stepper" aria-label="Aantal porties"><button type="button" data-min="${esc(gr.g)}" aria-label="Minder porties">−</button><span>${ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="Meer porties">+</button></span></div>
+            <span class="stepper shop-stepper" aria-label="${tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${tt('Meer porties')}">+</button></span></div>
           ${rs.map(x => `<button type="button" class="shop-row${x.buy ? ' on' : ''}" data-k="${esc(x.key)}" role="checkbox" aria-checked="${x.buy}">
             <span class="tick" aria-hidden="true">${x.buy ? '✓' : ''}</span><span class="shop-text"><span class="shop-name">${esc(textOf(x))}</span>${x.home && !x.buy ? '<small>meestal in huis</small>' : ''}</span></button>`).join('')}
         </div>`;
       }).join('');
       const n = rows.filter(x => x.buy).length;
-      for (const id of ['#shopAdd', '#shopAddTop']) { s.$(id).textContent = n ? `Toevoegen (${n})` : 'Niets toevoegen'; s.$(id).disabled = !n; }
+      for (const id of ['#shopAdd', '#shopAddTop']) { s.$(id).textContent = n ? `${tt('Toevoegen')} (${n})` : tt('Niets toevoegen'); s.$(id).disabled = !n; }
       s.el.querySelectorAll('.shop-row').forEach(b => b.onclick = () => { const x = rows.find(y => y.key === b.dataset.k); x.buy = !x.buy; draw(); });
       s.el.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { const gr = groups.find(g => g.g === b.dataset.min); if (gr.serv > 1) { gr.serv--; draw(); } });
       s.el.querySelectorAll('[data-plus]').forEach(b => b.onclick = () => { const gr = groups.find(g => g.g === b.dataset.plus); gr.serv++; draw(); });
@@ -427,23 +490,23 @@ ${blocks.join('\n\n---\n\n')}
         const ls = pick.filter(x => x.gr === gr);
         if (ls.length) await Shopping.addFromRecipe(ls.map(x => x.line), gr.serv / gr.base, gr.title, {
           recipeId: gr.src.id, servings: gr.serv, sub: gr.sub || '', course: gr.course || '', courses: coursesOfMenu(m),
-          menuId: m.id, menuTitle: m.title || 'Menu', menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons });
+          menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons });
       }
       await rememberPantry(rows.map(x => ({ line: x.line, buy: x.buy })));
       s.close(); Shopping.updateBadge();
-      toast(`${pick.length} ${pick.length === 1 ? 'boodschap' : 'boodschappen'} op de lijst`);
+      toast(tn(pick.length, '{n} item op de lijst', '{n} items op de lijst'));
     };
   }
 
   async function openPdf(m, dishes, courses) {
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>Menu als pdf</h3><button class="text-btn" data-close>Sluit</button></div>
+      <div class="sheet-head"><h3>${tt('Menu als pdf')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
       <div id="pdfBody">
-        <p class="acc-sheet-text">Wat wil je in de pdf?</p>
-        <button class="btn" id="pdfBook">${ICONS.pdf} Menukaart met alle recepten</button>
-        <button class="btn ghost" id="pdfCard">${ICONS.pdf} Alleen de menukaart</button>
-        <p class="small-note">De recepten staan erin voor ${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}, zoals in het menu.</p>
-      </div>`, 'Menu als pdf');
+        <p class="acc-sheet-text">${tt('Wat wil je in de pdf?')}</p>
+        <button class="btn" id="pdfBook">${ICONS.pdf} ${tt('Menukaart met alle recepten')}</button>
+        <button class="btn ghost" id="pdfCard">${ICONS.pdf} ${tt('Alleen de menukaart')}</button>
+        <p class="small-note">${tn(m.persons, 'De recepten staan erin voor {n} persoon, zoals in het menu.', 'De recepten staan erin voor {n} personen, zoals in het menu.')}</p>
+      </div>`, tt('Menu als pdf'));
     const groups = () => courses.map(c => ({ course: c, dishes: dishes.filter(d => d.course === c).map(d => ({ ...d.r, _ph: placeholder(d.r.id) })) }));
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
     const ready = (blob, name, text) => {
@@ -451,18 +514,18 @@ ${blocks.join('\n\n---\n\n')}
       if (!s.el.isConnected) return;
       s.$('#pdfBody').innerHTML = `
         <p class="acc-sheet-text">${text}</p>
-        ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} Delen…</button>` : ''}
-        <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${ICONS.pdf} Pdf bekijken of bewaren</a>`;
+        ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} ${tt('Delen…')}</button>` : ''}
+        <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${ICONS.pdf} ${tt('Pdf bekijken of bewaren')}</a>`;
       const send = s.$('#pdfSend');
       if (send) send.onclick = async () => { try { await navigator.share({ files: [file], title: m.title }); s.close(); } catch { /* geannuleerd */ } };
     };
     const fail = err => { if (s.el.isConnected) s.$('#pdfBody').innerHTML = `<p class="sync-msg">${esc(err.message)}</p>`; };
     s.$('#pdfCard').onclick = async () => {
-      s.$('#pdfBody').innerHTML = loaderHtml('Menukaart maken…');
-      try { ready(await RecipePdf.menu({ ...m, dateText: fmtDate(m.date) }, groups()), `menu-${slug}.pdf`, `De menukaart van <strong>${esc(m.title)}</strong> is klaar. Print hem voor op tafel of stuur hem naar je gasten.`); } catch (err) { fail(err); }
+      s.$('#pdfBody').innerHTML = loaderHtml(tt('Menukaart maken…'));
+      try { ready(await RecipePdf.menu({ ...m, dateText: fmtDate(m.date) }, groups()), `menu-${slug}.pdf`, tt('De menukaart van <strong>{t}</strong> is klaar. Print hem voor op tafel of stuur hem naar je gasten.', { t: esc(m.title) })); } catch (err) { fail(err); }
     };
     s.$('#pdfBook').onclick = async () => {
-      s.$('#pdfBody').innerHTML = `<div id="pdfWait">${loaderHtml('Pdf maken…')}</div>`;
+      s.$('#pdfBody').innerHTML = `<div id="pdfWait">${loaderHtml(tt('Pdf maken…'))}</div>`;
       try {
         // Ingrediënten omgerekend naar het aantal personen van het menu (het recept zelf blijft zoals het is)
         const tmp = document.createElement('div');
@@ -478,7 +541,7 @@ ${blocks.join('\n\n---\n\n')}
           from: Sync.status().user?.name || '', urlOf: r => urls[r.id] || APP_URL(), placeholderOf: r => placeholder(r.id),
           onStep: (i, n) => { const w = s.$('#pdfWait'); if (w) w.innerHTML = loaderHtml(`Recept ${i} van ${n}…`); },
         });
-        ready(blob, `menu-${slug}-recepten.pdf`, `De pdf van <strong>${esc(m.title)}</strong> is klaar: de menukaart met alle ${list.length} recepten (${Math.max(1, Math.round(blob.size / 1024))} kB).`);
+        ready(blob, `menu-${slug}-recepten.pdf`, tt('De pdf van <strong>{t}</strong> is klaar: de menukaart met alle {n} recepten ({k} kB).', { t: esc(m.title), n: list.length, k: Math.max(1, Math.round(blob.size / 1024)) }));
       } catch (err) { fail(err); }
     };
   }
@@ -500,7 +563,7 @@ ${blocks.join('\n\n---\n\n')}
     ghost.appendChild(hand);
     const tip = document.createElement('div');
     tip.className = 'me-tip'; tip.setAttribute('role', 'status');
-    tip.innerHTML = `<b>Sleep je gerechten naar een gang</b><span>Pak een gerecht uit de lijst links en laat het los bij de juiste gang. Versleep een gerecht om het naar een andere gang te verplaatsen.</span><button type="button" class="btn">Begrepen</button>`;
+    tip.innerHTML = `<b>${tt('Sleep je gerechten naar een gang')}</b><span>${tt('Pak een gerecht uit de lijst links en laat het los bij de juiste gang. Versleep een gerecht om het naar een andere gang te verplaatsen.')}</span><button type="button" class="btn">${tt('Begrepen')}</button>`;
     // naast het eerste vak van de gang, zodat de animatie en de gangen eronder zichtbaar blijven
     const cell = dst.firstElementChild?.getBoundingClientRect() || d;
     Object.assign(tip.style, { left: Math.min(innerWidth - 380, cell.right + 28) + 'px', top: Math.max(cell.top, 90) + 'px' });
@@ -537,11 +600,11 @@ ${blocks.join('\n\n---\n\n')}
     if (wide) {
       menus = sortMenus(await all());
       if (isStale(seq)) return;
-      setHeader({ docTitle: 'Menu aanpassen', timer: false, actions: `${accBtnHtml()}` });
-      view.innerHTML = `<div class="mm">${recipePanelHtml()}<div class="mm-main mm-edit"><div class="mm-head mm-ehead"><div class="mm-ht"><div class="mm-kick">Menu aanpassen</div></div>
-        <div class="mm-eacts"><button class="btn ghost" id="mkCancel">Annuleer</button><button class="btn" id="mkDone">${ICONS.check} Bewaar</button></div></div><div id="mmEdit"></div></div></div>`;
+      setHeader({ docTitle: tt('Menu aanpassen'), timer: false, actions: `${accBtnHtml()}` });
+      view.innerHTML = `<div class="mm">${recipePanelHtml()}<div class="mm-main mm-edit"><div class="mm-head mm-ehead"><div class="mm-ht"><div class="mm-kick">${tt('Menu aanpassen')}</div></div>
+        <div class="mm-eacts"><button class="btn ghost" id="mkCancel">${tt('Annuleer')}</button><button class="btn" id="mkDone">${ICONS.check} Bewaar</button></div></div><div id="mmEdit"></div></div></div>`;
     } else
-    setHeader({ title: 'Menu aanpassen', back: true, timer: false, actions: `<button class="text-btn cancel-btn" id="mkCancel">Annuleer</button><button class="text-btn" id="mkDone">Bewaar</button>` });
+    setHeader({ title: tt('Menu aanpassen'), back: true, timer: false, actions: `<button class="text-btn cancel-btn" id="mkCancel">${tt('Annuleer')}</button><button class="text-btn" id="mkDone">${tt('Bewaar')}</button>` });
     // Wijzigingen worden tussendoor al bewaard; Annuleer zet de oude versie terug (of haalt een nieuw menu weg)
     const orig = JSON.parse(JSON.stringify(m)), isNew = state.newMenu === m.id;
     $('#mkDone').onclick = async () => { clearTimeout(timer); await save(m); if (isNew) state.newMenu = null; location.hash = `#/menu/${encodeURIComponent(m.id)}`; };
@@ -559,39 +622,39 @@ ${blocks.join('\n\n---\n\n')}
       const box = wide ? view.querySelector('#mmEdit') : view;
       if (wide) {
         box.innerHTML = `<section class="ms ms-wide">
-        <input id="msTitle" class="mm-etitle" value="${esc(m.title || '')}" placeholder="Naam van het menu" aria-label="Naam van het menu">
+        <input id="msTitle" class="mm-etitle" value="${esc(m.title || '')}" placeholder="${tt('Naam van het menu')}" aria-label="${tt('Naam van het menu')}">
         <div class="ms-wrow">
           <div class="chips ms-kinds">${Object.entries(KINDS).map(([k, d]) => `<button type="button" class="chip${m.kind === k ? ' on' : ''}" data-kind="${k}">${d.emoji ? d.emoji + ' ' : ''}${d.label}</button>`).join('')}</div>
           <div class="ms-stat">
-            <label><span>Datum</span><input type="date" id="msDate" value="${esc(m.date || '')}"></label>
-            <label><span>Personen</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="Minder personen">−</button><b id="msPers">${m.persons}</b><button type="button" id="msPlus" aria-label="Meer personen">+</button></span></label>
+            <label><span>${tt('Datum')}</span><input type="date" id="msDate" value="${esc(m.date || '')}"></label>
+            <label><span>${tt('Personen')}</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="${tt('Minder personen')}">−</button><b id="msPers">${m.persons}</b><button type="button" id="msPlus" aria-label="${tt('Meer personen')}">+</button></span></label>
           </div>
         </div>
         ${courses.map(c => `<section class="mm-course" data-drop="${esc(c)}"><h3>${esc(c)}</h3><div class="mm-grid">
-          ${dishes.filter(d => d.course === c).map(d => `<div class="mm-dish mm-edish" draggable="true" data-drag="${esc(d.r.id)}" data-from="${esc(c)}"><div class="ph"><img src="${d.r.photo || placeholder(d.r.id)}" alt=""><button type="button" class="mm-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen" title="Weghalen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><b>${esc(d.r.title)}</b></div>`).join('')}
-          ${dishes.some(d => d.course === c) ? '' : `<div class="mm-dish mm-dropzone" aria-hidden="true"><div class="ph">${POT_PLUS}<span>Sleep hier een gerecht naartoe</span></div></div>`}
+          ${dishes.filter(d => d.course === c).map(d => `<div class="mm-dish mm-edish" draggable="true" data-drag="${esc(d.r.id)}" data-from="${esc(c)}"><div class="ph"><img src="${d.r.photo || placeholder(d.r.id)}" alt=""><button type="button" class="mm-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen" title="${tt('Weghalen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><b>${esc(d.r.title)}</b></div>`).join('')}
+          ${dishes.some(d => d.course === c) ? '' : `<div class="mm-dish mm-dropzone" aria-hidden="true"><div class="ph">${POT_PLUS}<span>${tt('Sleep hier een gerecht naartoe')}</span></div></div>`}
         </div></section>`).join('')}
-        ${extra.length ? `<div class="ms-more"><span>Gang toevoegen:</span>${extra.map(c => `<button type="button" class="chip" data-gang="${esc(c)}" data-drop="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : ''}
-        <button type="button" class="ed-del" id="msDel">Menu verwijderen</button>
+        ${extra.length ? `<div class="ms-more"><span>${tt('Gang toevoegen:')}</span>${extra.map(c => `<button type="button" class="chip" data-gang="${esc(c)}" data-drop="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : ''}
+        <button type="button" class="ed-del" id="msDel">${tt('Menu verwijderen')}</button>
       </section>`;
         bindDrops();
       } else
       view.innerHTML = `<section class="ms">
         <div class="ms-top">
-          <input id="msTitle" value="${esc(m.title || '')}" placeholder="Naam van het menu" aria-label="Naam van het menu">
+          <input id="msTitle" value="${esc(m.title || '')}" placeholder="${tt('Naam van het menu')}" aria-label="${tt('Naam van het menu')}">
           <div class="chips ms-kinds">${Object.entries(KINDS).map(([k, d]) => `<button type="button" class="chip${m.kind === k ? ' on' : ''}" data-kind="${k}">${d.emoji ? d.emoji + ' ' : ''}${d.label}</button>`).join('')}</div>
           <div class="ms-stat">
-            <label><span>Datum</span><input type="date" id="msDate" value="${esc(m.date || '')}"></label>
-            <label><span>Personen</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="Minder personen">−</button><b id="msPers">${m.persons}</b><button type="button" id="msPlus" aria-label="Meer personen">+</button></span></label>
+            <label><span>${tt('Datum')}</span><input type="date" id="msDate" value="${esc(m.date || '')}"></label>
+            <label><span>${tt('Personen')}</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="${tt('Minder personen')}">−</button><b id="msPers">${m.persons}</b><button type="button" id="msPlus" aria-label="${tt('Meer personen')}">+</button></span></label>
           </div>
         </div>
-        ${courses.map(c => `<h3>${esc(c)}</h3>
+        ${courses.map(c => `<h3>${esc(tt(c))}</h3>
           ${dishes.filter(d => d.course === c).map(d => `<div class="ms-row"><img src="${d.r.photo || placeholder(d.r.id)}" alt=""><b>${esc(d.r.title)}</b><button type="button" class="ms-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen">×</button></div>`).join('')}
-          <button type="button" class="ms-add" data-add="${esc(c)}">+ Recept toevoegen</button>`).join('')}
-        ${extra.length ? `<div class="ms-more"><span>Gang toevoegen:</span>${extra.map(c => `<button type="button" class="chip" data-gang="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : ''}
-        <button type="button" class="ed-del" id="msDel">Menu verwijderen</button>
+          <button type="button" class="ms-add" data-add="${esc(c)}">+ ${tt('Recept toevoegen')}</button>`).join('')}
+        ${extra.length ? `<div class="ms-more"><span>${tt('Gang toevoegen:')}</span>${extra.map(c => `<button type="button" class="chip" data-gang="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : ''}
+        <button type="button" class="ed-del" id="msDel">${tt('Menu verwijderen')}</button>
       </section>`;
-      $('#msTitle').oninput = e => { m.title = e.target.value; persist(); const it = wide && view.querySelector(`.mm-item[data-mid="${CSS.escape(m.id)}"] b`); if (it) it.textContent = m.title || 'Menu'; };
+      $('#msTitle').oninput = e => { m.title = e.target.value; persist(); const it = wide && view.querySelector(`.mm-item[data-mid="${CSS.escape(m.id)}"] b`); if (it) it.textContent = m.title || tt('Menu'); };
       $('#msDate').onchange = e => { m.date = e.target.value; persist(); };
       $('#msMin').onclick = () => { if (m.persons > 1) { m.persons--; $('#msPers').textContent = m.persons; persist(); } };
       $('#msPlus').onclick = () => { m.persons++; $('#msPers').textContent = m.persons; persist(); };
@@ -600,16 +663,16 @@ ${blocks.join('\n\n---\n\n')}
       view.querySelectorAll('[data-gang]').forEach(b => b.onclick = () => { m.courses = [...coursesOfMenu(m), b.dataset.gang]; persist(); draw(); });
       view.querySelectorAll('[data-add]').forEach(b => b.onclick = () => pick(b.dataset.add));
       $('#msDel').onclick = async () => {
-        if (!confirm(`Het menu "${m.title}" verwijderen? De recepten zelf blijven bewaard.`)) return;
-        clearTimeout(timer); await DB.remove(m.id); toast('Menu verwijderd'); location.hash = '#/menus';
+        if (!confirm(tt('Het menu "{t}" verwijderen? De recepten zelf blijven bewaard.', { t: m.title }))) return;
+        clearTimeout(timer); await DB.remove(m.id); toast(tt('Menu verwijderd')); location.hash = '#/menus';
       };
     };
     // iPad liggend en laptop: links al je gerechten, die je naar de juiste gang sleept
     function recipePanelHtml() {
-      return `<aside class="mm-side me-side" aria-label="Je gerechten">
-        <h2 class="page-title">Gerechten</h2>
-        <p class="bk-intro">Sleep een gerecht naar de juiste gang.</p>
-        <div class="search me-search">${ICONS.search}<input type="search" id="meQ" placeholder="Zoek een recept" autocomplete="off"></div>
+      return `<aside class="mm-side me-side" aria-label="${tt('Je gerechten')}">
+        <h2 class="page-title">${tt('Gerechten')}</h2>
+        <p class="bk-intro">${tt('Sleep een gerecht naar de juiste gang.')}</p>
+        <div class="search me-search">${ICONS.search}<input type="search" id="meQ" placeholder="${tt('Zoek een recept')}" autocomplete="off"></div>
         <ul class="me-list" id="meList"></ul>
       </aside>`;
     }
@@ -620,10 +683,10 @@ ${blocks.join('\n\n---\n\n')}
       const rs = state.recipes.filter(x => !q || x.title.toLowerCase().includes(q)).sort((a, b) => a.title.localeCompare(b.title, 'nl'));
       list.innerHTML = rs.length ? rs.map(x => {
         const inMenu = m.dishes.some(d => d.id === x.id);
-        return `<li class="me-item${inMenu ? ' in' : ''}" draggable="true" data-drag="${esc(x.id)}" title="Sleep naar een gang">
+        return `<li class="me-item${inMenu ? ' in' : ''}" draggable="true" data-drag="${esc(x.id)}" title="${tt('Sleep naar een gang')}">
           <img src="${x.photo || placeholder(x.id)}" alt="" loading="lazy" draggable="false"><span><b>${esc(x.title)}</b>${(x.courses || []).length ? `<small>${esc(x.courses.join(', '))}</small>` : ''}</span>
-          ${inMenu ? '<i class="me-in" aria-label="Staat in het menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>' : ''}</li>`;
-      }).join('') : '<li class="pick-none">Geen recepten gevonden.</li>';
+          ${inMenu ? tt('<i class="me-in" aria-label="Staat in het menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>') : ''}</li>`;
+      }).join('') : tt('<li class="pick-none">Geen recepten gevonden.</li>');
     }
     // Slepen: uit de lijst links (toevoegen) of een gerecht in het menu (naar een andere gang verplaatsen)
     const dnd = wide ? view.querySelector('.mm') : null;
@@ -651,7 +714,7 @@ ${blocks.join('\n\n---\n\n')}
           if (from) m.dishes = m.dishes.filter(d => !(d.id === id && d.course === from));
           if (!m.dishes.some(d => d.id === id && d.course === course)) m.dishes.push({ id, course });
           const r = recipeById(id);
-          if (!from && r) toast(`${r.title} bij ${course.toLowerCase()} gezet`);
+          if (!from && r) toast(tt('{t} bij {c} gezet', { t: r.title, c: tt(course).toLowerCase() }));
           dragId = dragFrom = null;
           persist(); draw(); drawPanel();
         });
@@ -660,9 +723,9 @@ ${blocks.join('\n\n---\n\n')}
     // Recepten kiezen voor een gang: recepten van die gang bovenaan, aantikken = toevoegen of weghalen
     const pick = course => {
       const s = openAccSheet(`
-        <div class="sheet-head"><h3>${esc(course)}</h3><button class="text-btn" data-close>Klaar</button></div>
-        <div class="search mp-search">${ICONS.search}<input type="search" id="mpSearch" placeholder="Zoek een recept" autocomplete="off"><button type="button" class="search-clear" id="mpClear" aria-label="Zoekveld leegmaken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-        <ul class="pick mp-pick" id="mpList"></ul>`, `Recept kiezen: ${course}`);
+        <div class="sheet-head"><h3>${esc(course)}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
+        <div class="search mp-search">${ICONS.search}<input type="search" id="mpSearch" placeholder="${tt('Zoek een recept')}" autocomplete="off"><button type="button" class="search-clear" id="mpClear" aria-label="${tt('Zoekveld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <ul class="pick mp-pick" id="mpList"></ul>`, tt('Recept kiezen: {c}', { c: tt(course) }));
       s.el.querySelector('.sheet').classList.add('tall');   // vaste hoogte: blijft boven het toetsenbord, ook met weinig resultaten
       const drawPick = () => {
         const q = s.$('#mpSearch').value.trim().toLowerCase();
@@ -671,7 +734,7 @@ ${blocks.join('\n\n---\n\n')}
         s.$('#mpList').innerHTML = list.length ? list.map(x => {
           const on = m.dishes.some(d => d.id === x.id && d.course === course);
           return `<li><button type="button" class="mp-row${on ? ' on' : ''}" data-mp="${esc(x.id)}" aria-pressed="${on}"><img src="${x.photo || placeholder(x.id)}" alt="" loading="lazy"><b>${esc(x.title)}</b><span class="tick" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`;
-        }).join('') : '<li class="pick-none">Geen recepten gevonden.</li>';
+        }).join('') : tt('<li class="pick-none">Geen recepten gevonden.</li>');
         s.el.querySelectorAll('[data-mp]').forEach(b => b.onclick = () => {
           const id = b.dataset.mp, i = m.dishes.findIndex(d => d.id === id && d.course === course);
           if (i >= 0) m.dishes.splice(i, 1); else m.dishes.push({ id, course });

@@ -40,7 +40,7 @@ const Barcode = (() => {
       } else {
         if (set !== 'B') { vals.push(set ? CODE_B : START_B); set = 'B'; }
         const c = s.charCodeAt(i);
-        if (c < 32 || c > 126) throw new Error('Alleen cijfers, letters en gewone tekens');
+        if (c < 32 || c > 126) throw new Error(tt('Alleen cijfers, letters en gewone tekens'));
         vals.push(c - 32); i++;
       }
     }

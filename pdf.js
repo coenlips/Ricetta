@@ -13,7 +13,7 @@ const RecipePdf = (() => {
   const loadQr = () => qrLoading || (qrLoading = new Promise((ok, fail) => {
     if (window.qrcode) return ok();
     const s = document.createElement('script');
-    s.src = 'vendor/qrcode.js'; s.onload = ok; s.onerror = () => { qrLoading = null; fail(new Error('De QR-maker kon niet worden geladen.')); };
+    s.src = 'vendor/qrcode.js'; s.onload = ok; s.onerror = () => { qrLoading = null; fail(new Error(tt('De QR-maker kon niet worden geladen.'))); };
     document.head.appendChild(s);
   }));
   const loadImg = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
@@ -131,15 +131,15 @@ const RecipePdf = (() => {
     ctx.fillStyle = C.ink;
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(qx + c * cell, qy + r * cell, cell + .6, cell + .6);
     const tx = qx + size + mm(5), tw = mm(102);
-    ctx.fillStyle = C.mustard; ctx.font = `500 ${pt(8)}px Oswald`; spaced(ctx, 'SCAN EN KOOK MEE', tx, y + mm(7), pt(8) * .2);
-    ctx.fillStyle = C.ink; ctx.font = `400 ${pt(13.5)}px "Bebas Neue"`; spaced(ctx, 'ZET DIT RECEPT MET ÉÉN TIK IN JE EIGEN RICETTA', tx, y + mm(12.6), pt(13.5) * .04);
+    ctx.fillStyle = C.mustard; ctx.font = `500 ${pt(8)}px Oswald`; spaced(ctx, tt('SCAN EN KOOK MEE'), tx, y + mm(7), pt(8) * .2);
+    ctx.fillStyle = C.ink; ctx.font = `400 ${pt(13.5)}px "Bebas Neue"`; spaced(ctx, tt('ZET DIT RECEPT MET ÉÉN TIK IN JE EIGEN RICETTA'), tx, y + mm(12.6), pt(13.5) * .04);
     ctx.fillStyle = C.muted; ctx.font = `400 ${pt(7.6)}px ${SANS}`;
-    wrap(ctx, 'Scan de code met je telefoon. Heb je Ricetta nog niet? Dan maak je meteen kennis met de app: al je recepten bij elkaar, een kookstand met timers, een slimme boodschappenlijst en recepten delen met vrienden.', tw)
+    wrap(ctx, tt('Scan de code met je telefoon. Heb je Ricetta nog niet? Dan maak je meteen kennis met de app: al je recepten bij elkaar, een kookstand met timers, een slimme boodschappenlijst en recepten delen met vrienden.'), tw)
       .slice(0, 3).forEach((t, i) => ctx.fillText(t, tx, y + mm(17) + i * pt(7.6) * 1.35));
     ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = mm(.3); ctx.setLineDash([mm(1), mm(.8)]); ctx.beginPath(); ctx.moveTo(x + w - mm(44), y + mm(5)); ctx.lineTo(x + w - mm(44), y + h - mm(5)); ctx.stroke(); ctx.restore();
     wordmark(ctx, x + w - mm(5), y + mm(14.5), pt(26), 'right');
     ctx.fillStyle = C.muted; ctx.font = `500 ${pt(6.5)}px Oswald`;
-    const by = from ? `LE RICETTE DI ${from.toUpperCase()}` : 'GEDEELD VIA RICETTA';
+    const by = from ? `LE RICETTE DI ${from.toUpperCase()}` : tt('GEDEELD VIA RICETTA');
     let fsz = pt(6.5); while (spacedWidth(ctx, by, fsz * .16) > mm(36) && fsz > pt(4.5)) { fsz *= .92; ctx.font = `500 ${fsz}px Oswald`; }
     spaced(ctx, by, x + w - mm(5), y + mm(20.5), fsz * .16, 'right');
     return { qr: [qx, qy, size] };
@@ -153,7 +153,7 @@ const RecipePdf = (() => {
     spaced(ctx, 'BRON', x, y, pt(6.5) * .18);
     const bw = spacedWidth(ctx, 'BRON', pt(6.5) * .18) + mm(2.5);
     ctx.font = `400 ${pt(8)}px ${SANS}`; ctx.fillStyle = C.muted;
-    const pre = 'Dit recept komt van ', post = from ? ` en is door ${from} opgeslagen in Ricetta.` : ' en is opgeslagen in Ricetta.';
+    const pre = tt('Dit recept komt van '), post = from ? tt(' en is door {f} opgeslagen in Ricetta.', { f: from }) : tt(' en is opgeslagen in Ricetta.');
     ctx.fillText(pre, x + bw, y);
     const sx = x + bw + ctx.measureText(pre).width;
     ctx.fillStyle = C.ink; ctx.fillText(site, sx, y);
@@ -179,7 +179,7 @@ const RecipePdf = (() => {
     const photoH = mm(78);
     if (img) drawCover(ctx, img, 0, mm(7), W, photoH); else { ctx.fillStyle = C.line; ctx.fillRect(0, mm(7), W, photoH); }
     // Vaandel met de titel
-    let ts = pt(30), title = (r.title || 'Recept').toUpperCase(), tl;
+    let ts = pt(30), title = (r.title || tt('Recept')).toUpperCase(), tl;
     ctx.font = `400 ${ts}px "Bebas Neue"`;
     while (spacedWidth(ctx, title, ts * .05) > mm(150) && ts > pt(20)) { ts *= .94; ctx.font = `400 ${ts}px "Bebas Neue"`; }
     tl = spacedWidth(ctx, title, ts * .05) > mm(150) ? wrap(ctx, title, mm(150)) : [title];
@@ -200,7 +200,7 @@ const RecipePdf = (() => {
     y += mm(2);
     const dbl = yy => { hline(ctx, mm(14), yy, W - mm(14), C.teal, mm(.35)); hline(ctx, mm(14), yy + mm(.9), W - mm(14), C.teal, mm(.35)); };
     dbl(y);
-    const stats = [['Porties', String(r.servings || '')], ['Voorbereiden', r.prepTime ? fmtTime(r.prepTime) : ''], ['Kooktijd', r.cookTime ? fmtTime(r.cookTime) : '']].filter(s => s[1]);
+    const stats = [[tt('Porties'), String(r.servings || '')], [tt('Voorbereiden'), r.prepTime ? fmtTime(r.prepTime) : ''], [tt('Kooktijd'), r.cookTime ? fmtTime(r.cookTime) : '']].filter(s => s[1]);
     stats.forEach((s, i) => stat(ctx, s[0], s[1], W / 2 + (i - (stats.length - 1) / 2) * mm(38), y + mm(5.5)));
     y += mm(14); dbl(y);
     const top = y + mm(6);
@@ -215,8 +215,8 @@ const RecipePdf = (() => {
       if (!fIng.rest.length && !fSt.rest.length) break;
     }
     s = Math.max(s, .7);
-    heading(ctx, 'Ingrediënten', ingX, top, ingW);
-    heading(ctx, 'Bereiding', stX, top, stX2 + stW - stX);
+    heading(ctx, tt('Ingrediënten'), ingX, top, ingW);
+    heading(ctx, tt('Bereiding'), stX, top, stX2 + stW - stX);
     fIng.placed.forEach(p => drawBlock(ctx, p.b, p.x, p.y, p.w, ing.fs, ing.lh, s));
     fSt.placed.forEach(p => drawBlock(ctx, p.b, p.x, p.y, p.w, st.fs, st.lh, s));
     const links = [{ page: 0, ...promo(ctx, url, from) }];
@@ -229,7 +229,7 @@ const RecipePdf = (() => {
       ctx.fillStyle = C.muted; ctx.font = `500 ${pt(7)}px Oswald`; spaced(ctx, `${(r.title || '').toUpperCase()} · VERVOLG`, W - mm(14), mm(19), pt(7) * .18, 'right');
       const cols = [0, 1, 2].map(i => ({ x: mm(14) + i * mm(62), w: mm(56) }));
       let yy = mm(30);
-      if (restIng.length) { heading(ctx, 'Ingrediënten (vervolg)', mm(14), yy, mm(182)); const f = flow(restIng, cols, yy + mm(9), H - mm(16)); f.placed.forEach(p => drawBlock(ctx, p.b, p.x, p.y, p.w, ing.fs, ing.lh, s)); restIng = f.rest; yy = Math.max(...f.placed.map(p => p.y + p.b.h), yy) + mm(8); }
+      if (restIng.length) { heading(ctx, tt('Ingrediënten (vervolg)'), mm(14), yy, mm(182)); const f = flow(restIng, cols, yy + mm(9), H - mm(16)); f.placed.forEach(p => drawBlock(ctx, p.b, p.x, p.y, p.w, ing.fs, ing.lh, s)); restIng = f.rest; yy = Math.max(...f.placed.map(p => p.y + p.b.h), yy) + mm(8); }
       if (!restIng.length && restSt.length) { heading(ctx, 'Bereiding (vervolg)', mm(14), yy, mm(182)); const f = flow(restSt, cols, yy + mm(9), H - mm(16)); f.placed.forEach(p => drawBlock(ctx, p.b, p.x, p.y, p.w, st.fs, st.lh, s)); restSt = f.rest; }
       if (pages.length > 4) break;
     }
@@ -274,7 +274,7 @@ const RecipePdf = (() => {
 
   async function make(r, opts) {
     const { pages, links } = await render(r, opts);
-    return toPdf(pages, links, opts.url, r.title || 'Recept');
+    return toPdf(pages, links, opts.url, r.title || tt('Recept'));
   }
   // Menukaart (A4) voor op tafel of om te versturen
   const MLEAF = 'M0,0 Q4,-6 8,-5 L10,-10 L14,-6 Q18,-9 22,-7 L25,-12 L28,-7 Q33,-8 36,-5 L42,0 L36,5 Q33,8 28,7 L25,12 L22,7 Q18,9 14,6 L10,10 L8,5 Q4,6 0,0Z';
@@ -308,8 +308,8 @@ const RecipePdf = (() => {
     if (m.kind === 'pasen') { eggs(ctx, cx0 - mm(4), cy0 - mm(6), mm(.4), false); eggs(ctx, cx0 + cw + mm(4), cy0 - mm(6), mm(.4), true); }
     // kop
     let y = cy0 + mm(32);
-    ctx.fillStyle = C.mustard; ctx.font = `500 ${pt(11)}px Oswald`; spaced(ctx, 'MENU', W / 2, y, pt(11) * .34, 'center');
-    let ts = pt(46); const title = (m.title || 'Menu').toUpperCase();
+    ctx.fillStyle = C.mustard; ctx.font = `500 ${pt(11)}px Oswald`; spaced(ctx, tt('MENU'), W / 2, y, pt(11) * .34, 'center');
+    let ts = pt(46); const title = (m.title || tt('Menu')).toUpperCase();
     ctx.font = `400 ${ts}px "Bebas Neue"`;
     while (spacedWidth(ctx, title, ts * .04) > cw - mm(40) && ts > pt(26)) { ts *= .94; ctx.font = `400 ${ts}px "Bebas Neue"`; }
     y += mm(4) + ts * .85; ctx.fillStyle = C.red; spaced(ctx, title, W / 2, y, ts * .04, 'center');
@@ -348,7 +348,7 @@ const RecipePdf = (() => {
     wordmark(ctx, W / 2, cy0 + ch - mm(12), pt(14), 'center');
     return cv;
   }
-  async function menu(m, groups) { return toPdf([await menuCanvas(m, groups)], [], '', m.title || 'Menu'); }
+  async function menu(m, groups) { return toPdf([await menuCanvas(m, groups)], [], '', m.title || tt('Menu')); }
   // Menukaart met daarachter alle volledige recepten, in één pdf
   async function book(m, groups, recipes, { from, urlOf, placeholderOf, onStep }) {
     const pages = [await menuCanvas(m, groups)], links = [];
@@ -359,7 +359,7 @@ const RecipePdf = (() => {
       out.links.forEach(l => links.push({ ...l, page: l.page + pages.length, url }));
       pages.push(...out.pages);
     }
-    return toPdf(pages, links, '', m.title || 'Menu');
+    return toPdf(pages, links, '', m.title || tt('Menu'));
   }
 
   return { make, render, menu, book };

@@ -1276,4 +1276,7 @@ const I18N_EN = {
   'Rustiger recept: hartje en delen staan bovenin de foto, de kookstand start je met de ronde knop rechtsonder.': 'Calmer recipe page: the heart and share buttons sit at the top of the photo, and you start cooking mode with the round button at the bottom right.',
   'Nieuwe laadanimatie: het pannetje gaat open en er komt stoom uit.': 'New loading animation: the pot opens and lets off steam.',
   'Opnieuw sorteren': 'Shuffle again',
+  'Uitgelicht': 'Featured',
+  'Op de iPhone staat bij de sortering Verrassend bovenaan een uitgelicht recept, in een gouden lijst.': 'On iPhone, the Surprise sort shows a featured recipe at the top, in a gold frame.',
+  'Op het overzicht met de sortering Verrassend: omlaag trekken en loslaten geeft een nieuwe volgorde.': 'In the overview with the Surprise sort, pull down and release for a new order.',
 };

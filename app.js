@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.62.6 · 6 december 2026';
+const APP_VERSION = '1.63.0 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1043,8 +1043,20 @@ function renderCards() {
     return;
   }
   if (isWide()) return Mag.render(el, list, sort.mode === 'random' ? {} : { sorted: true });
+  // iPhone op Verrassend: het eerste recept (met foto) uitgelicht, in een gouden lijst zoals op de iPad
+  const featId = sort.mode === 'random' && list[0].photo ? list[0].id : null;
   el.innerHTML = list.map(r => {
     const time = formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
+    if (r.id === featId) return `
+      <li class="feat-li"><a class="card-feat" href="#/r/${esc(r.id)}">
+        <img src="${r.photo}" alt="">
+        <div class="cf-body">
+          <div class="cf-kick">✦ ${[tt('Uitgelicht'), ...coursesOf(r).map(c => tt(c))].map(esc).join(' · ')}</div>
+          <div class="cf-title">${esc(r.title)}${r.favorite ? ' <span class="fav">♥</span>' : ''}</div>
+          ${r.description ? `<p class="cf-lead">${esc(r.description)}</p>` : ''}
+          <div class="cf-meta">${dietBadge(dietOf(r), { text: false })}${[catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div>
+        </div>
+      </a></li>`;
     return `
       <li><a class="card" href="#/r/${esc(r.id)}">
         <div class="thumb"><img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"></div>
@@ -3197,6 +3209,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.63.0', date: '6 december 2026', sections: [{ items: [
+    'Op de iPhone staat bij de sortering Verrassend bovenaan een uitgelicht recept, in een gouden lijst.',
+    'Op het overzicht met de sortering Verrassend: omlaag trekken en loslaten geeft een nieuwe volgorde.',
+  ] }] },
   { v: '1.62.0', date: '6 december 2026', sections: [{ items: [
     'Nieuwe laadanimatie: het pannetje gaat open en er komt stoom uit.',
   ] }] },

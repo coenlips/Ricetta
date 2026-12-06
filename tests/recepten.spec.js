@@ -187,3 +187,13 @@ test('overzicht op Verrassend: omlaag trekken sorteert opnieuw', async ({ page }
   await expect.poll(order, { timeout: 3000 }).not.toBe(before);
   noErrors(errors);
 });
+
+test('iPhone: uitgelicht recept alleen bij Verrassend', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ricetta-sort-narrow', JSON.stringify({ mode: 'random', dir: 1 })));
+  const errors = await openApp(page);
+  await expect(page.locator('#cards .card-feat')).toHaveCount(1);
+  await expect(page.locator('#cards > li').first().locator('.card-feat')).toHaveCount(1);
+  await page.evaluate(() => { localStorage.setItem('ricetta-sort-narrow', JSON.stringify({ mode: 'name', dir: 1 })); renderCards(); });
+  await expect(page.locator('#cards .card-feat')).toHaveCount(0);
+  noErrors(errors);
+});

@@ -181,21 +181,22 @@ const Menus = (() => {
     else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
     const side = stripHtml(menus, m && m.id);
     let main = `<div class="mm-main"><p class="mm-intro">${tt('Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.')}</p></div>`;
-    let dishes = [], courses = [];
+    let dishes = [], courses = [], acts_html = '';
     if (m) {
       dishes = dishesOf(m);
       courses = coursesOfMenu(m).filter(c => dishes.some(d => d.course === c));
       const timeOf = r => formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
       const kick = [m.kind && m.kind !== 'anders' ? `${KINDS[m.kind]?.emoji || ''} ${KINDS[m.kind]?.label || ''}` : '', fmtDate(m.date)].filter(s => s.trim()).join(' · ');
-      main = `<div class="mm-main">
-        <div class="mm-head"><div class="mm-ht">${kick ? `<div class="mm-kick">${esc(kick)}</div>` : ''}<h1>${esc(m.title || tt('Menu'))}</h1>
-          <p>${[`${tn(m.persons, '{n} persoon', '{n} personen')}`, `${tn(dishes.length, '{n} gerecht', '{n} gerechten')}`, courses.length ? `${tn(courses.length, '{n} gang', '{n} gangen')}` : ''].filter(Boolean).join(' · ')}</p></div>
-          <div class="mm-acts">
+      // iconen: op de iPhone in de regel van '‹ Menu's' (meer ruimte voor de titel), anders naast de titel
+      acts_html = `
             <button class="icon-btn" id="mkShop" aria-label="${tt('Boodschappen op de lijst zetten')}" title="${tt('Boodschappen op de lijst')}"${dishes.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
             <button class="icon-btn" id="mkPdf" aria-label="${tt('Menu als pdf')}" title="${tt('Menu als pdf (menukaart, met of zonder recepten)')}"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
             <button class="icon-btn" id="mkPlan" aria-label="${tt('Kookplanning met AI')}" title="${tt('Kookplanning met je eigen AI')}"${dishes.length ? '' : ' disabled'}>${PLAN_ICON}</button>
-            ${one ? '' : `<button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`}
-          </div></div>
+            ${one ? '' : `<button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`}`;
+      main = `<div class="mm-main">
+        <div class="mm-head"><div class="mm-ht">${kick ? `<div class="mm-kick">${esc(kick)}</div>` : ''}<h1>${esc(m.title || tt('Menu'))}</h1>
+          <p>${[`${tn(m.persons, '{n} persoon', '{n} personen')}`, `${tn(dishes.length, '{n} gerecht', '{n} gerechten')}`, courses.length ? `${tn(courses.length, '{n} gang', '{n} gangen')}` : ''].filter(Boolean).join(' · ')}</p></div>
+          ${one ? '' : `<div class="mm-acts">${acts_html}</div>`}</div>
         ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(tt(c))}</h3><div class="mm-grid">${dishes.filter(d => d.course === c).map(d => `
           <a class="mm-dish" href="#/r/${encodeURIComponent(d.r.id)}" data-course="${esc(c)}"><div class="ph"><img src="${d.r.photo || placeholder(d.r.id)}" alt="" loading="lazy"></div>
             <b>${esc(d.r.title)}</b>${timeOf(d.r) ? `<small>${timeOf(d.r)}</small>` : ''}</a>`).join('')}</div></section>`).join('')
@@ -203,7 +204,7 @@ const Menus = (() => {
       </div>`;
     }
     if (one && !m) { view.innerHTML = `<div class="mm-one">${side}</div>`; bindStrip(view, null, true); }
-    else if (one) view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}</div>${main}</div>`;
+    else if (one) view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${m ? `<span class="crumb-acts">${acts_html}</span>` : ''}</div>${main}</div>`;
     else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view); }
     if (m) {
       view.querySelectorAll('.mm-dish').forEach(el => el.addEventListener('click', () => {

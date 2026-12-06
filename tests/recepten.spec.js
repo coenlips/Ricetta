@@ -167,10 +167,10 @@ test('ingrediënten delen: alleen wat niet is afgevinkt', async ({ page }) => {
   noErrors(errors);
 });
 
-test('wekker-icoon bij de bereiding opent de kookwekker', async ({ page }) => {
+test('wekker-icoon onder de foto opent de kookwekker', async ({ page }) => {
   const errors = await openApp(page);
   await page.locator('#cards li a').first().click();
-  const btn = page.locator('.timer-add:visible').first();
+  const btn = page.locator('.crumb-row:visible [data-timer]').first();
   await btn.click();
   await expect(page.locator('.sheet')).toBeVisible();
   await page.screenshot({ path: 'test-results/wekker-icoon.png' });

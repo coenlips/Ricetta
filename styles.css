@@ -3143,6 +3143,7 @@ body:not(.cook) #topActions .cook-btn { display: none; }
 .hero-btn.active { color: var(--accent); }
 .hero-btn.active svg { fill: currentColor; stroke: #fff; }
 body.cook .hero-acts { display: none; }
+.hero-btn[data-share] svg { width: 29px; height: 29px; }   /* deel-icoon oogt groter dan het hartje */
 @media (min-width: 900px) {
   .hero-wrap { display: contents; }
   .hero-acts { display: none; }

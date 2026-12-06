@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.61.0 · 6 december 2026';
+const APP_VERSION = '1.61.1 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1678,13 +1678,13 @@ async function renderDetail(id, opts = {}) {
   let servings = inMenu ? +state.fromMenuPersons : (!foreign && servPref(r.id)) || base;
   const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());
-  // Kruimelpad met rechts stolp (menu) en potlood (hartje en delen staan op de foto; zonder foto hier); kookstand is de zwevende knop (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
+  // Kruimelpad met rechts wekker, stolp (menu) en potlood (hartje en delen staan op de foto; zonder foto hier); kookstand is de zwevende knop, niet bij recepten van een ander (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
   const favBtn = cls => `<button class="icon-btn fav-btn ${cls}${r.favorite ? ' active' : ''}" data-fav aria-pressed="${!!r.favorite}" aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`;
   const crumbRow = cls => `<div class="crumb-row ${cls}">${crumb ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">
     ${foreign || (cls === 'crumb-photo' && r.photo) ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`}
+    <button class="icon-btn" data-timer aria-label="${tt('Kookwekker zetten')}" title="${tt('Kookwekker zetten')}">${ICONS.timerPlus}</button>
     ${foreign ? '' : `<button class="icon-btn" data-tomenu aria-label="${tt('Toevoegen aan menu')}" title="${tt('Toevoegen aan menu')}">${Menus.MENU_PLUS}</button>`}
     ${foreign || (cls === 'crumb-photo' && r.photo) ? '' : `<button class="icon-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}
-    ${foreign ? `<button class="icon-btn cook-btn" data-cook aria-pressed="false" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>` : ''}
     ${foreign ? '' : `<button class="icon-btn" data-go="#/edit/${esc(r.id)}" aria-label="${tt('Bewerken')}" title="${tt('Bewerken')}">${ICONS.edit}</button>`}</span></div>`;
   const done = new Set();
   let curStep = null; // kookstand: de stap waar je nu bent (bijv. 's3')
@@ -1693,7 +1693,7 @@ async function renderDetail(id, opts = {}) {
     title: r.title, back: !foreign || opts.back !== false, close: foreign && opts.back === false,   // kruisje alleen als er geen terugknop is (geopende deellink)
     timerLabel: r.title,
     actions: `
-      <button class="icon-btn cook-btn${state.cookMode ? ' on' : ''}" data-cook aria-pressed="${!!state.cookMode}" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>
+      ${foreign ? '' : `<button class="icon-btn cook-btn${state.cookMode ? ' on' : ''}" data-cook aria-pressed="${!!state.cookMode}" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>`}
       ${foreign ? '' : accBtnHtml()}`,
   });
   const mrRail = foreign ? '' : menuRailHtml(r);   // vegen tussen de recepten van het menu
@@ -3186,7 +3186,6 @@ function renderSetPassword() {
 const CHANGELOG = [
   { v: '1.61.0', date: '6 december 2026', sections: [{ items: [
     'Rustiger recept: hartje en delen staan rechtsonder op de foto, de kookstand start je met de ronde knop rechtsonder.',
-    'De kookwekker zet je bij de bereiding.',
   ] }] },
   { v: '1.60.0', date: '6 december 2026', sections: [{ items: [
     'Ricetta in het Engels: de app kiest vanzelf de taal van je browser (Nederlands bij een Nederlandse browser, anders Engels). Wisselen kan bij Instellingen → App → Taal.',

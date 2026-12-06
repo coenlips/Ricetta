@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.60.4 · 6 december 2026';
+const APP_VERSION = '1.60.5 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4380,6 +4380,15 @@ function bindMenuRail(view, r) {
   }, { passive: true });
   cards.forEach(c => c.onclick = () => { clearTimeout(t); open(c); });   // tikken opent meteen (op de iPad passen vaak alle recepten al in beeld)
 }
+// Vlaggetje in het accountmenu: wisselt tussen Nederlands en Engels (Britse vlag = naar het Engels)
+const FLAGS = {
+  en: '<svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fgUk"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="fgUk2"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#fgUk)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#fgUk2)" stroke="#C8102E" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
+  nl: '<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M0 0h60v10H0z" fill="#AE1C28"/><path d="M0 10h60v10H0z" fill="#fff"/><path d="M0 20h60v10H0z" fill="#21468B"/></svg>',
+};
+function langFlag() {
+  const to = I18N.lang === 'en' ? 'nl' : 'en';
+  return `<button type="button" class="lang-flag" id="accFlag" data-to="${to}" lang="${to}" aria-label="${to === 'en' ? 'Switch to English' : 'Naar het Nederlands'}" title="${to === 'en' ? 'English' : 'Nederlands'}">${FLAGS[to]}</button>`;
+}
 function closeAccPop() {
   const pop = $('#accPop'); if (!pop) return;
   pop.remove(); document.querySelectorAll('[data-acc]').forEach(b => b.setAttribute('aria-expanded', 'false'));
@@ -4394,17 +4403,17 @@ function openAccPop(btn) {
   pop.id = 'accPop'; pop.className = 'acc-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', tt('Account'));
   pop.innerHTML = u ? `
     <div class="acc-pop-who"><div class="acc-avatar">${esc((u.name || '?').charAt(0).toUpperCase())}</div>
-      <div><b>${esc(u.name)}${u.admin ? '<span class="acc-role">beheerder</span>' : ''}</b>
+      <div><b>${esc(u.name)}${u.admin ? `<span class="acc-role">${tt('beheerder')}</span>` : ''}</b>
       <small>${me ? `${tn(me.recipes, '{n} recept', '{n} recepten')} · ` : ''}${s.busy ? tt('bezig met back-up…') : tt('back-up') + ' ' + Sync.when(s.last)}</small></div></div>
     ${s.error ? `<p class="acc-pop-err">⚠️ ${esc(s.error)}</p>` : ''}
-    <dl><dt>${tt('Naam')}</dt><dd>${esc(u.name)}</dd><dt>${tt('E-mail')}</dt><dd>${me && me.email ? esc(me.email) : tt('<i>nog niet ingevuld</i>')}</dd></dl>
+    <div class="acc-pop-id"><dl><dt>${tt('Naam')}</dt><dd>${esc(u.name)}</dd><dt>${tt('E-mail')}</dt><dd>${me && me.email ? esc(me.email) : tt('<i>nog niet ingevuld</i>')}</dd></dl>${langFlag()}</div>
     ${document.body.classList.contains('has-requests') ? row('#/gebruikers', ICONS.user, tt('Accountaanvragen'), 'new') : ''}
     ${row('#/settings', ICONS.gear, tt('Instellingen'))}
     ${row('', ACC_OUT, tt('Uitloggen'), 'out', 'accOut')}
     <button class="acc-tell" id="accTell">${ICONS.heart} ${tt('Ricetta aanbevelen aan vrienden')}</button>
     <a class="acc-ver" href="#/settings/nieuw">${tt('Versie')} ${esc(APP_VERSION.split(' · ')[0])} · ${tt('Wat is er nieuw')}</a>` : `
     <div class="acc-pop-who"><div class="acc-avatar anon">${ICONS.user}</div>
-      <div>${tt('<b>Niet ingelogd</b>')}<small>${tt('Bewaar je recepten online en deel ze')}</small></div></div>
+      <div>${tt('<b>Niet ingelogd</b>')}<small>${tt('Bewaar je recepten online en deel ze')}</small></div>${langFlag()}</div>
     ${row('#/settings/account', ICONS.user, tt('Inloggen'))}
     ${row('#/settings', ICONS.gear, tt('Instellingen'))}
     <button class="acc-tell" id="accTell">${ICONS.heart} ${tt('Ricetta aanbevelen aan vrienden')}</button>
@@ -4420,6 +4429,10 @@ function openAccPop(btn) {
   btn.setAttribute('aria-expanded', 'true');
   pop.addEventListener('click', e => { if (e.target.closest('a')) closeAccPop(); });
   $('#accTell')?.addEventListener('click', () => { closeAccPop(); tellFriends(); });
+  $('#accFlag')?.addEventListener('click', e => {
+    I18N.set(e.currentTarget.dataset.to);
+    const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); location.replace(u.toString()); } else location.reload();
+  });
   $('#accOut')?.addEventListener('click', async () => {
     closeAccPop();
     if (!confirm(tt('Uitloggen? Je recepten worden van dit toestel gehaald. Online blijven ze bewaard.'))) return;

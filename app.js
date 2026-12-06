@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.61.3 · 6 december 2026';
+const APP_VERSION = '1.62.0 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3184,6 +3184,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.62.0', date: '6 december 2026', sections: [{ items: [
+    'Nieuwe laadanimatie: het pannetje gaat open en er komt stoom uit.',
+  ] }] },
   { v: '1.61.0', date: '6 december 2026', sections: [{ items: [
     'Rustiger recept: hartje en delen staan bovenin de foto, de kookstand start je met de ronde knop rechtsonder.',
   ] }] },
@@ -4459,12 +4462,13 @@ addEventListener('resize', closeAccPop);
 
 // Laden: pannetje met een roerende pollepel (zelfde lijnstijl als de iconen)
 function loaderHtml(text = tt('Laden…')) {
+  // het pannetje van het tabblad Recepten: deksel gaat open, twee keer stoom, deksel weer dicht
   return `<div class="loader" role="status" aria-live="polite">
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <g class="ld-steam"><path d="M17 21c-2-2.5 2-4 0-6.5"/><path d="M24 19c-2-2.5 2-4 0-6.5"/></g>
-      <g class="ld-ladle"><path d="M33 42 41 8"/><path d="M41 8c.8-3.4 4.6-4.4 6.4-1.8"/></g>
-      <path class="ld-pot" d="M10 28h44v16a10 10 0 0 1-10 10H20a10 10 0 0 1-10-10z"/>
-      <path d="M6 28h52M10 33H5M54 33h5"/>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <g class="ld-steam"><path d="M8.5 9c-1-1.2 1-2 0-3.2"/><path d="M12 8.5c-1-1.2 1-2 0-3.2"/><path d="M15.5 9c-1-1.2 1-2 0-3.2"/></g>
+      <path class="ld-pot" d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/>
+      <path d="M3 11h18M3 13.5h2M19 13.5h2"/>
+      <g class="ld-lid"><path d="M6 8.5h12"/><path d="M10.5 8.5V7a1.5 1.5 0 0 1 3 0v1.5"/></g>
     </svg>
     <p>${esc(text)}</p>
   </div>`;

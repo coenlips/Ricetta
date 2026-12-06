@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.60.5 · 6 december 2026';
+const APP_VERSION = '1.60.6 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4382,8 +4382,8 @@ function bindMenuRail(view, r) {
 }
 // Vlaggetje in het accountmenu: wisselt tussen Nederlands en Engels (Britse vlag = naar het Engels)
 const FLAGS = {
-  en: '<svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fgUk"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="fgUk2"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#fgUk)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#fgUk2)" stroke="#C8102E" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
-  nl: '<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M0 0h60v10H0z" fill="#AE1C28"/><path d="M0 10h60v10H0z" fill="#fff"/><path d="M0 20h60v10H0z" fill="#21468B"/></svg>',
+  en: '<svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><clipPath id="fgUk"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="fgUk2"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#fgUk)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#fgUk2)" stroke="#C8102E" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
+  nl: '<svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h60v10H0z" fill="#AE1C28"/><path d="M0 10h60v10H0z" fill="#fff"/><path d="M0 20h60v10H0z" fill="#21468B"/></svg>',
 };
 function langFlag() {
   const to = I18N.lang === 'en' ? 'nl' : 'en';

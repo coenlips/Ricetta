@@ -3184,7 +3184,7 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
     linear-gradient(135deg, #8f6b1e 0%, #e9c96f 22%, #b08427 45%, #f5e2a0 62%, #a57a22 82%, #d9b45a 100%) border-box;
   box-shadow: inset 0 0 0 1px rgba(143, 107, 30, .5), 0 14px 30px -12px rgba(60, 40, 10, .35);
 }
-.card-feat img { display: block; width: 100%; height: 160px; object-fit: cover; }
+.card-feat img { display: block; width: 100%; height: 192px; object-fit: cover; }
 .card-feat .cf-body { padding: 12px 14px 14px; }
 .card-feat .cf-kick { font: 500 12px var(--font-label); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
 .card-feat .cf-title { font: 400 34px/1 var(--font-title); text-transform: uppercase; margin: 3px 0 4px; }

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.59.9 · 6 december 2026';
+const APP_VERSION = '1.59.10 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -91,7 +91,7 @@ const coursesOf = r => courseList().filter(c => (r.courses || []).includes(c));
 /* ---------- Recepten koppelen ---------- */
 // r.links = [{ id, kind }] met kind 'part' (onderdeel, bijv. pizzadeeg) of 'with' (lekker met).
 // Koppel je A aan B, dan ziet B dat vanzelf ('Gebruikt in' of 'Lekker met').
-const LINK_KINDS = { part: 'Onderdeel', with: 'Lekker met' };
+const LINK_KINDS = { part: tt('Onderdeel'), with: tt('Lekker met') };
 const recipeById = id => state.recipes.find(x => x.id === id) || state.recipes.find(x => String(x.id) === String(id));
 // Recept ophalen op id. Oudere recepten (bijv. van de server of een import) kunnen een getal als id hebben,
 // terwijl het adres altijd tekst is: dan ook op het getal zoeken.
@@ -180,7 +180,7 @@ function linkIngredientHtml(html, link) {
   const re = new RegExp(escRe(esc(link.phrase)), 'i');
   const id = esc(link.recipe.id);
   const marked = re.test(html) ? html.replace(re, m => `<a class="ing-link" href="#/r/${id}" data-link="${id}">${m}</a>`) : html;
-  return `${marked}<a class="ing-go" href="#/r/${id}" data-link="${id}" aria-label="Open het recept ${esc(link.recipe.title)}">recept ›</a>`;
+  return `${marked}<a class="ing-go" href="#/r/${id}" data-link="${id}" aria-label="${tt('Open het recept {t}', { t: esc(link.recipe.title) })}">${tt('recept')} ›</a>`;
 }
 function linkCard(x) {
   return `<a class="link-card" href="#/r/${esc(x.id)}" data-link="${esc(x.id)}">${x.photo
@@ -190,7 +190,7 @@ function relatedHtml(r) {
   const { parts, usedIn, withs } = relatedOf(r);
   if (!parts.length && !usedIn.length && !withs.length) return '';
   const group = (t, list) => list.length ? `<p class="links-sub">${t}</p><div class="link-cards">${list.map(linkCard).join('')}</div>` : '';
-  return `<section class="links-box"><h3>Hoort bij dit recept</h3>${group('Onderdelen', parts)}${group('Gebruikt in', usedIn)}${group('Lekker met', withs)}</section>`;
+  return `<section class="links-box"><h3>${tt('Hoort bij dit recept')}</h3>${group(tt('Onderdelen'), parts)}${group(tt('Gebruikt in'), usedIn)}${group(tt('Lekker met'), withs)}</section>`;
 }
 // Naar een gekoppeld recept; het terug-pijltje brengt je weer terug
 function goRecipe(id, fromId) {
@@ -201,13 +201,13 @@ function goRecipe(id, fromId) {
 function openPeek(x, fromId) {
   const ing = lines(x.ingredients), st = lines(x.steps);
   const sheet = openAccSheet(`
-    <div class="sheet-head"><h3>${esc(x.title)}</h3><button class="text-btn" data-close>Sluit</button></div>
+    <div class="sheet-head"><h3>${esc(x.title)}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
     <div class="peek">
-      <h4>Ingrediënten (${x.servings || 1} ${x.servings === 1 ? 'portie' : 'porties'})</h4>
+      <h4>${tn(x.servings || 1, 'Ingrediënten ({n} portie)', tt('Ingrediënten ({n} porties)'))}</h4>
       <ul>${ing.map(l => l.startsWith('#') ? `<li class="peek-sub">${esc(l.replace(/^#+\s*/, ''))}</li>` : `<li>${esc(l)}</li>`).join('')}</ul>
-      <h4>Bereiding</h4>
+      <h4>${tt('Bereiding')}</h4>
       <ol>${st.map(l => l.startsWith('#') ? `<li class="peek-sub">${esc(l.replace(/^#+\s*/, ''))}</li>` : `<li>${esc(l)}</li>`).join('')}</ol>
-      <button class="btn ghost" id="peekOpen">Open het hele recept</button>
+      <button class="btn ghost" id="peekOpen">${tt('Open het hele recept')}</button>
     </div>`, x.title);
   sheet.$('#peekOpen').onclick = () => { sheet.close(); setCookMode(false); goRecipe(x.id, fromId); };
 }
@@ -216,8 +216,8 @@ function openPeek(x, fromId) {
 // Per recept r.diet = 'vegetarisch' | 'vegan' | ''. Logo's (cirkel met blaadje) als SVG-symbolen,
 // eenmalig in de pagina gezet en daarna overal hergebruikt.
 const DIETS = {
-  vegetarisch: { label: 'Vegetarisch', tip: 'Vegetarisch: zonder vlees en vis', bg: '#008C44', fg: '#FFF200' },
-  vegan: { label: 'Vegan', tip: 'Vegan: zonder vlees, vis, zuivel, eieren en andere dierlijke producten', bg: '#FFF200', fg: '#008C44' },
+  vegetarisch: { label: tt('Vegetarisch'), tip: tt('Vegetarisch: zonder vlees en vis'), bg: '#008C44', fg: '#FFF200' },
+  vegan: { label: tt('Vegan'), tip: tt('Vegan: zonder vlees, vis, zuivel, eieren en andere dierlijke producten'), bg: '#FFF200', fg: '#008C44' },
 };
 const DIET_LEAF = 'M 142.765625 170.960938 C 142.765625 170.960938 143.359375 167.660156 143.570312 166.1875 C 144.9375 157.621094 145.78125 148.902344 147.960938 140.515625 C 150.542969 130.914062 153.304688 120.691406 157.824219 111.761719 C 158.652344 110.398438 159.984375 107.765625 161.953125 107.871094 C 167.117188 107.472656 172.328125 105.792969 176.566406 102.683594 C 179.730469 100.351562 182.222656 97.722656 183.988281 94.183594 C 185.347656 90.601562 185.925781 87.078125 185.90625 83.238281 C 185.964844 79.773438 186.503906 76.65625 187.847656 73.457031 C 188.136719 72.574219 188.480469 71.714844 188.414062 70.765625 C 186.445312 70.5625 183.910156 72.242188 182.097656 72.914062 C 177.804688 74.34375 173.097656 74.96875 168.675781 75.828125 C 165.082031 76.4375 161.800781 77.46875 158.828125 79.65625 C 153.953125 83.109375 151.515625 87.371094 149.691406 93.027344 C 148.917969 96.214844 148.269531 99.90625 148.496094 103.175781 L 148.667969 103.550781 C 149.492188 103.273438 150.917969 100.761719 151.378906 100.015625 C 154.289062 95.507812 157.160156 91.425781 161.5625 88.097656 C 162.289062 87.660156 166.445312 85.378906 166.964844 86.507812 C 166.894531 87.980469 164.511719 90.039062 163.558594 91.21875 C 154.984375 101.328125 149.953125 114.890625 145.472656 127.183594 C 143.007812 133.988281 141.472656 141.199219 138.574219 147.796875 C 138.4375 148.035156 138.230469 148.515625 137.972656 148.636719 C 137.175781 147.84375 136.71875 145.929688 136.390625 144.867188 C 135.074219 140.195312 133.921875 135.355469 132.585938 130.683594 C 129.308594 118.332031 125.429688 103.886719 117.890625 93.34375 C 112.113281 85.710938 104.347656 77.046875 95.0625 73.722656 C 94.945312 73.726562 94.707031 73.730469 94.589844 73.730469 C 94.246094 74.472656 95.0625 75.027344 95.519531 75.539062 C 106.679688 86.945312 115.65625 102.515625 120.496094 117.609375 C 125.515625 133.4375 130.246094 150.335938 133.046875 166.726562 C 133.285156 168.050781 133.582031 169.664062 133.910156 170.960938 C 133.910156 170.960938 136.917969 171.148438 138.324219 171.148438 C 139.726562 171.148438 142.765625 170.960938 142.765625 170.960938';
 document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${
@@ -287,7 +287,7 @@ function bonAppHtml(r) {
   <circle cx="42" cy="30" r="5.5" fill="#c62d1f"/><circle cx="51" cy="33" r="5" fill="#b02418"/><circle cx="45" cy="39" r="5" fill="#d23a2a"/>
   <circle cx="40.5" cy="28.5" r="1.6" fill="#fff" opacity=".7"/><circle cx="49.5" cy="31.5" r="1.4" fill="#fff" opacity=".7"/><circle cx="43.5" cy="37.5" r="1.4" fill="#fff" opacity=".7"/>
 </svg>`;
-  if (kind === 'kerst') return `<span class="ba-ribbon">${sprig(false)}<span class="ba-band">Fijne kerst!</span>${sprig(true)}</span>`;
+  if (kind === 'kerst') return `<span class="ba-ribbon">${sprig(false)}<span class="ba-band">${tt('Fijne kerst!')}</span>${sprig(true)}</span>`;
   if (kind === 'sint') return `<span class="ba-ribbon"><span class="sint"><svg class="sint-svg" viewBox="0 0 96 92" aria-hidden="true">
   <path d="M15,50 C6,52 4,64 8,74 C10,66 12,60 18,56Z" fill="#dcd6cc"/>
   <g class="legs-a"><rect x="24" y="56" width="5" height="22" rx="2" fill="#f4f1ea" stroke="#cfc6b8"/><rect x="24" y="75" width="5" height="4" fill="#5a4a3c"/>
@@ -307,7 +307,7 @@ function bonAppHtml(r) {
   <path d="M44,3 L44,10 M41.5,6 L46.5,6" stroke="#e7b43c" stroke-width="1.4"/>
   <path d="M55,44 L57,4 C57,-1 51,-1 51,3 C51,5 53,6 54,5" fill="none" stroke="#e7b43c" stroke-width="2.4" stroke-linecap="round"/>
   <path d="M50,26 L56,30" stroke="#c62d1f" stroke-width="4" stroke-linecap="round"/>
-</svg></span><span class="ba-band">Heerlijk avondje!</span><span class="piet"><svg class="piet-svg" viewBox="0 0 44 76" aria-hidden="true">
+</svg></span><span class="ba-band">${tt('Heerlijk avondje!')}</span><span class="piet"><svg class="piet-svg" viewBox="0 0 44 76" aria-hidden="true">
   <path d="M13,4 L15,22 M31,4 L29,22" stroke="#2d5aa8" stroke-width="6" stroke-linecap="round"/>
   <circle cx="13" cy="4" r="3.6" fill="#e9b48e"/><circle cx="31" cy="4" r="3.6" fill="#e9b48e"/>
   <rect x="12" y="22" width="20" height="20" rx="6" fill="#f2b51c"/><path d="M22,22 L22,42" stroke="#c62d1f" stroke-width="5"/>
@@ -320,7 +320,7 @@ function bonAppHtml(r) {
   <g class="piet-legs"><path d="M16,50 L15,66 M28,50 L29,66" stroke="#c62d1f" stroke-width="4.5" stroke-linecap="round"/>
   <ellipse cx="14" cy="68" rx="4.5" ry="2.6" fill="#2b1d14"/><ellipse cx="30" cy="68" rx="4.5" ry="2.6" fill="#2b1d14"/></g>
 </svg></span></span>`;
-  return `<span class="ba-ribbon"><span class="ba-band">${isDrink(r) ? 'Proost!' : 'Eet smakelijk!'}</span></span>`;
+  return `<span class="ba-ribbon"><span class="ba-band">${isDrink(r) ? tt('Proost!') : tt('Eet smakelijk!')}</span></span>`;
 }
 // Is dit een drankje? Dan 'Proost!' in plaats van 'Eet smakelijk!'. Kijkt naar categorieën, gangen en
 // tags, met woordstammen zodat ook vervoegingen en andere talen meetellen (drank, dranken, drinken,
@@ -439,7 +439,7 @@ function resizeImage(file, max = 1200) {
       if (!isUrl) URL.revokeObjectURL(url);
       resolve(c.toDataURL('image/jpeg', 0.8));
     };
-    img.onerror = () => { if (!isUrl) URL.revokeObjectURL(url); reject(new Error('Foto kon niet geladen worden')); };
+    img.onerror = () => { if (!isUrl) URL.revokeObjectURL(url); reject(new Error(tt('Foto kon niet geladen worden'))); };
     img.src = url;
   });
 }
@@ -527,15 +527,15 @@ function getSort(scope = 'list') {
 }
 const setSort = (s, scope = 'list') => { try { localStorage.setItem(SORT_KEY(scope), JSON.stringify(s)); } catch { /* */ } };
 const SORT_TEXT = {
-  random: { t: 'Verrassend', sub: ['Elke keer een andere volgorde', 'Elke keer een andere volgorde'] },
-  name: { t: 'Naam', sub: ['Van A tot Z', 'Van Z tot A'] },
-  date: { t: 'Datum toegevoegd', sub: ['Nieuwste eerst', 'Oudste eerst'] },
-  views: { t: 'Meest bekeken', sub: ['Meest bekeken eerst', 'Minst bekeken eerst'] },
+  random: { t: tt('Verrassend'), sub: [tt('Elke keer een andere volgorde'), tt('Elke keer een andere volgorde')] },
+  name: { t: tt('Naam'), sub: [tt('Van A tot Z'), tt('Van Z tot A')] },
+  date: { t: tt('Datum toegevoegd'), sub: [tt('Nieuwste eerst'), tt('Oudste eerst')] },
+  views: { t: tt('Meest bekeken'), sub: [tt('Meest bekeken eerst'), tt('Minst bekeken eerst')] },
 };
 // viewKey: waaronder de keren bekeken geteld worden (eigen recept: id; van een ander: eigenaar/id)
 function sortRecipes(list, s = getSort(), viewKey = r => r.id) {
   if (s.mode === 'random') return Mag.order(list);
-  const byName = (a, b) => a.title.localeCompare(b.title, 'nl');
+  const byName = (a, b) => a.title.localeCompare(b.title, I18N.lang);
   const cmp = s.mode === 'name' ? byName
     : s.mode === 'date' ? (a, b) => ((b.createdAt || 0) - (a.createdAt || 0)) || byName(a, b)
     : (a, b) => (Views.count(viewKey(b)) - Views.count(viewKey(a))) || byName(a, b);
@@ -554,25 +554,25 @@ function sortBtnHtml(scope = 'list') {
     ? '<svg viewBox="0 0 24 24" class="sort-none"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg>'
     : `<svg viewBox="0 0 24 24">${s.dir > 0 ? '<path d="M12 4v16M7 15l5 5 5-5"/>' : '<path d="M12 20V4M7 9l5-5 5 5"/>'}</svg>`;
   const mini = s.mode === 'random' ? SORT_ICONS.random : s.mode === 'name' ? `<i>${s.dir > 0 ? 'AZ' : 'ZA'}</i>` : SORT_ICONS[s.mode];
-  const label = `Sorteren (nu: ${SORT_TEXT[s.mode].sub[s.dir === -1 ? 1 : 0].toLowerCase()})`;
+  const label = tt('Sorteren (nu: {x})', { x: SORT_TEXT[s.mode].sub[s.dir === -1 ? 1 : 0].toLowerCase() });
   return `<button class="icon-btn sort-toggle" id="sortToggle" aria-haspopup="menu" aria-expanded="false" aria-label="${label}" title="${label}">${arrow}<span class="sort-badge" aria-hidden="true">${mini}</span></button>`;
 }
 // Blijft open zodat je snel kunt wisselen; sluit pas als je ernaast tikt (of op Esc drukt)
 function openSortMenu(btn, onChange, scope = 'list') {
   document.querySelector('.sort-pop')?.remove(); document.querySelector('.sort-dim')?.remove();
   const dim = document.createElement('div'); dim.className = 'sort-dim';
-  const pop = document.createElement('div'); pop.className = 'sort-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', 'Sorteren op');
+  const pop = document.createElement('div'); pop.className = 'sort-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', tt('Sorteren op'));
   const arrow = '<svg class="sort-dir" viewBox="0 0 24 24"><path d="M8 4v16M4.5 16.5 8 20l3.5-3.5"/><path d="M16 20V4M12.5 7.5 16 4l3.5 3.5"/></svg>';
   const toggle = () => document.getElementById('sortToggle');   // de knop wordt bij het opnieuw tekenen vervangen
   const mark = on => { const b = toggle(); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); } };
   const draw = () => {
     const s = getSort(scope);
-    pop.innerHTML = `<h4>Sorteren op</h4>${Object.entries(SORT_TEXT).map(([k, x]) => {
+    pop.innerHTML = `<h4>${tt('Sorteren op')}</h4>${Object.entries(SORT_TEXT).map(([k, x]) => {
       const on = s.mode === k;
       return `<button type="button" role="menuitemradio" aria-checked="${on}" data-sort="${k}" class="${on ? 'on' : ''}"><span class="ic">${SORT_ICONS[k]}</span>
         <span class="t"><b>${x.t}</b><small>${x.sub[on && s.dir === -1 ? 1 : 0]}</small></span>
         ${on ? (k === 'random' ? '<svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : arrow) : ''}</button>`;
-    }).join('')}<p class="sort-hint">${s.mode === 'random' ? 'Tik nog eens op Verrassend voor een nieuwe volgorde' : 'Tik nog eens om de volgorde om te draaien'}</p>`;
+    }).join('')}<p class="sort-hint">${s.mode === 'random' ? tt('Tik nog eens op Verrassend voor een nieuwe volgorde') : tt('Tik nog eens om de volgorde om te draaien')}</p>`;
     pop.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => {
       const k = b.dataset.sort, cur = getSort(scope);
       let next;
@@ -645,11 +645,11 @@ const Push = (() => {
   }
   // Soort melding aan- of uitzetten. Geeft de soorten terug die nu aan staan.
   async function set(kind, on) {
-    if (!supported()) throw new Error(isStandalone() ? 'Meldingen worden op dit toestel niet ondersteund.' : 'Zet Ricetta eerst op je beginscherm (Deel → Zet op beginscherm) en open de app van daaruit.');
+    if (!supported()) throw new Error(isStandalone() ? tt('Meldingen worden op dit toestel niet ondersteund.') : tt('Zet Ricetta eerst op je beginscherm (Deel → Zet op beginscherm) en open de app van daaruit.'));
     const next = [...new Set(on ? [...kinds(), kind] : kinds().filter(k => k !== kind))];
     if (on && Notification.permission !== 'granted') {
       const p = await Notification.requestPermission();
-      if (p !== 'granted') throw new Error('Sta meldingen voor Ricetta toe in de Instellingen van je toestel (Meldingen → Ricetta).');
+      if (p !== 'granted') throw new Error(tt('Sta meldingen voor Ricetta toe in de Instellingen van je toestel (Meldingen → Ricetta).'));
     }
     const sub = await subscription(next.length > 0);
     if (sub) await Sync.call('push_subscribe', { subscription: sub.toJSON(), kinds: next, dev: dev() });
@@ -672,14 +672,14 @@ const Push = (() => {
   // Lopende wekkers van dit toestel doorgeven aan de server (die stuurt een melding als ze aflopen)
   async function timers(list) {
     const sub = await subscription(false);
-    if (!sub) throw new Error('niet aangemeld');
+    if (!sub) throw new Error(tt('niet aangemeld'));
     await Sync.call('push_timers', { endpoint: sub.endpoint, timers: list });
   }
   async function test() {
     const sub = await subscription(false);
-    if (!sub) throw new Error('Dit toestel is niet aangemeld voor meldingen.');
+    if (!sub) throw new Error(tt('Dit toestel is niet aangemeld voor meldingen.'));
     const r = await Sync.call('push_test', { endpoint: sub.endpoint });
-    if (!r.ok) throw new Error(`De pushdienst gaf een fout (${r.status}).`);
+    if (!r.ok) throw new Error(tt('De pushdienst gaf een fout ({s}).', { s: r.status }));
   }
   // Tik op een melding: naar het juiste scherm
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && typeof e.data.go === 'string' && e.data.go.startsWith('#/')) location.hash = e.data.go; });
@@ -698,7 +698,7 @@ function setHeader({ title = 'Ricetta', back = false, close = false, lead = '', 
   $('#title').classList.toggle('title-hidden', !brand && (title !== 'Ricetta' || back || close));
   $('#backBtn').hidden = !back;
   $('#closeBtn').hidden = !close;
-  $('#topActions').innerHTML = lead + (timer ? `<button class="icon-btn" id="timerBtn" aria-label="Kookwekker">${ICONS.timer}</button>` : '') + actions;
+  $('#topActions').innerHTML = lead + (timer ? `<button class="icon-btn" id="timerBtn" aria-label="${tt('Kookwekker')}">${ICONS.timer}</button>` : '') + actions;
   if (timer) $('#timerBtn').onclick = () => Timers.openSheet(timerLabel);
   document.body.classList.toggle('no-fab', !!(back || close));
   $('#addBtn').hidden = !!(back || close);
@@ -725,10 +725,10 @@ function updateTabs(page, sub) {
   // Tabblad Recepten onthoudt het open recept: eerst terug naar dat recept, nog een keer tikken gaat naar het overzicht
   if (cur === 'recepten') state.recipeTabHash = page === 'r' ? location.hash : null;
   const recHref = cur !== 'recepten' && state.recipeTabHash ? state.recipeTabHash : '#/';
-  const tabs = [['recepten', recHref, ICONS.pot, 'Recepten'], ['menus', '#/menus', Menus.MENU_ICON, "Menu's"],
-    ['boodschappen', '#/boodschappen', ICONS.basket, 'Boodschappen'], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.shared, 'Gedeeld']] : [])];
+  const tabs = [['recepten', recHref, ICONS.pot, tt('Recepten')], ['menus', '#/menus', Menus.MENU_ICON, tt("Menu's")],
+    ['boodschappen', '#/boodschappen', ICONS.basket, tt('Boodschappen')], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.shared, tt('Gedeeld')]] : [])];
   // In de menubalk op iPad en laptop heet het eerste tabblad 'Jouw recepten'; onderin op de iPhone blijft het 'Recepten'
-  const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? 'Jouw recepten' : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
+  const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? tt('Jouw recepten') : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
   for (const el of [$('#tabbar'), $('#topTabs')]) { el.hidden = !show; if (show) el.innerHTML = html(el.id === 'topTabs'); el.style.setProperty('--tabs', tabs.length); }
   document.body.classList.toggle('has-tabbar', show);
   // de plusknop alleen bij je recepten
@@ -739,7 +739,7 @@ function updateTabs(page, sub) {
   if (btn.dataset.mode !== mode) {
     btn.dataset.mode = mode;
     btn.innerHTML = mode === 'menu' ? Menus.MENU_PLUS : POT_PLUS;
-    btn.setAttribute('aria-label', mode === 'menu' ? 'Nieuw menu' : 'Nieuw recept');
+    btn.setAttribute('aria-label', mode === 'menu' ? tt('Nieuw menu') : tt('Nieuw recept'));
   }
   if (show) Shopping.updateBadge();
 }
@@ -755,8 +755,8 @@ document.addEventListener('click', e => { if (e.target.closest('[data-back]')) $
 function recipeCrumb() {
   const prev = state.backStack?.length && state.recipes.find(x => x.id === state.backStack[state.backStack.length - 1]);
   if (prev) return [prev.title, ''];
-  if (state.fromMenu) return [state.fromMenuTitle || 'Menu', state.fromMenuCourse ? `gang ${state.fromMenuCourse}` : ''];
-  return ['Recepten', ''];
+  if (state.fromMenu) return [state.fromMenuTitle || tt('Menu'), state.fromMenuCourse ? `gang ${state.fromMenuCourse}` : ''];
+  return [tt('Recepten'), ''];
 }
 
 $('#closeBtn').addEventListener('click', () => {
@@ -772,7 +772,7 @@ $('#closeBtn').addEventListener('click', () => {
   let y0 = null, x0 = 0, armed = false;
   const chip = document.createElement('div');
   chip.className = 'pull-back'; chip.setAttribute('aria-hidden', 'true');
-  chip.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Terug</span>';
+  chip.innerHTML = `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>${tt('Terug')}</span>`;
   document.body.append(chip);
   const show = (p, on) => { chip.style.opacity = p; chip.classList.toggle('on', on); };
   // alleen op de iPhone; op de iPad (vanaf 700px breed) niet
@@ -857,9 +857,9 @@ function renderList() {
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
   setHeader({ actions: `
     ${sortBtnHtml('list')}
-    <button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="listHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>
+    <button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="listHead" aria-expanded="${filtersOpen}" aria-label="${tt('Zoeken en filters')}" title="${tt('Zoeken en filters')}">${ICONS.filter}<span class="filter-dot" hidden></span></button>
     ${accBtnHtml()}
-    <button class="add-top" id="addTop" aria-label="Nieuw recept">${ICONS.plus}</button>` });
+    <button class="add-top" id="addTop" aria-label="${tt('Nieuw recept')}">${ICONS.plus}</button>` });
   $('#addTop').onclick = () => Importer.openSheet();
   $('#sortToggle').onclick = e => openSortMenu(e.currentTarget, () => { renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   Shopping.updateBadge();
@@ -867,7 +867,7 @@ function renderList() {
   const cats = catsByUse();
   const diets = ['vegetarisch', 'vegan'].filter(k => state.recipes.some(r => k === 'vegan' ? dietOf(r) === 'vegan' : dietOf(r)));
   if (state.filter.startsWith('diet:') && !diets.includes(state.filter.slice(5))) state.filter = 'all';
-  const chips = [['all', 'Alles'], ['fav', '♥'], ...diets.map(k => ['diet:' + k, k]), ...cats.map(c => [c, c])];
+  const chips = [['all', tt('Alles')], ['fav', '♥'], ...diets.map(k => ['diet:' + k, k]), ...cats.map(c => [c, c])];
   if (!chips.some(([k]) => k === state.filter)) state.filter = 'all';
   const usedCourses = courseList().filter(c => state.recipes.some(r => coursesOf(r).includes(c)));
   if (state.course && !usedCourses.includes(state.course)) state.course = null;
@@ -877,16 +877,16 @@ function renderList() {
     <div class="list-tools">
     <div class="search">
       ${ICONS.search}
-      <input type="search" id="q" placeholder="Zoek recept of ingrediënt" value="${esc(state.query)}" autocomplete="off">
-      <button class="search-clear" id="qClear" aria-label="Zoekveld leegmaken" ${state.query ? '' : 'hidden'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <input type="search" id="q" placeholder="${tt('Zoek recept of ingrediënt')}" value="${esc(state.query)}" autocomplete="off">
+      <button class="search-clear" id="qClear" aria-label="${tt('Zoekveld leegmaken')}" ${state.query ? '' : 'hidden'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     ${getSort().mode === 'random' ? shuffleBtnHtml('surprise') : ''}
     </div>
     ${usedCourses.length ? `<div class="chips course-chips" id="courseBar">${usedCourses.map(c =>
-      `<button class="chip chip-course${state.course === c ? ' on' : ''}" data-course="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
+      `<button class="chip chip-course${state.course === c ? ' on' : ''}" data-course="${esc(c)}">${esc(tt(c))}</button>`).join('')}</div>` : ''}
     ${state.recipes.length ? `<div class="chips" id="catBar">${chips.map(([k, l]) =>
       k === 'fav'
-        ? `<button class="chip chip-fav${state.filter === k ? ' on' : ''}" data-filter="fav" aria-label="Favorieten" title="Favorieten">${ICONS.heart}</button>`
+        ? `<button class="chip chip-fav${state.filter === k ? ' on' : ''}" data-filter="fav" aria-label="${tt('Favorieten')}" title="${tt('Favorieten')}">${ICONS.heart}</button>`
         : k.startsWith('diet:')
         ? `<button class="chip chip-diet${state.filter === k ? ' on' : ''}" data-filter="${esc(k)}">${dietBadge(l, { tip: false })}</button>`
         : `<button class="chip${state.filter === k ? ' on' : ''}" data-filter="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
@@ -1005,7 +1005,7 @@ function renderCards() {
     if (state.filter !== 'all' && state.filter !== 'fav' && !state.filter.startsWith('diet:') && !catsOf(r).includes(state.filter)) return false;
     if (state.course && !coursesOf(r).includes(state.course)) return false;
     if (!q) return true;
-    const dietWords = dietOf(r) === 'vegan' ? 'vegan veganistisch plantaardig vegetarisch vega veggie' : dietOf(r) ? 'vegetarisch vega veggie' : '';
+    const dietWords = dietOf(r) === 'vegan' ? 'vegan veganistisch plantaardig vegetarisch vega veggie vegetarian plant-based' : dietOf(r) ? 'vegetarisch vega veggie vegetarian' : '';
     return [r.title, ...coursesOf(r), ...catsOf(r), r.ingredients, (r.tags || []).join(' '), dietWords].join(' ').toLowerCase().includes(q);
   });
   const sort = getSort();
@@ -1018,11 +1018,11 @@ function renderCards() {
     el.outerHTML = `
       <div class="empty">
         <div class="empty-emoji">🍲</div>
-        <h2>Nog geen recepten</h2>
-        <p>Tik op <strong>+</strong> om je eerste recept toe te voegen.</p>
+        <h2>${tt('Nog geen recepten')}</h2>
+        <p>${tt('Tik op <strong>+</strong> om je eerste recept toe te voegen.')}</p>
         ${loggedIn() ? '<div id="starterBook"></div>' : ''}
-        <button class="btn ghost" id="sample">Voorbeeldrecept toevoegen</button>
-        ${loggedIn() ? `<a class="btn ghost empty-books" href="#/kookboeken">${ICONS.shared} Gedeelde recepten van anderen bekijken</a>` : ''}
+        <button class="btn ghost" id="sample">${tt('Voorbeeldrecept toevoegen')}</button>
+        ${loggedIn() ? `<a class="btn ghost empty-books" href="#/kookboeken">${ICONS.shared} ${tt('Gedeelde recepten van anderen bekijken')}</a>` : ''}
       </div>`;
     $('#sample').addEventListener('click', addSample);
     if (loggedIn()) showStarterBook();
@@ -1030,7 +1030,7 @@ function renderCards() {
   }
   el.classList.toggle('mag', isWide());
   if (!list.length) {
-    el.innerHTML = `<li class="none">Geen recepten gevonden.</li>`;
+    el.innerHTML = `<li class="none">${tt('Geen recepten gevonden.')}</li>`;
     return;
   }
   if (isWide()) return Mag.render(el, list, sort.mode === 'random' ? {} : { sorted: true });
@@ -1041,7 +1041,7 @@ function renderCards() {
         <div class="thumb"><img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"></div>
         <div class="card-body">
           <div class="card-title">${esc(r.title)}${r.favorite ? ' <span class="fav">♥</span>' : ''}</div>
-          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[coursesOf(r).join(', '), catsOf(r).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div>
+          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[coursesOf(r).map(c => tt(c)).join(', '), catsOf(r).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div>
         </div>
         <span class="card-chevron">${ICONS.chevron}</span>
       </a></li>`;
@@ -1276,7 +1276,7 @@ const Mag = (() => {
   }
 
   const timeOf = r => formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
-  const metaOf = r => [timeOf(r), r.servings ? `${r.servings} pers.` : ''].filter(Boolean).map(esc).join(' · ');
+  const metaOf = r => [timeOf(r), r.servings ? `${r.servings} ${tt('pers.')}` : ''].filter(Boolean).map(esc).join(' · ');
   function leadOf(r) {
     if (r.description) return r.description;
     const first = lines(r.steps || '').find(l => !l.startsWith('#')) || '';
@@ -1298,9 +1298,9 @@ const Mag = (() => {
           ${tags.length || dietOf(r) ? `<span class="mag-kicker">${dietBadge(dietOf(r))}${tags.map(esc).join(' · ')}</span>` : ''}
           <h2 class="flag"><a href="${hrefOf(r)}">${esc(r.title)}</a></h2>
           ${leadOf(r) ? `<p class="mh-lead">${esc(leadOf(r))}</p>` : ''}
-          ${metaOf(r) ? `<span class="mag-meta">${metaOf(r).replace('pers.', 'personen')}</span>` : ''}
+          ${metaOf(r) ? `<span class="mag-meta">${metaOf(r).replace(tt('pers.'), tt('personen'))}</span>` : ''}
           <div class="mh-actions">
-            <a class="btn mh-open" href="${hrefOf(r)}">Bekijk recept</a>${O.keep ? O.keep(r, 'hero') : ''}
+            <a class="btn mh-open" href="${hrefOf(r)}">${tt('Bekijk recept')}</a>${O.keep ? O.keep(r, 'hero') : ''}
           </div>
         </div>
       </li>`;
@@ -1360,9 +1360,9 @@ const Mag = (() => {
   }
 
   const FILLERS = [
-    { id: 'fillSurprise', icon: 'shuffle', title: 'Even doorroeren…', sub: '' },
-    { id: 'fillNew', icon: 'plus', title: 'Nieuw recept', sub: 'Van een website of zelf invullen' },
-    { id: 'fillShop', icon: 'basket', title: 'Boodschappen', sub: 'Naar je lijstje' },
+    { id: 'fillSurprise', icon: 'shuffle', title: tt('Even doorroeren…'), sub: '' },
+    { id: 'fillNew', icon: 'plus', title: tt('Nieuw recept'), sub: tt('Van een website of zelf invullen') },
+    { id: 'fillShop', icon: 'basket', title: tt('Boodschappen'), sub: tt('Naar je lijstje') },
   ];
 
   // opts (andermans Ricette): all, browsing, href, courses, cats, fillers [{id, icon, title, sub, on}], hero ({ id })
@@ -1397,7 +1397,7 @@ const Mag = (() => {
         : `<img src="${placeholder(r.id)}" alt="" loading="lazy">`;
       return `
         <li class="mag-card${cls}" data-id="${esc(r.id)}" data-zone="${zone}" style="${pos}"><a href="${hrefOf(r)}">
-          <div class="mc-photo">${img}${r.favorite ? `<span class="mc-fav" aria-label="Favoriet">${ICONS.heart}</span>` : ''}${O.keep ? O.keep(r, 'card') : ''}</div>
+          <div class="mc-photo">${img}${r.favorite ? `<span class="mc-fav" aria-label="${tt('Favoriet')}">${ICONS.heart}</span>` : ''}${O.keep ? O.keep(r, 'card') : ''}</div>
           <div class="mc-label">
             <span class="mag-kicker">N° ${String(start + nr++).padStart(2, '0')}${kicker ? ' · ' + esc(kicker) : ''}</span>
             <h3>${esc(r.title)}</h3>
@@ -1518,7 +1518,7 @@ $('#cookOff').innerHTML = ICONS.cook;
 // Kookstand: tekst kleiner/groter (links van de portiekiezer); onthouden op dit toestel
 const COOK_FS = [0.8, 0.9, 1, 1.15, 1.3, 1.5], COOK_FS_KEY = 'ricetta-cook-fs';
 { let i = (() => { try { const v = +localStorage.getItem(COOK_FS_KEY); return COOK_FS.includes(v) ? COOK_FS.indexOf(v) : 2; } catch { return 2; } })();
-  const box = document.createElement('div'); box.className = 'stepper cook-fs'; box.id = 'cookFs'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Tekstgrootte');
+  const box = document.createElement('div'); box.className = 'stepper cook-fs'; box.id = 'cookFs'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', tt('Tekstgrootte'));
   box.innerHTML = '<button type="button" data-fs="-1" aria-label="Tekst kleiner" title="Tekst kleiner"><span class="fs-s">A</span></button><button type="button" data-fs="1" aria-label="Tekst groter" title="Tekst groter"><span class="fs-l">A</span></button>';
   const apply = () => {
     document.documentElement.style.setProperty('--cook-fs', COOK_FS[i]);
@@ -1531,10 +1531,10 @@ const COOK_FS = [0.8, 0.9, 1, 1.15, 1.3, 1.5], COOK_FS_KEY = 'ricetta-cook-fs';
   });
   apply(); $('#cookOff').before(box); }
 // Kookstand: wekker met plusje links van de koksmuts
-{ const t = document.createElement('button'); t.className = 'icon-btn cook-timer'; t.id = 'cookTimer'; t.setAttribute('aria-label', 'Kookwekker zetten'); t.title = 'Kookwekker zetten';
+{ const t = document.createElement('button'); t.className = 'icon-btn cook-timer'; t.id = 'cookTimer'; t.setAttribute('aria-label', tt('Kookwekker zetten')); t.title = tt('Kookwekker zetten');
   t.innerHTML = ICONS.timerPlus; t.onclick = () => Timers.openSheet(document.querySelector('.detail-title')?.textContent || ''); $('#cookOff').before(t); }
 // iPad/laptop: kruisje helemaal rechts om de kookstand te verlaten (in plaats van het pijltje links)
-{ const x = document.createElement('button'); x.className = 'icon-btn cook-close'; x.id = 'cookClose'; x.setAttribute('aria-label', 'Kookstand sluiten'); x.title = 'Kookstand sluiten';
+{ const x = document.createElement('button'); x.className = 'icon-btn cook-close'; x.id = 'cookClose'; x.setAttribute('aria-label', tt('Kookstand sluiten')); x.title = tt('Kookstand sluiten');
   x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>'; x.onclick = () => setCookMode(false); $('#cookOff').after(x); }
 WIDE_MQ.addEventListener('change', () => { const [, pg, , sb] = (location.hash || '#/').split('/'); updateTabs(pg, sb); });
 $('#cookOff').addEventListener('click', () => setCookMode(false));
@@ -1677,14 +1677,14 @@ async function renderDetail(id, opts = {}) {
   const inMenu = !foreign && !!menuList(r) && +state.fromMenuPersons > 0;
   let servings = inMenu ? +state.fromMenuPersons : (!foreign && servPref(r.id)) || base;
   const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
-  const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? ['Recepten', ''] : recipeCrumb());
+  const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());
   // Kruimelpad met rechts hartje, wekker, stolp (menu), delen en potlood (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
   const crumbRow = cls => `<div class="crumb-row ${cls}">${crumb ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">
-    ${foreign ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="Favoriet" title="Favoriet">${ICONS.heart}</button>`}
-    <button class="icon-btn" data-timer aria-label="Kookwekker zetten" title="Kookwekker zetten">${ICONS.timerPlus}</button>
-    ${foreign ? '' : `<button class="icon-btn" data-tomenu aria-label="Toevoegen aan menu" title="Toevoegen aan menu">${Menus.MENU_PLUS}</button>`}
-    ${foreign ? '' : `<button class="icon-btn" data-share aria-label="Delen" title="Delen">${ICONS.share}</button>`}
-    ${foreign ? '' : `<button class="icon-btn" data-go="#/edit/${esc(r.id)}" aria-label="Bewerken" title="Bewerken">${ICONS.edit}</button>`}</span></div>`;
+    ${foreign ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`}
+    <button class="icon-btn" data-timer aria-label="${tt('Kookwekker zetten')}" title="${tt('Kookwekker zetten')}">${ICONS.timerPlus}</button>
+    ${foreign ? '' : `<button class="icon-btn" data-tomenu aria-label="${tt('Toevoegen aan menu')}" title="${tt('Toevoegen aan menu')}">${Menus.MENU_PLUS}</button>`}
+    ${foreign ? '' : `<button class="icon-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}
+    ${foreign ? '' : `<button class="icon-btn" data-go="#/edit/${esc(r.id)}" aria-label="${tt('Bewerken')}" title="${tt('Bewerken')}">${ICONS.edit}</button>`}</span></div>`;
   const done = new Set();
   let curStep = null; // kookstand: de stap waar je nu bent (bijv. 's3')
 
@@ -1692,7 +1692,7 @@ async function renderDetail(id, opts = {}) {
     title: r.title, back: !foreign || opts.back !== false, close: foreign && opts.back === false,   // kruisje alleen als er geen terugknop is (geopende deellink)
     timerLabel: r.title,
     actions: `
-      <button class="icon-btn cook-btn${state.cookMode ? ' on' : ''}" data-cook aria-pressed="${!!state.cookMode}" aria-label="Kookmodus: scherm blijft aan, grotere tekst" title="Kookmodus">${ICONS.cook}</button>
+      <button class="icon-btn cook-btn${state.cookMode ? ' on' : ''}" data-cook aria-pressed="${!!state.cookMode}" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>
       ${foreign ? '' : accBtnHtml()}`,
   });
   const mrRail = foreign ? '' : menuRailHtml(r);   // vegen tussen de recepten van het menu
@@ -1722,7 +1722,7 @@ async function renderDetail(id, opts = {}) {
           ${dietBadge(dietOf(r))}
           ${coursesOf(r).map(c => `<span class="pill pill-course">${esc(c)}</span>`).join('')}
           ${catsOf(r).map(c => `<span class="pill">${esc(c)}</span>`).join('')}
-          ${r.prepTime ? `<span>${ICONS.clock} ${r.cookTime ? 'Voorbereiden' : 'Bereidingstijd'} ${formatTime(r.prepTime)}</span>` : ''}
+          ${r.prepTime ? `<span>${ICONS.clock} ${r.cookTime ? tt('Voorbereiden') : tt('Bereidingstijd')} ${formatTime(r.prepTime)}</span>` : ''}
           ${r.cookTime ? `<span>${ICONS.clock} Koken ${formatTime(r.cookTime)}</span>` : ''}
           ${(r.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}
         </div>
@@ -1734,12 +1734,12 @@ async function renderDetail(id, opts = {}) {
         ${crumbRow('crumb-ingr')}
         <h2 class="page-title detail-name">${esc(r.title)}</h2>
         <div class="section-head">
-          <h3>Ingrediënten</h3>
-          <span class="ing-tools"><button class="icon-btn copy-btn" id="copyBtn" aria-label="Op de boodschappenlijst zetten" title="Op de boodschappenlijst">${ICONS.basketPlus}</button><button class="icon-btn copy-btn" id="ingShareBtn" aria-label="Ingrediënten delen" title="Ingrediënten delen (wat niet is afgevinkt)">${ICONS.basketShare}</button></span>
-          <div class="stepper" aria-label="Aantal porties">
-            <button id="minus" aria-label="Minder porties">−</button>
+          <h3>${tt('Ingrediënten')}</h3>
+          <span class="ing-tools"><button class="icon-btn copy-btn" id="copyBtn" aria-label="${tt('Op de boodschappenlijst zetten')}" title="${tt('Op de boodschappenlijst')}">${ICONS.basketPlus}</button><button class="icon-btn copy-btn" id="ingShareBtn" aria-label="${tt('Ingrediënten delen')}" title="${tt('Ingrediënten delen (wat niet is afgevinkt)')}">${ICONS.basketShare}</button></span>
+          <div class="stepper" aria-label="${tt('Aantal porties')}">
+            <button id="minus" aria-label="${tt('Minder porties')}">−</button>
             <span>${ICONS.people} ${servings}</span>
-            <button id="plus" aria-label="Meer porties">+</button>
+            <button id="plus" aria-label="${tt('Meer porties')}">+</button>
           </div>
         </div>
         <ul class="ingredients">
@@ -1751,7 +1751,7 @@ async function renderDetail(id, opts = {}) {
         </div>
 
         <div class="part-steps">
-        <h3>Bereiding</h3><button type="button" class="icon-btn timer-add" data-timer aria-label="Kookwekker zetten" title="Kookwekker zetten">${ICONS.timerPlus}</button>
+        <h3>${tt('Bereiding')}</h3><button type="button" class="icon-btn timer-add" data-timer aria-label="${tt('Kookwekker zetten')}" title="${tt('Kookwekker zetten')}">${ICONS.timerPlus}</button>
         <ol class="steps">
           ${(() => {
             let n = 0; // nummering loopt door over de kopjes heen
@@ -1767,16 +1767,16 @@ async function renderDetail(id, opts = {}) {
 
         ${foreign ? '' : relatedHtml(r)}
 
-        ${r.notes ? `<h3 class="notes-head">Notities</h3><p class="notes">${esc(r.notes).replace(/\n/g, '<br>')}</p>` : ''}
+        ${r.notes ? `<h3 class="notes-head">${tt('Notities')}</h3><p class="notes">${esc(r.notes).replace(/\n/g, '<br>')}</p>` : ''}
 
         ${r.source ? `<p class="source">Bron: <a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(siteOf(r.source))}</a></p>` : ''}
-        ${r.fromStarter && !foreign ? '<p class="source">Uit het startkookboek</p>' : r.fromUser && !foreign ? `<p class="source">Van ${esc(r.fromUser)}</p>` : ''}
+        ${r.fromStarter && !foreign ? tt('<p class="source">Uit het startkookboek</p>') : r.fromUser && !foreign ? `<p class="source">Van ${esc(r.fromUser)}</p>` : ''}
 
         ${foreign ? '' : `<div class="detail-actions">
           <button class="btn ghost" id="shareBtn">${ICONS.share} Delen</button>
         </div>`}
       </section>
-      ${opts.onSave ? `<div class="save-bar${opts.onDiscard ? '' : ' single'}"><button class="btn" id="saveCopy">${esc(opts.saveLabel || 'Bewaar in mijn recepten')}</button>${opts.onDiscard ? '<button class="btn ghost" id="discardCopy">Weg</button>' : ''}</div>` : ''}`;
+      ${opts.onSave ? `<div class="save-bar${opts.onDiscard ? '' : ' single'}"><button class="btn" id="saveCopy">${esc(opts.saveLabel || tt('Bewaar in mijn recepten'))}</button>${opts.onDiscard ? tt('<button class="btn ghost" id="discardCopy">Weg</button>') : ''}</div>` : ''}`;
 
     bindMenuRail(view, r);
     // iPad/laptop: titel op de foto passend maken (lange namen kleiner, woorden heel)
@@ -1816,10 +1816,10 @@ async function renderDetail(id, opts = {}) {
     let cs = $('#cookServings');
     if (!cs) {
       cs = document.createElement('div');
-      cs.className = 'stepper cook-stepper'; cs.id = 'cookServings'; cs.setAttribute('aria-label', 'Aantal porties');
+      cs.className = 'stepper cook-stepper'; cs.id = 'cookServings'; cs.setAttribute('aria-label', tt('Aantal porties'));
       ($('#cookFs') || $('#cookTimer') || $('#cookOff')).before(cs);   // porties, dan tekstgrootte
     }
-    cs.innerHTML = `<button aria-label="Minder porties">−</button><span>${ICONS.people} ${servings}</span><button aria-label="Meer porties">+</button>`;
+    cs.innerHTML = `<button aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} ${servings}</span><button aria-label="${tt('Meer porties')}">+</button>`;
     const [csMin, csPlus] = cs.querySelectorAll('button');
     csMin.onclick = () => { if (servings > 1) setServ(servings - 1); };
     csPlus.onclick = () => setServ(servings + 1);
@@ -1859,14 +1859,14 @@ async function renderDetail(id, opts = {}) {
     document.querySelectorAll('#topActions [data-cook]').forEach(b => b.onclick = async () => {
       setCookMode(!state.cookMode);
       const ok = await setWakeLock(state.cookMode);
-      if (state.cookMode && (!ok || !('wakeLock' in navigator))) toast('Scherm-aan wordt niet ondersteund op dit toestel');
+      if (state.cookMode && (!ok || !('wakeLock' in navigator))) toast(tt('Scherm-aan wordt niet ondersteund op dit toestel'));
     });
     view.querySelectorAll('[data-fav]').forEach(b => b.onclick = async () => {
       r.favorite = !r.favorite;
       await DB.put(r);
       await loadRecipes();
       view.querySelectorAll('[data-fav]').forEach(x => x.classList.toggle('active', r.favorite));
-      toast(r.favorite ? 'Toegevoegd aan favorieten' : 'Verwijderd uit favorieten');
+      toast(r.favorite ? tt('Toegevoegd aan favorieten') : tt('Verwijderd uit favorieten'));
     });
     if ($('#shareBtn')) $('#shareBtn').onclick = () => openShareSheet(r, servings, factor);
     view.querySelectorAll('[data-share]').forEach(b => b.onclick = () => openShareSheet(r, servings, factor));
@@ -1933,29 +1933,29 @@ function openShopSheet(r, ingr, done, factor) {
   syncPartLines();
 
   const s = openAccSheet(`
-    <div class="sheet-head shop-sheet-head"><button class="text-btn" data-close>Annuleer</button><button class="btn small" id="shopAddTop"></button></div>
-    <h3 class="shop-title">Op de boodschappenlijst</h3>
-    <p class="acc-sheet-text">Tik weg wat je al in huis hebt.</p>
+    <div class="sheet-head shop-sheet-head"><button class="text-btn" data-close>${tt('Annuleer')}</button><button class="btn small" id="shopAddTop"></button></div>
+    <h3 class="shop-title">${tt('Op de boodschappenlijst')}</h3>
+    <p class="acc-sheet-text">${tt('Tik weg wat je al in huis hebt.')}</p>
     <div class="shop-pick" id="shopPick"></div>
-    <button class="btn" id="shopAdd"></button>`, 'Op de boodschappenlijst');
+    <button class="btn" id="shopAdd"></button>`, tt('Op de boodschappenlijst'));
   const draw = () => {
     rows.forEach(x => { if (x.key) x.text = show(x.line, fac(x.g)); });
-    const stepper = g => `<span class="stepper shop-stepper" aria-label="Aantal porties">
-      <button type="button" data-min="${esc(g)}" aria-label="Minder porties">−</button><span>${ICONS.people} ${serv[g]}</span><button type="button" data-plus="${esc(g)}" aria-label="Meer porties">+</button></span>`;
+    const stepper = g => `<span class="stepper shop-stepper" aria-label="${tt('Aantal porties')}">
+      <button type="button" data-min="${esc(g)}" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} ${serv[g]}</span><button type="button" data-plus="${esc(g)}" aria-label="${tt('Meer porties')}">+</button></span>`;
     const row = x => x.sub != null
       ? `<p class="shop-sub">${esc(x.sub)}</p>`
       : `<button type="button" class="shop-row${x.buy ? ' on' : ''}" data-k="${esc(x.key)}" role="checkbox" aria-checked="${x.buy}">
           <span class="tick" aria-hidden="true">${x.buy ? '✓' : ''}</span><span class="shop-text"><span class="shop-name">${esc(x.text)}</span>
           ${x.used ? '<small>afgestreept</small>' : x.home && !x.buy ? '<small>meestal in huis</small>' : x.part && partOn.has(x.part.id) ? `<small>via ${esc(x.part.title)} hieronder</small>` : ''}</span></button>`;
     const group = g => rows.filter(x => x.g === g);
-    const allBtn = g => { const list = group(g).filter(x => x.key); const all = list.every(x => x.buy); return `<button type="button" class="link shop-all" data-all="${esc(g)}">${all ? 'Niets' : 'Alles'}</button>`; };
+    const allBtn = g => { const list = group(g).filter(x => x.key); const all = list.every(x => x.buy); return `<button type="button" class="link shop-all" data-all="${esc(g)}">${all ? tt('Niets') : tt('Alles')}</button>`; };
     s.$('#shopPick').innerHTML = `
       <div class="shop-group"><div class="shop-head"><b>${esc(r.title)}</b>${stepper('main')}</div><div class="shop-tools">${allBtn('main')}</div>${group('main').map(row).join('')}</div>
       ${parts.map(p => `<div class="shop-group${partOn.has(p.id) ? '' : ' off'}">
         <div class="shop-head"><label class="shop-part"><input type="checkbox" data-part="${esc(p.id)}"${partOn.has(p.id) ? ' checked' : ''}><b>Onderdeel: ${esc(p.title)}</b></label>${partOn.has(p.id) ? stepper(p.id) : ''}</div>
         ${partOn.has(p.id) ? `<div class="shop-tools">${allBtn(p.id)}</div>${group(p.id).map(row).join('')}` : ''}</div>`).join('')}`;
     const n = rows.filter(x => x.key && x.buy && (x.g === 'main' || partOn.has(x.g))).length;
-    for (const id of ['#shopAdd', '#shopAddTop']) { s.$(id).textContent = n ? `Toevoegen (${n})` : 'Niets toevoegen'; s.$(id).disabled = !n; }
+    for (const id of ['#shopAdd', '#shopAddTop']) { s.$(id).textContent = n ? `Toevoegen (${n})` : tt('Niets toevoegen'); s.$(id).disabled = !n; }
     s.el.querySelectorAll('.shop-row').forEach(b => b.onclick = () => { const x = rows.find(y => y.key === b.dataset.k); x.buy = !x.buy; draw(); });
     s.el.querySelectorAll('[data-all]').forEach(b => b.onclick = () => {
       const list = group(b.dataset.all).filter(x => x.key), all = list.every(x => x.buy);
@@ -1973,13 +1973,13 @@ function openShopSheet(r, ingr, done, factor) {
     await Shopping.addFromRecipe(pick.filter(x => x.g === 'main').map(x => x.line), fac('main'), r.title, { recipeId: r.id, servings: serv.main });
     for (const p of parts.filter(p => partOn.has(p.id))) {
       const ls = pick.filter(x => x.g === p.id).map(x => x.line);
-      if (ls.length) await Shopping.addFromRecipe(ls, fac(p.id), p.title, { recipeId: p.id, servings: serv[p.id], sub: `onderdeel van ${r.title}` });
+      if (ls.length) await Shopping.addFromRecipe(ls, fac(p.id), p.title, { recipeId: p.id, servings: serv[p.id], sub: tt('onderdeel van {t}', { t: r.title }) });
     }
     // Onthouden wat je wegtikt (niet wat je tijdens het koken hebt afgestreept, en niet de onderdeel-regel zelf)
     await rememberPantry(active.filter(x => !x.used && !(x.part && partOn.has(x.part.id))).map(x => ({ line: x.line, buy: x.buy })));
     s.close();
     Shopping.updateBadge();
-    toast(`${pick.length} ${pick.length === 1 ? 'boodschap' : 'boodschappen'} op de lijst`);
+    toast(tn(pick.length, '{n} item op de lijst', '{n} items op de lijst'));
     const btn = $('#copyBtn');
     if (btn) {
       btn.innerHTML = ICONS.check; btn.classList.add('copied');
@@ -1999,7 +1999,7 @@ function recipeAsText(r, servings, factor) {
     r.title,
     dietOf(r) ? DIETS[dietOf(r)].label : '',
     r.description,
-    `\nIngrediënten (${servings} ${servings === 1 ? 'portie' : 'porties'}):`,
+    `\n${tn(servings, 'Ingrediënten ({n} portie)', 'Ingrediënten ({n} porties)')}:`,
     ...ingr,
     '\nBereiding:',
     ...(() => {
@@ -2007,7 +2007,7 @@ function recipeAsText(r, servings, factor) {
       return lines(r.steps).map(s => s.startsWith('#') ? '\n' + s.replace(/^#+\s*/, '') + ':' : `${++n}. ${s}`);
     })(),
     r.notes ? `\nNotities:\n${r.notes}` : '',
-    (() => { const { parts, withs } = relatedOf(r); const all = [...parts, ...withs]; return all.length ? `\nZie ook: ${all.map(x => x.title).join(', ')}` : ''; })(),
+    (() => { const { parts, withs } = relatedOf(r); const all = [...parts, ...withs]; return all.length ? `\n${tt('Zie ook:')} ${all.map(x => x.title).join(', ')}` : ''; })(),
   ].filter(Boolean).join('\n');
 }
 
@@ -2017,8 +2017,8 @@ const publicBase = (typeof SYNC_CONFIG !== 'undefined' && SYNC_CONFIG.publicUrl)
 const APP_URL = () => publicBase;
 const shortUrl = u => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 function shareIntro(link) {
-  const pitch = 'Ricetta, de receptenapp met kookstand, timers en een slimme boodschappenlijst';
-  return `${link ? `🍝 Open dit recept direct in ${pitch}:\n${link}` : `🍝 Gedeeld met ${pitch}: ${shortUrl(APP_URL())}`}\n\n────────────`;
+  const pitch = tt('Ricetta, de receptenapp met kookstand, timers en een slimme boodschappenlijst');
+  return `${link ? `🍝 ${tt('Open dit recept direct in {p}:', { p: pitch })}\n${link}` : `🍝 ${tt('Gedeeld met {p}:', { p: pitch })} ${shortUrl(APP_URL())}`}\n\n────────────`;
 }
 // Ingrediënten delen (bijv. via WhatsApp): alleen wat je nog niet hebt afgevinkt, voor het gekozen aantal porties
 async function shareIngredients(r, ingr, done, servings, factor) {
@@ -2032,12 +2032,12 @@ async function shareIngredients(r, ingr, done, servings, factor) {
     tmp.innerHTML = scaleLine(l, factor);
     out.push('• ' + tmp.textContent.trim());
   });
-  if (!out.length) { toast('Je hebt alles al afgevinkt'); return; }
-  const text = `${r.title} (${servings} ${servings === 1 ? 'portie' : 'porties'}):\n${out.join('\n')}`;
+  if (!out.length) { toast(tt('Je hebt alles al afgevinkt')); return; }
+  const text = `${r.title} (${tn(servings, '{n} portie', '{n} porties')}):\n${out.join('\n')}`;
   if (navigator.share) {
     try { await navigator.share({ text }); } catch { /* geannuleerd */ }
   } else {
-    try { await navigator.clipboard.writeText(text); toast('Ingrediënten gekopieerd'); } catch { toast('Kopiëren lukte niet'); }
+    try { await navigator.clipboard.writeText(text); toast(tt('Ingrediënten gekopieerd')); } catch { toast(tt('Kopiëren lukte niet')); }
   }
 }
 
@@ -2047,7 +2047,7 @@ async function shareRecipe(r, servings, factor, link = '') {
     try { await navigator.share({ title: r.title, text }); } catch { /* geannuleerd */ }
   } else {
     await navigator.clipboard.writeText(text);
-    toast('Recept gekopieerd');
+    toast(tt('Recept gekopieerd'));
   }
 }
 
@@ -2068,10 +2068,10 @@ async function renderEdit(id) {
 
   // iPad en laptop: Annuleer en Bewaar boven het formulier (net als bij Menu aanpassen), het accountrondje blijft in de menubalk
   const edWide = WIDE_MQ.matches;
-  const edBtns = edWide ? `<button type="button" class="btn ghost" id="cancelBtn">Annuleer</button><button type="button" class="btn" id="saveBtn">${ICONS.check} Bewaar</button>`
-    : `<button class="text-btn cancel-btn" id="cancelBtn">Annuleer</button><button class="text-btn" id="saveBtn">Bewaar</button>`;
-  if (edWide) setHeader({ docTitle: id ? 'Recept aanpassen' : 'Nieuw recept', timer: false, actions: `${accBtnHtml()}` });
-  else setHeader({ title: id ? 'Bewerken' : 'Nieuw recept', back: true, timer: false, actions: edBtns });
+  const edBtns = edWide ? `<button type="button" class="btn ghost" id="cancelBtn">${tt('Annuleer')}</button><button type="button" class="btn" id="saveBtn">${ICONS.check} Bewaar</button>`
+    : `<button class="text-btn cancel-btn" id="cancelBtn">${tt('Annuleer')}</button><button class="text-btn" id="saveBtn">${tt('Bewaar')}</button>`;
+  if (edWide) setHeader({ docTitle: id ? tt('Recept aanpassen') : tt('Nieuw recept'), timer: false, actions: `${accBtnHtml()}` });
+  else setHeader({ title: id ? tt('Bewerken') : tt('Nieuw recept'), back: true, timer: false, actions: edBtns });
   // Annuleer: terug zonder bewaren (naar het recept, of bij een nieuw recept naar het overzicht)
   const bindCancel = () => $('#cancelBtn').onclick = () => { location.hash = id ? '#/r/' + encodeURIComponent(id) : '#/'; };
 
@@ -2081,74 +2081,74 @@ async function renderEdit(id) {
 
   view.innerHTML = `
     <form class="ed" id="form" autocomplete="off">
-      ${edWide ? `<div class="ed-head"><div class="ed-kick">${id ? 'Recept aanpassen' : 'Nieuw recept'}</div><div class="ed-acts">${edBtns}</div></div>` : ''}
+      ${edWide ? `<div class="ed-head"><div class="ed-kick">${id ? tt('Recept aanpassen') : tt('Nieuw recept')}</div><div class="ed-acts">${edBtns}</div></div>` : ''}
       <div class="ed-side" id="edSide">
         <label class="ed-photo" id="photoPick">
           <input type="file" accept="image/*" id="photoInput" hidden>
           <div class="ed-photo-img" id="photoPreview"></div>
-          <span class="ph-btns"><button type="button" class="ph-btn ph-paste" id="photoPaste" aria-label="Foto plakken van het klembord" title="Foto plakken van het klembord"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3.6c0-.3.3-.6.6-.6h4.8c.3 0 .6.3.6.6v.9"/><path d="M9.5 13.5l2.5-2.5 2.5 2.5M12 11v6"/></svg><span>Plak</span></button><span class="ph-btn" id="photoChange">${ICONS.camera}<span>Wijzig</span></span><button type="button" class="ph-btn" id="removePhoto" aria-label="Foto verwijderen" title="Foto verwijderen">${ICONS.trash}</button></span>
+          <span class="ph-btns"><button type="button" class="ph-btn ph-paste" id="photoPaste" aria-label="${tt('Foto plakken van het klembord')}" title="${tt('Foto plakken van het klembord')}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3.6c0-.3.3-.6.6-.6h4.8c.3 0 .6.3.6.6v.9"/><path d="M9.5 13.5l2.5-2.5 2.5 2.5M12 11v6"/></svg><span>${tt('Plak')}</span></button><span class="ph-btn" id="photoChange">${ICONS.camera}<span>${tt('Wijzig')}</span></span><button type="button" class="ph-btn" id="removePhoto" aria-label="${tt('Foto verwijderen')}" title="${tt('Foto verwijderen')}">${ICONS.trash}</button></span>
         </label>
         <div class="ed-title">
-          <textarea name="title" class="ttl grow plain" rows="1" required placeholder="Naam van het recept" aria-label="Naam" enterkeyhint="next">${esc(r.title)}</textarea>
-          <textarea name="description" class="desc grow plain" rows="1" placeholder="Korte omschrijving (optioneel)" aria-label="Korte omschrijving" enterkeyhint="done">${esc(r.description)}</textarea>
+          <textarea name="title" class="ttl grow plain" rows="1" required placeholder="${tt('Naam van het recept')}" aria-label="${tt('Naam')}" enterkeyhint="next">${esc(r.title)}</textarea>
+          <textarea name="description" class="desc grow plain" rows="1" placeholder="${tt('Korte omschrijving (optioneel)')}" aria-label="${tt('Korte omschrijving')}" enterkeyhint="done">${esc(r.description)}</textarea>
         </div>
 
-        <section class="ed-sec"><h3>Soort gerecht</h3>
-          <span class="ed-sub">Gang</span>
+        <section class="ed-sec"><h3>${tt('Soort gerecht')}</h3>
+          <span class="ed-sub">${tt('Gang')}</span>
           <div class="chips" id="courseChoices">
             ${courseList().map(c => `<button type="button" class="chip chip-course${coursesOf(r).includes(c) ? ' on' : ''}" data-course-pick="${esc(c)}">${esc(c)}</button>`).join('')}
           </div>
-          <span class="ed-sub">Categorie</span>
+          <span class="ed-sub">${tt('Categorie')}</span>
           <input type="hidden" name="category" value="${esc(catsOf(r).join(', '))}">
           <div class="chips cat-choices" id="catChoices">
             ${[...new Set([...catChoices, ...catsOf(r)])].map(c => `<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
-            <input class="chip chip-new" id="catNew" placeholder="+ Nieuwe" aria-label="Nieuwe categorie" enterkeyhint="done" autocapitalize="sentences" autocomplete="off">
+            <input class="chip chip-new" id="catNew" placeholder="${tt('+ Nieuwe')}" aria-label="${tt('Nieuwe categorie')}" enterkeyhint="done" autocapitalize="sentences" autocomplete="off">
           </div>
-          <span class="ed-sub">Dieet</span>
-          <div class="chips diet-pick" role="group" aria-label="Vegetarisch of vegan">
+          <span class="ed-sub">${tt('Dieet')}</span>
+          <div class="chips diet-pick" role="group" aria-label="${tt('Vegetarisch of vegan')}">
             ${Object.keys(DIETS).map(k => `<label class="chip diet-check"><input type="checkbox" name="diet" value="${k}"${dietOf(r) === k ? ' checked' : ''}>${dietBadge(k, { tip: false })}<span class="diet-on" aria-hidden="true">${ICONS.check}</span></label>`).join('')}
           </div>
         </section>
 
-        <section class="ed-sec"><h3>Porties en tijd</h3>
+        <section class="ed-sec"><h3>${tt('Porties en tijd')}</h3>
           <div class="stats">
-            <div class="stat stat-serv"><label for="edServ">Porties</label><span class="serv-pm"><button type="button" class="serv-link" id="servLink" aria-pressed="false"></button><input id="edServ" name="servings" type="number" inputmode="numeric" min="1" value="${esc(r.servings)}"><span class="pm-col"><button type="button" class="pm" data-pm="1" aria-label="Meer porties">+</button><button type="button" class="pm" data-pm="-1" aria-label="Minder porties">−</button></span></span></div>
-            <label class="stat"><span>Voorbereiden</span><b><input name="prepTime" type="number" inputmode="numeric" min="0" value="${esc(r.prepTime)}" placeholder="0"><small>min</small></b></label>
-            <label class="stat"><span>Koken</span><b><input name="cookTime" type="number" inputmode="numeric" min="0" value="${esc(r.cookTime)}" placeholder="0"><small>min</small></b></label>
+            <div class="stat stat-serv"><label for="edServ">${tt('Porties')}</label><span class="serv-pm"><button type="button" class="serv-link" id="servLink" aria-pressed="false"></button><input id="edServ" name="servings" type="number" inputmode="numeric" min="1" value="${esc(r.servings)}"><span class="pm-col"><button type="button" class="pm" data-pm="1" aria-label="${tt('Meer porties')}">+</button><button type="button" class="pm" data-pm="-1" aria-label="${tt('Minder porties')}">−</button></span></span></div>
+            <label class="stat"><span>${tt('Voorbereiden')}</span><b><input name="prepTime" type="number" inputmode="numeric" min="0" value="${esc(r.prepTime)}" placeholder="0"><small>min</small></b></label>
+            <label class="stat"><span>${tt('Koken')}</span><b><input name="cookTime" type="number" inputmode="numeric" min="0" value="${esc(r.cookTime)}" placeholder="0"><small>min</small></b></label>
           </div>
         </section>
 
-        ${loggedIn() ? `<section class="ed-sec"><h3>Delen</h3>
-          <label class="switch-row share-check"><span><b>Zichtbaar voor anderen</b><small>${(shareCache().visibility || 'none') === 'none' ? 'Je recepten zijn nu privé; dit telt zodra je ze deelt (Instellingen).' : 'Mensen met wie je je Ricette deelt, zien dit recept.'}</small></span>
+        ${loggedIn() ? `<section class="ed-sec"><h3>${tt('Delen')}</h3>
+          <label class="switch-row share-check"><span>${tt('<b>Zichtbaar voor anderen</b>')}<small>${(shareCache().visibility || 'none') === 'none' ? tt('Je recepten zijn nu privé; dit telt zodra je ze deelt (Instellingen).') : tt('Mensen met wie je je Ricette deelt, zien dit recept.')}</small></span>
             <span class="switch"><input type="checkbox" name="shared" role="switch"${(id ? r.shared : true) ? ' checked' : ''}></span></label>
         </section>` : ''}
       </div>
 
       <div class="ed-main">
         <div class="ed-two">
-          <section class="ed-sec"><h3>Ingrediënten</h3>
-            <textarea name="ingredients" class="grow" rows="6" aria-label="Ingrediënten" placeholder="250 g bloem&#10;2 eieren&#10;# Voor de saus&#10;1/2 l melk">${esc(r.ingredients)}</textarea>
-            <p class="hint">Eén per regel. Begin met <code>#</code> voor een kopje.</p>
+          <section class="ed-sec"><h3>${tt('Ingrediënten')}</h3>
+            <textarea name="ingredients" class="grow" rows="6" aria-label="${tt('Ingrediënten')}" placeholder="${tt('250 g bloem&#10;2 eieren&#10;# Voor de saus&#10;1/2 l melk')}">${esc(r.ingredients)}</textarea>
+            <p class="hint">${tt('Eén per regel. Begin met <code>#</code> voor een kopje.')}</p>
           </section>
-          <section class="ed-sec"><h3>Bereiding</h3>
-            <div class="ed-text" id="stepsEd" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Bereiding" spellcheck="true" data-placeholder="Verwarm de oven voor.&#10;Meng de bloem met de eieren.&#10;# Voor de saus&#10;Smelt de boter in een pan.">${esc(r.steps)}</div>
-            <p class="hint">Eén stap per regel. Begin met <code>#</code> voor een kopje.</p>
+          <section class="ed-sec"><h3>${tt('Bereiding')}</h3>
+            <div class="ed-text" id="stepsEd" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="${tt('Bereiding')}" spellcheck="true" data-placeholder="${tt('Verwarm de oven voor.&#10;Meng de bloem met de eieren.&#10;# Voor de saus&#10;Smelt de boter in een pan.')}">${esc(r.steps)}</div>
+            <p class="hint">${tt('Eén stap per regel. Begin met <code>#</code> voor een kopje.')}</p>
           </section>
         </div>
 
-        <section class="ed-sec field-links"><h3>Hoort bij dit recept</h3>
+        <section class="ed-sec field-links"><h3>${tt('Hoort bij dit recept')}</h3>
           <div class="edit-links" id="editLinks"></div>
-          <p class="hint">Onderdelen, zoals de saus of het deeg, en recepten die er lekker bij passen.</p>
+          <p class="hint">${tt('Onderdelen, zoals de saus of het deeg, en recepten die er lekker bij passen.')}</p>
         </section>
 
-        <section class="ed-sec"><h3>Extra</h3>
-          <label class="ed-sub" for="edNotes">Notities</label>
-          <textarea name="notes" id="edNotes" class="plain grow" rows="3" placeholder="Tips, variaties, bron…">${esc(r.notes)}</textarea>
-          <label class="ed-sub" for="edTags">Tags</label>
-          <input name="tags" id="edTags" class="plain" value="${esc((r.tags || []).join(', '))}" placeholder="Gescheiden door komma's, bijv. snel, feest">
+        <section class="ed-sec"><h3>${tt('Extra')}</h3>
+          <label class="ed-sub" for="edNotes">${tt('Notities')}</label>
+          <textarea name="notes" id="edNotes" class="plain grow" rows="3" placeholder="${tt('Tips, variaties, bron…')}">${esc(r.notes)}</textarea>
+          <label class="ed-sub" for="edTags">${tt('Tags')}</label>
+          <input name="tags" id="edTags" class="plain" value="${esc((r.tags || []).join(', '))}" placeholder="${tt('Gescheiden door komma\'s, bijv. snel, feest')}">
         </section>
 
-        ${id ? `<button type="button" class="ed-del" id="deleteBtn">Recept verwijderen</button>` : ''}
+        ${id ? `<button type="button" class="ed-del" id="deleteBtn">${tt('Recept verwijderen')}</button>` : ''}
       </div>
     </form>`;
   bindCancel();
@@ -2166,12 +2166,12 @@ async function renderEdit(id) {
       linkBtn.setAttribute('aria-pressed', linked);
       linkBtn.classList.toggle('on', linked);
       linkBtn.innerHTML = linked ? ICONS.chain : ICONS.unchain;
-      linkBtn.title = linkBtn.ariaLabel = linked ? 'Gekoppeld: ingrediënten rekenen mee met de porties' : 'Niet gekoppeld: ingrediënten blijven gelijk';
+      linkBtn.title = linkBtn.ariaLabel = linked ? tt('Gekoppeld: ingrediënten rekenen mee met de porties') : tt('Niet gekoppeld: ingrediënten blijven gelijk');
     };
     showLink();
     linkBtn.addEventListener('click', () => {
       linked = !linked; rebase(); showLink();
-      toast(linked ? 'Gekoppeld: ingrediënten rekenen mee met de porties' : 'Ontkoppeld: ingrediënten blijven gelijk');
+      toast(linked ? tt('Gekoppeld: ingrediënten rekenen mee met de porties') : tt('Ontkoppeld: ingrediënten blijven gelijk'));
     });
     ingTa.addEventListener('input', e => { if (e.isTrusted) rebase(); });
     view.querySelectorAll('[data-pm]').forEach(b => b.addEventListener('click', () => {
@@ -2240,8 +2240,8 @@ async function renderEdit(id) {
   let links = linksOf(r).map(l => ({ id: l.id, kind: l.kind }));
   const drawLinks = () => {
     if (!view.contains($('#form')) || !$('#editLinks')) return;
-    $('#editLinks').innerHTML = links.map(l => `<button type="button" class="chip link-chip" data-rm="${esc(l.id)}" aria-label="Koppeling met ${esc(recipeById(l.id).title)} weghalen">${esc(recipeById(l.id).title)} <i>· ${LINK_KINDS[l.kind].toLowerCase()}</i> <span aria-hidden="true">✕</span></button>`).join('')
-      + `<button type="button" class="chip link-add" id="addLink">+ Recept koppelen</button>`
+    $('#editLinks').innerHTML = links.map(l => `<button type="button" class="chip link-chip" data-rm="${esc(l.id)}" aria-label="${tt('Koppeling met {t} weghalen', { t: esc(recipeById(l.id).title) })}">${esc(recipeById(l.id).title)} <i>· ${LINK_KINDS[l.kind].toLowerCase()}</i> <span aria-hidden="true">✕</span></button>`).join('')
+      + `<button type="button" class="chip link-add" id="addLink">${tt('+ Recept koppelen')}</button>`
       + suggestHtml();
     view.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { links = links.filter(l => l.id !== b.dataset.rm); drawLinks(); });
     view.querySelectorAll('[data-suggest]').forEach(b => b.onclick = () => { links.push({ id: b.dataset.suggest, kind: 'part' }); drawLinks(); });
@@ -2258,9 +2258,9 @@ async function renderEdit(id) {
   const openLinkPicker = () => {
     const others = state.recipes.filter(x => x.id !== r.id);
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>Recept koppelen</h3><button class="text-btn" data-close>Klaar</button></div>
-      <input type="search" id="linkSearch" placeholder="Zoek een recept" autocomplete="off">
-      <ul class="pick" id="pickList"></ul>`, 'Recept koppelen');
+      <div class="sheet-head"><h3>${tt('Recept koppelen')}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
+      <input type="search" id="linkSearch" placeholder="${tt('Zoek een recept')}" autocomplete="off">
+      <ul class="pick" id="pickList"></ul>`, tt('Recept koppelen'));
     s.el.querySelector('.sheet').classList.add('tall');
     const drawPick = () => {
       const q = s.$('#linkSearch').value.trim().toLowerCase();
@@ -2269,7 +2269,7 @@ async function renderEdit(id) {
         const cur = links.find(l => l.id === x.id)?.kind;
         return `<li><img src="${x.photo || placeholder(x.id)}" alt="" loading="lazy"><b>${esc(x.title)}</b>
           <span class="seg">${Object.entries(LINK_KINDS).map(([k, label]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-pick="${esc(x.id)}" data-kind="${k}" aria-pressed="${cur === k}">${label}</button>`).join('')}</span></li>`;
-      }).join('') : `<li class="pick-none">Geen recepten gevonden.</li>`;
+      }).join('') : `<li class="pick-none">${tt('Geen recepten gevonden.')}</li>`;
       s.el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
         const { pick, kind } = b.dataset, cur = links.find(l => l.id === pick);
         if (cur && cur.kind === kind) links = links.filter(l => l.id !== pick);   // nog eens tikken = weghalen
@@ -2307,14 +2307,14 @@ async function renderEdit(id) {
     catNew.value = '';
   };
   catNew.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCat(); catNew.blur(); } if (e.key === 'Escape') { catNew.value = ''; catNew.blur(); } });
-  catNew.addEventListener('focus', () => { catNew.placeholder = 'Naam van de categorie'; });
-  catNew.addEventListener('blur', () => { addCat(); catNew.placeholder = '+ Nieuwe'; });
+  catNew.addEventListener('focus', () => { catNew.placeholder = tt('Naam van de categorie'); });
+  catNew.addEventListener('blur', () => { addCat(); catNew.placeholder = tt('+ Nieuwe'); });
 
   const preview = $('#photoPreview');
   const drawPhoto = () => {
     preview.innerHTML = photo
       ? `<img src="${photo}" alt="">`
-      : `<div class="photo-empty">${ICONS.camera}<span>Foto toevoegen</span></div>`;
+      : `<div class="photo-empty">${ICONS.camera}<span>${tt('Foto toevoegen')}</span></div>`;
     $('#removePhoto').hidden = !photo;
     $('#photoChange').hidden = !photo;
   };
@@ -2328,7 +2328,7 @@ async function renderEdit(id) {
   $('#removePhoto').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); photo = ''; $('#photoInput').value = ''; drawPhoto(); });
   // Foto uit het klembord: met de knop Plak, of met plakken (⌘V) zolang je niet in een tekstveld typt.
   // Een afbeelding die je in een tekstveld plakt (zonder tekst erbij) wordt ook de foto.
-  const usePhoto = async blob => { try { photo = await resizeImage(blob); drawPhoto(); toast('Foto geplakt'); } catch (err) { toast(err.message); } };
+  const usePhoto = async blob => { try { photo = await resizeImage(blob); drawPhoto(); toast(tt('Foto geplakt')); } catch (err) { toast(err.message); } };
   $('#photoPaste').addEventListener('click', async e => {
     e.preventDefault(); e.stopPropagation();
     try {
@@ -2337,9 +2337,9 @@ async function renderEdit(id) {
         const type = item.types.find(t => t.startsWith('image/'));
         if (type) return usePhoto(await item.getType(type));
       }
-      toast('Er staat geen afbeelding op het klembord. Kopieer eerst een foto.');
+      toast(tt('Er staat geen afbeelding op het klembord. Kopieer eerst een foto.'));
     } catch (err) {
-      toast(err.message === 'nosupport' ? 'Plakken van een foto lukt hier niet; kies hem via Foto toevoegen.' : 'Er staat geen afbeelding op het klembord. Kopieer eerst een foto.');
+      toast(err.message === 'nosupport' ? tt('Plakken van een foto lukt hier niet; kies hem via Foto toevoegen.') : tt('Er staat geen afbeelding op het klembord. Kopieer eerst een foto.'));
     }
   });
   const onPaste = e => {
@@ -2356,7 +2356,7 @@ async function renderEdit(id) {
   const form = $('#form');
   const save = async () => {
     const d = Object.fromEntries(new FormData(form));
-    if (!d.title.trim()) { titleTa.focus(); toast('Geef het recept een naam'); return; }
+    if (!d.title.trim()) { titleTa.focus(); toast(tt('Geef het recept een naam')); return; }
     const updated = {
       ...r,
       title: d.title.trim(),
@@ -2388,7 +2388,7 @@ async function renderEdit(id) {
     if (inboxId) await Importer.doneInbox(inboxId);
     await loadRecipes();
     if (updated.shared && updated.photo && !updated.thumb) ensureThumbs();
-    toast('Opgeslagen');
+    toast(tt('Opgeslagen'));
     if (id && state.navigated) history.back();
     else location.replace(`#/r/${updated.id}`);
   };
@@ -2400,7 +2400,7 @@ async function renderEdit(id) {
     if (!confirm(`"${r.title}" verwijderen?`)) return;
     await DB.remove(r.id);
     await loadRecipes();
-    toast('Recept verwijderd');
+    toast(tt('Recept verwijderd'));
     location.replace('#/');
   });
 }
@@ -2410,10 +2410,10 @@ async function renderEdit(id) {
 // Beheerder: openstaande meldingen (fouten en ideeën)
 function feedbackBadge() {
   const s = Sync.status(), n = (s.user?.admin && s.me?.feedback) || 0;
-  return n ? `<span class="badge-bad">${n} ${n === 1 ? 'melding' : 'meldingen'}</span>` : '';
+  return n ? `<span class="badge-bad">${tn(n, '{n} melding', '{n} meldingen')}</span>` : '';
 }
-const FB_KINDS = { fout: { label: 'Er gaat iets mis', short: 'Fout', q: 'Wat ging er mis?', ph: 'Bijv. wat je deed, wat je verwachtte en wat er gebeurde.' },
-  idee: { label: 'Idee voor iets nieuws', short: 'Idee', q: 'Wat zou je graag willen?', ph: 'Bijv. wat je zou willen kunnen en waarom.' } };
+const FB_KINDS = { fout: { label: tt('Er gaat iets mis'), short: tt('Fout'), q: tt('Wat ging er mis?'), ph: tt('Bijv. wat je deed, wat je verwachtte en wat er gebeurde.') },
+  idee: { label: tt('Idee voor iets nieuws'), short: tt('Idee'), q: tt('Wat zou je graag willen?'), ph: tt('Bijv. wat je zou willen kunnen en waarom.') } };
 function deviceInfo() {
   const os = isIOS ? (/iPad/.test(ua) || navigator.maxTouchPoints > 1 && !/iPhone/.test(ua) ? 'iPad' : 'iPhone') : isAndroid ? 'Android' : isMac ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Computer';
   const br = /CriOS|Chrome/.test(ua) ? (/Edg\//.test(ua) ? 'Edge' : 'Chrome') : /FxiOS|Firefox/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : '';
@@ -2422,12 +2422,12 @@ function deviceInfo() {
 function openFeedbackSheet() {
   let kind = 'fout';
   const s = openAccSheet(`
-    <div class="sheet-head"><h3>Fout of idee</h3><button class="text-btn" data-close>Annuleer</button></div>
+    <div class="sheet-head"><h3>${tt('Fout of idee')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
     <div class="fb-kinds" role="radiogroup">${Object.entries(FB_KINDS).map(([k, d]) => `<button type="button" role="radio" data-kind="${k}">${k === 'fout' ? ICONS.bug : ICONS.news}${d.label}</button>`).join('')}</div>
     <label class="sheet-label"><span id="fbQ"></span><textarea id="fbText" rows="6" maxlength="4000"></textarea></label>
-    <p class="small-note">We sturen je naam, de versie van Ricetta (${esc(APP_VERSION.split(' ')[0])}) en je soort toestel mee.</p>
+    <p class="small-note">${tt('We sturen je naam, de versie van Ricetta ({v}) en je soort toestel mee.', { v: esc(APP_VERSION.split(' ')[0]) })}</p>
     <p class="sync-msg" id="fbMsg" hidden></p>
-    <button class="btn" id="fbSend">Versturen</button>`, 'Fout of idee');
+    <button class="btn" id="fbSend">${tt('Versturen')}</button>`, tt('Fout of idee'));
   const draw = () => {
     s.el.querySelectorAll('[data-kind]').forEach(b => { b.classList.toggle('on', b.dataset.kind === kind); b.setAttribute('aria-checked', b.dataset.kind === kind); });
     s.$('#fbQ').textContent = FB_KINDS[kind].q;
@@ -2438,14 +2438,14 @@ function openFeedbackSheet() {
   draw();
   s.$('#fbSend').onclick = async () => {
     const text = s.$('#fbText').value.trim(), msg = s.$('#fbMsg');
-    if (text.length < 3) { msg.hidden = false; msg.textContent = 'Schrijf even wat er aan de hand is.'; s.$('#fbText').focus(); return; }
+    if (text.length < 3) { msg.hidden = false; msg.textContent = tt('Schrijf even wat er aan de hand is.'); s.$('#fbText').focus(); return; }
     s.$('#fbSend').disabled = true;
     try {
       await Sync.call('feedback_send', { kind, text, version: APP_VERSION.split(' ')[0], device: deviceInfo() });
-      s.close(); toast(kind === 'idee' ? 'Bedankt voor je idee!' : 'Bedankt, je melding is verstuurd');
+      s.close(); toast(kind === 'idee' ? tt('Bedankt voor je idee!') : tt('Bedankt, je melding is verstuurd'));
       if (Sync.status().user?.admin) { Sync.refreshMe().catch(() => {}); drawFeedbackAdmin(); }
     } catch (err) {
-      msg.hidden = false; msg.textContent = /Onbekende actie/.test(err.message) ? 'Dit werkt pas als de server is bijgewerkt (nieuwe api.php).' : err.message;
+      msg.hidden = false; msg.textContent = /Onbekende actie/.test(err.message) ? tt('Dit werkt pas als de server is bijgewerkt (nieuwe api.php).') : err.message;
       s.$('#fbSend').disabled = false;
     }
   };
@@ -2459,20 +2459,20 @@ async function drawFeedbackAdmin() {
   if (!box.isConnected) return;
   const open = list.filter(f => !f.done).length;
   const day = t => new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-  box.innerHTML = `<h4 class="fb-head">Meldingen <small>${list.length ? `${open} open · ${list.length - open} afgehandeld` : 'nog geen'}</small></h4>
+  box.innerHTML = `<h4 class="fb-head">${tt('Meldingen')} <small>${list.length ? `${open} open · ${list.length - open} afgehandeld` : tt('nog geen')}</small></h4>
     ${list.length ? `<ul class="fb-list">${list.map(f => `
       <li class="fb-item${f.done ? ' done' : ''}">
         <div class="fb-meta"><span class="fb-tag fb-${f.kind}">${FB_KINDS[f.kind]?.short || f.kind}</span><b>${esc(f.name)}</b><span>${day(f.created)}${f.version ? ` · ${esc(f.version)}` : ''}</span></div>
         <p>${esc(f.text).replace(/\n/g, '<br>')}</p>
         ${f.device ? `<small class="fb-device">${esc(f.device)}</small>` : ''}
         ${f.email ? `<a class="fb-mail" href="mailto:${esc(f.email)}?subject=${encodeURIComponent('Je ' + (f.kind === 'idee' ? 'idee' : 'melding') + ' over Ricetta')}">✉ ${esc(f.email)}</a>` : ''}
-        <div class="fb-actions"><button type="button" class="link" data-fb-done="${f.id}" data-v="${f.done ? 0 : 1}">${f.done ? 'Weer open zetten' : 'Afgehandeld'}</button>
+        <div class="fb-actions"><button type="button" class="link" data-fb-done="${f.id}" data-v="${f.done ? 0 : 1}">${f.done ? tt('Weer open zetten') : tt('Afgehandeld')}</button>
           <button type="button" class="link danger" data-fb-del="${f.id}">Verwijderen</button></div>
       </li>`).join('')}</ul>` : ''}`;
   const after = () => { Sync.refreshMe().catch(() => {}); drawFeedbackAdmin(); };
   box.querySelectorAll('[data-fb-done]').forEach(b => b.onclick = async () => { await Sync.call('feedback_set', { id: +b.dataset.fbDone, done: b.dataset.v === '1' }).catch(e => toast(e.message)); after(); });
   box.querySelectorAll('[data-fb-del]').forEach(b => b.onclick = async () => {
-    if (!confirm('Deze melding verwijderen?')) return;
+    if (!confirm(tt('Deze melding verwijderen?'))) return;
     await Sync.call('feedback_set', { id: +b.dataset.fbDel, delete: true }).catch(e => toast(e.message)); after();
   });
 }
@@ -2480,13 +2480,13 @@ async function drawFeedbackAdmin() {
 // Beheerder: openstaande accountaanvragen
 function usersBadge() {
   const n = Sync.status().me?.requests || 0;
-  return n ? `<span class="badge-bad">${n} ${n === 1 ? 'aanvraag' : 'aanvragen'}</span>` : '';
+  return n ? `<span class="badge-bad">${tn(n, '{n} aanvraag', '{n} aanvragen')}</span>` : '';
 }
 
 function syncBadge() {
   const s = Sync.status();
   if (s.state === 'off') return '<span class="badge-muted">uit</span>';
-  if (s.state === 'loggedout') return '<span class="badge-muted">niet ingelogd</span>';
+  if (s.state === 'loggedout') return tt('<span class="badge-muted">niet ingelogd</span>');
   if (s.error) return '<span class="badge-bad">⚠️ probleem</span>';
   return `<span class="badge-good">✓ ${esc(s.user?.name || 'aan')}</span>`;
 }
@@ -2511,15 +2511,15 @@ const ST_ICONS = {
 function stGroups() {
   const s = Sync.status(), me = s.me || {};
   const adminN = (me.requests || 0) + (me.feedback || 0);
-  const vis = ({ none: 'privé', some: 'gedeeld', all: 'iedereen' })[shareCache().visibility || 'none'];
+  const vis = tt(({ none: 'privé', some: 'gedeeld', all: 'iedereen' })[shareCache().visibility || 'none']);
   return [
-    { k: 'account', icon: ICONS.user, t: 'Account & back-up', sub: s.state === 'on' ? 'Naam, e-mail, wachtwoord, back-up' : s.state === 'off' ? 'Nog niet ingesteld' : 'Inloggen of account aanvragen' },
-    { k: 'koken', icon: ICONS.pot, t: 'Boodschappen & koken', sub: 'Supermarktroute, gangen, kookwekker' },
-    { k: 'delen', icon: ICONS.shared, t: 'Toevoegen & delen', sub: s.state === 'on' ? `iPhone-opdracht · wie je recepten ziet: ${vis}` : 'iPhone-opdracht, recepten delen' },
-    { k: 'meldingen', icon: ST_ICONS.bell, t: 'Meldingen', sub: s.user?.admin ? 'Boodschappen, wekker, beheer' : 'Boodschappen, wekker' },
-    { k: 'app', icon: ST_ICONS.device, t: 'App', sub: 'Beginscherm, wat is er nieuw, privacy' },
-    ...(s.user?.admin ? [{ k: 'beheer', icon: ST_ICONS.shield, t: 'Beheer', n: adminN,
-      sub: [me.requests ? `${me.requests} ${me.requests === 1 ? 'aanvraag' : 'aanvragen'}` : '', me.feedback ? `${me.feedback} ${me.feedback === 1 ? 'melding' : 'meldingen'}` : ''].filter(Boolean).join(' · ') || 'Gebruikers, meldingen, imports' }] : []),
+    { k: 'account', icon: ICONS.user, t: tt('Account & back-up'), sub: s.state === 'on' ? tt('Naam, e-mail, wachtwoord, back-up') : s.state === 'off' ? tt('Nog niet ingesteld') : tt('Inloggen of account aanvragen') },
+    { k: 'koken', icon: ICONS.pot, t: tt('Boodschappen & koken'), sub: 'Supermarktroute, gangen, kookwekker' },
+    { k: 'delen', icon: ICONS.shared, t: tt('Toevoegen & delen'), sub: s.state === 'on' ? tt('iPhone-opdracht · wie je recepten ziet: {v}', { v: vis }) : tt('iPhone-opdracht, recepten delen') },
+    { k: 'meldingen', icon: ST_ICONS.bell, t: tt('Meldingen'), sub: s.user?.admin ? tt('Boodschappen, wekker, beheer') : tt('Boodschappen, wekker') },
+    { k: 'app', icon: ST_ICONS.device, t: 'App', sub: tt('Beginscherm, wat is er nieuw, privacy') },
+    ...(s.user?.admin ? [{ k: 'beheer', icon: ST_ICONS.shield, t: tt('Beheer'), n: adminN,
+      sub: [me.requests ? `${tn(me.requests, '{n} aanvraag', '{n} aanvragen')}` : '', me.feedback ? `${tn(me.feedback, '{n} melding', '{n} meldingen')}` : ''].filter(Boolean).join(' · ') || tt('Gebruikers, meldingen, imports') }] : []),
   ];
 }
 // Eén regel: icoon, naam, uitleg en rechts een pijltje, schakelaar of keuze
@@ -2533,15 +2533,15 @@ const stList = (rows, head = '') => `${head ? `<h3 class="st-sec">${head}</h3>` 
 const stSoon = (icon, t, sub) => stRow({ icon, t: `${t}<span class="soon-tag">later</span>`, sub, tag: 'div', right: '', cls: 'soon' });
 function stMeHtml() {
   const s = Sync.status(), u = s.user;
-  if (s.state !== 'on') return `<a class="st-me" href="#/settings/account"><span class="st-av">${ICONS.user}</span><span class="st-tx"><b>${s.state === 'off' ? 'Ricetta' : 'Inloggen'}</b><small>${s.state === 'off' ? 'Online bewaren is nog niet ingesteld' : 'Bewaar je recepten online en deel ze'}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>`;
+  if (s.state !== 'on') return `<a class="st-me" href="#/settings/account"><span class="st-av">${ICONS.user}</span><span class="st-tx"><b>${s.state === 'off' ? 'Ricetta' : tt('Inloggen')}</b><small>${s.state === 'off' ? tt('Online bewaren is nog niet ingesteld') : tt('Bewaar je recepten online en deel ze')}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>`;
   const mail = s.me?.email;
-  return `<a class="st-me" href="#/settings/account"><span class="st-av">${esc((u.name || '?').charAt(0).toUpperCase())}</span><span class="st-tx"><b>${esc(u.name)}</b><small>${[mail ? esc(mail) : '', u.admin ? 'beheerder' : ''].filter(Boolean).join(' · ') || 'Je account'}</small></span>${s.error ? '<span class="st-warn">⚠️</span>' : ''}<span class="st-chev">${ST_ICONS.next}</span></a>`;
+  return `<a class="st-me" href="#/settings/account"><span class="st-av">${esc((u.name || '?').charAt(0).toUpperCase())}</span><span class="st-tx"><b>${esc(u.name)}</b><small>${[mail ? esc(mail) : '', u.admin ? 'beheerder' : ''].filter(Boolean).join(' · ') || tt('Je account')}</small></span>${s.error ? '<span class="st-warn">⚠️</span>' : ''}<span class="st-chev">${ST_ICONS.next}</span></a>`;
 }
 function stNewsHtml() {
   const c = CHANGELOG[0], first = (c.sections[0]?.items[0] || '').replace(/<[^>]+>/g, '').replace(/\s*\([^)]*\)/g, '');
   const short = first.length > 90 ? first.slice(0, 88).replace(/\s+\S*$/, '') + '…' : first;
-  const fb = loggedIn() ? `<button type="button" class="st-new st-fb" data-fb><span class="st-new-ic">${ICONS.idea}</span><span class="st-tx"><b>Idee insturen of fout melden</b><small>Wij lezen alles</small></span><span class="st-chev">${ST_ICONS.next}</span></button>` : '';
-  return `<div class="st-newbox"><a class="st-new" href="#/settings/nieuw"><span class="st-new-ic">${ICONS.news}</span><span class="st-tx"><b>Nieuw in versie ${c.v.split('.').slice(0, 2).join('.')}</b><small>${esc(short)}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>${fb}</div>`;
+  const fb = loggedIn() ? `<button type="button" class="st-new st-fb" data-fb><span class="st-new-ic">${ICONS.idea}</span><span class="st-tx">${tt('<b>Idee insturen of fout melden</b>')}<small>${tt('Wij lezen alles')}</small></span><span class="st-chev">${ST_ICONS.next}</span></button>` : '';
+  return `<div class="st-newbox"><a class="st-new" href="#/settings/nieuw"><span class="st-new-ic">${ICONS.news}</span><span class="st-tx"><b>${tt('Nieuw in versie {v}', { v: c.v.split('.').slice(0, 2).join('.') })}</b><small>${esc(short)}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>${fb}</div>`;
 }
 function stNav(active) {
   return `<ul class="st-list st-groups">${stGroups().map(g => stRow({ icon: g.icon, t: g.t, sub: g.sub, href: `#/settings/${g.k}`, cls: g.k === active ? 'on' : '', attrs: `data-g="${g.k}"${g.k === active ? ' aria-current="page"' : ''}`,
@@ -2554,119 +2554,118 @@ const stCrumb = (g, t) => `<p class="st-crumb"><a href="#/settings/${g.k}">${g.t
 function stPage(k, sub) {
   const sync = Sync.status(), g = stGroups().find(x => x.k === k) || { k, t: '' };
   const standalone = isStandalone();
-  if (k === 'nieuw') return `${stHead(ICONS.news, 'Wat is er nieuw')}
-    ${loggedIn() ? stList([stRow({ icon: ICONS.idea, t: 'Idee insturen of fout melden', sub: 'Wij lezen alles', tag: 'button', id: 'fbOpen' })]) : ''}
+  if (k === 'nieuw') return `${stHead(ICONS.news, tt('Wat is er nieuw'))}
+    ${loggedIn() ? stList([stRow({ icon: ICONS.idea, t: tt('Idee insturen of fout melden'), sub: tt('Wij lezen alles'), tag: 'button', id: 'fbOpen' })]) : ''}
     <div class="changelog st-changelog">${changelogHtml()}</div>`;
-  if (k === 'account') return `${stHead(ICONS.user, 'Account & back-up')}<div class="card-box st-card" id="syncCard">${Sync.cardHtml()}</div>
+  if (k === 'account') return `${stHead(ICONS.user, tt('Account & back-up'))}<div class="card-box st-card" id="syncCard">${Sync.cardHtml()}</div>
     ${stList([
-      stRow({ icon: ICONS.cloud, t: 'Back-up exporteren', sub: `Je ${state.recipes.length} ${state.recipes.length === 1 ? 'recept' : 'recepten'} als bestand, bijv. voor iCloud Drive`, tag: 'button', id: 'exportBtn' }),
-      `<li><label class="st-row"><span class="st-ic">${ST_ICONS.import}</span><span class="st-tx"><b>Back-up importeren</b><small>Recepten uit een back-upbestand terugzetten</small></span><span class="st-right"><span class="st-chev">${ST_ICONS.next}</span></span><input type="file" accept="application/json,.json" id="importInput" hidden></label></li>`,
+      stRow({ icon: ICONS.cloud, t: tt('Back-up exporteren'), sub: tn(state.recipes.length, 'Je {n} recept als bestand, bijv. voor iCloud Drive', 'Je {n} recepten als bestand, bijv. voor iCloud Drive'), tag: 'button', id: 'exportBtn' }),
+      `<li><label class="st-row"><span class="st-ic">${ST_ICONS.import}</span><span class="st-tx">${tt('<b>Back-up importeren</b>')}<small>${tt('Recepten uit een back-upbestand terugzetten')}</small></span><span class="st-right"><span class="st-chev">${ST_ICONS.next}</span></span><input type="file" accept="application/json,.json" id="importInput" hidden></label></li>`,
     ], 'Back-up als bestand')}
-    <p class="small-note st-note">Ben je ingelogd, dan worden je recepten ook al automatisch online bewaard.</p>`;
-  if (k === 'delen' && !sub) return `${stHead(ICONS.shared, 'Toevoegen & delen')}
-    ${stList([stRow({ icon: ICONS.share, t: 'iPhone-opdracht', sub: 'Recepten toevoegen vanuit Safari en Chrome', href: '#/settings/delen/opdracht' })], 'Toevoegen')}
-    <h3 class="st-sec">Delen</h3>
-    <p class="st-intro">Bepaal wie jouw recepten mag zien en wat je van anderen ontvangt.</p>
-    ${sync.state === 'on' ? `<div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>Log eerst in om recepten met anderen te delen.</p><a class="btn" href="#/settings/account">Naar Account</a></div>`}
-    ${stList([stSoon(Menus.MENU_ICON, 'Menu’s delen', 'Een menu met je gasten delen'), stSoon(ICONS.basket, 'Gedeelde boodschappenlijst', 'Samen boodschappen doen')], 'Binnenkort')}`;
-  if (k === 'koken' && sub === 'route') return `${stCrumb(g, 'Supermarktroute')}${stHead('', 'Supermarktroute')}<div class="card-box st-card"><div id="aisleSettings"></div></div>`;
-  if (k === 'koken' && sub === 'paklijst') return `${stCrumb(g, 'Paklijst')}${stHead('', 'Koppelen met de Paklijst')}
+    <p class="small-note st-note">${tt('Ben je ingelogd, dan worden je recepten ook al automatisch online bewaard.')}</p>`;
+  if (k === 'delen' && !sub) return `${stHead(ICONS.shared, tt('Toevoegen & delen'))}
+    ${stList([stRow({ icon: ICONS.share, t: 'iPhone-opdracht', sub: tt('Recepten toevoegen vanuit Safari en Chrome'), href: '#/settings/delen/opdracht' })], tt('Toevoegen'))}
+    <h3 class="st-sec">${tt('Delen')}</h3>
+    <p class="st-intro">${tt('Bepaal wie jouw recepten mag zien en wat je van anderen ontvangt.')}</p>
+    ${sync.state === 'on' ? `<div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}
+    ${stList([stSoon(Menus.MENU_ICON, tt('Menu’s delen'), tt('Een menu met je gasten delen')), stSoon(ICONS.basket, tt('Gedeelde boodschappenlijst'), tt('Samen boodschappen doen'))], tt('Binnenkort'))}`;
+  if (k === 'koken' && sub === 'route') return `${stCrumb(g, tt('Supermarktroute'))}${stHead('', tt('Supermarktroute'))}<div class="card-box st-card"><div id="aisleSettings"></div></div>`;
+  if (k === 'koken' && sub === 'paklijst') return `${stCrumb(g, tt('Paklijst'))}${stHead('', tt('Koppelen met de Paklijst'))}
     <div class="card-box st-card">
-      <p>Met de Paklijst-app stuur je wat je voor de vakantie nog moet kopen met één knop naar deze boodschappenlijst.</p>
+      <p>${tt('Met de Paklijst-app stuur je wat je voor de vakantie nog moet kopen met één knop naar deze boodschappenlijst.')}</p>
       <ol class="howto">
-        <li>Tik hieronder op <strong>Kopieer je deelsleutel</strong>.</li>
-        <li>Open de Paklijst, ga naar <strong>Instellingen → 🛒 Ricetta</strong>, plak de sleutel en tik op <strong>Koppelen</strong>.</li>
-        <li>Tik in de Paklijst bij <strong>Nog kopen</strong> op <strong>🛒 Naar Ricetta</strong>. Open daarna Ricetta: de boodschappen staan op je lijst.</li>
+        <li>${tt('Tik hieronder op <strong>Kopieer je deelsleutel</strong>.')}</li>
+        <li>${tt('Open de Paklijst, ga naar <strong>Instellingen → 🛒 Ricetta</strong>, plak de sleutel en tik op <strong>Koppelen</strong>.')}</li>
+        <li>${tt('Tik in de Paklijst bij <strong>Nog kopen</strong> op <strong>🛒 Naar Ricetta</strong>. Open daarna Ricetta: de boodschappen staan op je lijst.')}</li>
       </ol>
-      <button class="btn" id="copyShareKey">Kopieer je deelsleutel</button>
-      <label class="small-note" style="display:block;margin-top:12px">Lukt kopiëren niet? Houd de sleutel hieronder ingedrukt en kies Kopieer.
-        <input id="shareKeyField" readonly value="${esc(Sync.status().me?.shareKey || '')}" placeholder="Log eerst in (Account)" style="width:100%;margin-top:6px;font-family:monospace;font-size:15px" onfocus="this.select()"></label>
-      <p class="small-note">Je deelsleutel hoort bij jouw account. Deel hem niet met anderen.</p>
+      <button class="btn" id="copyShareKey">${tt('Kopieer je deelsleutel')}</button>
+      <label class="small-note" style="display:block;margin-top:12px">${tt('Lukt kopiëren niet? Houd de sleutel hieronder ingedrukt en kies Kopieer.')}
+        <input id="shareKeyField" readonly value="${esc(Sync.status().me?.shareKey || '')}" placeholder="${tt('Log eerst in (Account)')}" style="width:100%;margin-top:6px;font-family:monospace;font-size:15px" onfocus="this.select()"></label>
+      <p class="small-note">${tt('Je deelsleutel hoort bij jouw account. Deel hem niet met anderen.')}</p>
     </div>`;
-  if (k === 'koken' && sub === 'gangen') return `${stCrumb(g, 'Gangen')}${stHead('', 'Gangen')}<div class="card-box st-card"><div id="courseSettings"></div></div>`;
-  if (k === 'koken' && sub === 'klok') return `${stCrumb(g, 'Klok-app')}${stHead('', 'Wekker in de Klok-app')}
-    <div class="card-box st-card"><p>Eenmalig instellen, daarna zet Ricetta je wekkers in de Klok-app. Die gaan ook af met je scherm op slot.</p>
+  if (k === 'koken' && sub === 'gangen') return `${stCrumb(g, tt('Gangen'))}${stHead('', tt('Gangen'))}<div class="card-box st-card"><div id="courseSettings"></div></div>`;
+  if (k === 'koken' && sub === 'klok') return `${stCrumb(g, 'Klok-app')}${stHead('', tt('Wekker in de Klok-app'))}
+    <div class="card-box st-card"><p>${tt('Eenmalig instellen, daarna zet Ricetta je wekkers in de Klok-app. Die gaan ook af met je scherm op slot.')}</p>
       ${klokHowto()}
-      <button class="btn ghost" id="testClock">Test: wekker van 1 minuut in de Klok-app</button>
-      <p class="small-note">De eerste keer vraagt je iPhone mogelijk of de opdracht de Klok-app mag gebruiken. Kies <strong>Sta toe</strong>.</p></div>`;
+      <button class="btn ghost" id="testClock">${tt('Test: wekker van 1 minuut in de Klok-app')}</button>
+      <p class="small-note">${tt('De eerste keer vraagt je iPhone mogelijk of de opdracht de Klok-app mag gebruiken. Kies <strong>Sta toe</strong>.')}</p></div>`;
   if (k === 'koken') {
     const n = courseList().length, cl = courseList();
-    return `${stHead(ICONS.pot, 'Boodschappen & koken')}
-      ${stList([stRow({ icon: ICONS.basket, t: 'Supermarktroute', sub: `Volgorde van de afdelingen${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · eigen volgorde' : ''}`, href: '#/settings/koken/route' }),
-        stRow({ icon: ICONS.basket, t: 'Paklijst koppelen', sub: 'Boodschappen voor de vakantie hier laten binnenkomen', href: '#/settings/koken/paklijst' })], 'Boodschappen')}
-      ${stList([stRow({ icon: ICONS.plate, t: 'Gangen', sub: `${cl.slice(0, 3).join(', ')}${n > 3 ? ` en ${n - 3} meer` : ''}`, href: '#/settings/koken/gangen' })], 'Gangen')}
+    return `${stHead(ICONS.pot, tt('Boodschappen & koken'))}
+      ${stList([stRow({ icon: ICONS.basket, t: tt('Supermarktroute'), sub: `${tt('Volgorde van de afdelingen')}${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · ' + tt('eigen volgorde') : ''}`, href: '#/settings/koken/route' }),
+        stRow({ icon: ICONS.basket, t: tt('Paklijst koppelen'), sub: tt('Boodschappen voor de vakantie hier laten binnenkomen'), href: '#/settings/koken/paklijst' })], tt('Boodschappen'))}
+      ${stList([stRow({ icon: ICONS.plate, t: tt('Gangen'), sub: `${cl.slice(0, 3).join(', ')}${n > 3 ? ` en ${n - 3} meer` : ''}`, href: '#/settings/koken/gangen' })], tt('Gangen'))}
       ${stList([
-        stRow({ icon: ICONS.timer, t: 'Kookwekker', sub: 'Waar gaat de wekker af?', tag: 'div', cls: 'stack',
-          right: `<span class="seg3" role="radiogroup" aria-label="Kookwekker">${[['app', 'In de app'], ['klok', 'Klok-app']].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
-        stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: 'Eenmalig, via de app Opdrachten', href: '#/settings/koken/klok' }),
-        stRow({ icon: ST_ICONS.bell, t: 'Melding als de wekker afgaat', sub: `${Push.on('timer') ? 'Staat aan' : 'Staat uit'} · instellen bij Meldingen`, href: '#/settings/meldingen' }),
-      ], 'Kookwekker')}
-      ${stList([stSoon(ST_ICONS.scale, 'Eenheden', 'Cups en ounces omrekenen naar gram')], 'Binnenkort')}`;
+        stRow({ icon: ICONS.timer, t: tt('Kookwekker'), sub: tt('Waar gaat de wekker af?'), tag: 'div', cls: 'stack',
+          right: `<span class="seg3" role="radiogroup" aria-label="${tt('Kookwekker')}">${[['app', tt('In de app')], ['klok', 'Klok-app']].map(([v, l]) => `<button type="button" role="radio" data-tmode="${v}" class="${Timers.getMode() === v ? 'on' : ''}" aria-checked="${Timers.getMode() === v}">${l}</button>`).join('')}</span>` }),
+        stRow({ icon: ICONS.clock, t: 'Klok-app instellen', sub: tt('Eenmalig, via de app Opdrachten'), href: '#/settings/koken/klok' }),
+        stRow({ icon: ST_ICONS.bell, t: tt('Melding als de wekker afgaat'), sub: `${Push.on('timer') ? tt('Staat aan') : tt('Staat uit')} · ${tt('instellen bij Meldingen')}`, href: '#/settings/meldingen' }),
+      ], tt('Kookwekker'))}
+      ${stList([stSoon(ST_ICONS.scale, tt('Eenheden'), tt('Cups en ounces omrekenen naar gram'))], tt('Binnenkort'))}`;
   }
-  if (k === 'delen' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', 'Importeren vanuit Safari en Chrome')}
+  if (k === 'delen' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', tt('Importeren vanuit Safari en Chrome'))}
     <div class="card-box st-card">
-      <p>Met een opdracht zet je een recept met <strong>Deel → Ricetta importeren</strong> klaar in de app. Je iPhone haalt de pagina zelf op, dus dat werkt vaak ook bij sites die automatisch ophalen blokkeren. Je moet hiervoor ingelogd zijn.</p>
+      <p>${tt('Met een opdracht zet je een recept met <strong>Deel → Ricetta importeren</strong> klaar in de app. Je iPhone haalt de pagina zelf op, dus dat werkt vaak ook bij sites die automatisch ophalen blokkeren. Je moet hiervoor ingelogd zijn.')}</p>
       <ol class="howto">
-        <li>Open de app <strong>Opdrachten</strong>, tik op <strong>+</strong> en noem de opdracht <strong>Ricetta importeren</strong>.</li>
-        <li>Tik onderaan op <strong>ⓘ</strong> (Details) en zet <strong>Toon in deelpaneel</strong> aan. Kies bij de soorten <strong>URL's</strong> en <strong>Safari-webpagina's</strong>.</li>
-        <li>Voeg de taak <strong>Haal inhoud op van URL</strong> toe, met als URL de <em>Opdrachtinvoer</em>. Zo haalt je iPhone de receptpagina op.</li>
-        <li>Voeg nog een keer <strong>Haal inhoud op van URL</strong> toe. Plak als URL het adres van de knop hieronder. Tik op het pijltje: <strong>Methode POST</strong>, <strong>Verzoekhoofdtekst Formulier</strong>. Voeg drie velden toe:
-          <code>key</code> (tekst) = je <strong>persoonlijke deelsleutel</strong> (knop hieronder), <code>url</code> (tekst) = <em>Opdrachtinvoer</em>, en <code>html</code> (<strong>bestand</strong>) = de <em>Inhoud van URL</em> van stap 3.</li>
-        <li>Voeg de taak <strong>Toon melding</strong> toe, met de variabele <em>Inhoud van URL</em> van stap 4.</li>
+        <li>${tt('Open de app <strong>Opdrachten</strong>, tik op <strong>+</strong> en noem de opdracht <strong>Ricetta importeren</strong>.')}</li>
+        <li>${tt('Tik onderaan op <strong>ⓘ</strong> (Details) en zet <strong>Toon in deelpaneel</strong> aan. Kies bij de soorten <strong>URL\'s</strong> en <strong>Safari-webpagina\'s</strong>.')}</li>
+        <li>${tt('Voeg de taak <strong>Haal inhoud op van URL</strong> toe, met als URL de <em>Opdrachtinvoer</em>. Zo haalt je iPhone de receptpagina op.')}</li>
+        <li>${tt('Voeg nog een keer <strong>Haal inhoud op van URL</strong> toe. Plak als URL het adres van de knop hieronder. Tik op het pijltje: <strong>Methode POST</strong>, <strong>Verzoekhoofdtekst Formulier</strong>. Voeg drie velden toe: <code>key</code> (tekst) = je <strong>persoonlijke deelsleutel</strong> (knop hieronder), <code>url</code> (tekst) = <em>Opdrachtinvoer</em>, en <code>html</code> (<strong>bestand</strong>) = de <em>Inhoud van URL</em> van stap 3.')}</li>
+        <li>${tt('Voeg de taak <strong>Toon melding</strong> toe, met de variabele <em>Inhoud van URL</em> van stap 4.')}</li>
       </ol>
-      <button class="btn ghost" id="copyShareUrl">Kopieer het adres</button>
-      <button class="btn ghost" id="copyShareKey">Kopieer je deelsleutel</button>
-      <p class="small-note">Je deelsleutel hoort bij jouw account, zodat gedeelde recepten in jouw verzameling komen. Deel hem niet met anderen.</p>
-      <p class="small-note">In Chrome vind je <strong>Deel</strong> via het deelicoon of het menu <strong>⋯</strong>. De eerste keer vraagt je iPhone of de opdracht de website en api.ricetta-app.nl mag gebruiken: kies <strong>Sta toe</strong>. De namen van knoppen in Opdrachten kunnen iets afwijken.</p>
+      <button class="btn ghost" id="copyShareUrl">${tt('Kopieer het adres')}</button>
+      <button class="btn ghost" id="copyShareKey">${tt('Kopieer je deelsleutel')}</button>
+      <p class="small-note">${tt('Je deelsleutel hoort bij jouw account, zodat gedeelde recepten in jouw verzameling komen. Deel hem niet met anderen.')}</p>
+      <p class="small-note">${tt('In Chrome vind je <strong>Deel</strong> via het deelicoon of het menu <strong>⋯</strong>. De eerste keer vraagt je iPhone of de opdracht de website en api.ricetta-app.nl mag gebruiken: kies <strong>Sta toe</strong>. De namen van knoppen in Opdrachten kunnen iets afwijken.')}</p>
       <details class="howto-box">
-        <summary>Alleen Safari: werkt ook bij delicious.</summary>
-        <p class="small-note">Sommige sites (zoals delicious.) laten ook je iPhone de pagina niet los ophalen. In Safari kan een opdracht het recept uit de al geladen pagina lezen. Maak dan een tweede opdracht:</p>
+        <summary>${tt('Alleen Safari: werkt ook bij delicious.')}</summary>
+        <p class="small-note">${tt('Sommige sites (zoals delicious.) laten ook je iPhone de pagina niet los ophalen. In Safari kan een opdracht het recept uit de al geladen pagina lezen. Maak dan een tweede opdracht:')}</p>
         <ol class="howto">
-          <li>Nieuwe opdracht <strong>Ricetta (Safari)</strong>, <strong>Toon in deelpaneel</strong> aan, soort alleen <strong>Safari-webpagina's</strong>.</li>
-          <li>Taak <strong>Voer JavaScript uit op webpagina</strong> met de code van de knop hieronder.</li>
-          <li>Taak <strong>Haal inhoud op van URL</strong> met het adres hierboven: <strong>POST</strong>, <strong>JSON</strong>, velden <code>key</code> = je deelsleutel en <code>data</code> = <em>Resultaat JavaScript</em>.</li>
-          <li>Taak <strong>Toon melding</strong> met <em>Inhoud van URL</em>.</li>
-          <li>iPhone-instellingen → <strong>Apps → Opdrachten → Geavanceerd</strong> → <strong>Sta uitvoeren scripts toe</strong> aan.</li>
+          <li>${tt('Nieuwe opdracht <strong>Ricetta (Safari)</strong>, <strong>Toon in deelpaneel</strong> aan, soort alleen <strong>Safari-webpagina\'s</strong>.')}</li>
+          <li>${tt('Taak <strong>Voer JavaScript uit op webpagina</strong> met de code van de knop hieronder.')}</li>
+          <li>${tt('Taak <strong>Haal inhoud op van URL</strong> met het adres hierboven: <strong>POST</strong>, <strong>JSON</strong>, velden <code>key</code> = je deelsleutel en <code>data</code> = <em>Resultaat JavaScript</em>.')}</li>
+          <li>${tt('Taak <strong>Toon melding</strong> met <em>Inhoud van URL</em>.')}</li>
+          <li>${tt('iPhone-instellingen → <strong>Apps → Opdrachten → Geavanceerd</strong> → <strong>Sta uitvoeren scripts toe</strong> aan.')}</li>
         </ol>
-        <button class="btn ghost" id="copyShareJs">Kopieer de code</button>
+        <button class="btn ghost" id="copyShareJs">${tt('Kopieer de code')}</button>
       </details></div>`;
   if (k === 'app' && sub === 'privacy') return `${stCrumb(g, 'Privacy')}${stHead('', 'Privacy')}<div class="card-box st-card">${privacyHtml()}</div>`;
-  if (k === 'app' && sub === 'beginscherm') return `${stCrumb(g, 'Op je beginscherm')}${stHead('', 'Op je beginscherm zetten')}
+  if (k === 'app' && sub === 'beginscherm') return `${stCrumb(g, tt('Op je beginscherm'))}${stHead('', tt('Op je beginscherm zetten'))}
     <div class="card-box st-card"><ol class="howto">
-      <li>Open deze pagina in <strong>Safari</strong>.</li>
-      <li>Tik op de deelknop ${ICONS.share}.</li>
-      <li>Kies <strong>Zet op beginscherm</strong>.</li>
+      <li>${tt('Open deze pagina in <strong>Safari</strong>.')}</li>
+      <li>${tt('Tik op de deelknop {i}.', { i: ICONS.share })}</li>
+      <li>${tt('Kies <strong>Zet op beginscherm</strong>.')}</li>
     </ol></div>`;
   if (k === 'app') return `${stHead(ST_ICONS.device, 'App')}
     ${stList([
-      ...(standalone ? [stRow({ icon: ICONS.check, t: 'Op je beginscherm', sub: 'Ricetta is als app geïnstalleerd', tag: 'div', right: '' })]
-        : [stRow({ icon: ICONS.phone, t: 'Op je beginscherm zetten', sub: 'Ricetta openen als een gewone app', href: '#/settings/app/beginscherm' })]),
-      stRow({ icon: ICONS.news, t: 'Wat is er nieuw', sub: `Versie ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
-      stRow({ icon: ICONS.shared, t: 'Over Ricetta', sub: 'Wat de app allemaal kan, om te delen met anderen', href: '/over/' }),
-      stRow({ icon: ST_ICONS.shield, t: 'Privacy', sub: 'Welke gegevens Ricetta bewaart en waarom', href: '#/settings/app/privacy' }),
+      ...(standalone ? [stRow({ icon: ICONS.check, t: tt('Op je beginscherm'), sub: tt('Ricetta is als app geïnstalleerd'), tag: 'div', right: '' })]
+        : [stRow({ icon: ICONS.phone, t: tt('Op je beginscherm zetten'), sub: tt('Ricetta openen als een gewone app'), href: '#/settings/app/beginscherm' })]),
+      stRow({ icon: ICONS.news, t: tt('Wat is er nieuw'), sub: `Versie ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
+      stRow({ icon: ICONS.shared, t: 'Over Ricetta', sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: '/over/' }),
+      stRow({ icon: ST_ICONS.shield, t: 'Privacy', sub: tt('Welke gegevens Ricetta bewaart en waarom'), href: '#/settings/app/privacy' }),
     ])}
-    <p class="version">Versie ${APP_VERSION}<br>© 2026 Coen Lips · alle rechten voorbehouden</p>`;
+    <p class="version">${tt('Versie')} ${APP_VERSION}<br>© 2026 Coen Lips · ${tt('alle rechten voorbehouden')}</p>`;
   if (k === 'meldingen') {
     const push = loggedIn() && Push.supported();
     const sw = kind => `<span class="switch"><input type="checkbox" class="push-toggle" data-kind="${kind}" role="switch"${Push.on(kind) ? ' checked' : ''}></span>`;
     const why = !Push.supported()
-      ? (isStandalone() ? 'Dit toestel ondersteunt geen meldingen van Ricetta.' : 'Meldingen werken alleen als Ricetta op je beginscherm staat. Zet hem erop via <a class="link" href="#/settings/app/beginscherm">App → Op je beginscherm</a> en open de app van daaruit.')
-      : !loggedIn() ? 'Log in om meldingen te krijgen. Ze komen via je account binnen, ook op je andere toestellen.' : '';
-    return `${stHead(ST_ICONS.bell, 'Meldingen', 'Kies waarvoor Ricetta een melding stuurt, ook als de app dicht is.')}
+      ? (isStandalone() ? tt('Dit toestel ondersteunt geen meldingen van Ricetta.') : tt('Meldingen werken alleen als Ricetta op je beginscherm staat. Zet hem erop via <a class="link" href="#/settings/app/beginscherm">App → Op je beginscherm</a> en open de app van daaruit.'))
+      : !loggedIn() ? tt('Log in om meldingen te krijgen. Ze komen via je account binnen, ook op je andere toestellen.') : '';
+    return `${stHead(ST_ICONS.bell, tt('Meldingen'), tt('Kies waarvoor Ricetta een melding stuurt, ook als de app dicht is.'))}
       ${why ? `<div class="card-box st-card"><p>${why}</p></div>` : ''}
       ${AppBadge.supported() || push ? stList([
-        ...(AppBadge.supported() ? [stRow({ icon: ICONS.basket, t: 'Bolletje op het app-icoon', sub: 'Aantal boodschappen dat nog op je lijst staat', tag: 'label',
+        ...(AppBadge.supported() ? [stRow({ icon: ICONS.basket, t: tt('Bolletje op het app-icoon'), sub: tt('Aantal boodschappen dat nog op je lijst staat'), tag: 'label',
           right: `<span class="switch"><input type="checkbox" id="badgeToggle" role="switch"${AppBadge.on() ? ' checked' : ''}></span>` })] : []),
-        ...(push ? [stRow({ icon: ICONS.basket, t: 'Nieuwe boodschappen', sub: 'Als er boodschappen bijkomen via de Paklijst of een ander toestel', tag: 'label', right: sw('shop') })] : []),
-      ], 'Boodschappen') : ''}
-      ${push ? stList([stRow({ icon: ICONS.timer, t: 'Als de wekker afgaat', sub: 'Ook als de app dicht is of je scherm op slot staat (bij kookwekker ‘In de app’)', tag: 'label', right: sw('timer') })], 'Koken') : ''}
-      ${push && Sync.status().user?.admin ? stList([stRow({ icon: ST_ICONS.shield, t: 'Meldingen voor de beheerder', sub: 'Bij een nieuw account, een foutmelding of een idee', tag: 'label', right: sw('admin') })], 'Beheer') : ''}
-      ${push ? stList([stRow({ icon: ST_ICONS.bell, t: 'Testmelding sturen', sub: 'Naar dit toestel', tag: 'button', id: 'pushTest' })]) : ''}`;
+        ...(push ? [stRow({ icon: ICONS.basket, t: tt('Nieuwe boodschappen'), sub: tt('Als er boodschappen bijkomen via de Paklijst of een ander toestel'), tag: 'label', right: sw('shop') })] : []),
+      ], tt('Boodschappen')) : ''}
+      ${push ? stList([stRow({ icon: ICONS.timer, t: tt('Als de wekker afgaat'), sub: tt('Ook als de app dicht is of je scherm op slot staat (bij kookwekker ‘In de app’)'), tag: 'label', right: sw('timer') })], tt('Koken')) : ''}
+      ${push && Sync.status().user?.admin ? stList([stRow({ icon: ST_ICONS.shield, t: tt('Meldingen voor de beheerder'), sub: tt('Bij een nieuw account, een foutmelding of een idee'), tag: 'label', right: sw('admin') })], tt('Beheer')) : ''}
+      ${push ? stList([stRow({ icon: ST_ICONS.bell, t: tt('Testmelding sturen'), sub: tt('Naar dit toestel'), tag: 'button', id: 'pushTest' })]) : ''}`;
   }
-  if (k === 'beheer' && sub === 'meldingen') return `${stCrumb(g, 'Meldingen')}${stHead('', 'Meldingen')}<div class="card-box st-card"><div id="fbAdmin">${loaderHtml()}</div></div>`;
+  if (k === 'beheer' && sub === 'meldingen') return `${stCrumb(g, tt('Meldingen'))}${stHead('', tt('Meldingen'))}<div class="card-box st-card"><div id="fbAdmin">${loaderHtml()}</div></div>`;
   if (k === 'beheer') {
-    return `${stHead(ST_ICONS.shield, 'Beheer')}
-      <div id="usersHost" class="st-users">${loaderHtml('Gebruikers ophalen…')}</div>`;
+    return `${stHead(ST_ICONS.shield, tt('Beheer'))}
+      <div id="usersHost" class="st-users">${loaderHtml(tt('Gebruikers ophalen…'))}</div>`;
   }
   return '';
 }
@@ -2679,7 +2678,7 @@ function renderSettings(k = '', sub = '') {
   // Laptop zonder gekozen groep: toon Account (de zijbalk staat er al naast)
   const active = k || (wide ? 'account' : '');
   const g = groups.find(x => x.k === active);
-  setHeader({ title: 'Ricetta', docTitle: g ? `${g.t} · Instellingen` : k === 'nieuw' ? 'Wat is er nieuw' : 'Instellingen', back: true, timer: false,
+  setHeader({ title: 'Ricetta', docTitle: g ? `${g.t} · ${tt('Instellingen')}` : k === 'nieuw' ? tt('Wat is er nieuw') : tt('Instellingen'), back: true, timer: false,
     actions: `${accBtnHtml(true)}` });
   // Tandwiel nog een keer: terug naar het scherm waar je vandaan kwam
   $('#settingsClose').onclick = () => { location.hash = state.settingsFrom || '#/'; };
@@ -2691,7 +2690,7 @@ function renderSettings(k = '', sub = '') {
         <div id="stNav">${stNav(active)}</div>
         <p class="st-ver">Ricetta ${esc(APP_VERSION.split(' ')[0])}</p>
       </aside>
-      <div class="st-main">${k && !sub ? crumbHtml('Instellingen', '', 'crumb-st') : ''}${wide && k !== 'nieuw' && !sub ? stNewsHtml() : ''}${active ? stPage(active, sub) : ''}</div>
+      <div class="st-main">${k && !sub ? crumbHtml(tt('Instellingen'), '', 'crumb-st') : ''}${wide && k !== 'nieuw' && !sub ? stNewsHtml() : ''}${active ? stPage(active, sub) : ''}</div>
     </section>`;
 
   if ($('#syncCard')) Sync.bindCard($('#syncCard'));
@@ -2719,30 +2718,30 @@ function renderSettings(k = '', sub = '') {
       await Push.set(t.dataset.kind, on);
       if (on && t.dataset.kind === 'timer') Timers.resync();
       if (on && t.dataset.kind === 'shop') { await AppBadge.enable(true); const b = $('#badgeToggle'); if (b) b.checked = AppBadge.on(); }
-      toast(on ? 'Meldingen staan aan op dit toestel' : 'Meldingen staan uit op dit toestel');
-    } catch (e) { t.checked = !on; toast(/Onbekende actie/.test(e.message) ? 'De server moet nog worden bijgewerkt (nieuwe api.php).' : e.message); }
+      toast(on ? tt('Meldingen staan aan op dit toestel') : tt('Meldingen staan uit op dit toestel'));
+    } catch (e) { t.checked = !on; toast(/Onbekende actie/.test(e.message) ? tt('De server moet nog worden bijgewerkt (nieuwe api.php).') : e.message); }
     t.disabled = false;
   });
-  if ($('#pushTest')) $('#pushTest').onclick = async () => { try { await Push.test(); toast('Testmelding verstuurd'); } catch (e) { toast(e.message); } };
+  if ($('#pushTest')) $('#pushTest').onclick = async () => { try { await Push.test(); toast(tt('Testmelding verstuurd')); } catch (e) { toast(e.message); } };
   if ($('#badgeToggle')) $('#badgeToggle').onchange = async e => {
     const ok = await AppBadge.enable(e.target.checked);
-    if (e.target.checked && !ok) { e.target.checked = false; toast(AppBadge.denied() ? 'Sta meldingen voor Ricetta toe in de Instellingen van je iPhone' : 'Zet Ricetta eerst op je beginscherm'); }
+    if (e.target.checked && !ok) { e.target.checked = false; toast(AppBadge.denied() ? tt('Sta meldingen voor Ricetta toe in de Instellingen van je iPhone') : tt('Zet Ricetta eerst op je beginscherm')); }
   };
   if ($('#testClock')) $('#testClock').onclick = () => Timers.startClock(1);
   renderCourseSettings();
   renderAisleSettings();
   const copyBtn = (sel, text, label) => { const b = $(sel); if (b) b.onclick = async () => {
-    try { await navigator.clipboard.writeText(text); b.textContent = '✓ Gekopieerd'; setTimeout(() => { b.textContent = label; }, 1500); } catch { toast('Kopiëren lukte niet'); }
+    try { await navigator.clipboard.writeText(text); b.textContent = tt('✓ Gekopieerd'); setTimeout(() => { b.textContent = label; }, 1500); } catch { toast(tt('Kopiëren lukte niet')); }
   }; };
-  copyBtn('#copyShareJs', Importer.SHARE_JS, 'Kopieer de code');
+  copyBtn('#copyShareJs', Importer.SHARE_JS, tt('Kopieer de code'));
   const keyBtn = $('#copyShareKey');
   if (keyBtn) keyBtn.onclick = async () => {
     const key = Sync.status().me?.shareKey;
-    if (!key) { toast('Log eerst in (Account) om je deelsleutel te zien'); return; }
+    if (!key) { toast(tt('Log eerst in (Account) om je deelsleutel te zien')); return; }
     if ($('#shareKeyField')) $('#shareKeyField').value = key;
-    try { await navigator.clipboard.writeText(key); keyBtn.textContent = '✓ Gekopieerd'; setTimeout(() => { keyBtn.textContent = 'Kopieer je deelsleutel'; }, 1500); } catch { toast('Kopiëren lukte niet'); }
+    try { await navigator.clipboard.writeText(key); keyBtn.textContent = tt('✓ Gekopieerd'); setTimeout(() => { keyBtn.textContent = tt('Kopieer je deelsleutel'); }, 1500); } catch { toast(tt('Kopiëren lukte niet')); }
   };
-  copyBtn('#copyShareUrl', (typeof SYNC_CONFIG !== 'undefined' && SYNC_CONFIG.api ? SYNC_CONFIG.api : '') + '?action=inbox_add', 'Kopieer het adres');
+  copyBtn('#copyShareUrl', (typeof SYNC_CONFIG !== 'undefined' && SYNC_CONFIG.api ? SYNC_CONFIG.api : '') + '?action=inbox_add', tt('Kopieer het adres'));
 }
 
 // Instellingen → Gangen: toevoegen, volgorde aanpassen, verwijderen
@@ -2752,7 +2751,7 @@ function renderAisleSettings() {
   if (!el) return;
   const list = Shopping.aisleOrder(), own = Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length;
   el.innerHTML = `
-    <p>Zet de afdelingen in de volgorde waarin je door jouw supermarkt loopt. Zet je bij de boodschappen de supermarktroute aan, dan staat je lijst in deze volgorde.</p>
+    <p>${tt('Zet de afdelingen in de volgorde waarin je door jouw supermarkt loopt. Zet je bij de boodschappen de supermarktroute aan, dan staat je lijst in deze volgorde.')}</p>
     <ul class="course-admin aisle-admin">
       ${list.map((a, i) => `
         <li data-i="${i}">
@@ -2761,7 +2760,7 @@ function renderAisleSettings() {
           <button class="ca-btn" data-act="down" aria-label="${esc(a)} omlaag" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
         </li>`).join('')}
     </ul>
-    ${own ? '<button class="link" id="aisleReset">Standaardvolgorde terugzetten</button>' : ''}`;
+    ${own ? `<button class="link" id="aisleReset">${tt('Standaardvolgorde terugzetten')}</button>` : ''}`;
   el.querySelectorAll('.aisle-admin li').forEach(li => li.querySelectorAll('[data-act]').forEach(btn => btn.onclick = async () => {
     const i = +li.dataset.i, j = btn.dataset.act === 'up' ? i - 1 : i + 1;
     [list[i], list[j]] = [list[j], list[i]];
@@ -2771,7 +2770,7 @@ function renderAisleSettings() {
     el.querySelector(`.aisle-admin li[data-i="${j}"] [data-act="${btn.dataset.act}"]:not([disabled])`)?.focus();
   }));
   const reset = $('#aisleReset');
-  if (reset) reset.onclick = async () => { AppSettings.data.aisles = []; await AppSettings.save(); renderAisleSettings(); toast('Standaardvolgorde teruggezet'); };
+  if (reset) reset.onclick = async () => { AppSettings.data.aisles = []; await AppSettings.save(); renderAisleSettings(); toast(tt('Standaardvolgorde teruggezet')); };
 }
 function renderCourseSettings() {
   const el = $('#courseSettings');
@@ -2779,20 +2778,20 @@ function renderCourseSettings() {
   const list = courseList();
   const used = c => state.recipes.filter(r => (r.courses || []).includes(c)).length;
   el.innerHTML = `
-    <p>De gangen waaruit je kiest bij een recept, in deze volgorde.</p>
+    <p>${tt('De gangen waaruit je kiest bij een recept, in deze volgorde.')}</p>
     <ul class="course-admin">
       ${list.map((c, i) => `
         <li data-i="${i}">
           <span class="ca-name">${esc(c)}<small>${used(c) ? `${used(c)} recept${used(c) === 1 ? '' : 'en'}` : ''}</small></span>
-          <button class="ca-btn ca-edit" data-act="edit" aria-label="Naam aanpassen">${ICONS.edit}</button>
-          <button class="ca-btn" data-act="up" aria-label="Omhoog" ${i === 0 ? 'disabled' : ''}>↑</button>
-          <button class="ca-btn" data-act="down" aria-label="Omlaag" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
-          <button class="ca-btn ca-del" data-act="del" aria-label="Verwijderen">×</button>
+          <button class="ca-btn ca-edit" data-act="edit" aria-label="${tt('Naam aanpassen')}">${ICONS.edit}</button>
+          <button class="ca-btn" data-act="up" aria-label="${tt('Omhoog')}" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button class="ca-btn" data-act="down" aria-label="${tt('Omlaag')}" ${i === list.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="ca-btn ca-del" data-act="del" aria-label="${tt('Verwijderen')}">×</button>
         </li>`).join('')}
     </ul>
     <form class="shop-add" id="courseAdd" autocomplete="off">
-      <input name="course" placeholder="Nieuwe gang, bijv. Borrelhapje" autocapitalize="sentences" enterkeyhint="done">
-      <button class="btn small" aria-label="Toevoegen">+</button>
+      <input name="course" placeholder="${tt('Nieuwe gang, bijv. Borrelhapje')}" autocapitalize="sentences" enterkeyhint="done">
+      <button class="btn small" aria-label="${tt('Toevoegen')}">+</button>
     </form>`;
   const changed = async () => {
     await AppSettings.save();
@@ -2806,7 +2805,7 @@ function renderCourseSettings() {
     if (btn.dataset.act === 'down') [list[i + 1], list[i]] = [list[i], list[i + 1]];
     if (btn.dataset.act === 'del') {
       const n = used(c);
-      if (n && !confirm(`"${c}" wordt gebruikt bij ${n} recept${n === 1 ? '' : 'en'}. Verwijderen? Voeg je de gang later opnieuw toe, dan komt het label terug.`)) return;
+      if (n && !confirm(tn(n, '"{c}" wordt gebruikt bij {n} recept. Verwijderen? Voeg je de gang later opnieuw toe, dan komt het label terug.', '"{c}" wordt gebruikt bij {n} recepten. Verwijderen? Voeg je de gang later opnieuw toe, dan komt het label terug.', { c }))) return;
       list.splice(i, 1);
     }
     await changed();
@@ -2816,9 +2815,9 @@ function renderCourseSettings() {
     const old = list[i];
     li.innerHTML = `
       <form class="ca-rename" autocomplete="off">
-        <input name="name" value="${esc(old)}" aria-label="Nieuwe naam" autocapitalize="sentences" enterkeyhint="done">
-        <button class="ca-btn ca-ok" aria-label="Opslaan">✓</button>
-        <button type="button" class="ca-btn" data-cancel aria-label="Annuleren">×</button>
+        <input name="name" value="${esc(old)}" aria-label="${tt('Nieuwe naam')}" autocapitalize="sentences" enterkeyhint="done">
+        <button class="ca-btn ca-ok" aria-label="${tt('Opslaan')}">✓</button>
+        <button type="button" class="ca-btn" data-cancel aria-label="${tt('Annuleren')}">×</button>
       </form>`;
     const form = li.querySelector('form'), input = form.name;
     input.focus(); input.select();
@@ -2830,7 +2829,7 @@ function renderCourseSettings() {
       if (!raw) { input.focus(); return; }
       const name = raw[0].toLocaleUpperCase('nl') + raw.slice(1);
       if (name === old) { renderCourseSettings(); return; }
-      if (list.some((c, j) => j !== i && c.toLowerCase() === name.toLowerCase())) { toast(`"${name}" bestaat al`); input.focus(); return; }
+      if (list.some((c, j) => j !== i && c.toLowerCase() === name.toLowerCase())) { toast(tt('"{n}" bestaat al', { n: name })); input.focus(); return; }
       list[i] = name;
       for (const r of state.recipes) {
         if (!(r.courses || []).includes(old)) continue;
@@ -2850,12 +2849,12 @@ function renderCourseSettings() {
     const raw = e.target.course.value.trim();
     if (!raw) return;
     const name = raw[0].toLocaleUpperCase('nl') + raw.slice(1);
-    if (list.some(c => c.toLowerCase() === name.toLowerCase())) { toast(`"${name}" staat er al`); return; }
+    if (list.some(c => c.toLowerCase() === name.toLowerCase())) { toast(tt('"{n}" staat er al', { n: name })); return; }
     list.push(name);
     await changed();
     // Recepten met een gelijknamige categorie kunnen meteen deze gang krijgen
     const withCat = state.recipes.filter(r => usesCategory(r, name)).length;
-    if (withCat && confirm(`${withCat} recept${withCat === 1 ? ' heeft' : 'en hebben'} de categorie "${name}". Wil je die als gang "${name}" markeren?`)) {
+    if (withCat && confirm(tn(withCat, '{n} recept heeft de categorie "{c}". Wil je die als gang "{c}" markeren?', '{n} recepten hebben de categorie "{c}". Wil je die als gang "{c}" markeren?', { c: name }))) {
       await migrateCourses([name]);
       await loadRecipes();
       renderCourseSettings();
@@ -2887,10 +2886,10 @@ async function importBackup(file) {
     const valid = list.filter(r => r && r.id && r.title);
     await DB.putMany(valid);
     await loadRecipes();
-    toast(`${valid.length} recepten geïmporteerd`);
+    toast(tn(valid.length, '{n} recept geïmporteerd', '{n} recepten geïmporteerd'));
     route();
   } catch {
-    toast('Dit is geen geldig back-upbestand');
+    toast(tt('Dit is geen geldig back-upbestand'));
   }
 }
 
@@ -3032,42 +3031,42 @@ function bindInstallCard() {
     const desktop = os === 'win' || os === 'mac';
     const where = os === 'ios' ? 'beginscherm' : os === 'android' ? 'startscherm' : '';
     const chromeSteps = `<ol class="install-steps">
-          <li><span>Klik rechts in de adresbalk op ${key('monitor')} <b>Installeren</b></span></li>
-          <li><span>Klik in het venster dat verschijnt op <b>Installeren</b></span></li>
+          <li><span>${tt('Klik rechts in de adresbalk op {k} <b>Installeren</b>', { k: key('monitor') })}</span></li>
+          <li><span>${tt('Klik in het venster dat verschijnt op <b>Installeren</b>')}</span></li>
         </ol>
-        <p class="why install-more">Geen icoon in de adresbalk? Open het menu ${key(os === 'mac' ? 'dotsV' : 'dotsH')} en kies <b>Opslaan en delen → Ricetta installeren</b> (Chrome)${os === 'win' ? ' of <b>Apps → Deze site als app installeren</b> (Edge)' : ''}.</p>`;
+        <p class="why install-more">${tt('Geen icoon in de adresbalk? Open het menu {k} en kies <b>Opslaan en delen → Ricetta installeren</b> (Chrome)', { k: key(os === 'mac' ? 'dotsV' : 'dotsH') })}${os === 'win' ? tt(' of <b>Apps → Deze site als app installeren</b> (Edge)') : ''}.</p>`;
     let body;
     if (os === 'ios') body = `<ol class="install-steps">
-          <li><span>Tik ${iosOtherBrowser ? 'rechtsboven' : 'in Safari onderin'} op ${key('share')} <b>Deel</b></span></li>
-          <li><span>Scroll omlaag en kies ${key('plusSq')} <b>Zet op beginscherm</b></span></li>
-          <li><span>Tik rechtsboven op <b>Voeg toe</b></span></li>
+          <li><span>${iosOtherBrowser ? tt('Tik rechtsboven op {k} <b>Deel</b>', { k: key('share') }) : tt('Tik in Safari onderin op {k} <b>Deel</b>', { k: key('share') })}</span></li>
+          <li><span>${tt('Scroll omlaag en kies {k} <b>Zet op beginscherm</b>', { k: key('plusSq') })}</span></li>
+          <li><span>${tt('Tik rechtsboven op <b>Voeg toe</b>')}</span></li>
         </ol>`;
-    else if (os === 'android') body = `${installBtn('Ricetta installeren')}
-        <p class="why install-or">${installPrompt ? 'Of zelf in Chrome:' : 'In Chrome:'}</p>
+    else if (os === 'android') body = `${installBtn(tt('Ricetta installeren'))}
+        <p class="why install-or">${installPrompt ? tt('Of zelf in Chrome:') : tt('In Chrome:')}</p>
         <ol class="install-steps">
           <li><span>Tik rechtsboven op ${key('dots')} <b>Menu</b></span></li>
-          <li><span>Kies ${key('install')} <b>App installeren</b> of <b>Toevoegen aan startscherm</b></span></li>
+          <li><span>${tt('Kies {k} <b>App installeren</b> of <b>Toevoegen aan startscherm</b>', { k: key('install') })}</span></li>
         </ol>`;
-    else if (os === 'win') body = `${installBtn('Ricetta installeren')}
-        <p class="why install-or">${installPrompt ? 'Of zelf in Chrome of Edge:' : 'In Chrome of Edge:'}</p>${chromeSteps}
+    else if (os === 'win') body = `${installBtn(tt('Ricetta installeren'))}
+        <p class="why install-or">${installPrompt ? tt('Of zelf in Chrome of Edge:') : tt('In Chrome of Edge:')}</p>${chromeSteps}
         <div class="addr" aria-hidden="true"><span>${esc(location.host || 'ricetta-app.nl')}</span>${key('monitor')}</div>
-        <p class="addr-note">↑ zo ziet het icoon in de adresbalk eruit</p>`;
-    else body = `${installBtn('Ricetta installeren')}
+        <p class="addr-note">${tt('↑ zo ziet het icoon in de adresbalk eruit')}</p>`;
+    else body = `${installBtn(tt('Ricetta installeren'))}
         <p class="why install-or">In Safari${isSafariDesktop ? '' : ' (vanaf macOS Sonoma)'}:</p>
         <ol class="install-steps">
-          <li><span>Kies in de menubalk <b>Archief → Voeg toe aan Dock</b></span></li>
-          <li><span>Klik op <b>Voeg toe</b></span></li>
+          <li><span>${tt('Kies in de menubalk <b>Archief → Voeg toe aan Dock</b>')}</span></li>
+          <li><span>${tt('Klik op <b>Voeg toe</b>')}</span></li>
         </ol>
-        <p class="why install-or">In Chrome:</p>${chromeSteps}`;
+        <p class="why install-or">${tt('In Chrome:')}</p>${chromeSteps}`;
     card.innerHTML = `
-      <summary><span class="install-ic" aria-hidden="true">${desktop ? ICONS.download || ICONS.phone : ICONS.phone}</span><h3>${desktop ? 'Installeer Ricetta op je computer' : `Op je ${where} zetten`}</h3><span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>
+      <summary><span class="install-ic" aria-hidden="true">${desktop ? ICONS.download || ICONS.phone : ICONS.phone}</span><h3>${desktop ? tt('Installeer Ricetta op je computer') : tt('Op je {w} zetten', { w: tt(where) })}</h3><span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>
       <div class="install-body">
       <div class="install-head"><div class="os-tabs" role="tablist">
         ${desktop ? tab('win', 'windows', 'Windows') + tab('mac', 'apple', 'Mac') : tab('ios', 'apple', 'iPhone') + tab('android', 'android', 'Android')}
       </div></div>
-      <p class="why"><strong>Ricetta werkt het beste als je hem ${desktop ? '' : `op je ${where} `}installeert:</strong> ${desktop
-        ? `dan staat hij ${os === 'mac' ? 'in je Dock en Launchpad' : 'in je Startmenu en op je taakbalk'} en opent hij in een eigen venster, net als een gewoon programma. Ook zonder internet.`
-        : 'dan open je hem als een gewone app, schermvullend en ook zonder internet.'}</p>
+      <p class="why"><strong>${desktop ? tt('Ricetta werkt het beste als je hem installeert:') : tt('Ricetta werkt het beste als je hem op je {w} installeert:', { w: tt(where) })}</strong> ${desktop
+        ? tt('dan staat hij {w} en opent hij in een eigen venster, net als een gewoon programma. Ook zonder internet.', { w: os === 'mac' ? tt('in je Dock en Launchpad') : tt('in je Startmenu en op je taakbalk') })
+        : tt('dan open je hem als een gewone app, schermvullend en ook zonder internet.')}</p>
       ${body}
       </div>`;
     card.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { card.dataset.os = b.dataset.os; draw(); });
@@ -3091,22 +3090,22 @@ function renderWelcome() {
     <section class="acc-welcome${isDesktop ? ' acc-split' : ''}">
       <h1 class="welcome-logo">Ricetta</h1>
       <div class="acc-new">
-        <p class="acc-new-kick">Nieuw bij Ricetta? <span class="acc-free">Gratis</span></p>
-        <p class="acc-new-text">Al je recepten op één plek, menu's samenstellen en de boodschappen met één tik op je lijst. Een account is helemaal gratis, zonder advertenties, en in een minuut klaar.</p>
-        <button class="btn" id="requestBtnTop">Gratis account aanmaken</button>
+        <p class="acc-new-kick">${tt('Nieuw bij Ricetta?')} <span class="acc-free">${tt('Gratis')}</span></p>
+        <p class="acc-new-text">${tt('Al je recepten op één plek, menu\'s samenstellen en de boodschappen met één tik op je lijst. Een account is helemaal gratis, zonder advertenties, en in een minuut klaar.')}</p>
+        <button class="btn" id="requestBtnTop">${tt('Gratis account aanmaken')}</button>
       </div>
       ${installCardHtml()}
       <div class="login-col">
-      <p class="acc-have">Heb je al een account?</p>
-      <h2 class="login-title">Inloggen</h2>
-      <p class="acc-lead">Log in om je eigen receptenverzameling te openen.</p>
+      <p class="acc-have">${tt('Heb je al een account?')}</p>
+      <h2 class="login-title">${tt('Inloggen')}</h2>
+      <p class="acc-lead">${tt('Log in om je eigen receptenverzameling te openen.')}</p>
       ${Sync.loginFormHtml()}
       <div class="acc-request">
-        <p>Nog geen account? Aanmaken is gratis.</p>
-        <button class="btn ghost" id="requestBtn">Gratis account aanmaken</button>
+        <p>${tt('Nog geen account? Aanmaken is gratis.')}</p>
+        <button class="btn ghost" id="requestBtn">${tt('Gratis account aanmaken')}</button>
       </div>
-      <p class="acc-note"><button class="link" id="tryBtn">Eerst zonder account proberen</button></p>
-      <p class="acc-note"><a class="link" href="/over/">Meer over Ricetta</a></p>
+      <p class="acc-note"><button class="link" id="tryBtn">${tt('Eerst zonder account proberen')}</button></p>
+      <p class="acc-note">${tt('<a class="link" href="/over/">Meer over Ricetta</a>')}</p>
       <p class="acc-note pv-link"><button type="button" class="link" data-privacy>Privacy</button></p>
       </div>
     </section>`;
@@ -3124,26 +3123,26 @@ function renderSetPassword() {
   const name = Sync.status().user?.name || '';
   view.innerHTML = `
     <section class="acc-welcome">
-      ${flagHtml('Welkom')}
-      <p class="acc-lead">Hoi ${esc(name)}! Kies een eigen wachtwoord, dan kun je beginnen.</p>
+      ${flagHtml(tt('Welkom'))}
+      <p class="acc-lead">${tt('Hoi {n}! Kies een eigen wachtwoord, dan kun je beginnen.', { n: esc(name) })}</p>
       <form class="acc-form" id="setPwForm" autocomplete="on">
         <input type="text" name="username" value="${esc(name)}" autocomplete="username" hidden>
-        <label>Nieuw wachtwoord<input type="password" name="pw" autocomplete="new-password" minlength="8" required></label>
-        <label>Nog een keer<input type="password" name="pw2" autocomplete="new-password" minlength="8" required></label>
-        <button class="btn" type="submit">Opslaan en beginnen</button>
+        <label>${tt('Nieuw wachtwoord')}<input type="password" name="pw" autocomplete="new-password" minlength="8" required></label>
+        <label>${tt('Nog een keer')}<input type="password" name="pw2" autocomplete="new-password" minlength="8" required></label>
+        <button class="btn" type="submit">${tt('Opslaan en beginnen')}</button>
         <p class="sync-msg" id="pwMsg" hidden></p>
       </form>
-      <p class="acc-note">Minstens 8 tekens.<br><button class="link" id="outBtn">Uitloggen</button></p>
+      <p class="acc-note">${tt('Minstens 8 tekens.<br>')}<button class="link" id="outBtn">${tt('Uitloggen')}</button></p>
     </section>`;
   const form = $('#setPwForm'), msg = $('#pwMsg');
   form.onsubmit = async e => {
     e.preventDefault();
     const pw = form.pw.value, pw2 = form.pw2.value;
     msg.hidden = false;
-    if (pw.length < 8) { msg.textContent = 'Kies minstens 8 tekens.'; return; }
-    if (pw !== pw2) { msg.textContent = 'De twee wachtwoorden zijn niet hetzelfde.'; return; }
-    const btn = form.querySelector('button'); btn.disabled = true; msg.textContent = 'Opslaan…';
-    try { await Sync.changePassword(null, pw); toast('Je wachtwoord is opgeslagen'); route(); }
+    if (pw.length < 8) { msg.textContent = tt('Kies minstens 8 tekens.'); return; }
+    if (pw !== pw2) { msg.textContent = tt('De twee wachtwoorden zijn niet hetzelfde.'); return; }
+    const btn = form.querySelector('button'); btn.disabled = true; msg.textContent = tt('Opslaan…');
+    try { await Sync.changePassword(null, pw); toast(tt('Je wachtwoord is opgeslagen')); route(); }
     catch (err) { msg.textContent = err.message; btn.disabled = false; }
   };
   $('#outBtn').onclick = async () => { await Sync.signOut({ force: true }); afterSignOut(); };
@@ -3401,10 +3400,10 @@ function maybeShowNews() {
   try { if (localStorage.getItem(NEWS_SEEN) === c.v) return; localStorage.setItem(NEWS_SEEN, c.v); } catch { return; }
   setTimeout(() => {
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>${c.title}</h3><button class="text-btn" data-close>Sluit</button></div>
+      <div class="sheet-head"><h3>${c.title}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
       <div class="news">${changeHtml(c)}</div>
-      <button class="btn" data-close>Aan de slag</button>
-      <p class="small-note news-later">Dit overzicht vind je later terug bij <span class="nowrap">Instellingen → App → Wat is er nieuw.</span></p>`, c.title);
+      <button class="btn" data-close>${tt('Aan de slag')}</button>
+      <p class="small-note news-later">${tt('Dit overzicht vind je later terug bij')} <span class="nowrap">${tt('Instellingen → App → Wat is er nieuw.')}</span></p>`, c.title);
     s.el.classList.add('news-sheet');
   }, 600);
 }
@@ -3422,23 +3421,23 @@ function openAccSheet(html, label) {
 
 function openPasswordSheet() {
   const s = openAccSheet(`
-    <div class="sheet-head"><h3>Wachtwoord wijzigen</h3><button class="text-btn" data-close>Annuleer</button></div>
+    <div class="sheet-head"><h3>${tt('Wachtwoord wijzigen')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
     <form id="pwForm" autocomplete="on">
       <input type="text" name="username" value="${esc(Sync.status().user?.name || '')}" autocomplete="username" hidden>
-      <label class="sheet-label">Huidig wachtwoord<input type="password" name="cur" autocomplete="current-password" required></label>
-      <label class="sheet-label">Nieuw wachtwoord<input type="password" name="pw" autocomplete="new-password" minlength="8" required></label>
-      <label class="sheet-label">Nog een keer<input type="password" name="pw2" autocomplete="new-password" minlength="8" required></label>
+      <label class="sheet-label">${tt('Huidig wachtwoord')}<input type="password" name="cur" autocomplete="current-password" required></label>
+      <label class="sheet-label">${tt('Nieuw wachtwoord')}<input type="password" name="pw" autocomplete="new-password" minlength="8" required></label>
+      <label class="sheet-label">${tt('Nog een keer')}<input type="password" name="pw2" autocomplete="new-password" minlength="8" required></label>
       <p class="sync-msg" id="pwMsg" hidden></p>
-      <button class="btn" type="submit">Opslaan</button>
-    </form>`, 'Wachtwoord wijzigen');
+      <button class="btn" type="submit">${tt('Opslaan')}</button>
+    </form>`, tt('Wachtwoord wijzigen'));
   const form = s.$('#pwForm'), msg = s.$('#pwMsg');
   form.onsubmit = async e => {
     e.preventDefault();
     msg.hidden = false;
-    if (form.pw.value.length < 8) { msg.textContent = 'Kies minstens 8 tekens.'; return; }
-    if (form.pw.value !== form.pw2.value) { msg.textContent = 'De twee nieuwe wachtwoorden zijn niet hetzelfde.'; return; }
-    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; msg.textContent = 'Opslaan…';
-    try { await Sync.changePassword(form.cur.value, form.pw.value); s.close(); toast('Je wachtwoord is gewijzigd'); }
+    if (form.pw.value.length < 8) { msg.textContent = tt('Kies minstens 8 tekens.'); return; }
+    if (form.pw.value !== form.pw2.value) { msg.textContent = tt('De twee nieuwe wachtwoorden zijn niet hetzelfde.'); return; }
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; msg.textContent = tt('Opslaan…');
+    try { await Sync.changePassword(form.cur.value, form.pw.value); s.close(); toast(tt('Je wachtwoord is gewijzigd')); }
     catch (err) { msg.textContent = err.message; btn.disabled = false; }
   };
 }
@@ -3448,45 +3447,45 @@ function openPasswordSheet() {
 const PRIVACY_DATE = '28 november 2026';
 function privacyHtml() {
   return `<div class="privacy">
-    <p class="pv-lead">Ricetta is een kleine, niet-commerciële receptenapp. We verzamelen zo weinig mogelijk, verkopen niets, tonen geen advertenties en volgen je niet.</p>
-    <h4>Wie is verantwoordelijk?</h4>
-    <p>Ricetta wordt beheerd door een particulier: de beheerder van Ricetta. Vragen over je gegevens stel je via <a href="mailto:beheer@ricetta-app.nl">beheer@ricetta-app.nl</a>.</p>
-    <h4>Welke gegevens en waarom?</h4>
+    <p class="pv-lead">${tt('Ricetta is een kleine, niet-commerciële receptenapp. We verzamelen zo weinig mogelijk, verkopen niets, tonen geen advertenties en volgen je niet.')}</p>
+    <h4>${tt('Wie is verantwoordelijk?')}</h4>
+    <p>${tt('Ricetta wordt beheerd door een particulier: de beheerder van Ricetta. Vragen over je gegevens stel je via <a href="mailto:beheer@ricetta-app.nl">beheer@ricetta-app.nl</a>.')}</p>
+    <h4>${tt('Welke gegevens en waarom?')}</h4>
     <ul>
-      <li><b>Account</b>: je naam, je e-mailadres (als je een account aanvraagt) en je wachtwoord. Het wachtwoord wordt alleen versleuteld (gehasht) bewaard; niemand kan het teruglezen. We onthouden ook wanneer je de app voor het laatst gebruikte. Je e-mailadres gebruiken we alleen om je inloggegevens te sturen, bijvoorbeeld als je je wachtwoord kwijt bent.</li>
-      <li><b>Wat je in de app zet</b>: recepten met foto's en notities, favorieten, menu's, je boodschappenlijst, klantkaarten (winkelnaam en kaartnummer) en je instellingen. Ben je ingelogd, dan wordt dit als back-up op onze server bewaard, zodat je het op al je toestellen hebt.</li>
-      <li><b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept bekijken.</li>
-      <li><b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam en het IP-adres, om raden van wachtwoorden tegen te gaan. Dit wordt na 24 uur gewist.</li>
-      <li><b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina voor je op. Lukt dat niet, dan bewaren we het adres van de website en de reden, zodat we de app kunnen verbeteren.</li>
-      <li><b>Fouten en ideeën</b>: stuur je een melding, dan bewaren we je tekst, de versie van de app en het soort toestel en browser.</li>
-      <li><b>Gebruik tellen</b>: om te weten hoeveel mensen Ricetta gebruiken, stuurt de app één keer per dag een willekeurige code van je toestel naar de server, met of je bent ingelogd en of de app op je beginscherm staat. Die code zegt niets over wie je bent; er gaat geen naam, account of IP-adres mee. We bewaren dit ruim een jaar.</li>
+      <li>${tt('<b>Account</b>: je naam, je e-mailadres (als je een account aanvraagt) en je wachtwoord. Het wachtwoord wordt alleen versleuteld (gehasht) bewaard; niemand kan het teruglezen. We onthouden ook wanneer je de app voor het laatst gebruikte. Je e-mailadres gebruiken we alleen om je inloggegevens te sturen, bijvoorbeeld als je je wachtwoord kwijt bent.')}</li>
+      <li>${tt('<b>Wat je in de app zet</b>: recepten met foto\'s en notities, favorieten, menu\'s, je boodschappenlijst, klantkaarten (winkelnaam en kaartnummer) en je instellingen. Ben je ingelogd, dan wordt dit als back-up op onze server bewaard, zodat je het op al je toestellen hebt.')}</li>
+      <li>${tt('<b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept bekijken.')}</li>
+      <li>${tt('<b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam en het IP-adres, om raden van wachtwoorden tegen te gaan. Dit wordt na 24 uur gewist.')}</li>
+      <li>${tt('<b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina voor je op. Lukt dat niet, dan bewaren we het adres van de website en de reden, zodat we de app kunnen verbeteren.')}</li>
+      <li>${tt('<b>Fouten en ideeën</b>: stuur je een melding, dan bewaren we je tekst, de versie van de app en het soort toestel en browser.')}</li>
+      <li>${tt('<b>Gebruik tellen</b>: om te weten hoeveel mensen Ricetta gebruiken, stuurt de app één keer per dag een willekeurige code van je toestel naar de server, met of je bent ingelogd en of de app op je beginscherm staat. Die code zegt niets over wie je bent; er gaat geen naam, account of IP-adres mee. We bewaren dit ruim een jaar.')}</li>
     </ul>
-    <h4>Wat we niet doen</h4>
+    <h4>${tt('Wat we niet doen')}</h4>
     <ul>
-      <li>Geen advertenties, geen trackers en geen statistiekdiensten van anderen; we tellen alleen zelf, anoniem, hoeveel toestellen de app gebruiken.</li>
-      <li>We verkopen of geven je gegevens niet aan anderen.</li>
-      <li>De camera wordt alleen gebruikt om de streepjescode van een klantkaart te scannen; de beelden blijven op je toestel.</li>
+      <li>${tt('Geen advertenties, geen trackers en geen statistiekdiensten van anderen; we tellen alleen zelf, anoniem, hoeveel toestellen de app gebruiken.')}</li>
+      <li>${tt('We verkopen of geven je gegevens niet aan anderen.')}</li>
+      <li>${tt('De camera wordt alleen gebruikt om de streepjescode van een klantkaart te scannen; de beelden blijven op je toestel.')}</li>
     </ul>
-    <h4>Inspreken</h4>
-    <p>Spreek je boodschappen in met de microfoonknop, dan zet de spraakherkenning van je toestel (Apple of Google) je stem om in tekst. Ricetta krijgt alleen die tekst, geen geluid.</p>
-    <h4>Op je eigen toestel</h4>
-    <p>De app bewaart je recepten en instellingen ook op je toestel (in de opslag van de browser), zodat hij snel en zonder internet werkt. Dat zijn geen trackingcookies. Gebruik je Ricetta zonder account, dan blijft alles alleen op je toestel.</p>
-    <h4>Waar staan de gegevens?</h4>
+    <h4>${tt('Inspreken')}</h4>
+    <p>${tt('Spreek je boodschappen in met de microfoonknop, dan zet de spraakherkenning van je toestel (Apple of Google) je stem om in tekst. Ricetta krijgt alleen die tekst, geen geluid.')}</p>
+    <h4>${tt('Op je eigen toestel')}</h4>
+    <p>${tt('De app bewaart je recepten en instellingen ook op je toestel (in de opslag van de browser), zodat hij snel en zonder internet werkt. Dat zijn geen trackingcookies. Gebruik je Ricetta zonder account, dan blijft alles alleen op je toestel.')}</p>
+    <h4>${tt('Waar staan de gegevens?')}</h4>
     <ul>
-      <li>De server, de database en de mail draaien bij <b>Webreus</b>, een hostingbedrijf in Nederland.</li>
-      <li>De app zelf (de pagina's) wordt geleverd via <b>GitHub Pages</b> (GitHub, VS). GitHub kan daarbij technische gegevens zoals je IP-adres kort bewaren; daar staan geen recepten of accountgegevens.</li>
+      <li>${tt('De server, de database en de mail draaien bij <b>Webreus</b>, een hostingbedrijf in Nederland.')}</li>
+      <li>${tt('De app zelf (de pagina\'s) wordt geleverd via <b>GitHub Pages</b> (GitHub, VS). GitHub kan daarbij technische gegevens zoals je IP-adres kort bewaren; daar staan geen recepten of accountgegevens.')}</li>
     </ul>
-    <h4>Wie kan erbij?</h4>
-    <p>Andere gebruikers zien alleen wat je met ze deelt. De beheerder ziet in de app de lijst met accounts (naam, e-mailadres, aantal recepten en laatste gebruik) en de meldingen. De beheerder kan technisch bij de database, maar kijkt niet in je recepten zonder jouw vraag of een dringende reden, zoals het oplossen van een storing.</p>
-    <h4>Hoe lang?</h4>
-    <p>Zolang je account bestaat. Wordt je account verwijderd, dan verdwijnen ook je recepten, menu's, boodschappenlijst, meldingen en wat je hebt gedeeld van de server. Een aanvraag voor een account wordt na goedkeuren of afwijzen verwijderd.</p>
-    <h4>Jouw rechten</h4>
-    <p>Je mag vragen welke gegevens we van je hebben, ze laten aanpassen of laten verwijderen, ook je hele account. Mail naar <a href="mailto:beheer@ricetta-app.nl">beheer@ricetta-app.nl</a>. Je recepten kun je ook zelf als bestand downloaden via Instellingen → Toevoegen &amp; importeren → Back-up exporteren. Ben je het ergens niet mee eens, dan kun je een klacht indienen bij de <a href="https://autoriteitpersoonsgegevens.nl" target="_blank" rel="noopener">Autoriteit Persoonsgegevens</a>.</p>
-    <p class="pv-date">Laatst bijgewerkt: ${PRIVACY_DATE}</p>
+    <h4>${tt('Wie kan erbij?')}</h4>
+    <p>${tt('Andere gebruikers zien alleen wat je met ze deelt. De beheerder ziet in de app de lijst met accounts (naam, e-mailadres, aantal recepten en laatste gebruik) en de meldingen. De beheerder kan technisch bij de database, maar kijkt niet in je recepten zonder jouw vraag of een dringende reden, zoals het oplossen van een storing.')}</p>
+    <h4>${tt('Hoe lang?')}</h4>
+    <p>${tt('Zolang je account bestaat. Wordt je account verwijderd, dan verdwijnen ook je recepten, menu\'s, boodschappenlijst, meldingen en wat je hebt gedeeld van de server. Een aanvraag voor een account wordt na goedkeuren of afwijzen verwijderd.')}</p>
+    <h4>${tt('Jouw rechten')}</h4>
+    <p>${tt('Je mag vragen welke gegevens we van je hebben, ze laten aanpassen of laten verwijderen, ook je hele account. Mail naar <a href="mailto:beheer@ricetta-app.nl">beheer@ricetta-app.nl</a>. Je recepten kun je ook zelf als bestand downloaden via Instellingen → Toevoegen &amp; importeren → Back-up exporteren. Ben je het ergens niet mee eens, dan kun je een klacht indienen bij de <a href="https://autoriteitpersoonsgegevens.nl" target="_blank" rel="noopener">Autoriteit Persoonsgegevens</a>.')}</p>
+    <p class="pv-date">${tt('Laatst bijgewerkt:')} ${tt(PRIVACY_DATE)}</p>
   </div>`;
 }
 function openPrivacySheet() {
-  const s = openAccSheet(`<div class="sheet-head"><h3>Privacy</h3><button class="text-btn" data-close>Sluit</button></div>${privacyHtml()}`, 'Privacyverklaring');
+  const s = openAccSheet(`<div class="sheet-head"><h3>Privacy</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>${privacyHtml()}`, tt('Privacyverklaring'));
   s.el.querySelector('.sheet').classList.add('tall');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-privacy]')) { e.preventDefault(); openPrivacySheet(); } });
@@ -3494,25 +3493,25 @@ document.addEventListener('click', e => { if (e.target.closest('[data-privacy]')
 // Wachtwoord vergeten: naam of e-mailadres invullen, dan komt er een mail met een link
 function openForgotSheet(name = '') {
   const s = openAccSheet(`
-    <div class="sheet-head"><h3>Wachtwoord vergeten</h3><button class="text-btn" data-close>Annuleer</button></div>
+    <div class="sheet-head"><h3>${tt('Wachtwoord vergeten')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
     <form id="fgForm" class="req-form" autocomplete="on">
-      <p class="acc-sheet-text">Vul je e-mailadres in. Je krijgt dan een mail met een link om een nieuw wachtwoord te kiezen.</p>
-      <label class="sheet-label">E-mailadres<input name="who" value="${esc(name)}" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+      <p class="acc-sheet-text">${tt('Vul je e-mailadres in. Je krijgt dan een mail met een link om een nieuw wachtwoord te kiezen.')}</p>
+      <label class="sheet-label">${tt('E-mailadres')}<input name="who" value="${esc(name)}" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
       <p class="sync-msg" id="fgMsg" hidden></p>
-      <button class="btn" type="submit">Stuur mij een link</button>
-    </form>`, 'Wachtwoord vergeten');
+      <button class="btn" type="submit">${tt('Stuur mij een link')}</button>
+    </form>`, tt('Wachtwoord vergeten'));
   const form = s.$('#fgForm'), msg = s.$('#fgMsg');
   setTimeout(() => form.who.focus({ preventScroll: true }), 250);
   form.onsubmit = async e => {
     e.preventDefault();
-    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; msg.hidden = false; msg.textContent = 'Bezig…';
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; msg.hidden = false; msg.textContent = tt('Bezig…');
     try {
       await Sync.publicCall('forgot', { who: form.who.value.trim(), appUrl: location.origin + location.pathname });
-      s.el.querySelector('.sheet').innerHTML = `<div class="sheet-head"><h3>Kijk in je mail</h3><button class="text-btn" data-close>Klaar</button></div>
-        <p class="acc-sheet-text">Als we een account met dat e-mailadres kennen, krijg je binnen een paar minuten een mail met een link. De link is een uur geldig.</p>
-        <p class="acc-sheet-text small-note">Geen mail gekregen? Kijk ook in je spammap, of vraag de beheerder om je inloggegevens opnieuw te sturen.</p>
-        <button class="btn" data-close>Klaar</button>`;
-    } catch (err) { msg.textContent = /Onbekende actie/.test(err.message) ? 'Dit werkt nog niet: vraag de beheerder om je een nieuw wachtwoord te sturen.' : err.message; btn.disabled = false; }
+      s.el.querySelector('.sheet').innerHTML = `<div class="sheet-head"><h3>${tt('Kijk in je mail')}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
+        <p class="acc-sheet-text">${tt('Als we een account met dat e-mailadres kennen, krijg je binnen een paar minuten een mail met een link. De link is een uur geldig.')}</p>
+        <p class="acc-sheet-text small-note">${tt('Geen mail gekregen? Kijk ook in je spammap, of vraag de beheerder om je inloggegevens opnieuw te sturen.')}</p>
+        <button class="btn" data-close>${tt('Klaar')}</button>`;
+    } catch (err) { msg.textContent = /Onbekende actie/.test(err.message) ? tt('Dit werkt nog niet: vraag de beheerder om je een nieuw wachtwoord te sturen.') : err.message; btn.disabled = false; }
   };
 }
 Sync.onForgotButton = openForgotSheet;
@@ -3525,16 +3524,16 @@ function renderResetPassword(token) {
     <section class="acc-welcome acc-reset">
       <h1 class="welcome-logo">Ricetta</h1>
       <div class="login-col">
-      <h2 class="login-title">Nieuw wachtwoord</h2>
-      <p class="acc-lead">Kies een nieuw wachtwoord. Daarna ben je meteen ingelogd.</p>
+      <h2 class="login-title">${tt('Nieuw wachtwoord')}</h2>
+      <p class="acc-lead">${tt('Kies een nieuw wachtwoord. Daarna ben je meteen ingelogd.')}</p>
       <form class="acc-form" id="rsForm" autocomplete="on">
         <input type="text" name="username" autocomplete="username" hidden>
-        <label>Nieuw wachtwoord<input type="password" name="pw" autocomplete="new-password" minlength="8" required></label>
-        <label>Nog een keer<input type="password" name="pw2" autocomplete="new-password" minlength="8" required></label>
-        <button class="btn" type="submit">Opslaan en inloggen</button>
+        <label>${tt('Nieuw wachtwoord')}<input type="password" name="pw" autocomplete="new-password" minlength="8" required></label>
+        <label>${tt('Nog een keer')}<input type="password" name="pw2" autocomplete="new-password" minlength="8" required></label>
+        <button class="btn" type="submit">${tt('Opslaan en inloggen')}</button>
         <p class="sync-msg" id="rsMsg" hidden></p>
       </form>
-      <p class="acc-note">Minstens 8 tekens.</p>
+      <p class="acc-note">${tt('Minstens 8 tekens.')}</p>
       </div>
     </section>`;
   const form = $('#rsForm'), msg = $('#rsMsg');
@@ -3542,13 +3541,13 @@ function renderResetPassword(token) {
     e.preventDefault();
     const pw = form.pw.value, pw2 = form.pw2.value;
     msg.hidden = false;
-    if (pw !== pw2) { msg.textContent = 'De twee wachtwoorden zijn niet hetzelfde.'; return; }
-    const btn = form.querySelector('button'); btn.disabled = true; msg.textContent = 'Bezig…';
+    if (pw !== pw2) { msg.textContent = tt('De twee wachtwoorden zijn niet hetzelfde.'); return; }
+    const btn = form.querySelector('button'); btn.disabled = true; msg.textContent = tt('Bezig…');
     try {
       const r = await Sync.publicCall('reset_password', { token, password: pw });
       if (Sync.status().state === 'on') await Sync.signOut({ force: true }).catch(() => {});
       await Sync.signIn(r.email || r.name, pw);
-      toast('Je nieuwe wachtwoord is opgeslagen');
+      toast(tt('Je nieuwe wachtwoord is opgeslagen'));
       if (typeof Sync.onSignIn === 'function') Sync.onSignIn(Sync.status().user); else { location.replace('#/'); }
       if (location.hash.startsWith('#/reset')) location.replace('#/');
     } catch (err) { msg.textContent = err.message; btn.disabled = false; }
@@ -3561,12 +3560,12 @@ function renderResetPassword(token) {
 let onbBusy = false;
 // Uitleg om de opdracht voor de Klok-app te maken (Instellingen en rondleiding)
 const klokHowto = () => `<ol class="howto">
-        <li>Open de app <strong>Opdrachten</strong> en tik rechtsboven op <strong>+</strong>.</li>
-        <li>Tik bovenaan op de naam en noem de opdracht precies <strong>${Timers.SHORTCUT}</strong>.</li>
-        <li>Tik op <strong>Zoek naar taken</strong>, typ <strong>timer</strong> en kies <strong>Start timer</strong>.</li>
-        <li>Tik in die taak op het getal (<em>30</em>) en kies in de balk boven het toetsenbord <strong>Invoer opdracht</strong>. Laat de eenheid op <strong>minuten</strong> staan.</li>
-        <li>Staat er bovenaan iets als <em>Ontvang … invoer van Nergens</em>? Tik dan op <em>Nergens</em> en zet <strong>Opdrachtenbalk</strong> of <strong>Deelpaneel</strong> aan.</li>
-        <li>Tik op <strong>Gereed</strong>. Kom terug hier en tik op <strong>Test</strong>.</li>
+        <li>${tt('Open de app <strong>Opdrachten</strong> en tik rechtsboven op <strong>+</strong>.')}</li>
+        <li>${tt('Tik bovenaan op de naam en noem de opdracht precies <strong>{s}</strong>.', { s: Timers.SHORTCUT })}</li>
+        <li>${tt('Tik op <strong>Zoek naar taken</strong>, typ <strong>timer</strong> en kies <strong>Start timer</strong>.')}</li>
+        <li>${tt('Tik in die taak op het getal (<em>30</em>) en kies in de balk boven het toetsenbord <strong>Invoer opdracht</strong>. Laat de eenheid op <strong>minuten</strong> staan.')}</li>
+        <li>${tt('Staat er bovenaan iets als <em>Ontvang … invoer van Nergens</em>? Tik dan op <em>Nergens</em> en zet <strong>Opdrachtenbalk</strong> of <strong>Deelpaneel</strong> aan.')}</li>
+        <li>${tt('Tik op <strong>Gereed</strong>. Kom terug hier en tik op <strong>Test</strong>.')}</li>
       </ol>`;
 
 async function maybeOnboard() {
@@ -3596,7 +3595,7 @@ function openOnboarding(u, isNew, starter = null) {
   let peopleData = null;
   const plusSq = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
   const ov = document.createElement('div');
-  ov.className = 'ob'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Welkom bij Ricetta');
+  ov.className = 'ob'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', tt('Welkom bij Ricetta'));
   document.body.append(ov); document.body.classList.add('ob-open');
   let i = 0;
   const opt = (group, v, t, sub, tag = '') => `<button type="button" class="ob-opt${pick[group] === v ? ' on' : ''}" data-g="${group}" data-v="${v}" role="radio" aria-checked="${pick[group] === v}">
@@ -3606,57 +3605,57 @@ function openOnboarding(u, isNew, starter = null) {
     steps = stepsOf();
     const k = steps[i], last = i === steps.length - 1;
     const body = k === 'people' ? `
-        <div class="ob-ic">${ICONS.people}</div><p class="ob-kick">Delen</p><h2>Met wie deel je?</h2>
-        <p class="lead">Kies de mensen die jouw recepten mogen bekijken. Je kunt dit later altijd aanpassen.</p>
-        <div class="ob-people" id="obPeople"><p class="people-none">Laden…</p></div>
-        <p class="ob-note" id="obPeopleNote">${pick.people.size ? `${pick.people.size} gekozen` : 'Nog niemand gekozen'}</p>`
+        <div class="ob-ic">${ICONS.people}</div><p class="ob-kick">${tt('Delen')}</p><h2>${tt('Met wie deel je?')}</h2>
+        <p class="lead">${tt('Kies de mensen die jouw recepten mogen bekijken. Je kunt dit later altijd aanpassen.')}</p>
+        <div class="ob-people" id="obPeople"><p class="people-none">${tt('Laden…')}</p></div>
+        <p class="ob-note" id="obPeopleNote">${pick.people.size ? `${pick.people.size} gekozen` : tt('Nog niemand gekozen')}</p>`
       : k === 'welcome' ? `
-        <div class="ob-ic">${ICONS.book}</div><p class="ob-kick">Welkom, ${esc(u.name)}</p><h2>Dit is je kookboek</h2>
-        <p class="lead">Bewaar al je recepten op één plek, stel menu's samen en zet de boodschappen met één tik op je lijst.</p>
-        ${starter ? `<div class="ob-opts" role="radiogroup">${opt('start', 'yes', `Begin met ${n} ${n === 1 ? 'recept' : 'recepten'}`, 'Uit het startkookboek van Ricetta. Aanpassen of weggooien kan altijd.', 'Aanbevolen')}
-          ${opt('start', 'no', 'Begin met een leeg kookboek', 'Je voegt zelf je eerste recept toe.')}</div>` : ''}
+        <div class="ob-ic">${ICONS.book}</div><p class="ob-kick">Welkom, ${esc(u.name)}</p><h2>${tt('Dit is je kookboek')}</h2>
+        <p class="lead">${tt('Bewaar al je recepten op één plek, stel menu\'s samen en zet de boodschappen met één tik op je lijst.')}</p>
+        ${starter ? `<div class="ob-opts" role="radiogroup">${opt('start', 'yes', tn(n, 'Begin met {n} recept', 'Begin met {n} recepten'), tt('Uit het startkookboek van Ricetta. Aanpassen of weggooien kan altijd.'), tt('Aanbevolen'))}
+          ${opt('start', 'no', tt('Begin met een leeg kookboek'), tt('Je voegt zelf je eerste recept toe.'))}</div>` : ''}
         <ul class="ob-ways">
-          <li><span class="k">${ICONS.chain}</span><span><b>Van een website</b> · plak de link</span></li>
-          <li><span class="k">${ICONS.camera}</span><span><b>Uit een kookboek of van screenshots</b> · maak een foto</span></li>
-          <li><span class="k">${ICONS.edit}</span><span><b>Zelf typen</b> · oma's recept</span></li>
+          <li><span class="k">${ICONS.chain}</span><span>${tt('<b>Van een website</b> · plak de link')}</span></li>
+          <li><span class="k">${ICONS.camera}</span><span>${tt('<b>Uit een kookboek of van screenshots</b> · maak een foto')}</span></li>
+          <li><span class="k">${ICONS.edit}</span><span>${tt('<b>Zelf typen</b> · oma\'s recept')}</span></li>
         </ul>
-        <p class="ob-note">Een recept toevoegen doe je altijd met de rode +.</p>`
+        <p class="ob-note">${tt('Een recept toevoegen doe je altijd met de rode +.')}</p>`
       : k === 'share' ? `
-        <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? 'Samen koken' : 'Nieuw in Ricetta'}</p><h2>Wil je je recepten delen?</h2>
-        <p class="lead">Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.</p>
-        <div class="ob-opts" role="radiogroup">${opt('share', 'all', 'Iedereen in Ricetta', 'Je ontdekt nieuwe gerechten bij anderen en bewaart ze met één tik.', 'Standaard')}
-          ${opt('share', 'some', 'Alleen bepaalde mensen', 'Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.')}
-          ${opt('share', 'none', 'Niemand', 'Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.')}</div>
-        <p class="ob-note">Per recept kun je ook later nog kiezen of het zichtbaar is.</p>`
+        <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? tt('Samen koken') : tt('Nieuw in Ricetta')}</p><h2>${tt('Wil je je recepten delen?')}</h2>
+        <p class="lead">${tt('Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.')}</p>
+        <div class="ob-opts" role="radiogroup">${opt('share', 'all', 'Iedereen in Ricetta', tt('Je ontdekt nieuwe gerechten bij anderen en bewaart ze met één tik.'), tt('Standaard'))}
+          ${opt('share', 'some', tt('Alleen bepaalde mensen'), tt('Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.'))}
+          ${opt('share', 'none', tt('Niemand'), tt('Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.'))}</div>
+        <p class="ob-note">${tt('Per recept kun je ook later nog kiezen of het zichtbaar is.')}</p>`
       : k === 'timer' ? `
-        <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">Koken</p><h2>Hoe hoor je je kookwekker?</h2>
-        <p class="lead">Bij een recept zet je met één tik een wekker, bijvoorbeeld "pasta 9 minuten".</p>
+        <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">${tt('Koken')}</p><h2>${tt('Hoe hoor je je kookwekker?')}</h2>
+        <p class="lead">${tt('Bij een recept zet je met één tik een wekker, bijvoorbeeld "pasta 9 minuten".')}</p>
         <div class="ob-opts" role="radiogroup">
-          <div class="ob-opt-wrap${pick.timer === 'app' ? ' on' : ''}">${opt('timer', 'app', 'In Ricetta', 'Werkt meteen. Je ziet de tijd aflopen en hoort een signaal.', 'Aanbevolen')}
+          <div class="ob-opt-wrap${pick.timer === 'app' ? ' on' : ''}">${opt('timer', 'app', 'In Ricetta', tt('Werkt meteen. Je ziet de tijd aflopen en hoort een signaal.'), tt('Aanbevolen'))}
             ${pick.timer !== 'app' ? '' : canPush ? `<label class="ob-check ob-sub"><span class="switch"><input type="checkbox" id="obPush" role="switch"${pick.push ? ' checked' : ''}></span>
-              <span><b>Ook een melding</b><small>Gaat ook af als Ricetta dicht is of je scherm op slot staat.</small></span></label>`
-            : inBrowser ? `<p class="ob-sub ob-info">Een melding als Ricetta dicht is, kan zodra Ricetta op je beginscherm staat. Zet hem dan aan bij Instellingen → Meldingen.</p>` : ''}</div>
-          ${isIOS ? opt('timer', 'klok', 'In de Klok-app', 'De wekker loopt in de Klok-app, met je eigen wekkergeluid. Vraagt één keer een opdracht instellen.') : ''}</div>
-        <p class="ob-note">Dit pas je later aan bij Instellingen → Boodschappen &amp; koken.</p>`
+              <span>${tt('<b>Ook een melding</b>')}<small>${tt('Gaat ook af als Ricetta dicht is of je scherm op slot staat.')}</small></span></label>`
+            : inBrowser ? `<p class="ob-sub ob-info">${tt('Een melding als Ricetta dicht is, kan zodra Ricetta op je beginscherm staat. Zet hem dan aan bij Instellingen → Meldingen.')}</p>` : ''}</div>
+          ${isIOS ? opt('timer', 'klok', tt('In de Klok-app'), tt('De wekker loopt in de Klok-app, met je eigen wekkergeluid. Vraagt één keer een opdracht instellen.')) : ''}</div>
+        <p class="ob-note">${tt('Dit pas je later aan bij Instellingen → Boodschappen &amp; koken.')}</p>`
       : k === 'klok' ? `
-        <div class="ob-ic">${ICONS.clock}</div><p class="ob-kick">Koken</p><h2>Klok-app instellen</h2>
-        <p class="lead">Eén keer instellen, daarna zet Ricetta je wekkers in de Klok-app. Die gaan ook af met je scherm op slot.</p>
+        <div class="ob-ic">${ICONS.clock}</div><p class="ob-kick">${tt('Koken')}</p><h2>${tt('Klok-app instellen')}</h2>
+        <p class="lead">${tt('Eén keer instellen, daarna zet Ricetta je wekkers in de Klok-app. Die gaan ook af met je scherm op slot.')}</p>
         <div class="ob-howto">${klokHowto()}</div>
-        <button type="button" class="btn ghost" id="obTestClock">Test: wekker van 1 minuut</button>
-        <p class="ob-note">Lukt het nu niet? Je vindt deze uitleg later bij Instellingen → Boodschappen &amp; koken → Klok-app.</p>`
+        <button type="button" class="btn ghost" id="obTestClock">${tt('Test: wekker van 1 minuut')}</button>
+        <p class="ob-note">${tt('Lukt het nu niet? Je vindt deze uitleg later bij Instellingen → Boodschappen &amp; koken → Klok-app.')}</p>`
       : `
-        <div class="ob-ic">${ICONS.phone}</div><p class="ob-kick">Eerst dit</p><h2>Zet Ricetta op je beginscherm</h2>
-        <p class="lead">Dan werkt Ricetta als een echte app: schermvullend, ook zonder internet en met meldingen voor je kookwekker.</p>
+        <div class="ob-ic">${ICONS.phone}</div><p class="ob-kick">${tt('Eerst dit')}</p><h2>${tt('Zet Ricetta op je beginscherm')}</h2>
+        <p class="lead">${tt('Dan werkt Ricetta als een echte app: schermvullend, ook zonder internet en met meldingen voor je kookwekker.')}</p>
         <ol class="ob-steps">${isAndroid
-          ? `<li><span class="n">1</span><span>Tik in Chrome op het menu <b>⋮</b></span></li><li><span class="n">2</span><span>Kies <b>App installeren</b> of <b>Toevoegen aan startscherm</b></span></li>`
-          : `<li><span class="n">1</span><span>Tik in Safari onderin op <span class="k">${ICONS.share}</span> <b>Deel</b></span></li><li><span class="n">2</span><span>Kies <span class="k">${plusSq}</span> <b>Zet op beginscherm</b></span></li><li><span class="n">3</span><span>Tik rechtsboven op <b>Voeg toe</b></span></li>`}
-          <li><span class="n">${isAndroid ? 3 : 4}</span><span>Open Ricetta vanaf je ${isAndroid ? 'startscherm' : 'beginscherm'} en log in${isAndroid ? ' met je e-mailadres' : '. Tik op het e-mailveld: je iPhone vult je e-mailadres en wachtwoord voor je in'}. Daar gaat de rondleiding verder.</span></li></ol>
-        <p class="ob-note">Liever eerst hier rondkijken? Tik op Volgende.</p>`;
+          ? `<li><span class="n">1</span><span>${tt('Tik in Chrome op het menu <b>⋮</b>')}</span></li><li><span class="n">2</span><span>${tt('Kies <b>App installeren</b> of <b>Toevoegen aan startscherm</b>')}</span></li>`
+          : `<li><span class="n">1</span><span>${tt('Tik in Safari onderin op')} <span class="k">${ICONS.share}</span> ${tt('<b>Deel</b>')}</span></li><li><span class="n">2</span><span>${tt('Kies')} <span class="k">${plusSq}</span> ${tt('<b>Zet op beginscherm</b>')}</span></li><li><span class="n">3</span><span>${tt('Tik rechtsboven op <b>Voeg toe</b>')}</span></li>`}
+          <li><span class="n">${isAndroid ? 3 : 4}</span><span>${isAndroid ? tt('Open Ricetta vanaf je startscherm en log in met je e-mailadres. Daar gaat de rondleiding verder.') : tt('Open Ricetta vanaf je beginscherm en log in. Tik op het e-mailveld: je iPhone vult je e-mailadres en wachtwoord voor je in. Daar gaat de rondleiding verder.')}</span></li></ol>
+        <p class="ob-note">${tt('Liever eerst hier rondkijken? Tik op Volgende.')}</p>`;
     ov.innerHTML = `<div class="ob-card">
       <div class="ob-top"><button type="button" class="ob-back"${i ? '' : ' hidden'}>‹ Terug</button><div class="ob-dots">${steps.length > 1 ? steps.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('') : ''}</div>
-        <button type="button" class="ob-skip">${last ? '' : 'Overslaan'}</button></div>
+        <button type="button" class="ob-skip">${last ? '' : tt('Overslaan')}</button></div>
       ${body}
-      <div class="ob-foot"><button type="button" class="btn ob-next">${last ? 'Aan de slag' : 'Volgende'}</button></div></div>`;
+      <div class="ob-foot"><button type="button" class="btn ob-next">${last ? tt('Aan de slag') : tt('Volgende')}</button></div></div>`;
     ov.querySelectorAll('.ob-opt').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.v; draw(); });
     const pushBox = ov.querySelector('#obPush');
     if (pushBox) pushBox.onchange = () => { pick.push = pushBox.checked; };
@@ -3683,9 +3682,9 @@ function openOnboarding(u, isNew, starter = null) {
     try { peopleData = peopleData || await loadPeople(); }
     catch (err) { if (box.isConnected) box.innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; return; }
     if (!box.isConnected) return;
-    if (!peopleData.people.length) { box.innerHTML = '<p class="people-none">Er zijn nog geen andere mensen in Ricetta. Kies later bij Instellingen → Toevoegen &amp; delen.</p>'; return; }
+    if (!peopleData.people.length) { box.innerHTML = tt('<p class="people-none">Er zijn nog geen andere mensen in Ricetta. Kies later bij Instellingen → Toevoegen &amp; delen.</p>'); return; }
     peoplePicker(box, { people: peopleData.people, top: peopleData.top, selected: pick.people, onChange: () => {
-      const n = ov.querySelector('#obPeopleNote'); if (n) n.textContent = pick.people.size ? `${pick.people.size} gekozen` : 'Nog niemand gekozen';
+      const n = ov.querySelector('#obPeopleNote'); if (n) n.textContent = pick.people.size ? `${pick.people.size} gekozen` : tt('Nog niemand gekozen');
     } });
   };
   let after = null, starterDone = false;
@@ -3724,19 +3723,19 @@ function openOnboarding(u, isNew, starter = null) {
 
 // Account aanmaken: naam, e-mailadres en een eigen wachtwoord. Daarna een code uit de mail invullen.
 function openSignupSheet(pre = {}) {
-  const tip = isIOS && !isStandalone() ? `<p class="acc-tip"><span class="acc-tip-ic" aria-hidden="true">${ICONS.phone}</span><span><b>Tip:</b> zet Ricetta eerst op je beginscherm en maak daar je account aan. Dan ben je in de app meteen ingelogd.</span></p>` : '';
+  const tip = isIOS && !isStandalone() ? `<p class="acc-tip"><span class="acc-tip-ic" aria-hidden="true">${ICONS.phone}</span><span>${tt('<b>Tip:</b> zet Ricetta eerst op je beginscherm en maak daar je account aan. Dan ben je in de app meteen ingelogd.')}</span></p>` : '';
   const s = openAccSheet(`
-    <div class="sheet-head"><h3>Account aanmaken</h3><button class="text-btn" data-close>Annuleer</button></div>
+    <div class="sheet-head"><h3>${tt('Account aanmaken')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
     <form id="suForm" class="req-form" autocomplete="on">
       ${tip}
-      <label class="sheet-label">Je naam<input name="name" maxlength="40" autocomplete="name" autocapitalize="words" value="${esc(pre.name || '')}" required><small class="field-hint">Zo zien anderen je als je recepten deelt.</small></label>
-      <label class="sheet-label">E-mailadres<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(pre.email || '')}" required><small class="field-hint">Hiermee log je in. We sturen er een code naartoe.</small></label>
-      <div class="sheet-label"><label for="suPw">Wachtwoord</label><div class="pw-wrap"><input id="suPw" name="password" type="password" autocomplete="new-password" minlength="8" value="${esc(pre.password || '')}" required><input class="pw-plain" type="text" tabindex="-1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Wachtwoord (zichtbaar)" hidden><button type="button" class="pw-eye" aria-controls="suPw" aria-pressed="false">Toon</button></div><small class="field-hint">Minstens 8 tekens.</small></div>
-      <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <label class="sheet-label">${tt('Je naam')}<input name="name" maxlength="40" autocomplete="name" autocapitalize="words" value="${esc(pre.name || '')}" required><small class="field-hint">${tt('Zo zien anderen je als je recepten deelt.')}</small></label>
+      <label class="sheet-label">${tt('E-mailadres')}<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(pre.email || '')}" required><small class="field-hint">${tt('Hiermee log je in. We sturen er een code naartoe.')}</small></label>
+      <div class="sheet-label"><label for="suPw">${tt('Wachtwoord')}</label><div class="pw-wrap"><input id="suPw" name="password" type="password" autocomplete="new-password" minlength="8" value="${esc(pre.password || '')}" required><input class="pw-plain" type="text" tabindex="-1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="${tt('Wachtwoord (zichtbaar)')}" hidden><button type="button" class="pw-eye" aria-controls="suPw" aria-pressed="false">${tt('Toon')}</button></div><small class="field-hint">${tt('Minstens 8 tekens.')}</small></div>
+      <label class="hp" aria-hidden="true">${tt('Website')}<input name="website" tabindex="-1" autocomplete="off"></label>
       <p class="sync-msg" id="suMsg" hidden></p>
-      <button class="btn" type="submit">Account aanmaken</button>
-      <p class="small-note">Gratis en zonder reclame. Je e-mailadres gebruiken we alleen om in te loggen en als je je wachtwoord kwijt bent. Lees ook de <button type="button" class="link" data-privacy>privacyverklaring</button>.</p>
-    </form>`, 'Account aanmaken');
+      <button class="btn" type="submit">${tt('Account aanmaken')}</button>
+      <p class="small-note">${tt('Gratis en zonder reclame. Je e-mailadres gebruiken we alleen om in te loggen en als je je wachtwoord kwijt bent. Lees ook de')} <button type="button" class="link" data-privacy>privacyverklaring</button>.</p>
+    </form>`, tt('Account aanmaken'));
   const form = s.$('#suForm'), msg = s.$('#suMsg');
   const eye = s.$('.pw-eye');
   // Safari op de iPhone: een gewone tik sluit eerst het toetsenbord, het venster schuift en de tik mist de knop.
@@ -3752,7 +3751,7 @@ function openSignupSheet(pre = {}) {
     if (show) plain.value = pw.value; else pw.value = plain.value;
     plain.hidden = !show;
     if (had) { to.focus({ preventScroll: true }); try { to.setSelectionRange(pos, pos); } catch { /* */ } }
-    eye.textContent = show ? 'Verberg' : 'Toon'; eye.setAttribute('aria-pressed', String(show));
+    eye.textContent = show ? tt('Verberg') : tt('Toon'); eye.setAttribute('aria-pressed', String(show));
   };
   eye.addEventListener('pointerdown', e => { e.preventDefault(); flip(); });
   eye.addEventListener('click', e => { e.preventDefault(); if (e.detail === 0) flip(); });   // met het toetsenbord (Enter of spatie)
@@ -3762,9 +3761,9 @@ function openSignupSheet(pre = {}) {
     if (!plain.hidden) pw.value = plain.value;
     const name = form.name.value.trim(), email = form.email.value.trim(), password = pw.value;
     msg.hidden = false;
-    if (password.length < 8) { msg.textContent = 'Kies een wachtwoord van minstens 8 tekens.'; return; }
+    if (password.length < 8) { msg.textContent = tt('Kies een wachtwoord van minstens 8 tekens.'); return; }
     const btn = form.querySelector('button[type=submit]');
-    btn.disabled = true; msg.textContent = 'Bezig…';
+    btn.disabled = true; msg.textContent = tt('Bezig…');
     try {
       const res = await Sync.signup(name, email, password, form.website.value);
       s.close();
@@ -3777,10 +3776,10 @@ Sync.onRequestButton = () => openSignupSheet();
 // Vak voor de code uit de mail (6 cijfers), met 'Stuur een nieuwe code'
 const codeFormHtml = () => `
   <form class="code-form" autocomplete="off">
-    <input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="······" aria-label="Code uit de mail" required>
+    <input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="······" aria-label="${tt('Code uit de mail')}" required>
     <p class="sync-msg" hidden></p>
-    <button class="btn" type="submit">Bevestigen</button>
-    <p class="code-links"><button type="button" class="link" data-resend>Stuur een nieuwe code</button></p>
+    <button class="btn" type="submit">${tt('Bevestigen')}</button>
+    <p class="code-links"><button type="button" class="link" data-resend>${tt('Stuur een nieuwe code')}</button></p>
   </form>`;
 function bindCodeForm(root, { submit, resend }) {
   const form = root.querySelector('.code-form'), input = form.code, msg = form.querySelector('.sync-msg'), btn = form.querySelector('button[type=submit]');
@@ -3790,18 +3789,18 @@ function bindCodeForm(root, { submit, resend }) {
     const code = input.value.replace(/\D/g, '');
     if (busy) return;
     msg.hidden = false;
-    if (code.length !== 6) { msg.textContent = 'Vul de 6 cijfers uit de mail in.'; return; }
-    busy = true; btn.disabled = true; msg.textContent = 'Even controleren…';
+    if (code.length !== 6) { msg.textContent = tt('Vul de 6 cijfers uit de mail in.'); return; }
+    busy = true; btn.disabled = true; msg.textContent = tt('Even controleren…');
     try { await submit(code); } catch (err) { msg.textContent = err.message; input.select(); }
     busy = false; btn.disabled = false;
   };
   form.onsubmit = e => { e.preventDefault(); go(); };
   input.oninput = () => { const v = input.value.replace(/\D/g, '').slice(0, 6); if (v !== input.value) input.value = v; if (v.length === 6) go(); };
   let wait = 0, tick = null;
-  const count = () => { rs.disabled = wait > 0; rs.textContent = wait > 0 ? `Nieuwe code over ${wait} s` : 'Stuur een nieuwe code'; };
+  const count = () => { rs.disabled = wait > 0; rs.textContent = wait > 0 ? tt('Nieuwe code over {n} s', { n: wait }) : tt('Stuur een nieuwe code'); };
   rs.onclick = async () => {
-    rs.disabled = true; msg.hidden = false; msg.textContent = 'Versturen…';
-    try { await resend(); msg.textContent = 'We hebben een nieuwe code gestuurd. De vorige werkt niet meer.'; input.value = ''; input.focus(); wait = 60; }
+    rs.disabled = true; msg.hidden = false; msg.textContent = tt('Versturen…');
+    try { await resend(); msg.textContent = tt('We hebben een nieuwe code gestuurd. De vorige werkt niet meer.'); input.value = ''; input.focus(); wait = 60; }
     catch (err) { msg.textContent = err.message; wait = 10; }
     count(); clearInterval(tick);
     tick = setInterval(() => { wait--; count(); if (wait <= 0 || !form.isConnected) clearInterval(tick); }, 1000);
@@ -3813,14 +3812,14 @@ function bindCodeForm(root, { submit, resend }) {
 function openVerifySheet(p) {
   document.querySelectorAll('.sheet-backdrop').forEach(b => b.remove());
   const s = openAccSheet(`
-    <div class="sheet-head"><h3>Check je mail</h3><button class="text-btn" data-close>Sluit</button></div>
+    <div class="sheet-head"><h3>${tt('Check je mail')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
     <div class="verify-box">
       <div class="verify-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6.5L20.5 7"/></svg></div>
-      <p class="acc-sheet-text">${p.fromLogin ? 'Je e-mailadres is nog niet bevestigd. ' : ''}We hebben een code gestuurd naar<br><b>${esc(p.email)}</b></p>
-      <p class="acc-sheet-text">Vul de 6 cijfers hieronder in, of tik op de knop in de mail.</p>
+      <p class="acc-sheet-text">${p.fromLogin ? tt('Je e-mailadres is nog niet bevestigd. ') : ''}${tt('We hebben een code gestuurd naar')}<br><b>${esc(p.email)}</b></p>
+      <p class="acc-sheet-text">${tt('Vul de 6 cijfers hieronder in, of tik op de knop in de mail.')}</p>
       ${codeFormHtml()}
-      <p class="small-note">Geen mail gekregen? Kijk ook in je map met ongewenste mail. Verkeerd adres? <button type="button" class="link" data-other>Ander e-mailadres</button></p>
-    </div>`, 'Check je mail');
+      <p class="small-note">${tt('Geen mail gekregen? Kijk ook in je map met ongewenste mail. Verkeerd adres?')} <button type="button" class="link" data-other>${tt('Ander e-mailadres')}</button></p>
+    </div>`, tt('Check je mail'));
   let finished = false;
   const done = async user => {
     if (finished) return; finished = true;
@@ -3840,7 +3839,7 @@ function openVerifySheet(p) {
       const r = await Sync.publicCall('verify_poll', { email: p.email });
       if (!r.verified || finished) return;
       if (p.password) { const user = await Sync.signIn(p.email, p.password); await done(user); }
-      else { finished = true; clearInterval(poll); s.close(); toast('Je e-mailadres is bevestigd. Log nu in.'); }
+      else { finished = true; clearInterval(poll); s.close(); toast(tt('Je e-mailadres is bevestigd. Log nu in.')); }
     } catch { /* volgende keer opnieuw */ }
   };
   const poll = setInterval(check, 4000);
@@ -3858,29 +3857,29 @@ async function renderVerifyLink(token) {
   view.innerHTML = `
     <section class="acc-welcome acc-reset">
       <h1 class="welcome-logo">Ricetta</h1>
-      <div class="login-col" id="vfBox"><p class="acc-lead">Even je e-mailadres bevestigen…</p></div>
+      <div class="login-col" id="vfBox"><p class="acc-lead">${tt('Even je e-mailadres bevestigen…')}</p></div>
     </section>`;
   const box = $('#vfBox');
   try {
     const d = await Sync.verifyEmail({ token });
     if (d.purpose === 'email') {
       if (loggedIn()) await Sync.refreshMe().catch(() => {});
-      toast('Je nieuwe e-mailadres is bevestigd');
+      toast(tt('Je nieuwe e-mailadres is bevestigd'));
       location.replace(loggedIn() ? '#/settings/account' : '#/');
       return;
     }
     const phoneBrowser = (isIOS || isAndroid) && !isStandalone();
     box.innerHTML = `
-      <h2 class="login-title">Bevestigd!</h2>
-      <p class="acc-lead">Welkom bij Ricetta, ${esc(d.user.name)}. Je account is klaar.</p>
-      ${phoneBrowser ? '<p class="acc-lead">Maakte je je account aan in de app op je beginscherm? Ga daar dan terug: die gaat vanzelf verder.</p>' : ''}
-      <button class="btn" id="vfGo">${phoneBrowser ? 'Verder in de browser' : 'Aan de slag'}</button>`;
+      <h2 class="login-title">${tt('Bevestigd!')}</h2>
+      <p class="acc-lead">${tt('Welkom bij Ricetta, {n}. Je account is klaar.', { n: esc(d.user.name) })}</p>
+      ${phoneBrowser ? tt('<p class="acc-lead">Maakte je je account aan in de app op je beginscherm? Ga daar dan terug: die gaat vanzelf verder.</p>') : ''}
+      <button class="btn" id="vfGo">${phoneBrowser ? tt('Verder in de browser') : tt('Aan de slag')}</button>`;
     $('#vfGo').onclick = () => { history.replaceState(null, '', '#/'); Sync.onSignIn(d.user); };
   } catch (err) {
     box.innerHTML = `
-      <h2 class="login-title">Link verlopen</h2>
-      <p class="acc-lead">${esc(err.message)} Al bevestigd? Log dan in met je e-mailadres en wachtwoord. Nog niet? Log ook gewoon in: dan sturen we je een nieuwe code.</p>
-      <button class="btn" id="vfGo">Naar inloggen</button>`;
+      <h2 class="login-title">${tt('Link verlopen')}</h2>
+      <p class="acc-lead">${esc(tt(err.message))} ${tt('Al bevestigd? Log dan in met je e-mailadres en wachtwoord. Nog niet? Log ook gewoon in: dan sturen we je een nieuwe code.')}</p>
+      <button class="btn" id="vfGo">${tt('Naar inloggen')}</button>`;
     $('#vfGo').onclick = () => location.replace('#/');
   }
 }
@@ -3891,44 +3890,44 @@ Sync.onChange(() => {
   document.body.classList.toggle('has-requests', n > 0);
   let seen = 0;
   try { seen = +localStorage.getItem('ricetta-requests-seen') || 0; } catch { /* */ }
-  if (n > seen) toast(n === 1 ? 'Er is een nieuw account aangevraagd' : `Er zijn ${n} accounts aangevraagd`);
+  if (n > seen) toast(n === 1 ? tt('Er is een nieuw account aangevraagd') : tt('Er zijn {n} accounts aangevraagd', { n }));
   if (n !== seen) try { localStorage.setItem('ricetta-requests-seen', String(n)); } catch { /* */ }
 });
 
 // Tijdelijk wachtwoord tonen (na aanmaken of opnieuw instellen)
 function showTempPassword(s, name, pw, title) {
   s.el.querySelector('.sheet').innerHTML = `
-    <div class="sheet-head"><h3>${esc(title)}</h3><button class="text-btn" data-close>Klaar</button></div>
-    <p class="acc-sheet-text">Geef ${esc(name)} deze naam en dit tijdelijke wachtwoord, bijvoorbeeld via een berichtje. Bij de eerste keer inloggen kiest ${esc(name)} zelf een nieuw wachtwoord.</p>
-    <div class="pw-box"><div><small>Naam</small><b>${esc(name)}</b></div></div>
-    <div class="pw-box"><div><small>Tijdelijk wachtwoord</small><b class="pw-mono">${esc(pw)}</b></div><button class="link" id="copyPw">Kopieer</button></div>
-    <button class="btn" data-close>Klaar</button>`;
+    <div class="sheet-head"><h3>${esc(title)}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
+    <p class="acc-sheet-text">${tt('Geef {n} deze naam en dit tijdelijke wachtwoord, bijvoorbeeld via een berichtje. Bij de eerste keer inloggen kiest {n} zelf een nieuw wachtwoord.', { n: esc(name) })}</p>
+    <div class="pw-box"><div><small>${tt('Naam')}</small><b>${esc(name)}</b></div></div>
+    <div class="pw-box"><div><small>${tt('Tijdelijk wachtwoord')}</small><b class="pw-mono">${esc(pw)}</b></div><button class="link" id="copyPw">${tt('Kopieer')}</button></div>
+    <button class="btn" data-close>${tt('Klaar')}</button>`;
   s.$('#copyPw').onclick = async () => {
-    try { await navigator.clipboard.writeText(`Naam: ${name}\nWachtwoord: ${pw}`); s.$('#copyPw').textContent = '✓ Gekopieerd'; } catch { toast('Kopiëren lukte niet'); }
+    try { await navigator.clipboard.writeText(`Naam: ${name}\nWachtwoord: ${pw}`); s.$('#copyPw').textContent = tt('✓ Gekopieerd'); } catch { toast(tt('Kopiëren lukte niet')); }
   };
 }
 
 async function drawUsage(box) {
-  box.innerHTML = loaderHtml('Cijfers ophalen…');
+  box.innerHTML = loaderHtml(tt('Cijfers ophalen…'));
   let st;
-  try { st = await Sync.call('stats'); } catch (err) { box.innerHTML = `<p class="small-note">${esc(/Onbekende actie/.test(err.message) ? 'Zet eerst de nieuwe api.php op de server.' : err.message)}</p>`; return; }
+  try { st = await Sync.call('stats'); } catch (err) { box.innerHTML = `<p class="small-note">${esc(/Onbekende actie/.test(err.message) ? tt('Zet eerst de nieuwe api.php op de server.') : err.message)}</p>`; return; }
   const since = st.since ? new Date(String(st.since).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  const tile = (t, d) => `<div class="us-tile"><b>${d.devices}</b><span>${t}</span><small>${d.account} met account<br>${d.devices - d.account} zonder</small></div>`;
-  box.innerHTML = `<div class="us-grid">${tile('Vandaag', st.today)}${tile('7 dagen', st.week)}${tile('30 dagen', st.month)}${tile('12 maanden', st.year)}</div>
-    <p class="small-note">Geteld worden <b>toestellen</b>: wie Ricetta op telefoon én laptop gebruikt, telt twee keer. ${st.month.installed} ${st.month.installed === 1 ? 'toestel heeft' : 'toestellen hebben'} de app op het beginscherm. ${st.activeAccounts30} ${st.activeAccounts30 === 1 ? 'account was' : 'accounts waren'} de afgelopen 30 dagen actief.${since ? ` Geteld sinds ${since}.` : ''}</p>`;
+  const tile = (t, d) => `<div class="us-tile"><b>${d.devices}</b><span>${t}</span><small>${tt('{n} met account', { n: d.account })}<br>${tt('{n} zonder', { n: d.devices - d.account })}</small></div>`;
+  box.innerHTML = `<div class="us-grid">${tile(tt('Vandaag'), st.today)}${tile(tt('7 dagen'), st.week)}${tile(tt('30 dagen'), st.month)}${tile(tt('12 maanden'), st.year)}</div>
+    <p class="small-note">${tt('Geteld worden <b>toestellen</b>: wie Ricetta op telefoon én laptop gebruikt, telt twee keer.')} ${tn(st.month.installed, '{n} toestel heeft de app op het beginscherm.', '{n} toestellen hebben de app op het beginscherm.')} ${tn(st.activeAccounts30, '{n} account was de afgelopen 30 dagen actief.', '{n} accounts waren de afgelopen 30 dagen actief.')}${since ? ' ' + tt('Geteld sinds {d}.', { d: since }) : ''}</p>`;
 }
-function starterSub() { const n = state.recipes.filter(r => r.starter).length; return n ? `${n} ${n === 1 ? 'recept' : 'recepten'} voor nieuwe gebruikers` : 'Nog leeg: kies recepten voor nieuwe gebruikers'; }
+function starterSub() { const n = state.recipes.filter(r => r.starter).length; return n ? tn(n, '{n} recept voor nieuwe gebruikers', '{n} recepten voor nieuwe gebruikers') : tt('Nog leeg: kies recepten voor nieuwe gebruikers'); }
 function lastSeenText(u) {
-  if (!u.lastSeen) return 'nog niet ingelogd';
+  if (!u.lastSeen) return tt('nog niet ingelogd');
   const d = new Date(u.lastSeen), now = new Date();
   const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5);
-  if (days === 0) return 'vandaag actief';
-  if (days === 1) return 'gisteren actief';
+  if (days === 0) return tt('vandaag actief');
+  if (days === 1) return tt('gisteren actief');
   if (days < 7) return `${days} dagen geleden actief`;
-  return `actief op ${d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}`;
+  return tt('actief op {d}', { d: d.toLocaleDateString(I18N.locale, { day: 'numeric', month: 'long' }) });
 }
 
-const FAIL_REASONS = { blocked: 'geblokkeerd', norecipe: 'geen recept gevonden', http: 'foutmelding van de site', error: 'mislukt', iphone: 'ook via iPhone niet' };
+const FAIL_REASONS = { blocked: 'geblokkeerd', norecipe: tt('geen recept gevonden'), http: tt('foutmelding van de site'), error: 'mislukt', iphone: tt('ook via iPhone niet') };
 // Inklapbaar kopje in de stijl van de instellingen; blijft open zolang je in de app bent
 const stOpen = new Set();
 function stFold(id, icon, t, sub, body, right = '') {
@@ -3940,31 +3939,31 @@ function bindFolds(el) {
 // Beheer → Technische checks → Cronjob: wanneer cron.php liep en of de wekkermeldingen aankomen
 function loadCronState(el) {
   if (!el) return;
-  el.textContent = 'Controleren…';
+  el.textContent = tt('Controleren…');
   Sync.call('cron_status').then(c => {
     if (!el.isConnected) return;
-    if (!c.start) { el.textContent = 'Nog nooit gelopen. Stel de cronjob in (zie LEESMIJ).'; return; }
+    if (!c.start) { el.textContent = tt('Nog nooit gelopen. Stel de cronjob in (zie LEESMIJ).'); return; }
     const ago = Math.round((c.now - c.last) / 60000), len = Math.round((c.last - c.start) / 1000);
     const t = new Date(c.start).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
     const hm = ms => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     let sync = null; try { sync = JSON.parse(localStorage.getItem('ricetta-timer-sync')); } catch { /* */ }
     const lines = [
-      `Laatst gestart om ${t}, liep ${len >= 90 ? Math.round(len / 60) + ' min' : len + ' s'}${c.run ? ` (van de ${Math.round(c.run / 60)} min)` : ''}. ${c.now - c.last < 10000 ? 'Loopt nu.' : `Gestopt om ${hm(c.last).slice(0, 5)}${ago > 0 ? `, ${ago} min geleden` : ''}.`}`,
+      `${tt('Laatst gestart om {t}, liep', { t })} ${len >= 90 ? Math.round(len / 60) + ' min' : len + ' s'}${c.run ? ` (${tt('van de {n} min', { n: Math.round(c.run / 60) })})` : ''}. ${c.now - c.last < 10000 ? tt('Loopt nu.') : `${tt('Gestopt om {t}', { t: hm(c.last).slice(0, 5) })}${ago > 0 ? `, ${tt('{n} min geleden', { n: ago })}` : ''}.`}`,
       c.starts && c.starts.length ? `Laatste starts: ${c.starts.slice(-8).map(x => hm(x).slice(0, 5)).join(', ')}.` : '',
-      c.hits ? (c.hits.length ? `Aanroepen van cron.php: ${c.hits.slice(-6).reverse().map(h => `${hm(h.at).slice(0, 5)} ${h.why === 'ok' ? 'goed' : h.why}${h.run ? ` (run=${h.run})` : ' (zonder run)'}${h.ua ? `, ${h.ua.split(/[\s/]/)[0]}` : ''}`).join('; ')}.` : 'cron.php is nog niet aangeroepen sinds deze versie.') : '',
-      c.timerDevices != null ? `Toestellen met wekkermelding aan: ${c.timerDevices}. Wekkers in de wacht: ${c.pending || 0}${c.next ? ` (eerstvolgende ${hm(c.next)})` : ''}.` : '',
-      !('timerLast' in c) ? '' : c.timerLast ? `Laatste wekker: om ${hm(c.timerLast.at)} ${c.timerLast.status === -1 ? 'niet verstuurd (wekkermelding staat uit op dat toestel)' : c.timerLast.status >= 200 && c.timerLast.status < 300 ? 'verstuurd' : `mislukt (pushdienst gaf ${c.timerLast.status})`}.` : 'Nog geen wekker verstuurd.',
-      `Dit toestel: wekkermelding ${Push.on('timer') ? 'aan' : 'uit'}, kookwekker ${Timers.getMode() === 'app' ? '‘In de app’' : '‘Klok-app’ (dan geen melding)'}${sync ? `; laatst ${sync.n} ${sync.n === 1 ? 'wekker' : 'wekkers'} doorgegeven om ${hm(sync.at)}${sync.err ? ` — mislukt: ${sync.err}` : ''}` : '; nog geen wekker doorgegeven'}.`,
+      c.hits ? (c.hits.length ? `${tt('Aanroepen van cron.php:')} ${c.hits.slice(-6).reverse().map(h => `${hm(h.at).slice(0, 5)} ${h.why === 'ok' ? tt('goed') : h.why}${h.run ? ` (run=${h.run})` : ' ' + tt('(zonder run)')}${h.ua ? `, ${h.ua.split(/[\s/]/)[0]}` : ''}`).join('; ')}.` : tt('cron.php is nog niet aangeroepen sinds deze versie.')) : '',
+      c.timerDevices != null ? `${tt('Toestellen met wekkermelding aan: {a}. Wekkers in de wacht: {b}', { a: c.timerDevices, b: c.pending || 0 })}${c.next ? ` (${tt('eerstvolgende {t}', { t: hm(c.next) })})` : ''}.` : '',
+      !('timerLast' in c) ? '' : c.timerLast ? `${tt('Laatste wekker: om {t}', { t: hm(c.timerLast.at) })} ${c.timerLast.status === -1 ? tt('niet verstuurd (wekkermelding staat uit op dat toestel)') : c.timerLast.status >= 200 && c.timerLast.status < 300 ? tt('verstuurd') : tt('mislukt (pushdienst gaf {s})', { s: c.timerLast.status })}.` : tt('Nog geen wekker verstuurd.'),
+      `${tt('Dit toestel: wekkermelding {a}, kookwekker', { a: Push.on('timer') ? tt('aan') : tt('uit') })} ${Timers.getMode() === 'app' ? tt('‘In de app’') : tt('‘Klok-app’ (dan geen melding)')}${sync ? `; ${tn(sync.n, 'laatst {n} wekker doorgegeven om {t}', 'laatst {n} wekkers doorgegeven om {t}', { t: hm(sync.at) })}${sync.err ? ` — ${tt('mislukt')}: ${sync.err}` : ''}` : tt('; nog geen wekker doorgegeven')}.`,
     ];
     el.innerHTML = lines.filter(Boolean).map(esc).join('<br>');
-  }).catch(e => { el.textContent = /Onbekende actie/.test(e.message) ? 'Upload eerst de nieuwe api.php.' : e.message; });
+  }).catch(e => { el.textContent = /Onbekende actie/.test(e.message) ? tt('Upload eerst de nieuwe api.php.') : e.message; });
 }
 // Gebruikersbeheer, in Instellingen → Beheer (host = het vak waarin het komt)
 async function renderUsers(host) {
   const seq = routeSeq;
   const me = Sync.status().user;
   if (!host || !me || !me.admin) return;
-  host.innerHTML = `<section class="settings">${loaderHtml('Beheer ophalen…')}</section>`;
+  host.innerHTML = `<section class="settings">${loaderHtml(tt('Beheer ophalen…'))}</section>`;
   let requests = [], fails = null;
   try {
     requests = await Sync.call('requests').catch(err => { if (!/Onbekende actie/.test(err.message)) throw err; return []; });   // oudere server: geen aanvragen
@@ -3975,36 +3974,36 @@ async function renderUsers(host) {
   const nFails = fails ? fails.reduce((n, f) => n + f.count, 0) : 0;
   host.innerHTML = `
     <ul class="st-list st-folds">
-      ${requests.length ? stFold('aanvragen', ST_ICONS.inbox, requests.length === 1 ? 'Nieuwe aanvraag' : `${requests.length} nieuwe aanvragen`, 'Goedkeuren of afwijzen', `<div class="req-box"><ul class="users">
+      ${requests.length ? stFold('aanvragen', ST_ICONS.inbox, requests.length === 1 ? tt('Nieuwe aanvraag') : tt('{n} nieuwe aanvragen', { n: requests.length }), tt('Goedkeuren of afwijzen'), `<div class="req-box"><ul class="users">
           ${requests.map(q => `
             <li>
               <div class="acc-avatar req-avatar" aria-hidden="true">${esc(q.name.charAt(0).toUpperCase())}</div>
-              <div class="users-text"><b>${esc(q.name)}</b><small>${esc(q.email)} · ${lastSeenText({ lastSeen: q.created }).replace('actief', 'aangevraagd').replace('vandaag aangevraagd', 'vandaag aangevraagd')}</small></div>
+              <div class="users-text"><b>${esc(q.name)}</b><small>${esc(q.email)} · ${lastSeenText({ lastSeen: q.created }).replace(tt('actief'), tt('aangevraagd')).replace('vandaag aangevraagd', tt('vandaag aangevraagd'))}</small></div>
             </li>
             <li class="req-actions"><button class="btn" data-approve="${q.id}">Goedkeuren</button><button class="btn ghost" data-reject="${q.id}">Afwijzen</button></li>`).join('')}
         </ul></div>`, `<span class="st-dot">${requests.length}</span>`) : ''}
-      ${stFold('meldingen', ICONS.bug, 'Meldingen', (Sync.status().me?.feedback ? `${Sync.status().me.feedback} open` : 'Fouten en ideeën van gebruikers'), '<div id="fbAdmin"></div>', Sync.status().me?.feedback ? `<span class="st-dot">${Sync.status().me.feedback}</span>` : '')}
-      ${stFold('gebruikers', ICONS.people, 'Gebruikers', 'Accounts en testaccounts', `<div id="userList">${loaderHtml('Gebruikers ophalen…')}</div>`)}
-      ${stFold('gebruik', ICONS.people, 'Gebruik', 'Hoeveel toestellen de app gebruiken', '<div id="usageBox"></div>')}
-      ${stFold('start', ICONS.book, 'Startkookboek', starterSub(), `<p>Nieuwe gebruikers zonder recepten zien dit kookboek en kunnen de recepten in één keer overnemen. Alleen de recepten die je hier kiest staan erin; de rest van je recepten blijft privé.</p>
-        <button class="btn ghost" id="starterPick">Recepten kiezen</button>`)}
-      ${fails ? stFold('imports', ICONS.search, 'Mislukte imports', fails.length ? `${fails.length} ${fails.length === 1 ? 'website' : 'websites'} · ${nFails}× mislukt` : 'Nog geen', `<p>Websites waarvan het ophalen van een recept niet lukte, met de meeste mislukte pogingen bovenaan.</p>
+      ${stFold('meldingen', ICONS.bug, tt('Meldingen'), (Sync.status().me?.feedback ? `${Sync.status().me.feedback} open` : tt('Fouten en ideeën van gebruikers')), '<div id="fbAdmin"></div>', Sync.status().me?.feedback ? `<span class="st-dot">${Sync.status().me.feedback}</span>` : '')}
+      ${stFold('gebruikers', ICONS.people, tt('Gebruikers'), tt('Accounts en testaccounts'), `<div id="userList">${loaderHtml(tt('Gebruikers ophalen…'))}</div>`)}
+      ${stFold('gebruik', ICONS.people, tt('Gebruik'), tt('Hoeveel toestellen de app gebruiken'), '<div id="usageBox"></div>')}
+      ${stFold('start', ICONS.book, tt('Startkookboek'), starterSub(), `<p>${tt('Nieuwe gebruikers zonder recepten zien dit kookboek en kunnen de recepten in één keer overnemen. Alleen de recepten die je hier kiest staan erin; de rest van je recepten blijft privé.')}</p>
+        <button class="btn ghost" id="starterPick">${tt('Recepten kiezen')}</button>`)}
+      ${fails ? stFold('imports', ICONS.search, tt('Mislukte imports'), fails.length ? `${tn(fails.length, '{n} website', '{n} websites')} · ${tt('{n}× mislukt', { n: nFails })}` : tt('Nog geen'), `<p>${tt('Websites waarvan het ophalen van een recept niet lukte, met de meeste mislukte pogingen bovenaan.')}</p>
         ${fails.length ? `<ul class="fails">${fails.map(f => `
           <li>
             <div class="fail-top"><b>${esc(f.site)}</b><span class="fail-n">${f.count}×</span></div>
             <div class="fail-why">${Object.entries(f.reasons).map(([k, n]) => `<span class="fail-tag fail-${k}">${FAIL_REASONS[k] || k}${Object.keys(f.reasons).length > 1 ? ` ${n}` : ''}</span>`).join('')}</div>
-            <small>${f.users} ${f.users === 1 ? 'persoon' : 'mensen'} · laatst op ${new Date(f.last).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}${f.status ? ` · code ${f.status}` : ''}</small>
+            <small>${tn(f.users, '{n} persoon', '{n} mensen')} · ${tt('laatst op {d}', { d: new Date(f.last).toLocaleDateString(I18N.locale, { day: 'numeric', month: 'short' }) })}${f.status ? ` · code ${f.status}` : ''}</small>
             ${f.url ? `<a class="fail-url" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>` : ''}
             <button class="link fail-clear" data-fail="${esc(f.site)}">Wissen</button>
           </li>`).join('')}</ul>
-          <button class="btn ghost" id="failsClear">Alles wissen</button>` : '<p class="small-note">Nog geen mislukte imports. 🎉</p>'}`) : ''}
+          <button class="btn ghost" id="failsClear">${tt('Alles wissen')}</button>` : tt('<p class="small-note">Nog geen mislukte imports. 🎉</p>')}`) : ''}
     </ul>
-    <div class="st-sec st-sec-gap" role="heading" aria-level="3">Technische checks</div>
+    <div class="st-sec st-sec-gap" role="heading" aria-level="3">${tt('Technische checks')}</div>
     <ul class="st-list st-folds">
-      ${stFold('cron', ICONS.timer, 'Cronjob voor de wekker', 'Loopt cron.php en komen de wekkermeldingen aan?', `<p class="cron-state" id="cronState">Controleren…</p>
-        <button class="btn ghost" id="cronCheck">Opnieuw controleren</button>`)}
-      ${stFold('mail', ST_ICONS.mail, 'Mail', 'Testmail versturen', `<p>Controleer of de server mail kan versturen, bijvoorbeeld de inloggegevens bij een goedgekeurde aanvraag.</p>
-        <button class="btn ghost" id="mailTest">Testmail versturen</button>
+      ${stFold('cron', ICONS.timer, tt('Cronjob voor de wekker'), tt('Loopt cron.php en komen de wekkermeldingen aan?'), `<p class="cron-state" id="cronState">${tt('Controleren…')}</p>
+        <button class="btn ghost" id="cronCheck">${tt('Opnieuw controleren')}</button>`)}
+      ${stFold('mail', ST_ICONS.mail, tt('Mail'), tt('Testmail versturen'), `<p>${tt('Controleer of de server mail kan versturen, bijvoorbeeld de inloggegevens bij een goedgekeurde aanvraag.')}</p>
+        <button class="btn ghost" id="mailTest">${tt('Testmail versturen')}</button>
         <p class="mail-result" id="mailResult" hidden></p>`)}
     </ul>`;
   bindFolds(host);
@@ -4024,52 +4023,52 @@ async function renderUsers(host) {
   gf.addEventListener('toggle', () => { if (gf.open && !gf.dataset.loaded) drawUserList($('#userList')); });
 
   host.querySelectorAll('[data-fail]').forEach(b => b.onclick = async () => { await Sync.call('import_fails_clear', { site: b.dataset.fail }).catch(e => toast(e.message)); renderUsers(host); });
-  if ($('#failsClear')) $('#failsClear').onclick = async () => { if (!confirm('Alle mislukte imports wissen?')) return; await Sync.call('import_fails_clear', {}).catch(e => toast(e.message)); renderUsers(host); };
+  if ($('#failsClear')) $('#failsClear').onclick = async () => { if (!confirm(tt('Alle mislukte imports wissen?'))) return; await Sync.call('import_fails_clear', {}).catch(e => toast(e.message)); renderUsers(host); };
 
   host.querySelectorAll('[data-approve]').forEach(b => b.onclick = () => {
     const q = requests.find(x => x.id === +b.dataset.approve);
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>Aanvraag goedkeuren</h3><button class="text-btn" data-close>Annuleer</button></div>
+      <div class="sheet-head"><h3>${tt('Aanvraag goedkeuren')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
       <form id="apForm" autocomplete="off">
-        <label class="sheet-label">Naam<input name="name" maxlength="40" value="${esc(q.name)}" required></label>
-        ${q.taken ? `<p class="acc-sheet-text warn">Er is al iemand met de naam ${esc(q.name)}. Pas de naam aan, bijvoorbeeld met de achternaam erbij.</p>` : ''}
+        <label class="sheet-label">${tt('Naam')}<input name="name" maxlength="40" value="${esc(q.name)}" required></label>
+        ${q.taken ? `<p class="acc-sheet-text warn">${tt('Er is al iemand met de naam {n}. Pas de naam aan, bijvoorbeeld met de achternaam erbij.', { n: esc(q.name) })}</p>` : ''}
         <p class="acc-sheet-text">Er wordt een account aangemaakt met een tijdelijk wachtwoord. De inloggegevens gaan per mail naar <strong>${esc(q.email)}</strong>.</p>
         <p class="sync-msg" id="apMsg" hidden></p>
-        <button class="btn" type="submit">Goedkeuren en mailen</button>
-      </form>`, 'Aanvraag goedkeuren');
+        <button class="btn" type="submit">${tt('Goedkeuren en mailen')}</button>
+      </form>`, tt('Aanvraag goedkeuren'));
     const form = s.$('#apForm'), msg = s.$('#apMsg');
     form.onsubmit = async e => {
       e.preventDefault();
-      const btn = form.querySelector('button[type=submit]'); btn.disabled = true; msg.hidden = false; msg.textContent = 'Bezig…';
+      const btn = form.querySelector('button[type=submit]'); btn.disabled = true; msg.hidden = false; msg.textContent = tt('Bezig…');
       try {
         const res = await Sync.call('request_approve', { id: q.id, name: form.name.value.trim(), appUrl: location.origin + location.pathname });
-        showTempPassword(s, res.name, res.password, `Account voor ${res.name}`);
+        showTempPassword(s, res.name, res.password, tt('Account voor {n}', { n: res.name }));
         s.$('.acc-sheet-text').innerHTML = res.mailed
-          ? `✓ De inloggegevens zijn gemaild naar <strong>${esc(res.email)}</strong>. Hieronder staan ze ook, voor als de mail niet aankomt.`
-          : `⚠️ De mail naar <strong>${esc(res.email)}</strong> kon niet worden verstuurd. Geef deze gegevens zelf door, bijvoorbeeld via een berichtje.`;
+          ? tt('✓ De inloggegevens zijn gemaild naar <strong>{e}</strong>. Hieronder staan ze ook, voor als de mail niet aankomt.', { e: esc(res.email) })
+          : tt('⚠️ De mail naar <strong>{e}</strong> kon niet worden verstuurd. Geef deze gegevens zelf door, bijvoorbeeld via een berichtje.', { e: esc(res.email) });
         renderUsers(host); Sync.refreshMe().catch(() => {});
       } catch (err) { msg.textContent = err.message; btn.disabled = false; }
     };
   });
   host.querySelectorAll('[data-reject]').forEach(b => b.onclick = async () => {
     const q = requests.find(x => x.id === +b.dataset.reject);
-    if (!confirm(`De aanvraag van ${q.name} afwijzen? Er wordt geen mail verstuurd en de gegevens worden verwijderd.`)) return;
-    try { await Sync.call('request_reject', { id: q.id }); toast('Aanvraag afgewezen'); renderUsers(host); Sync.refreshMe().catch(() => {}); }
+    if (!confirm(tt('De aanvraag van {n} afwijzen? Er wordt geen mail verstuurd en de gegevens worden verwijderd.', { n: q.name }))) return;
+    try { await Sync.call('request_reject', { id: q.id }); toast(tt('Aanvraag afgewezen')); renderUsers(host); Sync.refreshMe().catch(() => {}); }
     catch (err) { toast(err.message); }
   });
 
   $('#mailTest').onclick = async () => {
     const out = $('#mailResult'), btn = $('#mailTest');
-    btn.disabled = true; out.hidden = false; out.className = 'mail-result'; out.textContent = 'Versturen…';
+    btn.disabled = true; out.hidden = false; out.className = 'mail-result'; out.textContent = tt('Versturen…');
     try {
       const t = await Sync.call('mail_test');
-      if (t.reason === 'no_admin_email') out.innerHTML = '⚠️ In config.php staat geen <code>ADMIN_EMAIL</code> (of hij is leeg). Zet daar je eigen e-mailadres in.';
-      else if (t.reason === 'bad_admin_email') out.innerHTML = `⚠️ <code>ADMIN_EMAIL</code> in config.php is geen geldig e-mailadres: <strong>${esc(t.to)}</strong>.`;
-      else if (t.sent) { out.classList.add('good'); out.innerHTML = `✓ De server heeft een testmail verstuurd${t.method === 'smtp' ? ' via SMTP' : ''} naar <strong>${esc(t.to)}</strong>, met als afzender <strong>${esc(t.from)}</strong>. Komt hij binnen een paar minuten niet aan (ook niet bij ongewenste mail), dan weigert je mailprovider waarschijnlijk deze afzender. Zet dan in config.php bij <code>MAIL_FROM</code> een e-mailadres dat bij Webreus echt bestaat.`; }
-      else if (t.method === 'smtp') out.innerHTML = `✗ Versturen via SMTP lukte niet (afzender ${esc(t.from)}).<br><strong>Reden:</strong> ${esc(t.error || 'onbekend')}`;
-      else out.innerHTML = `✗ De server kon geen mail versturen (afzender ${esc(t.from)}). Bij Webreus werkt de gewone mailfunctie van PHP niet: stel in config.php versturen via <strong>SMTP</strong> in (<code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_SECURE</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code>).`;
+      if (t.reason === 'no_admin_email') out.innerHTML = tt('⚠️ In config.php staat geen <code>ADMIN_EMAIL</code> (of hij is leeg). Zet daar je eigen e-mailadres in.');
+      else if (t.reason === 'bad_admin_email') out.innerHTML = tt('⚠️ <code>ADMIN_EMAIL</code> in config.php is geen geldig e-mailadres: <strong>{e}</strong>.', { e: esc(t.to) });
+      else if (t.sent) { out.classList.add('good'); out.innerHTML = tt('✓ De server heeft een testmail verstuurd{via} naar <strong>{to}</strong>, met als afzender <strong>{from}</strong>. Komt hij binnen een paar minuten niet aan (ook niet bij ongewenste mail), dan weigert je mailprovider waarschijnlijk deze afzender. Zet dan in config.php bij <code>MAIL_FROM</code> een e-mailadres dat bij Webreus echt bestaat.', { via: t.method === 'smtp' ? ' via SMTP' : '', to: esc(t.to), from: esc(t.from) }); }
+      else if (t.method === 'smtp') out.innerHTML = `${tt('✗ Versturen via SMTP lukte niet (afzender {f}).', { f: esc(t.from) })}<br><strong>${tt('Reden:')}</strong> ${esc(t.error || tt('onbekend'))}`;
+      else out.innerHTML = tt('✗ De server kon geen mail versturen (afzender {f}). Bij Webreus werkt de gewone mailfunctie van PHP niet: stel in config.php versturen via <strong>SMTP</strong> in (<code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_SECURE</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code>).', { f: esc(t.from) });
     } catch (err) {
-      out.textContent = /Onbekende actie/.test(err.message) ? 'Upload eerst de nieuwe api.php naar je server.' : err.message;
+      out.textContent = /Onbekende actie/.test(err.message) ? tt('Upload eerst de nieuwe api.php naar je server.') : err.message;
     }
     btn.disabled = false;
   };
@@ -4087,37 +4086,37 @@ async function drawUserList(box) {
   catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; delete box.closest('details').dataset.loaded; return; }
   if (!box.isConnected) return;
   const sub = box.closest('details').querySelector('summary small');
-  if (sub) sub.textContent = `${users.filter(u => !u.test).length} ${users.filter(u => !u.test).length === 1 ? 'account' : 'accounts'}${users.some(u => u.test) ? ` · ${users.filter(u => u.test).length} testaccounts` : ''}`;
-  box.innerHTML = `<p>Iedereen heeft een eigen receptenverzameling. Alleen jij als beheerder ziet deze lijst; wélke recepten iemand heeft, zie je niet.</p>
+  if (sub) sub.textContent = `${tn(users.filter(u => !u.test).length, '{n} account', '{n} accounts')}${users.some(u => u.test) ? ` · ${tt('{n} testaccounts', { n: users.filter(u => u.test).length })}` : ''}`;
+  box.innerHTML = `<p>${tt('Iedereen heeft een eigen receptenverzameling. Alleen jij als beheerder ziet deze lijst; wélke recepten iemand heeft, zie je niet.')}</p>
         <ul class="users">
           ${users.map(u => `
             <li>
               <div class="acc-avatar" aria-hidden="true">${esc(u.name.charAt(0).toUpperCase())}</div>
               <div class="users-text"><b>${esc(u.name)}${u.admin ? ' <span class="acc-role">beheerder</span>' : ''}${u.test ? ' <span class="acc-role test-role">test</span>' : ''}</b>
-                <small>${u.recipes} ${u.recipes === 1 ? 'recept' : 'recepten'} · ${lastSeenText(u)}${u.mustChange && u.lastSeen ? ' · moet nog een wachtwoord kiezen' : ''}${u.verified === false ? ' · e-mail nog niet bevestigd' : ''}</small>
-                ${u.email ? `<a class="users-mail" href="mailto:${esc(u.email)}">${esc(u.email)}</a>` : u.test ? '' : '<small class="users-nomail">geen e-mailadres</small>'}</div>
-              ${u.id === me.id ? '' : `<button class="icon-btn users-more" data-id="${u.id}" aria-label="Opties voor ${esc(u.name)}">⋯</button>`}
+                <small>${tn(u.recipes, '{n} recept', '{n} recepten')} · ${lastSeenText(u)}${u.mustChange && u.lastSeen ? tt(' · moet nog een wachtwoord kiezen') : ''}${u.verified === false ? tt(' · e-mail nog niet bevestigd') : ''}</small>
+                ${u.email ? `<a class="users-mail" href="mailto:${esc(u.email)}">${esc(u.email)}</a>` : u.test ? '' : tt('<small class="users-nomail">geen e-mailadres</small>')}</div>
+              ${u.id === me.id ? '' : `<button class="icon-btn users-more" data-id="${u.id}" aria-label="${tt('Opties voor {n}', { n: esc(u.name) })}">⋯</button>`}
             </li>`).join('')}
         </ul>
-        <button class="btn" id="newUser">+ Nieuwe gebruiker</button>
-    <h4 class="st-subhead">Testaccounts</h4>
-    <p>Vier testaccounts met Italiaanse namen (Giulia, Marco, Francesca en Lorenzo) met 20, 30, 40 en 50 verzonnen recepten. Alleen jij ziet ze: ze delen hun recepten alleen met jou en staan voor anderen niet in de lijst met mensen.</p>
+        <button class="btn" id="newUser">${tt('+ Nieuwe gebruiker')}</button>
+    <h4 class="st-subhead">${tt('Testaccounts')}</h4>
+    <p>${tt('Vier testaccounts met Italiaanse namen (Giulia, Marco, Francesca en Lorenzo) met 20, 30, 40 en 50 verzonnen recepten. Alleen jij ziet ze: ze delen hun recepten alleen met jou en staan voor anderen niet in de lijst met mensen.')}</p>
         ${users.some(u => u.test)
-          ? `<button class="btn ghost" id="testMake">Opnieuw aanmaken</button><button class="btn ghost danger" id="testRemove">Testaccounts verwijderen</button>`
-          : '<button class="btn ghost" id="testMake">Testaccounts aanmaken</button>'}
+          ? `<button class="btn ghost" id="testMake">${tt('Opnieuw aanmaken')}</button><button class="btn ghost danger" id="testRemove">${tt('Testaccounts verwijderen')}</button>`
+          : `<button class="btn ghost" id="testMake">${tt('Testaccounts aanmaken')}</button>`}
         <p class="mail-result" id="testResult" hidden></p>`;
   const testRun = async remove => {
-    if (remove && !confirm('De testaccounts en al hun recepten verwijderen?')) return;
-    if (!remove && users.some(u => u.test) && !confirm('De testaccounts opnieuw aanmaken? Hun recepten worden vervangen.')) return;
-    const res = $('#testResult'); res.hidden = false; res.textContent = 'Bezig…';
+    if (remove && !confirm(tt('De testaccounts en al hun recepten verwijderen?'))) return;
+    if (!remove && users.some(u => u.test) && !confirm(tt('De testaccounts opnieuw aanmaken? Hun recepten worden vervangen.'))) return;
+    const res = $('#testResult'); res.hidden = false; res.textContent = tt('Bezig…');
     box.querySelectorAll('#testMake, #testRemove').forEach(b => { b.disabled = true; });
     try {
       const out = await Sync.call('test_accounts', remove ? { remove: true } : {});
       shareStore.clear();
-      toast(remove ? 'Testaccounts verwijderd' : `Klaar: ${out.accounts.map(a => `${a.name} (${a.recipes})`).join(', ')}`);
+      toast(remove ? tt('Testaccounts verwijderd') : `Klaar: ${out.accounts.map(a => `${a.name} (${a.recipes})`).join(', ')}`);
       drawUserList(box);
     } catch (err) {
-      res.textContent = /Onbekende actie/.test(err.message) ? 'Dit werkt pas als de server is bijgewerkt (nieuwe api.php).' : err.message;
+      res.textContent = /Onbekende actie/.test(err.message) ? tt('Dit werkt pas als de server is bijgewerkt (nieuwe api.php).') : err.message;
       box.querySelectorAll('#testMake, #testRemove').forEach(b => { b.disabled = false; });
     }
   };
@@ -4125,13 +4124,13 @@ async function drawUserList(box) {
   if ($('#testRemove')) $('#testRemove').onclick = () => testRun(true);
   $('#newUser').onclick = () => {
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>Nieuwe gebruiker</h3><button class="text-btn" data-close>Annuleer</button></div>
+      <div class="sheet-head"><h3>${tt('Nieuwe gebruiker')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
       <form id="newForm" autocomplete="off">
-        <label class="sheet-label">Naam<input name="name" maxlength="40" autocapitalize="words" autocorrect="off" spellcheck="false" required></label>
-        <p class="acc-sheet-text">De app maakt een tijdelijk wachtwoord. Dat geef je door; bij de eerste keer inloggen kiest de nieuwe gebruiker zelf een wachtwoord.</p>
+        <label class="sheet-label">${tt('Naam')}<input name="name" maxlength="40" autocapitalize="words" autocorrect="off" spellcheck="false" required></label>
+        <p class="acc-sheet-text">${tt('De app maakt een tijdelijk wachtwoord. Dat geef je door; bij de eerste keer inloggen kiest de nieuwe gebruiker zelf een wachtwoord.')}</p>
         <p class="sync-msg" id="newMsg" hidden></p>
-        <button class="btn" type="submit">Account aanmaken</button>
-      </form>`, 'Nieuwe gebruiker');
+        <button class="btn" type="submit">${tt('Account aanmaken')}</button>
+      </form>`, tt('Nieuwe gebruiker'));
     setTimeout(() => s.$('input[name=name]')?.focus(), 250);
     const form = s.$('#newForm'), msg = s.$('#newMsg');
     form.onsubmit = async e => {
@@ -4139,7 +4138,7 @@ async function drawUserList(box) {
       const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
       try {
         const r = await Sync.call('user_create', { name: form.name.value });
-        showTempPassword(s, r.name, r.password, `Account voor ${r.name}`);
+        showTempPassword(s, r.name, r.password, tt('Account voor {n}', { n: r.name }));
         drawUserList(box);
       } catch (err) { msg.hidden = false; msg.textContent = err.message; btn.disabled = false; }
     };
@@ -4148,34 +4147,34 @@ async function drawUserList(box) {
   box.querySelectorAll('.users-more').forEach(b => b.onclick = () => {
     const u = users.find(x => x.id === +b.dataset.id);
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>${esc(u.name)}</h3><button class="text-btn" data-close>Annuleer</button></div>
-      <p class="acc-sheet-text">${u.recipes} ${u.recipes === 1 ? 'recept' : 'recepten'} · ${lastSeenText(u)}</p>
-      ${u.email ? `<button class="btn" id="mailPw">Inloggegevens opnieuw mailen</button>
-      <p class="acc-sheet-text small-note">${esc(u.name)} krijgt een nieuw tijdelijk wachtwoord per mail op ${esc(u.email)}.</p>` : ''}
-      <button class="btn ghost" id="resetPw">Nieuw tijdelijk wachtwoord geven</button>
-      <p class="acc-sheet-text small-note">Handig als ${esc(u.name)} het wachtwoord kwijt is. ${esc(u.name)} wordt dan overal uitgelogd.</p>
-      <button class="btn danger" id="delUser">Account verwijderen</button>
-      <p class="sync-msg" id="optMsg" hidden></p>`, `Opties voor ${u.name}`);
+      <div class="sheet-head"><h3>${esc(u.name)}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+      <p class="acc-sheet-text">${tn(u.recipes, '{n} recept', '{n} recepten')} · ${lastSeenText(u)}</p>
+      ${u.email ? `<button class="btn" id="mailPw">${tt('Inloggegevens opnieuw mailen')}</button>
+      <p class="acc-sheet-text small-note">${tt('{n} krijgt een nieuw tijdelijk wachtwoord per mail op {e}.', { n: esc(u.name), e: esc(u.email) })}</p>` : ''}
+      <button class="btn ghost" id="resetPw">${tt('Nieuw tijdelijk wachtwoord geven')}</button>
+      <p class="acc-sheet-text small-note">${tt('Handig als {n} het wachtwoord kwijt is. {n} wordt dan overal uitgelogd.', { n: esc(u.name) })}</p>
+      <button class="btn danger" id="delUser">${tt('Account verwijderen')}</button>
+      <p class="sync-msg" id="optMsg" hidden></p>`, tt('Opties voor {n}', { n: u.name }));
     const msg = s.$('#optMsg');
     s.$('#mailPw')?.addEventListener('click', async () => {
-      if (!confirm(`${u.name} een nieuw tijdelijk wachtwoord mailen? Het oude wachtwoord werkt dan niet meer.`)) return;
-      const btn = s.$('#mailPw'); btn.disabled = true; btn.textContent = 'Bezig…';
+      if (!confirm(tt('{n} een nieuw tijdelijk wachtwoord mailen? Het oude wachtwoord werkt dan niet meer.', { n: u.name }))) return;
+      const btn = s.$('#mailPw'); btn.disabled = true; btn.textContent = tt('Bezig…');
       try {
         const r = await Sync.call('user_reset', { id: u.id, mail: true, appUrl: location.origin + location.pathname });
-        showTempPassword(s, r.name, r.password, `Inloggegevens voor ${r.name}`);
+        showTempPassword(s, r.name, r.password, tt('Inloggegevens voor {n}', { n: r.name }));
         s.$('.acc-sheet-text').innerHTML = r.mailed
-          ? `✓ De nieuwe inloggegevens zijn gemaild naar <strong>${esc(r.email)}</strong>. Hieronder staan ze ook, voor als de mail niet aankomt.`
-          : `⚠️ De mail naar <strong>${esc(r.email || u.email)}</strong> kon niet worden verstuurd. Geef deze gegevens zelf door, bijvoorbeeld via een berichtje.`;
+          ? tt('✓ De nieuwe inloggegevens zijn gemaild naar <strong>{e}</strong>. Hieronder staan ze ook, voor als de mail niet aankomt.', { e: esc(r.email) })
+          : tt('⚠️ De mail naar <strong>{e}</strong> kon niet worden verstuurd. Geef deze gegevens zelf door, bijvoorbeeld via een berichtje.', { e: esc(r.email || u.email) });
         drawUserList(box);
-      } catch (err) { msg.hidden = false; msg.textContent = err.message; btn.disabled = false; btn.textContent = 'Inloggegevens opnieuw mailen'; }
+      } catch (err) { msg.hidden = false; msg.textContent = err.message; btn.disabled = false; btn.textContent = tt('Inloggegevens opnieuw mailen'); }
     });
     s.$('#resetPw').onclick = async () => {
-      try { const r = await Sync.call('user_reset', { id: u.id }); showTempPassword(s, r.name, r.password, 'Nieuw wachtwoord'); drawUserList(box); }
+      try { const r = await Sync.call('user_reset', { id: u.id }); showTempPassword(s, r.name, r.password, tt('Nieuw wachtwoord')); drawUserList(box); }
       catch (err) { msg.hidden = false; msg.textContent = err.message; }
     };
     s.$('#delUser').onclick = async () => {
-      if (!confirm(`${u.name} en ${u.recipes === 1 ? 'het recept' : `alle ${u.recipes} recepten`} van ${u.name} verwijderen? Dit kan niet ongedaan worden gemaakt.`)) return;
-      try { await Sync.call('user_delete', { id: u.id }); s.close(); toast(`${u.name} is verwijderd`); drawUserList(box); }
+      if (!confirm(tn(u.recipes, '{u} en het recept van {u} verwijderen? Dit kan niet ongedaan worden gemaakt.', '{u} en alle {n} recepten van {u} verwijderen? Dit kan niet ongedaan worden gemaakt.', { u: u.name }))) return;
+      try { await Sync.call('user_delete', { id: u.id }); s.close(); toast(tt('{n} is verwijderd', { n: u.name })); drawUserList(box); }
       catch (err) { msg.hidden = false; msg.textContent = err.message; }
     };
   });
@@ -4192,7 +4191,7 @@ async function afterSignOut() {
   shareStore.clear();
   setTryMode(false);   // volgende gebruiker ziet weer het welkomstscherm
   await reloadAll();
-  toast('Je bent uitgelogd');
+  toast(tt('Je bent uitgelogd'));
   if ((location.hash || '#/') !== '#/') location.hash = '#/'; else route();
 }
 Sync.onSignIn = async user => {
@@ -4209,37 +4208,37 @@ const EMAIL_ASKED = 'ricetta-email-asked';
 function openEmailSheet(ask) {
   const cur = Sync.status().me?.email || '';
   const s = openAccSheet(`
-    <div class="sheet-head"><h3>${ask ? 'Je e-mailadres' : 'E-mailadres'}</h3><button class="text-btn" data-close>${ask ? 'Later' : 'Annuleer'}</button></div>
+    <div class="sheet-head"><h3>${ask ? tt('Je e-mailadres') : 'E-mailadres'}</h3><button class="text-btn" data-close>${ask ? tt('Later') : tt('Annuleer')}</button></div>
     <form id="emForm" autocomplete="on">
-      <p class="acc-sheet-text">${ask ? 'Voeg je e-mailadres toe. Daarmee log je voortaan in, en je krijgt een nieuw wachtwoord als je het kwijt bent.' : 'Hiermee log je in. We sturen een code naar het nieuwe adres; pas als je die invult, gaat het nieuwe adres in.'}</p>
-      <label class="sheet-label">E-mailadres<input type="email" name="email" autocomplete="email" inputmode="email" value="${esc(cur)}" placeholder="naam@voorbeeld.nl" required></label>
-      <p class="small-note">Alleen jij en de beheerder zien je e-mailadres. Het wordt niet gedeeld en niet voor reclame gebruikt.</p>
+      <p class="acc-sheet-text">${ask ? tt('Voeg je e-mailadres toe. Daarmee log je voortaan in, en je krijgt een nieuw wachtwoord als je het kwijt bent.') : tt('Hiermee log je in. We sturen een code naar het nieuwe adres; pas als je die invult, gaat het nieuwe adres in.')}</p>
+      <label class="sheet-label">${tt('E-mailadres')}<input type="email" name="email" autocomplete="email" inputmode="email" value="${esc(cur)}" placeholder="${tt('naam@voorbeeld.nl')}" required></label>
+      <p class="small-note">${tt('Alleen jij en de beheerder zien je e-mailadres. Het wordt niet gedeeld en niet voor reclame gebruikt.')}</p>
       <p class="sync-msg" id="emMsg" hidden></p>
-      <button class="btn" type="submit">Stuur een code</button>
+      <button class="btn" type="submit">${tt('Stuur een code')}</button>
     </form>`, 'E-mailadres');
   const appUrl = location.origin + location.pathname;
   const form = s.$('#emForm');
   form.onsubmit = async e => {
     e.preventDefault();
     const msg = s.$('#emMsg'), btn = form.querySelector('button[type=submit]');
-    msg.hidden = false; msg.textContent = 'Versturen…'; btn.disabled = true;
+    msg.hidden = false; msg.textContent = tt('Versturen…'); btn.disabled = true;
     try {
       const d = await Sync.call('set_email', { email: form.email.value.trim(), appUrl });
       try { localStorage.setItem(EMAIL_ASKED, String(Date.now())); } catch { /* */ }
-      if (!d.pending) { s.close(); toast('Dit is al je e-mailadres'); return; }
+      if (!d.pending) { s.close(); toast(tt('Dit is al je e-mailadres')); return; }
       s.el.querySelector('.sheet').innerHTML = `
-        <div class="sheet-head"><h3>Check je mail</h3><button class="text-btn" data-close>Annuleer</button></div>
-        <p class="acc-sheet-text">We hebben een code gestuurd naar <b>${esc(d.email)}</b>. Vul de 6 cijfers in, of tik op de knop in de mail.</p>
+        <div class="sheet-head"><h3>${tt('Check je mail')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+        <p class="acc-sheet-text">${tt('We hebben een code gestuurd naar <b>{e}</b>. Vul de 6 cijfers in, of tik op de knop in de mail.', { e: esc(d.email) })}</p>
         ${codeFormHtml()}`;
       bindCodeForm(s.el, {
         submit: async code => {
           await Sync.call('verify_email', { code, appUrl });
           await Sync.refreshMe().catch(() => {});
-          s.close(); toast('Je e-mailadres is bevestigd');
+          s.close(); toast(tt('Je e-mailadres is bevestigd'));
         },
         resend: () => Sync.call('verify_resend', { appUrl }),
       });
-    } catch (err) { msg.textContent = /Onbekende actie/.test(err.message) ? 'Dit werkt pas als de server is bijgewerkt (nieuwe api.php).' : err.message; btn.disabled = false; }
+    } catch (err) { msg.textContent = /Onbekende actie/.test(err.message) ? tt('Dit werkt pas als de server is bijgewerkt (nieuwe api.php).') : err.message; btn.disabled = false; }
   };
   // 'Later' of wegtikken: over twee weken nog eens vragen
   if (ask) s.el.addEventListener('click', e => { if (e.target === s.el || e.target.closest('[data-close]')) { try { localStorage.setItem(EMAIL_ASKED, String(Date.now())); } catch { /* */ } } });
@@ -4270,26 +4269,19 @@ function accBtnHtml(onSettings) {
   const s = Sync.status(), u = s.state === 'on' && s.user;
   const face = u ? esc((u.name || '?').charAt(0).toUpperCase()) : ICONS.user;
   return onSettings
-    ? `<button class="icon-btn settings-btn acc-btn on${u ? '' : ' anon'}" id="settingsClose" aria-label="Instellingen sluiten" title="Terug naar waar je was" aria-current="page">${face}</button>`
-    : `<button class="icon-btn settings-btn acc-btn${u ? '' : ' anon'}" data-acc aria-label="${u ? 'Account: ' + esc(u.name) : 'Account'}" aria-haspopup="true" aria-expanded="false">${face}</button>`;
+    ? `<button class="icon-btn settings-btn acc-btn on${u ? '' : ' anon'}" id="settingsClose" aria-label="${tt('Instellingen sluiten')}" title="${tt('Terug naar waar je was')}" aria-current="page">${face}</button>`
+    : `<button class="icon-btn settings-btn acc-btn${u ? '' : ' anon'}" data-acc aria-label="${u ? tt('Account: ') + esc(u.name) : tt('Account')}" aria-haspopup="true" aria-expanded="false">${face}</button>`;
 }
 const ACC_OUT = '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>';
 // Ricetta aanbevelen: een aanprijzend berichtje via WhatsApp, Berichten, mail enz.
 async function tellFriends() {
   const url = APP_URL();
-  const text = `Ken jij Ricetta al? 🍝\n\n`
-    + `Al mijn recepten op één plek, en het is gewoon leuk om te gebruiken:\n`
-    + `📲 Een recept van een website of uit een kookboek bewaar je in een paar tikken\n`
-    + `🛒 Met één druk staan alle ingrediënten op je boodschappenlijst, netjes opgeteld\n`
-    + `🎄 Stel een menu samen voor kerst of een etentje, de boodschappen komen vanzelf\n`
-    + `👩‍🍳 Kookstand met timers, en je scherm blijft gewoon aan\n`
-    + `🤝 En we kunnen elkaars recepten bekijken en bewaren\n\n`
-    + `Werkt op je telefoon, tablet en laptop. Probeer het hier:\n${url}`;
+  const text = tt('Ken jij Ricetta al? 🍝\n\nAl mijn recepten op één plek, en het is gewoon leuk om te gebruiken:\n📲 Een recept van een website of uit een kookboek bewaar je in een paar tikken\n🛒 Met één druk staan alle ingrediënten op je boodschappenlijst, netjes opgeteld\n🎄 Stel een menu samen voor kerst of een etentje, de boodschappen komen vanzelf\n👩‍🍳 Kookstand met timers, en je scherm blijft gewoon aan\n🤝 En we kunnen elkaars recepten bekijken en bewaren\n\nWerkt op je telefoon, tablet en laptop. Probeer het hier:\n') + url;
   if (navigator.share) {
-    try { await navigator.share({ title: 'Ricetta, de receptenapp', text }); } catch { /* geannuleerd */ }
+    try { await navigator.share({ title: tt('Ricetta, de receptenapp'), text }); } catch { /* geannuleerd */ }
     return;
   }
-  try { await navigator.clipboard.writeText(text); toast('Bericht gekopieerd: plak het in WhatsApp, een mail of een sms'); }
+  try { await navigator.clipboard.writeText(text); toast(tt('Bericht gekopieerd: plak het in WhatsApp, een mail of een sms')); }
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); }
 }
 // Gekozen aantal porties per recept, op dit toestel (0 = standaard van het recept)
@@ -4304,7 +4296,7 @@ function servPref(id, n) {
 const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => String(d.id) === String(r.id)) ? l : null; };
 function menuRailHtml(r) {
   const list = menuList(r); if (!list) return '';
-  return `<div class="mr-bar"><a class="mr-menu" href="#/menu/${encodeURIComponent(state.fromMenu)}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || 'Menu')}</b></a><div class="mr-rail" id="mrRail" aria-label="Recepten van ${esc(state.fromMenuTitle || 'het menu')}">${list.map((d, i) => { const x = recipeById(d.id);
+  return `<div class="mr-bar"><a class="mr-menu" href="#/menu/${encodeURIComponent(state.fromMenu)}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || tt('Menu'))}</b></a><div class="mr-rail" id="mrRail" aria-label="${tt('Recepten van {t}', { t: esc(state.fromMenuTitle || tt('het menu')) })}">${list.map((d, i) => { const x = recipeById(d.id);
     return `<button type="button" class="mr-card${d.id === r.id ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(d.course)}"${d.id === r.id ? ' aria-current="true"' : ''}>
       <img src="${x.photo || placeholder(x.id)}" alt=""><span><small>${esc(d.course)} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
 }
@@ -4358,24 +4350,24 @@ function openAccPop(btn) {
     ? `<a class="acc-row ${cls}" href="${href}">${icon}<span>${label}</span><i>›</i></a>`
     : `<button class="acc-row ${cls}" id="${id}">${icon}<span>${label}</span></button>`;
   const pop = document.createElement('div');
-  pop.id = 'accPop'; pop.className = 'acc-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Account');
+  pop.id = 'accPop'; pop.className = 'acc-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', tt('Account'));
   pop.innerHTML = u ? `
     <div class="acc-pop-who"><div class="acc-avatar">${esc((u.name || '?').charAt(0).toUpperCase())}</div>
       <div><b>${esc(u.name)}${u.admin ? '<span class="acc-role">beheerder</span>' : ''}</b>
-      <small>${me ? `${me.recipes} ${me.recipes === 1 ? 'recept' : 'recepten'} · ` : ''}${s.busy ? 'bezig met back-up…' : 'back-up ' + Sync.when(s.last)}</small></div></div>
+      <small>${me ? `${tn(me.recipes, '{n} recept', '{n} recepten')} · ` : ''}${s.busy ? tt('bezig met back-up…') : tt('back-up') + ' ' + Sync.when(s.last)}</small></div></div>
     ${s.error ? `<p class="acc-pop-err">⚠️ ${esc(s.error)}</p>` : ''}
-    <dl><dt>Naam</dt><dd>${esc(u.name)}</dd><dt>E-mail</dt><dd>${me && me.email ? esc(me.email) : '<i>nog niet ingevuld</i>'}</dd></dl>
-    ${document.body.classList.contains('has-requests') ? row('#/gebruikers', ICONS.user, 'Accountaanvragen', 'new') : ''}
-    ${row('#/settings', ICONS.gear, 'Instellingen')}
-    ${row('', ACC_OUT, 'Uitloggen', 'out', 'accOut')}
+    <dl><dt>${tt('Naam')}</dt><dd>${esc(u.name)}</dd><dt>${tt('E-mail')}</dt><dd>${me && me.email ? esc(me.email) : tt('<i>nog niet ingevuld</i>')}</dd></dl>
+    ${document.body.classList.contains('has-requests') ? row('#/gebruikers', ICONS.user, tt('Accountaanvragen'), 'new') : ''}
+    ${row('#/settings', ICONS.gear, tt('Instellingen'))}
+    ${row('', ACC_OUT, tt('Uitloggen'), 'out', 'accOut')}
     <button class="acc-tell" id="accTell">${ICONS.heart} Ricetta aanbevelen aan vrienden</button>
-    <a class="acc-ver" href="#/settings/nieuw">Versie ${esc(APP_VERSION.split(' · ')[0])} · Wat is er nieuw</a>` : `
+    <a class="acc-ver" href="#/settings/nieuw">${tt('Versie')} ${esc(APP_VERSION.split(' · ')[0])} · ${tt('Wat is er nieuw')}</a>` : `
     <div class="acc-pop-who"><div class="acc-avatar anon">${ICONS.user}</div>
-      <div><b>Niet ingelogd</b><small>Bewaar je recepten online en deel ze</small></div></div>
-    ${row('#/settings/account', ICONS.user, 'Inloggen')}
-    ${row('#/settings', ICONS.gear, 'Instellingen')}
+      <div>${tt('<b>Niet ingelogd</b>')}<small>${tt('Bewaar je recepten online en deel ze')}</small></div></div>
+    ${row('#/settings/account', ICONS.user, tt('Inloggen'))}
+    ${row('#/settings', ICONS.gear, tt('Instellingen'))}
     <button class="acc-tell" id="accTell">${ICONS.heart} Ricetta aanbevelen aan vrienden</button>
-    <a class="acc-ver" href="#/settings/nieuw">Versie ${esc(APP_VERSION.split(' · ')[0])} · Wat is er nieuw</a>`;
+    <a class="acc-ver" href="#/settings/nieuw">${tt('Versie')} ${esc(APP_VERSION.split(' · ')[0])} · ${tt('Wat is er nieuw')}</a>`;
   document.body.append(pop);
   const place = () => {
     const r = btn.getBoundingClientRect(), wide = innerWidth >= 700;
@@ -4389,9 +4381,9 @@ function openAccPop(btn) {
   $('#accTell')?.addEventListener('click', () => { closeAccPop(); tellFriends(); });
   $('#accOut')?.addEventListener('click', async () => {
     closeAccPop();
-    if (!confirm('Uitloggen? Je recepten worden van dit toestel gehaald. Online blijven ze bewaard.')) return;
+    if (!confirm(tt('Uitloggen? Je recepten worden van dit toestel gehaald. Online blijven ze bewaard.'))) return;
     let done = await Sync.signOut();
-    if (!done && confirm('De laatste back-up lukte niet, dus wijzigingen van dit toestel kunnen verloren gaan. Toch uitloggen?')) done = await Sync.signOut({ force: true });
+    if (!done && confirm(tt('De laatste back-up lukte niet, dus wijzigingen van dit toestel kunnen verloren gaan. Toch uitloggen?'))) done = await Sync.signOut({ force: true });
     if (done) afterSignOut();
   });
   pop.querySelector('a,button')?.focus({ preventScroll: true });
@@ -4406,7 +4398,7 @@ addEventListener('hashchange', closeAccPop);
 addEventListener('resize', closeAccPop);
 
 // Laden: pannetje met een roerende pollepel (zelfde lijnstijl als de iconen)
-function loaderHtml(text = 'Laden…') {
+function loaderHtml(text = tt('Laden…')) {
   return `<div class="loader" role="status" aria-live="polite">
     <svg viewBox="0 0 64 64" aria-hidden="true">
       <g class="ld-steam"><path d="M17 21c-2-2.5 2-4 0-6.5"/><path d="M24 19c-2-2.5 2-4 0-6.5"/></g>
@@ -4419,7 +4411,7 @@ function loaderHtml(text = 'Laden…') {
 }
 
 // Oudere server zonder deze functies: begrijpelijke melding
-const shareErr = err => /Onbekende actie/.test(err.message) ? 'Delen werkt pas als de server is bijgewerkt (nieuwe api.php).' : err.message.replace(/Dit (kookboek|receptenboek|Ricettario) wordt|Deze Ricette worden/, 'Deze recepten worden');
+const shareErr = err => /Onbekende actie/.test(err.message) ? tt('Delen werkt pas als de server is bijgewerkt (nieuwe api.php).') : err.message.replace(/Dit (kookboek|receptenboek|Ricettario) wordt|Deze Ricette worden/, tt('Deze recepten worden'));
 const avatarHtml = name => `<div class="acc-avatar" aria-hidden="true">${esc(String(name || '?').charAt(0).toUpperCase())}</div>`;
 
 // Kleine foto voor in andermans overzicht (de grote foto wordt pas bij openen opgehaald)
@@ -4450,11 +4442,11 @@ async function showStarterBook() {
   const n = d.recipes.length;
   box.innerHTML = `<div class="starter">
     <div class="covers">${bookCovers({ id: 'start', thumbs: d.recipes.map(r => r.thumbS).filter(Boolean).slice(0, 4) })}</div>
-    <div class="starter-tx"><span class="mm-tag">Startkookboek</span><b>${n} ${n === 1 ? 'recept' : 'recepten'}</b>
-      <small>om mee te beginnen</small></div>
+    <div class="starter-tx"><span class="mm-tag">${tt('Startkookboek')}</span><b>${tn(n, '{n} recept', '{n} recepten')}</b>
+      <small>${tt('om mee te beginnen')}</small></div>
     <div class="starter-acts">
-      <button type="button" class="btn ghost" id="starterView">Bekijken</button>
-      <button type="button" class="btn" id="starterAll">Alles toevoegen</button>
+      <button type="button" class="btn ghost" id="starterView">${tt('Bekijken')}</button>
+      <button type="button" class="btn" id="starterAll">${tt('Alles toevoegen')}</button>
     </div>
   </div>`;
   $('#starterAll').onclick = () => copyStarter(d, d.recipes);
@@ -4463,15 +4455,15 @@ async function showStarterBook() {
 // Bekijken: lijst met de recepten; los aanvinken of alles in één keer toevoegen
 function viewStarter(d) {
   const chosen = new Set(d.recipes.map(r => r.id));
-  const s = openAccSheet(`<div class="sheet-head"><h3>Startkookboek</h3><button class="text-btn" data-close>Sluit</button></div>
-    <p class="acc-sheet-text">Recepten om mee te beginnen. Vink uit wat je niet wilt.</p>
+  const s = openAccSheet(`<div class="sheet-head"><h3>${tt('Startkookboek')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
+    <p class="acc-sheet-text">${tt('Recepten om mee te beginnen. Vink uit wat je niet wilt.')}</p>
     <ul class="pick mp-pick" id="stList"></ul>
-    <button class="btn" id="stAdd"></button>`, 'Startkookboek');
+    <button class="btn" id="stAdd"></button>`, tt('Startkookboek'));
   s.el.querySelector('.sheet').classList.add('tall');
   const draw = () => {
     s.$('#stList').innerHTML = d.recipes.map(r => { const on = chosen.has(r.id);
       return `<li><button type="button" class="mp-row${on ? ' on' : ''}" data-st="${esc(r.id)}" aria-pressed="${on}"><img src="${r.thumbS || placeholder(r.id)}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`; }).join('');
-    s.$('#stAdd').textContent = chosen.size ? `${chosen.size} ${chosen.size === 1 ? 'recept' : 'recepten'} toevoegen` : 'Niets gekozen';
+    s.$('#stAdd').textContent = chosen.size ? tn(chosen.size, '{n} recept toevoegen', '{n} recepten toevoegen') : tt('Niets gekozen');
     s.$('#stAdd').disabled = !chosen.size;
     s.el.querySelectorAll('[data-st]').forEach(bt => bt.onclick = () => { const id = bt.dataset.st; chosen.has(id) ? chosen.delete(id) : chosen.add(id); draw(); });
   };
@@ -4479,7 +4471,7 @@ function viewStarter(d) {
   s.$('#stAdd').onclick = async () => { const list = d.recipes.filter(r => chosen.has(r.id)); s.close(); await copyStarter(d, list, true); };
 }
 async function copyStarter(d, list, asked = false) {
-  if (!asked && !confirm(`Alle ${list.length} recepten uit het startkookboek aan je eigen recepten toevoegen?`)) return;
+  if (!asked && !confirm(tt('Alle {n} recepten uit het startkookboek aan je eigen recepten toevoegen?', { n: list.length }))) return;
   const btn = $('#starterAll');
   if (btn) btn.disabled = true;
   const have = new Set(state.recipes.map(x => x.title));
@@ -4495,22 +4487,22 @@ async function copyStarter(d, list, asked = false) {
     } catch { failed++; }
   }
   await loadRecipes();
-  toast(failed ? `${done} recepten toegevoegd, ${failed} lukten niet` : `${done} ${done === 1 ? 'recept' : 'recepten'} toegevoegd`);
+  toast(failed ? tt('{a} recepten toegevoegd, {b} lukten niet', { a: done, b: failed }) : tn(done, '{n} recept toegevoegd', '{n} recepten toegevoegd'));
   if (typeof Sync.syncNow === 'function') Sync.syncNow();
   route();
 }
 
 // Beheer: kiezen welke van je eigen recepten in het startkookboek staan
 function openStarterPicker(onDone) {
-  const s = openAccSheet(`<div class="sheet-head"><h3>Startkookboek</h3><button class="text-btn" data-close>Klaar</button></div>
-    <p class="acc-sheet-text">Kies welke van je recepten nieuwe gebruikers in één keer kunnen overnemen.</p>
-    <div class="search mp-search">${ICONS.search}<input type="search" id="spQ" placeholder="Zoek een recept" autocomplete="off"></div>
-    <ul class="pick mp-pick" id="spList"></ul>`, 'Startkookboek');
+  const s = openAccSheet(`<div class="sheet-head"><h3>${tt('Startkookboek')}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
+    <p class="acc-sheet-text">${tt('Kies welke van je recepten nieuwe gebruikers in één keer kunnen overnemen.')}</p>
+    <div class="search mp-search">${ICONS.search}<input type="search" id="spQ" placeholder="${tt('Zoek een recept')}" autocomplete="off"></div>
+    <ul class="pick mp-pick" id="spList"></ul>`, tt('Startkookboek'));
   s.el.querySelector('.sheet').classList.add('tall');
   const draw = () => {
     const q = s.$('#spQ').value.trim().toLowerCase();
     const list = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q)).sort((a, b) => (!!b.starter - !!a.starter) || a.title.localeCompare(b.title, 'nl'));
-    s.$('#spList').innerHTML = list.map(r => `<li><button type="button" class="mp-row${r.starter ? ' on' : ''}" data-sp="${esc(r.id)}" aria-pressed="${!!r.starter}"><img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${r.starter ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`).join('') || '<li class="pick-none">Geen recepten gevonden.</li>';
+    s.$('#spList').innerHTML = list.map(r => `<li><button type="button" class="mp-row${r.starter ? ' on' : ''}" data-sp="${esc(r.id)}" aria-pressed="${!!r.starter}"><img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${r.starter ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`).join('') || tt('<li class="pick-none">Geen recepten gevonden.</li>');
     s.el.querySelectorAll('[data-sp]').forEach(bt => bt.onclick = async () => {
       const r = state.recipes.find(x => x.id === bt.dataset.sp); if (!r) return;
       await DB.put({ ...r, starter: !r.starter, updatedAt: Date.now() });
@@ -4537,7 +4529,7 @@ async function loadPeople() {
   return peopleCache;
 }
 function peoplePicker(box, { people, top, selected, single = false, disabled = () => '', onChange = () => {} }) {
-  box.innerHTML = `<input type="search" class="people-search" placeholder="Zoek een naam" autocomplete="off"><div class="people-lists"></div>`;
+  box.innerHTML = `<input type="search" class="people-search" placeholder="${tt('Zoek een naam')}" autocomplete="off"><div class="people-lists"></div>`;
   const search = box.querySelector('.people-search'), lists = box.querySelector('.people-lists');
   const row = p => {
     const why = disabled(p);
@@ -4549,12 +4541,12 @@ function peoplePicker(box, { people, top, selected, single = false, disabled = (
     const topPeople = top.map(id => people.find(p => p.id === id)).filter(Boolean);
     if (q) {
       const hits = people.filter(p => p.name.toLowerCase().includes(q));
-      lists.innerHTML = hits.length ? `<ul class="people">${hits.map(row).join('')}</ul>` : `<p class="people-none">Niemand gevonden.</p>`;
+      lists.innerHTML = hits.length ? `<ul class="people">${hits.map(row).join('')}</ul>` : `<p class="people-none">${tt('Niemand gevonden.')}</p>`;
     } else {
       const rest = people.filter(p => !top.includes(p.id));
-      lists.innerHTML = (topPeople.length ? `<p class="people-head">Vaak gedeeld</p><ul class="people">${topPeople.map(row).join('')}</ul>` : '')
-        + (rest.length ? `<p class="people-head">${topPeople.length ? 'Iedereen' : ''}</p><ul class="people">${rest.map(row).join('')}</ul>` : '')
-        + (!people.length ? `<p class="people-none">Er zijn nog geen andere gebruikers.</p>` : '');
+      lists.innerHTML = (topPeople.length ? `<p class="people-head">${tt('Vaak gedeeld')}</p><ul class="people">${topPeople.map(row).join('')}</ul>` : '')
+        + (rest.length ? `<p class="people-head">${topPeople.length ? tt('Iedereen') : ''}</p><ul class="people">${rest.map(row).join('')}</ul>` : '')
+        + (!people.length ? `<p class="people-none">${tt('Er zijn nog geen andere gebruikers.')}</p>` : '');
     }
     lists.querySelectorAll('li[data-pid]').forEach(li => li.onclick = () => {
       const p = people.find(x => x.id === +li.dataset.pid);
@@ -4574,24 +4566,24 @@ function peoplePicker(box, { people, top, selected, single = false, disabled = (
 // de iPhone staat delen alleen toe direct na een tik.
 async function openPdfSheet(r) {
   const s = openAccSheet(`
-    <div class="sheet-head"><h3>Pdf maken</h3><button class="text-btn" data-close>Sluit</button></div>
-    <div id="pdfBody">${loaderHtml('Pdf maken…')}</div>`, 'Pdf maken');
+    <div class="sheet-head"><h3>${tt('Pdf maken')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
+    <div id="pdfBody">${loaderHtml(tt('Pdf maken…'))}</div>`, tt('Pdf maken'));
   try {
     const { token } = await Sync.call('link_create', { recipe: r });
       const url = `${APP_URL()}#/deel/${token}`;
     const blob = await RecipePdf.make(r, { url, from: Sync.status().user?.name || '', placeholder: placeholder(r.id) });
-    const name = `${(r.title || 'recept').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'recept'}.pdf`;
+    const name = `${(r.title || tt('recept')).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || tt('recept')}.pdf`;
     const file = new File([blob], name, { type: 'application/pdf' });
     const href = URL.createObjectURL(blob);
     if (!s.el.isConnected) return;
     s.$('#pdfBody').innerHTML = `
-      <p class="acc-sheet-text">De pdf van <strong>${esc(r.title)}</strong> is klaar (${Math.max(1, Math.round(blob.size / 1024))} kB). Wie de QR-code scant, kan het recept met één tik bewaren in Ricetta.</p>
-      ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} Delen…</button>` : ''}
-      <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${ICONS.pdf} Pdf bekijken of bewaren</a>`;
+      <p class="acc-sheet-text">${tt('De pdf van <strong>{t}</strong> is klaar ({k} kB). Wie de QR-code scant, kan het recept met één tik bewaren in Ricetta.', { t: esc(r.title), k: Math.max(1, Math.round(blob.size / 1024)) })}</p>
+      ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} ${tt('Delen…')}</button>` : ''}
+      <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${ICONS.pdf} ${tt('Pdf bekijken of bewaren')}</a>`;
     const send = s.$('#pdfSend');
     if (send) send.onclick = async () => { try { await navigator.share({ files: [file], title: r.title }); s.close(); } catch { /* geannuleerd */ } };
   } catch (err) {
-    if (s.el.isConnected) s.$('#pdfBody').innerHTML = `<p class="sync-msg">${esc(/Onbekende actie/.test(err.message) ? 'Dit werkt pas als de server is bijgewerkt (nieuwe api.php).' : err.message)}</p>`;
+    if (s.el.isConnected) s.$('#pdfBody').innerHTML = `<p class="sync-msg">${esc(/Onbekende actie/.test(err.message) ? tt('Dit werkt pas als de server is bijgewerkt (nieuwe api.php).') : err.message)}</p>`;
   }
 }
 
@@ -4600,13 +4592,13 @@ const PENDING_LINK = 'ricetta-pending-link';
 async function renderSharedLink(token) {
   const seq = routeSeq;
   document.body.dataset.page = 'detail';
-  setHeader({ title: 'Recept', back: false, timer: false });
-  view.innerHTML = loaderHtml('Recept ophalen…');
+  setHeader({ title: tt('Recept'), back: false, timer: false });
+  view.innerHTML = loaderHtml(tt('Recept ophalen…'));
   let d;
   try { d = await Sync.publicCall('link_get', { token }); }
   catch (err) {
     if (isStale(seq)) return;
-    view.innerHTML = `<section class="settings"><div class="card-box"><p>${esc(err.message)}</p><a class="btn" href="#/">Naar Ricetta</a></div></section>`;
+    view.innerHTML = `<section class="settings"><div class="card-box"><p>${esc(err.message)}</p>${tt('<a class="btn" href="#/">Naar Ricetta</a>')}</div></section>`;
     return;
   }
   if (isStale(seq)) return;
@@ -4614,12 +4606,12 @@ async function renderSharedLink(token) {
   const already = state.recipes.find(x => x.fromUser === d.from && x.title === d.recipe.title);
   await renderDetail(null, {
     recipe: { ...d.recipe, id: `deel-${token}` }, from: d.from || 'iemand', back: false,
-    message: canSave ? '' : 'Bewaar dit recept in je eigen Ricetta: log in of vraag een account aan.',
-    saveLabel: canSave ? (already ? 'Nog een keer bewaren' : 'Bewaar in mijn recepten') : 'Bewaren in Ricetta',
+    message: canSave ? '' : tt('Bewaar dit recept in je eigen Ricetta: log in of vraag een account aan.'),
+    saveLabel: canSave ? (already ? tt('Nog een keer bewaren') : tt('Bewaar in mijn recepten')) : 'Bewaren in Ricetta',
     onSave: async () => {
       if (!canSave) { try { sessionStorage.setItem(PENDING_LINK, token); } catch { /* */ } location.hash = '#/'; return; }
       const copy = await saveCopy(d.recipe, d.from || '');
-      toast('Bewaard in je recepten');
+      toast(tt('Bewaard in je recepten'));
       location.hash = '#/r/' + encodeURIComponent(copy.id);
     },
   });
@@ -4632,7 +4624,7 @@ async function importPendingLink() {
   try {
     const d = await Sync.publicCall('link_get', { token });
     const copy = await saveCopy(d.recipe, d.from || '');
-    toast(`"${d.recipe.title}" bewaard in je recepten`);
+    toast(tt('"{t}" bewaard in je recepten', { t: d.recipe.title }));
     location.hash = '#/r/' + encodeURIComponent(copy.id);
   } catch (err) { toast(err.message); }
 }
@@ -4640,16 +4632,16 @@ async function importPendingLink() {
 async function openShareSheet(r, servings, factor) {
   if (!loggedIn()) return shareRecipe(r, servings, factor);
   const s = openAccSheet(`
-    <div class="sheet-head"><h3>Recept delen</h3><button class="text-btn" data-close>Annuleer</button></div>
-    <p class="people-head">Naar iemand in Ricetta</p>
-    <div id="sendPicker"><p class="people-none">Laden…</p></div>
-    <input class="msg-in" id="sendMsg" maxlength="200" placeholder="Berichtje (mag leeg blijven)">
+    <div class="sheet-head"><h3>${tt('Recept delen')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+    <p class="people-head">${tt('Naar iemand in Ricetta')}</p>
+    <div id="sendPicker"><p class="people-none">${tt('Laden…')}</p></div>
+    <input class="msg-in" id="sendMsg" maxlength="200" placeholder="${tt('Berichtje (mag leeg blijven)')}">
     <p class="sync-msg" id="sendErr" hidden></p>
-    <button class="btn" id="sendBtn" disabled>Kies iemand</button>
+    <button class="btn" id="sendBtn" disabled>${tt('Kies iemand')}</button>
     <p class="share-or">of</p>
     <button class="btn ghost" id="sysShare">${ICONS.share} Via WhatsApp, Mail, …</button>
-    <button class="btn ghost" id="pdfShare">${ICONS.pdf} Als pdf met QR-code</button>
-    <p class="small-note pdf-link" id="pdfLink" hidden></p>`, 'Recept delen');
+    <button class="btn ghost" id="pdfShare">${ICONS.pdf} ${tt('Als pdf met QR-code')}</button>
+    <p class="small-note pdf-link" id="pdfLink" hidden></p>`, tt('Recept delen'));
   // Delen als tekst, met de deellink erin. Bestaat die link nog niet, dan eerst maken en daarna
   // nog één tik (de iPhone staat delen alleen direct na een tik toe).
   let shareLink = '';
@@ -4657,10 +4649,10 @@ async function openShareSheet(r, servings, factor) {
   s.$('#sysShare').onclick = async () => {
     const btn = s.$('#sysShare');
     if (shareLink) { s.close(); shareRecipe(r, servings, factor, shareLink); return; }
-    btn.disabled = true; btn.textContent = 'Link maken…';
+    btn.disabled = true; btn.textContent = tt('Link maken…');
     try { const { token } = await Sync.call('link_create', { recipe: r }); shareLink = linkOf(token); }
     catch { s.close(); shareRecipe(r, servings, factor); return; }   // geen link (bijv. oude server): gewoon de tekst
-    btn.disabled = false; btn.innerHTML = `${ICONS.share} Klaar: tik om te delen`;
+    btn.disabled = false; btn.innerHTML = `${ICONS.share} ${tt('Klaar: tik om te delen')}`;
     btn.classList.remove('ghost');
   };
   s.$('#pdfShare').onclick = () => { s.close(); openPdfSheet(r); };
@@ -4668,10 +4660,10 @@ async function openShareSheet(r, servings, factor) {
     if (!st.token || !s.el.isConnected) return;
     shareLink = linkOf(st.token);
     const p = s.$('#pdfLink'); p.hidden = false;
-    p.innerHTML = `Er is een deellink (QR-code) voor dit recept${st.views ? `, ${st.views} keer geopend` : ''}. <button class="link danger" id="pdfRevoke">Link intrekken</button>`;
+    p.innerHTML = `${tt('Er is een deellink (QR-code) voor dit recept')}${st.views ? `, ${tt('{n} keer geopend', { n: st.views })}` : ''}. <button class="link danger" id="pdfRevoke">${tt('Link intrekken')}</button>`;
     s.$('#pdfRevoke').onclick = async () => {
-      if (!confirm('De deellink intrekken? De QR-code op eerder gemaakte pdf\'s werkt dan niet meer.')) return;
-      try { await Sync.call('link_revoke', { id: r.id }); p.textContent = 'De deellink is ingetrokken.'; } catch (err) { toast(err.message); }
+      if (!confirm(tt('De deellink intrekken? De QR-code op eerder gemaakte pdf\'s werkt dan niet meer.'))) return;
+      try { await Sync.call('link_revoke', { id: r.id }); p.textContent = tt('De deellink is ingetrokken.'); } catch (err) { toast(err.message); }
     };
   }).catch(() => {});
   const selected = new Set();
@@ -4680,21 +4672,21 @@ async function openShareSheet(r, servings, factor) {
   const update = () => {
     const names = people.filter(p => selected.has(p.id)).map(p => p.name);
     btn.disabled = !names.length;
-    btn.textContent = names.length ? `Stuur naar ${names.length > 2 ? `${names.length} mensen` : names.join(' en ')}` : 'Kies iemand';
+    btn.textContent = names.length ? tt('Stuur naar {w}', { w: names.length > 2 ? tt('{n} mensen', { n: names.length }) : names.join(tt(' en ')) }) : tt('Kies iemand');
   };
   try {
     const d = await loadPeople();
     people = d.people;
-    peoplePicker(s.$('#sendPicker'), { people, top: d.top, selected, disabled: p => p.accept ? '' : 'ontvangt geen recepten', onChange: update });
+    peoplePicker(s.$('#sendPicker'), { people, top: d.top, selected, disabled: p => p.accept ? '' : tt('ontvangt geen recepten'), onChange: update });
   } catch (err) { s.$('#sendPicker').innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; }
   btn.onclick = async () => {
-    btn.disabled = true; btn.textContent = 'Versturen…';
+    btn.disabled = true; btn.textContent = tt('Versturen…');
     const recipe = { ...r };
     delete recipe.links; delete recipe.favorite; delete recipe.shared; delete recipe._inboxId; delete recipe.updatedAt;
     try {
       const res = await Sync.call('send_recipe', { to: [...selected], recipe, message: s.$('#sendMsg').value.trim() });
       s.close();
-      toast(`Verstuurd naar ${res.sent.join(' en ')}`);
+      toast(tt('Verstuurd naar {w}', { w: res.sent.join(tt(' en ')) }));
     } catch (err) { const m = s.$('#sendErr'); m.hidden = false; m.textContent = shareErr(err); update(); }
   };
 }
@@ -4713,7 +4705,7 @@ async function renderReceived(inboxId) {
     onSave: async () => {
       const copy = await saveCopy(d.recipe, d.from?.name || '');
       await Importer.dropInbox(inboxId);
-      toast('Bewaard in je recepten');
+      toast(tt('Bewaard in je recepten'));
       location.hash = '#/r/' + encodeURIComponent(copy.id);
     },
     onDiscard: async () => {
@@ -4735,7 +4727,7 @@ function bindShuffle(btn, onShuffle) {
     onShuffle();
   };
 }
-const shuffleBtnHtml = id => `<button class="shuf-btn" id="${id}" aria-label="Verras me" title="Verras me">${ICONS.shuffle}</button>`;
+const shuffleBtnHtml = id => `<button class="shuf-btn" id="${id}" aria-label="${tt('Verras me')}" title="${tt('Verras me')}">${ICONS.shuffle}</button>`;
 
 /* Ricette van anderen: wat je eerder zag meteen tonen en op de achtergrond verversen */
 const shareStore = {
@@ -4771,8 +4763,8 @@ const bookCovers = b => bookCoverList(b).join('');
 function bookRowHtml(b) {
   const more = b.count > 4 ? b.count - 3 : 0;
   return `<a class="bk-row" href="#/kookboek/${b.id}">
-    <span class="mm-tag">Le Ricette di</span>
-    <div class="bk-row-head"><b>${esc(b.name)}</b><small>${b.count} ${b.count === 1 ? 'recept' : 'recepten'}${b.new ? ` · <span class="bk-new">${b.new} nieuw</span>` : ''}</small></div>
+    <span class="mm-tag">${tt('Le Ricette di')}</span>
+    <div class="bk-row-head"><b>${esc(b.name)}</b><small>${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · <span class="bk-new">${tt('{n} nieuw', { n: b.new })}</span>` : ''}</small></div>
     <div class="bk-strip">${bookCoverList(b).slice(0, Math.max(1, Math.min(4, b.count))).map((img, k) => `<span${k === 3 && more ? ` class="more" data-more="+${more}"` : ''}>${img}</span>`).join('')}</div>
   </a>`;
 }
@@ -4780,36 +4772,36 @@ async function renderBooksSplit(ownerId) {
   const seq = routeSeq;
   document.body.dataset.page = 'books';
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
-  const head = title => setHeader({ docTitle: title || 'Gedeeld', timer: false, actions: `
-    ${ownerId != null ? `${sortBtnHtml('book')}<button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>` : ''}
+  const head = title => setHeader({ docTitle: title || tt('Gedeeld'), timer: false, actions: `
+    ${ownerId != null ? `${sortBtnHtml('book')}<button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="${tt('Zoeken en filters')}" title="${tt('Zoeken en filters')}">${ICONS.filter}<span class="filter-dot" hidden></span></button>` : ''}
     ${accBtnHtml()}` });
-  head('Gedeeld');
+  head(tt('Gedeeld'));
   const one = !BOOK_SPLIT.matches;   // iPhone en iPad staand: alleen de lijst, een kookboek opent als eigen pagina
   const shell = books => {
     const sel = one ? null : ownerId != null ? ownerId : books[0]?.id;
-    const strip = `<aside class="mm-side bk-side" aria-label="Alle kookboeken">
-      <h2 class="page-title">Gedeeld</h2>
-      <p class="bk-intro">Recepten die anderen met jou delen.</p>
+    const strip = `<aside class="mm-side bk-side" aria-label="${tt('Alle kookboeken')}">
+      <h2 class="page-title">${tt('Gedeeld')}</h2>
+      <p class="bk-intro">${tt('Recepten die anderen met jou delen.')}</p>
       ${books.length ? books.map(b => one ? bookRowHtml(b) : `<a class="mm-item${b.id === sel ? ' on' : ''}" href="#/kookboek/${b.id}"${b.id === sel ? ' aria-current="true"' : ''}>
         <div class="covers">${bookCovers(b)}</div>
-        <div><span class="mm-tag">Le Ricette di</span><b>${esc(b.name)}</b>
-        <small>${b.count} ${b.count === 1 ? 'recept' : 'recepten'}${b.new ? ` · <span class="bk-new">${b.new} nieuw</span>` : ''}</small></div></a>`).join('')
-        : `<p class="mm-none">Er deelt nog niemand recepten met je. Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.</p>`}
+        <div><span class="mm-tag">${tt('Le Ricette di')}</span><b>${esc(b.name)}</b>
+        <small>${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · <span class="bk-new">${tt('{n} nieuw', { n: b.new })}</span>` : ''}</small></div></a>`).join('')
+        : `<p class="mm-none">${tt('Er deelt nog niemand recepten met je. Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.')}</p>`}
     </aside>`;
     if (one) { view.innerHTML = `<div class="mm-one">${strip}</div>`; return null; }
-    view.innerHTML = `<div class="mm bk-split">${strip}<div class="mm-main bk-main" id="bkMain">${sel != null ? loaderHtml('Recepten openen…') : ''}</div></div>`;
+    view.innerHTML = `<div class="mm bk-split">${strip}<div class="mm-main bk-main" id="bkMain">${sel != null ? loaderHtml(tt('Recepten openen…')) : ''}</div></div>`;
     const side = view.querySelector('.bk-side');
     side.scrollTop = bookStripScroll;
     side.addEventListener('scroll', () => { bookStripScroll = side.scrollTop; }, { passive: true });
     view.querySelectorAll('.bk-side .mm-item').forEach(a => a.addEventListener('click', e => { e.preventDefault(); location.replace(a.getAttribute('href')); }));
     return sel;
   };
-  view.innerHTML = one ? `<div class="mm-one">${loaderHtml('Gedeelde recepten ophalen…')}</div>` : `<div class="mm bk-split"><aside class="mm-side bk-side">${loaderHtml('Gedeelde recepten ophalen…')}</aside><div class="mm-main bk-main" id="bkMain"></div></div>`;
+  view.innerHTML = one ? `<div class="mm-one">${loaderHtml(tt('Gedeelde recepten ophalen…'))}</div>` : `<div class="mm bk-split"><aside class="mm-side bk-side">${loaderHtml(tt('Gedeelde recepten ophalen…'))}</aside><div class="mm-main bk-main" id="bkMain"></div></div>`;
   let shown = null;
   await cachedLoad(seq, 'books', () => Sync.call('books'), async books => {
     const sel = shell(books);
     if (sel == null) return;
-    if (ownerId == null) { head('Gedeeld'); ownerId = sel; head('Gedeeld'); }
+    if (ownerId == null) { head(tt('Gedeeld')); ownerId = sel; head(tt('Gedeeld')); }
     if (shown === sel && bookCache.get(sel)) { showBook(sel, bookCache.get(sel), head, filtersOpen); return; }
     shown = sel;
     const bseq = routeSeq;
@@ -4823,9 +4815,9 @@ async function renderBooks() {
   if (loggedIn()) return renderBooksSplit(null);   // zelfde stijl op alle schermen
   const seq = routeSeq;
   document.body.dataset.page = 'settings';
-  setHeader({ docTitle: 'Gedeeld', timer: false, actions: `${accBtnHtml()}` });
-  if (!loggedIn()) { view.innerHTML = `<section class="settings"><div class="card-box"><p>Log in om de gedeelde recepten van anderen te bekijken.</p></div></section>`; return; }
-  view.innerHTML = `<section class="settings">${loaderHtml('Gedeelde recepten ophalen…')}</section>`;
+  setHeader({ docTitle: tt('Gedeeld'), timer: false, actions: `${accBtnHtml()}` });
+  if (!loggedIn()) { view.innerHTML = `<section class="settings"><div class="card-box"><p>${tt('Log in om de gedeelde recepten van anderen te bekijken.')}</p></div></section>`; return; }
+  view.innerHTML = `<section class="settings">${loaderHtml(tt('Gedeelde recepten ophalen…'))}</section>`;
   await cachedLoad(seq, 'books', () => Sync.call('books'), books => showBooks(books),
     err => { view.innerHTML = `<section class="settings"><div class="card-box"><p>${esc(shareErr(err))}</p></div></section>`; });
 }
@@ -4840,12 +4832,12 @@ function showBooks(books) {
       : `<span class="cover"><img src="${s}" alt="" loading="lazy" onload="this.classList.add('in')" onerror="this.src='${free[0]}'"></span>`).join('');
   };
   view.innerHTML = `<section class="settings">
-    <div class="page-flag">${flagHtml('Gedeeld')}</div>
-    <p class="books-intro">Recepten die anderen met jou delen. Kijk rond en bewaar wat je lekker lijkt.</p>
+    <div class="page-flag">${flagHtml(tt('Gedeeld'))}</div>
+    <p class="books-intro">${tt('Recepten die anderen met jou delen. Kijk rond en bewaar wat je lekker lijkt.')}</p>
     ${books.length ? `<ul class="books">${books.map(b => `
       <li><a class="book" href="#/kookboek/${b.id}"><div class="covers">${covers(b)}</div>
-        <div><b>Le Ricette di ${esc(b.name)}</b><small>${b.count} ${b.count === 1 ? 'recept' : 'recepten'}${b.new ? ` · ${b.new} nieuw deze week` : ''}</small></div></a></li>`).join('')}</ul>`
-      : `<div class="card-box"><p>Er deelt nog niemand recepten met je.</p><p>Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.</p></div>`}
+        <div><b>Le Ricette di ${esc(b.name)}</b><small>${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · ${tt('{n} nieuw deze week', { n: b.new })}` : ''}</small></div></a></li>`).join('')}</ul>`
+      : `<div class="card-box"><p>${tt('Er deelt nog niemand recepten met je.')}</p><p>${tt('Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.')}</p></div>`}
   </section>`;
 }
 
@@ -4865,10 +4857,10 @@ async function renderBook(ownerId) {
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
   const head = title => setHeader({ title: 'Ricetta', docTitle: title, back: true, timer: false, actions: `
     ${sortBtnHtml('book')}
-    <button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="Zoeken en filters" title="Zoeken en filters">${ICONS.filter}<span class="filter-dot" hidden></span></button>
+    <button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="${tt('Zoeken en filters')}" title="${tt('Zoeken en filters')}">${ICONS.filter}<span class="filter-dot" hidden></span></button>
     ${accBtnHtml()}` });
-  head('Gedeeld');
-  view.innerHTML = `<section class="book-page">${loaderHtml('Recepten openen…')}</section>`;
+  head(tt('Gedeeld'));
+  view.innerHTML = `<section class="book-page">${loaderHtml(tt('Recepten openen…'))}</section>`;
   await cachedLoad(seq, `book-${ownerId}`, () => Sync.call('book', { owner: ownerId }), d => { bookCache.set(ownerId, d); showBook(ownerId, d, head, filtersOpen); },
     err => { view.innerHTML = `<section class="settings"><div class="card-box"><p>${esc(shareErr(err))}</p></div></section>`; });
 }
@@ -4891,7 +4883,7 @@ function showBook(ownerId, d, head, filtersOpen) {
   all.forEach(r => rCats(r).forEach(c => catCount.set(c, (catCount.get(c) || 0) + 1)));
   const cats = [...catCount.keys()].sort((x, y) => catCount.get(y) - catCount.get(x) || x.localeCompare(y, 'nl'));
   const diets = ['vegetarisch', 'vegan'].filter(k => all.some(r => k === 'vegan' ? dietOf(r) === 'vegan' : dietOf(r)));
-  const chips = [['all', 'Alles'], ...diets.map(k => ['diet:' + k, k]), ...cats.map(c => [c, c])];
+  const chips = [['all', tt('Alles')], ...diets.map(k => ['diet:' + k, k]), ...cats.map(c => [c, c])];
   if (!chips.some(([k]) => k === f.filter)) f.filter = 'all';
   if (f.course && !courseNames.includes(f.course)) f.course = null;
 
@@ -4900,16 +4892,16 @@ function showBook(ownerId, d, head, filtersOpen) {
   const nNew = bk?.new || 0, nAll = d.recipes.length;
   root.innerHTML = `<section class="book-page">
     <div class="list-head book-head${filtersOpen ? '' : ' closed'}" id="bookHead"><div class="lh-inner">
-      <div class="list-tools"><div class="search book-search">${ICONS.search}<input type="search" id="bookQ" placeholder="Zoek in deze recepten" value="${esc(f.q)}" autocomplete="off"></div>${getSort('book').mode === 'random' ? shuffleBtnHtml('bookShuffle') : ''}</div>
+      <div class="list-tools"><div class="search book-search">${ICONS.search}<input type="search" id="bookQ" placeholder="${tt('Zoek in deze recepten')}" value="${esc(f.q)}" autocomplete="off"></div>${getSort('book').mode === 'random' ? shuffleBtnHtml('bookShuffle') : ''}</div>
       ${courseNames.length ? `<div class="chips course-chips">${courseNames.map(c => `<button class="chip chip-course${f.course === c ? ' on' : ''}" data-bcourse="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
       ${chips.length > 1 ? `<div class="chips">${chips.map(([k, l]) => k.startsWith('diet:')
         ? `<button class="chip chip-diet${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${dietBadge(l, { tip: false })}</button>`
         : `<button class="chip${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
     </div></div>
-    ${root === view ? `<div class="crumb-row crumb-top bk-crumb">${crumbHtml('Gedeeld')}</div>` : ''}
-    ${split ? `<div class="mm-head bk-head"><div class="mm-ht"><div class="mm-kick">Le Ricette di</div><h1>${esc(d.owner.name)}</h1>
-      <p>${nAll} ${nAll === 1 ? 'recept' : 'recepten'}${nNew ? ` · <span class="bk-new">${nNew} nieuw deze week</span>` : ''}</p></div></div>` : ''}
-    ${split ? '' : `<div class="book-flag"><div class="acc-flag"><span><small>Le Ricette di</small>${esc(d.owner.name)}</span></div></div>`}
+    ${root === view ? `<div class="crumb-row crumb-top bk-crumb">${crumbHtml(tt('Gedeeld'))}</div>` : ''}
+    ${split ? `<div class="mm-head bk-head"><div class="mm-ht"><div class="mm-kick">${tt('Le Ricette di')}</div><h1>${esc(d.owner.name)}</h1>
+      <p>${tn(nAll, '{n} recept', '{n} recepten')}${nNew ? ` · <span class="bk-new">${tt('{n} nieuw deze week', { n: nNew })}</span>` : ''}</p></div></div>` : ''}
+    ${split ? '' : `<div class="book-flag"><div class="acc-flag"><span><small>${tt('Le Ricette di')}</small>${esc(d.owner.name)}</span></div></div>`}
     <ul class="cards book-cards" id="bookCards"></ul>
   </section>`;
   const draw = () => {
@@ -4928,7 +4920,7 @@ function showBook(ownerId, d, head, filtersOpen) {
     el.classList.toggle('mag', isWide());
     // iPad en laptop: als magazine, net als je eigen overzicht
     if (isWide()) {
-      if (!list.length) { el.innerHTML = `<li class="none">Geen recepten gevonden.</li>`; return; }
+      if (!list.length) { el.innerHTML = `<li class="none">${tt('Geen recepten gevonden.')}</li>`; return; }
       const withPhoto = r => ({ ...r, photo: r.thumb || '' });
       setTimeout(bindKeep);
       return Mag.render(el, list.map(withPhoto), {
@@ -4936,12 +4928,12 @@ function showBook(ownerId, d, head, filtersOpen) {
         browsing: !q && f.filter === 'all' && !f.course,
         href: r => `#/kookboek/${d.owner.id}/${encodeURIComponent(r.id)}`,
         keep: (r, where) => where === 'hero'
-          ? (mine(r) ? `<span class="btn ghost mag-keep in-hero done">✓ Bewaard</span>` : `<button class="btn ghost mag-keep in-hero" data-keep="${esc(r.id)}">+ Bewaar</button>`)
-          : (mine(r) ? `<span class="keep-done mag-keep card">✓ Bewaard</span>` : `<button class="keep-btn mag-keep card" data-keep="${esc(r.id)}">+ Bewaar</button>`),
+          ? (mine(r) ? `<span class="btn ghost mag-keep in-hero done">${tt('✓ Bewaard')}</span>` : `<button class="btn ghost mag-keep in-hero" data-keep="${esc(r.id)}">+ Bewaar</button>`)
+          : (mine(r) ? `<span class="keep-done mag-keep card">${tt('✓ Bewaard')}</span>` : `<button class="keep-btn mag-keep card" data-keep="${esc(r.id)}">+ Bewaar</button>`),
         courses: rCourses, cats: rCats,
         fillers: [
-          { id: 'bkBooks', icon: 'shared', title: 'Gedeeld', sub: 'Recepten van anderen bekijken', on: () => { location.hash = '#/kookboeken'; } },
-          { id: 'bkMine', icon: 'plate', title: 'Mijn recepten', sub: 'Terug naar je eigen recepten', on: () => { location.hash = '#/'; } },
+          { id: 'bkBooks', icon: 'shared', title: tt('Gedeeld'), sub: tt('Recepten van anderen bekijken'), on: () => { location.hash = '#/kookboeken'; } },
+          { id: 'bkMine', icon: 'plate', title: tt('Mijn recepten'), sub: tt('Terug naar je eigen recepten'), on: () => { location.hash = '#/'; } },
         ],
         // Uitgelicht recept: de volle foto ophalen (de kleine is te klein voor zo'n grote plaat)
         onHero: async (hero, img) => {
@@ -4955,21 +4947,21 @@ function showBook(ownerId, d, head, filtersOpen) {
         <div class="thumb">${r.thumbS || r.thumb ? `<img class="fade" src="${r.thumbS || r.thumb}" alt="" loading="lazy" onload="this.classList.add('in')" onerror="this.src='${placeholder(r.id)}'">` : `<img src="${placeholder(r.id)}" alt="" loading="lazy">`}</div>
         <div class="card-body"><div class="card-title">${esc(r.title)}</div>
           <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[rCourses(r).join(', '), rCats(r).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div></div>
-        ${mine(r) ? `<span class="keep-done">✓ bewaard</span>` : `<button class="keep-btn" data-keep="${esc(r.id)}">+ bewaar</button>`}
+        ${mine(r) ? `<span class="keep-done">${tt('✓ bewaard')}</span>` : `<button class="keep-btn" data-keep="${esc(r.id)}">+ bewaar</button>`}
       </a></li>`;
-    }).join('') : `<li class="none">Geen recepten gevonden.</li>`;
+    }).join('') : `<li class="none">${tt('Geen recepten gevonden.')}</li>`;
     bindKeep();
   };
   const bindKeep = () => {
     view.querySelectorAll('[data-keep]').forEach(bt => bt.onclick = async e => {
       e.preventDefault(); e.stopPropagation();
-      bt.disabled = true; bt.textContent = 'Bezig…';
+      bt.disabled = true; bt.textContent = tt('Bezig…');
       try {
         const full = await Sync.call('book_recipe', { owner: d.owner.id, id: bt.dataset.keep });
         await saveCopy(full, d.owner.name);
-        toast(`"${full.title}" bewaard in je recepten`);
+        toast(tt('"{t}" bewaard in je recepten', { t: full.title }));
         draw();
-      } catch (err) { toast(shareErr(err)); bt.disabled = false; bt.textContent = '+ bewaar'; }
+      } catch (err) { toast(shareErr(err)); bt.disabled = false; bt.textContent = tt('+ bewaar'); }
     });
   };
   state.bookDraw = draw;
@@ -5006,8 +4998,8 @@ async function renderBookRecipe(ownerId, recipeId) {
   const seq = routeSeq;
   let r, owner = bookCache.get(ownerId)?.owner || shareStore.get(`book-${ownerId}`)?.owner;
   const name = bookCache.get(ownerId)?.recipes.find(x => x.id === recipeId)?.title;
-  setHeader({ title: name || 'Recept', back: true, close: true, timer: false });
-  view.innerHTML = loaderHtml(name ? `${name} ophalen…` : 'Recept ophalen…');
+  setHeader({ title: name || tt('Recept'), back: true, close: true, timer: false });
+  view.innerHTML = loaderHtml(name ? `${name} ophalen…` : tt('Recept ophalen…'));
   try {
     const key = `${ownerId}/${recipeId}`;
     r = bookRecipeCache.get(key) || await Sync.call('book_recipe', { owner: ownerId, id: recipeId });
@@ -5020,10 +5012,10 @@ async function renderBookRecipe(ownerId, recipeId) {
   const already = state.recipes.find(x => x.fromUser === owner.name && x.title === r.title);
   return renderDetail(null, {
     recipe: { ...r, id: `kookboek-${ownerId}-${recipeId}` }, from: owner.name, crumb: [`Le Ricette di ${owner.name}`, ''],
-    saveLabel: already ? 'Nog een keer bewaren' : 'Bewaar in mijn recepten',
+    saveLabel: already ? tt('Nog een keer bewaren') : tt('Bewaar in mijn recepten'),
     onSave: async () => {
       const copy = await saveCopy(r, owner.name);
-      toast('Bewaard in je recepten');
+      toast(tt('Bewaard in je recepten'));
       location.hash = '#/r/' + encodeURIComponent(copy.id);
     },
   });
@@ -5031,7 +5023,7 @@ async function renderBookRecipe(ownerId, recipeId) {
 
 /* Instellingen → Delen met anderen */
 function shareSettingsHtml() {
-  return `<div id="shareSettings"><p>Laden…</p></div>`;
+  return `<div id="shareSettings"><p>${tt('Laden…')}</p></div>`;
 }
 async function bindShareSettings() {
   const box = $('#shareSettings');
@@ -5044,18 +5036,18 @@ async function bindShareSettings() {
   const sharedCount = () => state.recipes.filter(r => r.shared).length;
   const draw = () => {
     box.innerHTML = `
-      <p class="opt-head">Wie mag mijn recepten bekijken?</p>
+      <p class="opt-head">${tt('Wie mag mijn recepten bekijken?')}</p>
       <div class="choice-list">
-        <label><input type="radio" name="vis" value="none" ${st.visibility === 'none' ? 'checked' : ''}><span><strong>Niemand</strong><small>Je recepten zijn alleen van jou.</small></span></label>
-        <label><input type="radio" name="vis" value="some" ${st.visibility === 'some' ? 'checked' : ''}><span><strong>Alleen deze mensen</strong></span></label>
-        ${st.visibility === 'some' ? `<div class="mini-chips">${st.people.map(p => `<span class="chip on">${esc(p.name)}</span>`).join('')}<button class="chip link-add" id="pickViewers">${st.people.length ? 'Wijzig' : '+ Kies mensen'}</button></div>` : ''}
-        <label><input type="radio" name="vis" value="all" ${st.visibility === 'all' ? 'checked' : ''}><span><strong>Iedereen in Ricetta</strong></span></label>
+        <label><input type="radio" name="vis" value="none" ${st.visibility === 'none' ? 'checked' : ''}><span>${tt('<strong>Niemand</strong>')}<small>${tt('Je recepten zijn alleen van jou.')}</small></span></label>
+        <label><input type="radio" name="vis" value="some" ${st.visibility === 'some' ? 'checked' : ''}><span>${tt('<strong>Alleen deze mensen</strong>')}</span></label>
+        ${st.visibility === 'some' ? `<div class="mini-chips">${st.people.map(p => `<span class="chip on">${esc(p.name)}</span>`).join('')}<button class="chip link-add" id="pickViewers">${st.people.length ? tt('Wijzig') : tt('+ Kies mensen')}</button></div>` : ''}
+        <label><input type="radio" name="vis" value="all" ${st.visibility === 'all' ? 'checked' : ''}><span>${tt('<strong>Iedereen in Ricetta</strong>')}</span></label>
       </div>
-      ${st.visibility !== 'none' ? `<button class="btn ghost" id="pickRecipes">Recepten kiezen</button><p class="small-note share-count">${sharedCount()} van je ${state.recipes.length} recepten ${sharedCount() === 1 ? 'wordt' : 'worden'} gedeeld.</p>` : ''}
-      <p class="opt-head">Recepten ontvangen</p>
-      <div class="choice-list"><label><input type="checkbox" id="acceptSend" ${st.accept ? 'checked' : ''}><span><strong>Anderen mogen mij recepten sturen</strong><small>Ze komen eerst in je postvak; jij kiest of je ze bewaart.</small></span></label></div>`;
+      ${st.visibility !== 'none' ? `<button class="btn ghost" id="pickRecipes">${tt('Recepten kiezen')}</button><p class="small-note share-count">${tn(sharedCount(), '{n} van je {m} recepten wordt gedeeld.', '{n} van je {m} recepten worden gedeeld.', { m: state.recipes.length })}</p>` : ''}
+      <p class="opt-head">${tt('Recepten ontvangen')}</p>
+      <div class="choice-list"><label><input type="checkbox" id="acceptSend" ${st.accept ? 'checked' : ''}><span>${tt('<strong>Anderen mogen mij recepten sturen</strong>')}<small>${tt('Ze komen eerst in je postvak; jij kiest of je ze bewaart.')}</small></span></label></div>`;
     const badge = $('#badge-sharing');
-    if (badge) badge.innerHTML = `<span class="badge-muted">${({ none: 'privé', some: 'gedeeld', all: 'iedereen' })[st.visibility]}</span>`;
+    if (badge) badge.innerHTML = `<span class="badge-muted">${tt(({ none: 'privé', some: 'gedeeld', all: 'iedereen' })[st.visibility])}</span>`;
     box.querySelectorAll('[name=vis]').forEach(rb => rb.onchange = async () => {
       const first = st.visibility === 'none' && !state.recipes.some(r => r.shared);
       st.visibility = rb.value;
@@ -5072,8 +5064,8 @@ async function bindShareSettings() {
   // Met wie: zoeken + de 3 met wie je het meest deelt bovenaan
   const openViewerPicker = async () => {
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>Wie mag kijken?</h3><button class="text-btn" data-close>Klaar</button></div>
-      <div id="viewPicker"><p class="people-none">Laden…</p></div>`, 'Wie mag kijken');
+      <div class="sheet-head"><h3>${tt('Wie mag kijken?')}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
+      <div id="viewPicker"><p class="people-none">${tt('Laden…')}</p></div>`, tt('Wie mag kijken'));
     const selected = new Set(people);
     let d;
     try { d = await loadPeople(); } catch (err) { s.$('#viewPicker').innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; return; }
@@ -5094,19 +5086,19 @@ async function bindShareSettings() {
   const openRecipePicker = first => {
     const chosen = new Set(state.recipes.filter(r => r.shared).map(r => r.id));
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>${first ? 'Welke recepten wil je delen?' : 'Gedeelde recepten'}</h3><button class="text-btn" data-close>Annuleer</button></div>
-      ${first ? '<p class="acc-sheet-text">Kies welke recepten anderen mogen zien. Je kunt dit later per recept aanpassen.</p>' : ''}
-      <div class="pick-tools"><input type="search" id="recQ" placeholder="Zoek een recept" autocomplete="off"><button class="chip" id="allBtn"></button></div>
+      <div class="sheet-head"><h3>${first ? tt('Welke recepten wil je delen?') : tt('Gedeelde recepten')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+      ${first ? tt('<p class="acc-sheet-text">Kies welke recepten anderen mogen zien. Je kunt dit later per recept aanpassen.</p>') : ''}
+      <div class="pick-tools"><input type="search" id="recQ" placeholder="${tt('Zoek een recept')}" autocomplete="off"><button class="chip" id="allBtn"></button></div>
       <ul class="pick rec-pick" id="recList"></ul>
-      <button class="btn" id="recSave">Opslaan</button>`, 'Welke recepten');
+      <button class="btn" id="recSave">${tt('Opslaan')}</button>`, tt('Welke recepten'));
     const drawList = () => {
       const q = s.$('#recQ').value.trim().toLowerCase();
       const list = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q));
       s.$('#recList').innerHTML = list.map(r => `<li data-rid="${esc(r.id)}" class="${chosen.has(r.id) ? 'on' : ''}">
         <img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick">${chosen.has(r.id) ? '✓' : ''}</span></li>`).join('');
       const all = state.recipes.every(r => chosen.has(r.id));
-      s.$('#allBtn').textContent = all ? 'Niets kiezen' : 'Kies allemaal';
-      s.$('#recSave').textContent = `Opslaan (${chosen.size} ${chosen.size === 1 ? 'recept' : 'recepten'})`;
+      s.$('#allBtn').textContent = all ? tt('Niets kiezen') : tt('Kies allemaal');
+      s.$('#recSave').textContent = `${tt('Opslaan')} (${tn(chosen.size, '{n} recept', '{n} recepten')})`;
       s.el.querySelectorAll('#recList li').forEach(li => li.onclick = () => { chosen.has(li.dataset.rid) ? chosen.delete(li.dataset.rid) : chosen.add(li.dataset.rid); drawList(); });
     };
     s.$('#recQ').oninput = drawList;
@@ -5120,7 +5112,7 @@ async function bindShareSettings() {
       if (changed.length) await DB.putMany(changed);
       await loadRecipes();
       s.close();
-      toast(`${chosen.size} ${chosen.size === 1 ? 'recept wordt' : 'recepten worden'} gedeeld`);
+      toast(tn(chosen.size, '{n} recept wordt gedeeld', '{n} recepten worden gedeeld'));
       draw();
       ensureThumbs();
     };
@@ -5191,7 +5183,7 @@ async function route() {
   if (page === 'menu' && id && sub === 'bewerk') return Menus.renderEdit(view, decodeURIComponent(id));
   if (page === 'menu' && id) return Menus.renderMenu(view, decodeURIComponent(id));
   if (page === 'boodschappen') {
-    setHeader({ docTitle: 'Boodschappen', timer: false, actions: `${accBtnHtml()}` });
+    setHeader({ docTitle: tt('Boodschappen'), timer: false, actions: `${accBtnHtml()}` });
     return Shopping.render(view);
   }
   return renderList();
@@ -5329,9 +5321,9 @@ window.addEventListener('hashchange', () => {
       const id = decodeURIComponent(h.split('/')[2] || '');
       const same = state.recipes.filter(x => String(x.id) === id).map(x => typeof x.id + ':' + JSON.stringify(x.id));
       const box = document.createElement('div'); box.className = 'open-error trace-box';
-      box.innerHTML = `<h2>Recept opent niet</h2><p>Maak een screenshot hiervan. Er staat geen inhoud van je recept in, alleen technische stappen.</p>
+      box.innerHTML = `<h2>${tt('Recept opent niet')}</h2><p>${tt('Maak een screenshot hiervan. Er staat geen inhoud van je recept in, alleen technische stappen.')}</p>
         <pre>${esc([h, 'pagina: ' + document.body.dataset.page, 'in lijst: ' + (same.join(', ') || 'geen'), 'versie ' + APP_VERSION, '', ...Trace.log].join('\n'))}</pre>
-        <button class="btn ghost" type="button">Sluiten</button>`;
+        <button class="btn ghost" type="button">${tt('Sluiten')}</button>`;
       box.querySelector('button').onclick = () => box.remove();
       document.body.append(box);
     }, 2000);
@@ -5344,10 +5336,10 @@ window.addEventListener('hashchange', () => {
     const msg = (err && err.message) || String(err);
     const where = ((err && err.stack) || '').split('\n').slice(0, 4).map(l => l.trim().replace(/https?:\/\/[^/]+\//g, '')).join('\n');
     view.innerHTML = `<div class="open-error">
-      <h2>Dit kon niet worden geopend</h2>
-      <p>Er ging iets mis bij het tekenen van dit scherm. Maak een screenshot van deze melding, dan kan het worden opgelost.</p>
+      <h2>${tt('Dit kon niet worden geopend')}</h2>
+      <p>${tt('Er ging iets mis bij het tekenen van dit scherm. Maak een screenshot van deze melding, dan kan het worden opgelost.')}</p>
       <pre>${esc(location.hash)}\n${esc(msg)}\n${esc(where)}\nversie ${esc(APP_VERSION)}</pre>
-      <a class="btn ghost" href="#/">Terug naar je recepten</a></div>`;
+      ${tt('<a class="btn ghost" href="#/">Terug naar je recepten</a>')}</div>`;
     window.scrollTo(0, 0);
   });
 });

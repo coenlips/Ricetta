@@ -68,12 +68,6 @@ const Sync = (() => {
     return adopt(d);
   }
 
-  // Inloggen met een eenmalige sleutel uit het startadres (app op het beginscherm)
-  async function useLoginLink(key) {
-    const d = await api('login_link_use', { key }, { auth: false });
-    return adopt(d);
-  }
-
   // Nieuwe sessie overnemen (na inloggen of na het bevestigen van je e-mailadres)
   async function adopt(d) {
     // Staan hier nog recepten van iemand anders? Die horen niet in dit account.
@@ -379,6 +373,6 @@ const Sync = (() => {
     return api(action, body, { auth: false });
   }
 
-  return { when, syncNow, cardHtml, bindCard, status, onChange, call, publicCall, signIn, signOut, refreshMe, changePassword, signup, verifyEmail, useLoginLink, adopt, loginFormHtml, bindLoginForm,
+  return { when, syncNow, cardHtml, bindCard, status, onChange, call, publicCall, signIn, signOut, refreshMe, changePassword, signup, verifyEmail, adopt, loginFormHtml, bindLoginForm,
     onRemoteChange: null, onUnverified: null, onSignIn: null, onSignOut: null, onPasswordButton: null, onForgotButton: null, onEmailButton: null, onRequestButton: null };
 })();

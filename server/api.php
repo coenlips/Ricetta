@@ -221,11 +221,6 @@ function db(): PDO {
         created_at BIGINT NOT NULL, sent_at BIGINT NOT NULL, code_expires BIGINT NOT NULL, expires_at BIGINT NOT NULL,
         INDEX (user_id), INDEX (token_hash)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    // Eenmalige inlogsleutels: Safari geeft er één mee aan de app op het beginscherm (alleen de hash, 30 minuten geldig)
-    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_login_links (
-        token_hash CHAR(64) NOT NULL PRIMARY KEY, user_id INT NOT NULL, created_at BIGINT NOT NULL,
-        expires_at BIGINT NOT NULL, used_at BIGINT NULL, INDEX (user_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // Instellingen van de server zelf (o.a. de VAPID-sleutels voor pushmeldingen; worden vanzelf aangemaakt)
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_kv (
         k VARCHAR(64) NOT NULL PRIMARY KEY, v TEXT NOT NULL
@@ -638,7 +633,6 @@ function cleanup_unverified(): void {
     $old->execute([now_ms() - 7 * 86400 * 1000]);
     foreach ($old->fetchAll(PDO::FETCH_COLUMN) as $id) delete_user_all((int) $id);
     db()->prepare('DELETE FROM recepten_verify WHERE expires_at < ?')->execute([now_ms()]);
-    db()->prepare('DELETE FROM recepten_login_links WHERE expires_at < ?')->execute([now_ms() - 86400000]);
 }
 
 // Code en link mailen. Een nieuwe code maakt de vorige ongeldig. Met $cooldown: hooguit eens per minuut en 6 keer in totaal.
@@ -1123,35 +1117,6 @@ switch ($action) {
         db()->prepare('DELETE FROM recepten_tokens WHERE user_id = ?')->execute([$u['id']]);
         db()->prepare('DELETE FROM recepten_fails WHERE name_key = ?')->execute([$u['name_key']]);
         out(['ok' => true, 'name' => $u['name'], 'email' => (string) ($u['email'] ?? '')]);
-    }
-
-    // Eenmalige inlogsleutel maken (proef): Safari zet hem in het startadres van de app op het beginscherm,
-    // zodat je daar meteen bent ingelogd. Eén per account tegelijk, 30 minuten geldig, werkt maar één keer.
-    case 'login_link': {
-        $u = require_user();
-        $pdo = db();
-        $pdo->prepare('DELETE FROM recepten_login_links WHERE user_id = ?')->execute([$u['id']]);
-        $key = bin2hex(random_bytes(24));
-        $pdo->prepare('INSERT INTO recepten_login_links (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-            ->execute([hash('sha256', $key), $u['id'], now_ms(), now_ms() + 30 * 60000]);
-        out(['key' => $key, 'expires' => now_ms() + 30 * 60000]);
-    }
-
-    case 'login_link_use': {
-        $b = body();
-        $key = (string) ($b['key'] ?? '');
-        if (!preg_match('/^[a-f0-9]{48}$/', $key)) fail(400, 'Deze inloglink klopt niet.');
-        $pdo = db();
-        $hash = hash('sha256', $key);
-        $st = $pdo->prepare('UPDATE recepten_login_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?');
-        $st->execute([now_ms(), $hash, now_ms()]);
-        if ($st->rowCount() !== 1) fail(410, 'Deze inloglink is verlopen of al gebruikt. Log in met je e-mailadres.');
-        $st = $pdo->prepare('SELECT user_id FROM recepten_login_links WHERE token_hash = ?');
-        $st->execute([$hash]);
-        $u = find_user((int) $st->fetchColumn());
-        if (isset($u['email_verified']) && !(int) $u['email_verified']) fail(403, 'Bevestig eerst je e-mailadres.');
-        $pdo->prepare('UPDATE recepten_users SET last_seen = ? WHERE id = ?')->execute([now_ms(), $u['id']]);
-        out(['token' => new_token((int) $u['id']), 'user' => user_out($u)]);
     }
 
     case 'onboarded': {

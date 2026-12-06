@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.62.0 · 6 december 2026';
+const APP_VERSION = '1.62.1 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -690,7 +690,7 @@ const Push = (() => {
 
 // close: kruisje links om snel terug te gaan naar je eigen overzicht; lead: iconen vóór de wekker
 function setHeader({ title = 'Ricetta', back = false, close = false, lead = '', actions = '', timer = false, timerLabel = '', docTitle = '' } = {}) {
-  document.querySelectorAll('body > .mr-bar, body > .cook-fab').forEach(b => b.remove());
+  document.querySelectorAll('body > .mr-bar, body > .page-fab').forEach(b => b.remove());
   // In de menubalk alleen de naam Ricetta (op het overzicht); andere schermen geen titel, alleen de iconen.
   // De schermtitel blijft wel de titel van het tabblad en voor voorleessoftware.
   const brand = document.body.classList.contains('brand-head');   // iPad/laptop: altijd het logo
@@ -1698,7 +1698,7 @@ async function renderDetail(id, opts = {}) {
   });
   const mrRail = foreign ? '' : menuRailHtml(r);   // vegen tussen de recepten van het menu
   // Kookstand: zwevende knop rechtsonder (op de plek van de plusknop); in de body, zodat vegen hem niet meeschuift
-  if (!foreign) document.body.insertAdjacentHTML('beforeend', `<button class="cook-fab cook-btn" data-cook aria-pressed="false" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>`);
+  if (!foreign) document.body.insertAdjacentHTML('beforeend', `<button class="page-fab cook-fab cook-btn" data-cook aria-pressed="false" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>`);
   Shopping.updateBadge();
 
   const ingr = lines(r.ingredients);

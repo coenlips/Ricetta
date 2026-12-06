@@ -173,7 +173,11 @@ const Menus = (() => {
     if (isStale(seq)) return;
     const m = (id && menus.find(x => x.id === id)) || (!id && !one && menus[0]) || null;
     if (id && !m) { location.replace('#/menus'); return; }
-    if (one && m) { setHeader({ title: m.title || tt('Menu'), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge(); }
+    if (one && m) {
+      setHeader({ title: m.title || tt('Menu'), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge();
+      // iPhone: bewerken als ronde rode knop rechtsonder (op de plek van de plusknop)
+      document.body.insertAdjacentHTML('beforeend', `<button class="page-fab" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`);
+    }
     else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
     const side = stripHtml(menus, m && m.id);
     let main = `<div class="mm-main"><p class="mm-intro">${tt('Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.')}</p></div>`;
@@ -190,7 +194,7 @@ const Menus = (() => {
             <button class="icon-btn" id="mkShop" aria-label="${tt('Boodschappen op de lijst zetten')}" title="${tt('Boodschappen op de lijst')}"${dishes.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
             <button class="icon-btn" id="mkPdf" aria-label="${tt('Menu als pdf')}" title="${tt('Menu als pdf (menukaart, met of zonder recepten)')}"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
             <button class="icon-btn" id="mkPlan" aria-label="${tt('Kookplanning met AI')}" title="${tt('Kookplanning met je eigen AI')}"${dishes.length ? '' : ' disabled'}>${PLAN_ICON}</button>
-            <button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>
+            ${one ? '' : `<button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`}
           </div></div>
         ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(tt(c))}</h3><div class="mm-grid">${dishes.filter(d => d.course === c).map(d => `
           <a class="mm-dish" href="#/r/${encodeURIComponent(d.r.id)}" data-course="${esc(c)}"><div class="ph"><img src="${d.r.photo || placeholder(d.r.id)}" alt="" loading="lazy"></div>

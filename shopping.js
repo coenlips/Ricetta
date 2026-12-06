@@ -701,8 +701,8 @@ const Shopping = (() => {
       const r = s.recipeId && typeof recipeById === 'function' ? recipeById(s.recipeId) : null;
       const its = forDish(s.title), left = its.filter(i => !i.checked).length;
       const img = r ? (r.photo || placeholder(r.id)) : placeholder(s.title);
-      const info = [s.servings ? `${s.servings} ${s.servings === 1 ? 'portie' : 'porties'}` : '', s.sub || '',
-        left ? `${left} ${left === 1 ? 'boodschap' : 'boodschappen'}` : tt('✓ alles in je mandje')].filter(Boolean).join(' · ');
+      const info = [s.servings ? `${tn(s.servings, '{n} portie', '{n} porties')}` : '', s.sub || '',
+        left ? `${tn(left, '{n} boodschap', '{n} boodschappen')}` : tt('✓ alles in je mandje')].filter(Boolean).join(' · ');
       return `<div class="dish${selDish === s.title ? ' on' : ''}" data-dish="${esc(s.title)}" role="button" tabindex="0" aria-pressed="${selDish === s.title}">
           <img src="${esc(img)}" alt="" loading="lazy"><span class="dt"><b>${esc(s.title)}</b><small>${esc(info)}</small>${r ? `<a class="dish-open" href="#/r/${encodeURIComponent(r.id)}">${tt('Recept bekijken')} ›</a>` : ''}</span>
           <button type="button" class="dx" data-dx="${esc(s.title)}" aria-label="${tt('Boodschappen voor {t} weghalen', { t: esc(s.title) })}">×</button></div>`;
@@ -713,7 +713,7 @@ const Shopping = (() => {
     const loose = all.filter(s => !s.menuId);
     const menuBlk = ({ s, dishes }) => {
       const order = [...new Set([...(s.courses || []), ...dishes.map(d => d.course || '')])];
-      const meta = [shortDate(s.menuDate), s.persons ? `${s.persons} ${s.persons === 1 ? 'persoon' : 'personen'}` : ''].filter(Boolean).join(' · ');
+      const meta = [shortDate(s.menuDate), s.persons ? `${tn(s.persons, '{n} persoon', '{n} personen')}` : ''].filter(Boolean).join(' · ');
       return `<section class="dish-blk">
         <header><b>${s.menuEmoji ? `${s.menuEmoji} ` : ''}${esc(s.menuTitle || tt('Menu'))}</b>${meta ? `<span>${esc(meta)}</span>` : ''}</header>
         ${order.map(c => { const ds = dishes.filter(d => (d.course || '') === c); return ds.length ? `${c ? `<p class="gang">${esc(tt(c))}</p>` : ''}${ds.map(dish).join('')}` : ''; }).join('')}

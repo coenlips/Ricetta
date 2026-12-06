@@ -645,7 +645,7 @@ const Importer = (() => {
       return;
     }
     el.innerHTML = `
-      <div class="inbox-text"><strong>${inbox.length} ${inbox.length === 1 ? 'recept' : 'recepten'} gedeeld</strong>
+      <div class="inbox-text"><strong>${tn(inbox.length, '{n} recept gedeeld', '{n} recepten gedeeld')}</strong>
         <small>${esc(oneLine(first.title || '').slice(0, 60))}</small></div>
       <button class="btn small" id="inboxOpen">${tt('Bekijken')}</button>
       <button class="inbox-del" id="inboxDel" aria-label="${tt('Weggooien')}">×</button>`;

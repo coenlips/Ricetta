@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.60.0 · 6 december 2026';
+const APP_VERSION = '1.60.1 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -867,7 +867,7 @@ function renderList() {
   const cats = catsByUse();
   const diets = ['vegetarisch', 'vegan'].filter(k => state.recipes.some(r => k === 'vegan' ? dietOf(r) === 'vegan' : dietOf(r)));
   if (state.filter.startsWith('diet:') && !diets.includes(state.filter.slice(5))) state.filter = 'all';
-  const chips = [['all', tt('Alles')], ['fav', '♥'], ...diets.map(k => ['diet:' + k, k]), ...cats.map(c => [c, c])];
+  const chips = [['all', tt('Alles')], ['fav', '♥'], ...diets.map(k => ['diet:' + k, k]), ...cats.map(c => [c, tt(c)])];
   if (!chips.some(([k]) => k === state.filter)) state.filter = 'all';
   const usedCourses = courseList().filter(c => state.recipes.some(r => coursesOf(r).includes(c)));
   if (state.course && !usedCourses.includes(state.course)) state.course = null;
@@ -1041,7 +1041,7 @@ function renderCards() {
         <div class="thumb"><img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"></div>
         <div class="card-body">
           <div class="card-title">${esc(r.title)}${r.favorite ? ' <span class="fav">♥</span>' : ''}</div>
-          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[coursesOf(r).map(c => tt(c)).join(', '), catsOf(r).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div>
+          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[coursesOf(r).map(c => tt(c)).join(', '), catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div>
         </div>
         <span class="card-chevron">${ICONS.chevron}</span>
       </a></li>`;
@@ -1290,7 +1290,7 @@ const Mag = (() => {
   const catsOfR = r => (O.cats ? O.cats(r) : catsOf(r));
 
   function heroHtml(r, many) {
-    const tags = [...coursesOfR(r), ...catsOfR(r)];
+    const tags = [...coursesOfR(r), ...catsOfR(r)].map(c => tt(c));
     return `
       <li class="mag-hero" style="grid-row:1">
         <a class="mh-photo" href="${hrefOf(r)}" tabindex="-1"><img src="${r.photo}" alt=""></a>
@@ -1389,7 +1389,7 @@ const Mag = (() => {
         return `<li class="mag-filler" style="${pos}"><button id="${f.id}">${ICONS[f.icon]}<b>${f.title}</b>${f.sub ? `<small>${f.sub}</small>` : ''}</button></li>`;
       }
       const r = cell.r, zone = cell.big ? .22 : .36;
-      const kicker = coursesOfR(r)[0] || catsOfR(r)[0] || '';
+      const kicker = tt(coursesOfR(r)[0] || catsOfR(r)[0] || '');
       const f = r.photo && !r._ph && PhotoFocus.peek(r, 1, zone);
       const cls = (cell.big ? ' big' : '') + (r.photo && !r._ph && !f ? ' focusing' : '') + (f && f.labelTop ? ' label-top' : '');
       const img = r.photo
@@ -4931,7 +4931,7 @@ function showBook(ownerId, d, head, filtersOpen) {
   all.forEach(r => rCats(r).forEach(c => catCount.set(c, (catCount.get(c) || 0) + 1)));
   const cats = [...catCount.keys()].sort((x, y) => catCount.get(y) - catCount.get(x) || x.localeCompare(y, 'nl'));
   const diets = ['vegetarisch', 'vegan'].filter(k => all.some(r => k === 'vegan' ? dietOf(r) === 'vegan' : dietOf(r)));
-  const chips = [['all', tt('Alles')], ...diets.map(k => ['diet:' + k, k]), ...cats.map(c => [c, c])];
+  const chips = [['all', tt('Alles')], ...diets.map(k => ['diet:' + k, k]), ...cats.map(c => [c, tt(c)])];
   if (!chips.some(([k]) => k === f.filter)) f.filter = 'all';
   if (f.course && !courseNames.includes(f.course)) f.course = null;
 
@@ -4994,7 +4994,7 @@ function showBook(ownerId, d, head, filtersOpen) {
       return `<li><a class="card" href="#/kookboek/${d.owner.id}/${encodeURIComponent(r.id)}">
         <div class="thumb">${r.thumbS || r.thumb ? `<img class="fade" src="${r.thumbS || r.thumb}" alt="" loading="lazy" onload="this.classList.add('in')" onerror="this.src='${placeholder(r.id)}'">` : `<img src="${placeholder(r.id)}" alt="" loading="lazy">`}</div>
         <div class="card-body"><div class="card-title">${esc(r.title)}</div>
-          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[rCourses(r).join(', '), rCats(r).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div></div>
+          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[rCourses(r).map(c => tt(c)).join(', '), rCats(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div></div>
         ${mine(r) ? `<span class="keep-done">${tt('✓ bewaard')}</span>` : `<button class="keep-btn" data-keep="${esc(r.id)}">+ bewaar</button>`}
       </a></li>`;
     }).join('') : `<li class="none">${tt('Geen recepten gevonden.')}</li>`;

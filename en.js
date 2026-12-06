@@ -1263,5 +1263,14 @@ const I18N_EN = {
 "Mails (zoals je code en de welkomstmail) en meldingen krijg je in de taal van de app.": "Emails (like your code and the welcome email) and notifications come in the language of the app.",
 "Het startkookboek heeft een Nederlandse en een Engelse versie; nieuwe gebruikers krijgen die in hun eigen taal.": "The starter cookbook has a Dutch and an English version; new users get it in their own language.",
 "De pagina Over Ricetta is er nu ook in het Engels.": "The About Ricetta page is now also available in English.",
-"Voeg toe, bijv. 2 pakken melk": "Add, e.g. 2 cartons of milk"
+"Voeg toe, bijv. 2 pakken melk": "Add, e.g. 2 cartons of milk",
+"{n} personen": "{n} people",
+"{n} gerecht": "{n} dish",
+"{n} gerechten": "{n} dishes",
+"{n} gang": "{n} course",
+"{n} gangen": "{n} courses",
+"{n} boodschap": "{n} item",
+"{n} boodschappen": "{n} items",
+"{n} recept gedeeld": "{n} recipe shared",
+"{n} recepten gedeeld": "{n} recipes shared"
 };

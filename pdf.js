@@ -313,7 +313,7 @@ const RecipePdf = (() => {
     ctx.font = `400 ${ts}px "Bebas Neue"`;
     while (spacedWidth(ctx, title, ts * .04) > cw - mm(40) && ts > pt(26)) { ts *= .94; ctx.font = `400 ${ts}px "Bebas Neue"`; }
     y += mm(4) + ts * .85; ctx.fillStyle = C.red; spaced(ctx, title, W / 2, y, ts * .04, 'center');
-    const sub = [m.dateText, `${m.persons} ${m.persons === 1 ? 'persoon' : 'personen'}`].filter(Boolean).join(' · ');
+    const sub = [m.dateText, `${tn(m.persons, '{n} persoon', '{n} personen')}`].filter(Boolean).join(' · ');
     y += mm(9); ctx.fillStyle = C.muted; ctx.font = `italic 400 ${pt(12)}px ${SANS}`; ctx.textAlign = 'center'; ctx.fillText(sub, W / 2, y); ctx.textAlign = 'left';
     const orn = yy => { ctx.fillStyle = '#c9a24a'; ctx.font = `400 ${pt(13)}px ${SANS}`; spaced(ctx, '✦ ✦ ✦', W / 2, yy, pt(13) * .4, 'center'); };
     y += mm(12); orn(y);

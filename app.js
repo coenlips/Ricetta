@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.61.1 · 6 december 2026';
+const APP_VERSION = '1.61.2 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3185,7 +3185,7 @@ function renderSetPassword() {
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
   { v: '1.61.0', date: '6 december 2026', sections: [{ items: [
-    'Rustiger recept: hartje en delen staan rechtsonder op de foto, de kookstand start je met de ronde knop rechtsonder.',
+    'Rustiger recept: hartje en delen staan bovenin de foto, de kookstand start je met de ronde knop rechtsonder.',
   ] }] },
   { v: '1.60.0', date: '6 december 2026', sections: [{ items: [
     'Ricetta in het Engels: de app kiest vanzelf de taal van je browser (Nederlands bij een Nederlandse browser, anders Engels). Wisselen kan bij Instellingen → App → Taal.',

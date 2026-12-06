@@ -3135,9 +3135,10 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 /* Kookstand-knop: buiten de kookstand bij de knoppen onder de foto, in de kookstand in de bovenbalk */
 body:not(.cook) #topActions .cook-btn { display: none; }
 
-/* Hartje en delen rechtsonder op de foto (iPhone); op iPad en laptop staan ze bij de knoppen naast de ingrediënten */
+/* Hartje linksboven en delen rechtsboven op de foto (iPhone); op iPad en laptop staan ze bij de knoppen naast de ingrediënten */
 .hero-wrap { position: relative; }
-.hero-acts { position: absolute; right: 6px; bottom: 6px; display: flex; }
+.hero-acts { position: absolute; top: 6px; left: 6px; right: 6px; display: flex; justify-content: space-between; pointer-events: none; }
+.hero-acts > * { pointer-events: auto; }
 .hero-btn { width: 54px; height: 54px; color: #fff; }
 .hero-btn svg { width: 33px; height: 33px; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .55)); }
 .hero-btn.active { color: var(--accent); }

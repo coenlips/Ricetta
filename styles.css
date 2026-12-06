@@ -3134,3 +3134,15 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 
 /* Kookstand-knop: buiten de kookstand bij de knoppen onder de foto, in de kookstand in de bovenbalk */
 body:not(.cook) #topActions .cook-btn { display: none; }
+
+/* Hartje linksonder op de foto (iPhone); op iPad en laptop staat het bij de knoppen naast de ingrediënten */
+.hero-wrap { position: relative; }
+.hero-fav { position: absolute; left: 6px; bottom: 6px; width: 54px; height: 54px; color: #fff; }
+.hero-fav svg { width: 33px; height: 33px; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .55)); }
+.hero-fav.active { color: var(--accent); }
+.hero-fav.active svg { fill: currentColor; stroke: #fff; }
+body.cook .hero-fav { display: none; }
+@media (min-width: 900px) {
+  .hero-wrap { display: contents; }
+  .hero-fav { display: none; }
+}

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.60.10 · 6 december 2026';
+const APP_VERSION = '1.60.11 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1679,8 +1679,9 @@ async function renderDetail(id, opts = {}) {
   const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());
   // Kruimelpad met rechts hartje, wekker, stolp (menu), delen en potlood (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
+  const favBtn = cls => `<button class="icon-btn fav-btn ${cls}${r.favorite ? ' active' : ''}" data-fav aria-pressed="${!!r.favorite}" aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`;
   const crumbRow = cls => `<div class="crumb-row ${cls}">${crumb ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">
-    ${foreign ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`}
+    ${foreign || (cls === 'crumb-photo' && r.photo) ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`}
     <button class="icon-btn" data-timer aria-label="${tt('Kookwekker zetten')}" title="${tt('Kookwekker zetten')}">${ICONS.timerPlus}</button>
     ${foreign ? '' : `<button class="icon-btn" data-tomenu aria-label="${tt('Toevoegen aan menu')}" title="${tt('Toevoegen aan menu')}">${Menus.MENU_PLUS}</button>`}
     ${foreign ? '' : `<button class="icon-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}
@@ -1714,7 +1715,7 @@ async function renderDetail(id, opts = {}) {
     view.innerHTML = `${mrRail}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
-        ${r.photo ? `<img class="hero" src="${r.photo}" alt="">` : ''}
+        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${r.photo}" alt="">${foreign ? '' : favBtn('hero-fav')}</div>` : ''}
         ${crumbRow('crumb-photo')}
         <div class="photo-cap">
         <h2 class="detail-title">${esc(r.title)}</h2>
@@ -1866,7 +1867,7 @@ async function renderDetail(id, opts = {}) {
       r.favorite = !r.favorite;
       await DB.put(r);
       await loadRecipes();
-      view.querySelectorAll('[data-fav]').forEach(x => x.classList.toggle('active', r.favorite));
+      view.querySelectorAll('[data-fav]').forEach(x => { x.classList.toggle('active', r.favorite); x.setAttribute('aria-pressed', r.favorite); });
       toast(r.favorite ? tt('Toegevoegd aan favorieten') : tt('Verwijderd uit favorieten'));
     });
     if ($('#shareBtn')) $('#shareBtn').onclick = () => openShareSheet(r, servings, factor);

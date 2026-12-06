@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.58.4 · 6 december 2026';
+const APP_VERSION = '1.58.5 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3664,9 +3664,17 @@ function openSignupSheet(pre = {}) {
   const eye = s.$('.pw-eye');
   // Safari op de iPhone: een gewone tik sluit eerst het toetsenbord, het venster schuift en de tik mist de knop.
   // Daarom al bij het neerdrukken wisselen en de focus in het veld houden (toetsenbord blijft open).
+  // Safari blijft bolletjes tonen als je alleen het type van een actief veld wijzigt. Daarom een nieuw veld met
+  // dezelfde inhoud in de plaats zetten; dat tekent Safari wel opnieuw.
   const flip = () => {
-    const show = form.password.type === 'password';
-    form.password.type = show ? 'text' : 'password';
+    const old = form.querySelector('#suPw'), show = old.type === 'password', had = document.activeElement === old;
+    const pos = old.value.length;
+    const neu = old.cloneNode(false);
+    neu.type = show ? 'text' : 'password';
+    if (show) { neu.setAttribute('autocapitalize', 'off'); neu.setAttribute('autocorrect', 'off'); neu.setAttribute('spellcheck', 'false'); }
+    neu.value = old.value;
+    old.replaceWith(neu);
+    if (had) { neu.focus({ preventScroll: true }); try { neu.setSelectionRange(pos, pos); } catch { /* */ } }
     eye.textContent = show ? 'Verberg' : 'Toon'; eye.setAttribute('aria-pressed', String(show));
   };
   eye.addEventListener('pointerdown', e => { e.preventDefault(); flip(); });

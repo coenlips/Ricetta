@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.62.5 · 6 december 2026';
+const APP_VERSION = '1.62.6 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -767,16 +767,24 @@ $('#closeBtn').addEventListener('click', () => {
 // Recept bovenaan omlaag trekken en loslaten: terug naar het vorige scherm (net als de terugknop:
 // naar het overzicht, of vanuit een menu terug naar dat menu). Ook in een kookboek van iemand anders.
 // In de kookstand: terug naar het gewone receptscherm (ook net als de terugknop).
+// Op het overzicht met sortering Verrassend: opnieuw sorteren (net als het schud-knopje).
 {
   const PULL = 90;
   let y0 = null, x0 = 0, armed = false;
   const chip = document.createElement('div');
   chip.className = 'pull-back'; chip.setAttribute('aria-hidden', 'true');
-  chip.innerHTML = `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>${tt('Terug')}</span>`;
+  const CHIPS = {
+    back: `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>${tt('Terug')}</span>`,
+    shuffle: `<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg><span>${tt('Opnieuw sorteren')}</span>`,
+  };
+  let mode = 'back';
+  chip.innerHTML = CHIPS.back;
   document.body.append(chip);
   const show = (p, on) => { chip.style.opacity = p; chip.classList.toggle('on', on); };
-  // alleen op de iPhone; op de iPad (vanaf 700px breed) niet
-  const ok = e => !WIDE_MQ.matches && ['detail', 'book'].includes(document.body.dataset.page) && !document.querySelector('.sheet-backdrop')
+  // Overzicht op Verrassend: trekken en loslaten sorteert opnieuw (iPhone en iPad)
+  const shuffleOk = () => document.body.dataset.page === 'list' && !!$('#surprise');
+  // terug: alleen op de iPhone; op de iPad (vanaf 700px breed) niet
+  const ok = e => (shuffleOk() || (!WIDE_MQ.matches && ['detail', 'book'].includes(document.body.dataset.page))) && !document.querySelector('.sheet-backdrop')
     && !e.target.closest('input, textarea, [contenteditable], .mr-rail, .ed-text');
   // staat alles waarin je trekt bovenaan? (ook een kolom die zelf scrolt, zoals in de kookstand op de iPad)
   let box = null;
@@ -785,6 +793,7 @@ $('#closeBtn').addEventListener('click', () => {
   document.addEventListener('touchstart', e => {
     box = e.touches.length === 1 ? scroller(e.target) : null;
     y0 = e.touches.length === 1 && ok(e) && atTop() ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; armed = false;
+    if (y0 !== null) { const m = shuffleOk() ? 'shuffle' : 'back'; if (m !== mode) { mode = m; chip.innerHTML = CHIPS[m]; } }
   }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (y0 === null) return;
@@ -804,7 +813,7 @@ $('#closeBtn').addEventListener('click', () => {
     const wait = () => {
       const y = Math.round((box ? box.scrollTop : 0) + scrollY);
       same = y === last ? same + 1 : 0; last = y;
-      if (y >= 0 || Date.now() - t0 > 350) return $('#backBtn').click();   // zodra helemaal teruggeveerd (zonder extra beeldje wachten), uiterlijk na 0,35 s
+      if (y >= 0 || Date.now() - t0 > 350) return mode === 'shuffle' ? $('#surprise')?.click() : $('#backBtn').click();   // zodra helemaal teruggeveerd (zonder extra beeldje wachten), uiterlijk na 0,35 s
       requestAnimationFrame(wait);
     };
     requestAnimationFrame(wait);

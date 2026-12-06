@@ -176,3 +176,14 @@ test('wekker-icoon onder de foto opent de kookwekker', async ({ page }) => {
   await page.screenshot({ path: 'test-results/wekker-icoon.png' });
   noErrors(errors);
 });
+
+test('overzicht op Verrassend: omlaag trekken sorteert opnieuw', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ricetta-sort-narrow', JSON.stringify({ mode: 'random', dir: 1 })));
+  const errors = await openApp(page);
+  await expect(page.locator('#surprise')).toHaveCount(1);
+  const order = () => page.locator('#cards li a').evaluateAll(as => as.map(a => a.getAttribute('href')).join());
+  const before = await order();
+  await pullDown(page);
+  await expect.poll(order, { timeout: 3000 }).not.toBe(before);
+  noErrors(errors);
+});

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.60.7 · 6 december 2026';
+const APP_VERSION = '1.60.8 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2541,7 +2541,7 @@ function stMeHtml() {
 function stNewsHtml() {
   const c = CHANGELOG[0], first = tt(c.sections[0]?.items[0] || '').replace(/<[^>]+>/g, '').replace(/\s*\([^)]*\)/g, '');
   const short = first.length > 90 ? first.slice(0, 88).replace(/\s+\S*$/, '') + '…' : first;
-  const fb = loggedIn() ? `<button type="button" class="st-new st-fb" data-fb><span class="st-new-ic">${ICONS.idea}</span><span class="st-tx">${tt('<b>Idee insturen of fout melden</b>')}<small>${tt('Wij lezen alles')}</small></span><span class="st-chev">${ST_ICONS.next}</span></button>` : '';
+  const fb = loggedIn() ? `<button type="button" class="st-new st-fb" data-fb><span class="st-fb-t">${tt('Idee insturen of fout melden')}</span><span class="st-chev">${ST_ICONS.next}</span></button>` : '';
   return `<div class="st-newbox"><a class="st-new" href="#/settings/nieuw"><span class="st-new-ic">${ICONS.news}</span><span class="st-tx"><b>${tt('Nieuw in versie {v}', { v: c.v.split('.').slice(0, 2).join('.') })}</b><small>${esc(short)}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>${fb}</div>`;
 }
 function stNav(active) {

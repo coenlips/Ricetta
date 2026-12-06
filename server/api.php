@@ -10,6 +10,25 @@
 
 declare(strict_types=1);
 
+// Taal van de app (?lang=en in elke aanroep). Mails en meldingen aan gebruikers gaan in hun taal; zie L() en en_texts().
+$GLOBALS['lang'] = ($_GET['lang'] ?? '') === 'en' ? 'en' : 'nl';
+function L(string $nl, array $vars = []): string {
+    static $en = null;
+    if (($GLOBALS['lang'] ?? 'nl') === 'en') { $en ??= en_texts(); $nl = $en[$nl] ?? $nl; }
+    return $vars ? strtr($nl, $vars) : $nl;
+}
+// Even in de taal van een andere gebruiker werken (bijv. een melding of mail aan die gebruiker)
+function in_lang(string $lang, callable $fn) {
+    $prev = $GLOBALS['lang'];
+    $GLOBALS['lang'] = $lang === 'en' ? 'en' : 'nl';
+    try { return $fn(); } finally { $GLOBALS['lang'] = $prev; }
+}
+function user_lang(int $id): string {
+    $st = db()->prepare('SELECT lang FROM recepten_users WHERE id = ?');
+    $st->execute([$id]);
+    return $st->fetchColumn() === 'en' ? 'en' : 'nl';
+}
+
 $config = __DIR__ . '/config.php';
 if (!is_file($config)) fail(500, 'config.php ontbreekt op de server.');
 try {
@@ -214,6 +233,10 @@ function db(): PDO {
     if (!has_column($pdo, 'recepten_users', 'email_verified')) {
         $pdo->exec("ALTER TABLE recepten_users ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 1");
     }
+    // Taal per gebruiker (voor mails en meldingen): 'nl' of 'en'
+    if (!has_column($pdo, 'recepten_users', 'lang')) {
+        $pdo->exec("ALTER TABLE recepten_users ADD COLUMN lang VARCHAR(2) NOT NULL DEFAULT 'nl'");
+    }
     // Lopende bevestigingen: alleen de hash van de code (6 cijfers, 30 minuten geldig) en van de link (24 uur geldig)
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_verify (
         id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, purpose VARCHAR(8) NOT NULL, email VARCHAR(190) NOT NULL,
@@ -349,7 +372,7 @@ function shop_badge(int $userId): int {
 // Wekkers die nu (of binnen een seconde) aflopen: melding naar het toestel dat ze zette
 function run_due_timers(): int {
     $pdo = db();
-    $st = $pdo->prepare('SELECT t.*, p.endpoint, p.p256dh, p.auth, p.kinds FROM recepten_push_timers t LEFT JOIN recepten_push p ON p.endpoint_hash = t.endpoint_hash WHERE t.fire_at <= ? ORDER BY t.fire_at LIMIT 100');
+    $st = $pdo->prepare('SELECT t.*, p.endpoint, p.p256dh, p.auth, p.kinds, u.lang FROM recepten_push_timers t LEFT JOIN recepten_push p ON p.endpoint_hash = t.endpoint_hash LEFT JOIN recepten_users u ON u.id = p.user_id WHERE t.fire_at <= ? ORDER BY t.fire_at LIMIT 100');
     $st->execute([now_ms() + 1000]);
     $sent = 0;
     foreach ($st->fetchAll() as $t) {
@@ -362,8 +385,8 @@ function run_due_timers(): int {
             continue;
         }
         if (now_ms() - (int) $t['fire_at'] > 15 * 60 * 1000) continue;   // veel te laat (cronjob lag stil): niet meer sturen
-        $status = push_send_one($t, ['title' => '⏰ ' . ($t['label'] !== '' ? $t['label'] : 'Wekker'), 'body' => 'De wekker is afgelopen.',
-            'tag' => 'timer-' . $t['timer_id'], 'url' => '', 'timer' => 1]);
+        $status = in_lang((string) ($t['lang'] ?? 'nl'), fn() => push_send_one($t, ['title' => '⏰ ' . ($t['label'] !== '' ? $t['label'] : L('Wekker')), 'body' => L('De wekker is afgelopen.'),
+            'tag' => 'timer-' . $t['timer_id'], 'url' => '', 'timer' => 1]));
         $pdo->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('timer_last', ?)")->execute([json_encode(['at' => now_ms(), 'fire_at' => (int) $t['fire_at'], 'status' => $status])]);
         if ($status === 404 || $status === 410) $pdo->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$t['endpoint_hash']]);
         elseif ($status >= 200 && $status < 300) $sent++;
@@ -374,8 +397,8 @@ function run_due_timers(): int {
 // Korte opsomming voor in een melding: "melk, kaas en 3 meer"
 function short_list(array $names): string {
     $names = array_values(array_filter(array_map(fn($n) => trim((string) $n), $names)));
-    if (count($names) <= 3) return count($names) > 1 ? implode(', ', array_slice($names, 0, -1)) . ' en ' . end($names) : ($names[0] ?? '');
-    return implode(', ', array_slice($names, 0, 2)) . ' en ' . (count($names) - 2) . ' meer';
+    if (count($names) <= 3) return count($names) > 1 ? implode(', ', array_slice($names, 0, -1)) . L(' en ') . end($names) : ($names[0] ?? '');
+    return implode(', ', array_slice($names, 0, 2)) . L(' en ') . (count($names) - 2) . L(' meer');
 }
 
 // Melding voor de beheerder(s)
@@ -449,6 +472,11 @@ function require_user(): array {
         db()->prepare('UPDATE recepten_tokens SET last_used = ? WHERE token_hash = ?')->execute([$now, hash('sha256', $token)]);
         db()->prepare('UPDATE recepten_users SET last_seen = ? WHERE id = ?')->execute([$now, $u['id']]);
     }
+    // Taal van de app onthouden (alleen nieuwe versies sturen ?lang mee)
+    if (isset($_GET['lang']) && ($u['lang'] ?? 'nl') !== $GLOBALS['lang']) {
+        db()->prepare('UPDATE recepten_users SET lang = ? WHERE id = ?')->execute([$GLOBALS['lang'], $u['id']]);
+        $u['lang'] = $GLOBALS['lang'];
+    }
     return $u;
 }
 
@@ -486,13 +514,15 @@ function name_taken(string $name): bool {
 
 // Nieuwe gebruiker met een tijdelijk wachtwoord (moet bij de eerste keer inloggen een eigen kiezen)
 function create_user(string $name): array {
-    if (name_taken($name)) fail(409, "Er is al iemand met de naam $name.");
+    if (name_taken($name)) fail(409, L('Er is al iemand met de naam {name}.', ['{name}' => $name]));
     $pw = temp_password();
     // Nieuwe gebruikers delen standaard met iedereen in Ricetta (aan te passen bij Instellingen → Delen)
     db()->prepare("INSERT INTO recepten_users (name, name_key, pw_hash, is_admin, must_change, share_key, created_at, last_seen, book_vis)
         VALUES (?, ?, ?, 0, 1, ?, ?, 0, 'all')")
         ->execute([$name, name_key($name), password_hash($pw, PASSWORD_DEFAULT), bin2hex(random_bytes(16)), now_ms()]);
-    return ['id' => (int) db()->lastInsertId(), 'name' => $name, 'password' => $pw];
+    $id = (int) db()->lastInsertId();
+    if ($GLOBALS['lang'] !== 'nl') db()->prepare('UPDATE recepten_users SET lang = ? WHERE id = ?')->execute([$GLOBALS['lang'], $id]);
+    return ['id' => $id, 'name' => $name, 'password' => $pw];
 }
 
 // Een gebruiker met alles erop en eraan verwijderen
@@ -547,43 +577,44 @@ function welcome_mail(string $name, string $password, string $url, string $email
     $h = fn($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
     $site = rtrim($url, '/') . '/';
     $logo = 'https://ricetta-app.nl/images/mail-logo.png';
-    $text = "Hoi $name,\n\nWelkom bij Ricetta! Je account is klaar.\n\n"
-        . "Je naam: $name\nTijdelijk wachtwoord: $password\n\nOpen Ricetta: $site\n\n"
+    $text = L("Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\n"
+        . "Je naam: {name}\nTijdelijk wachtwoord: {password}\n\nOpen Ricetta: {site}\n\n"
         . "Zo begin je:\n1. Log in met je naam en het tijdelijke wachtwoord hierboven.\n2. Kies meteen een eigen wachtwoord van minstens 8 tekens.\n"
         . "3. Tip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm.\n\n"
-        . "Eet smakelijk!\nTeam Ricetta\n\n--\nJe krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.\nVragen? Mail naar beheer@ricetta-app.nl\n";
+        . "Eet smakelijk!\nTeam Ricetta\n\n--\nJe krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.\nVragen? Mail naar beheer@ricetta-app.nl\n",
+        ['{name}' => $name, '{password}' => $password, '{site}' => $site]);
     $lbl = 'font:600 11px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;';
     $dot = 'display:inline-block;width:24px;height:24px;border-radius:12px;background:#c62d1f;color:#fff;font:700 13px/24px Helvetica,Arial,sans-serif;text-align:center;';
-    $html = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welkom bij Ricetta</title></head>'
+    $html = '<!doctype html><html lang="' . $GLOBALS['lang'] . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . L('Welkom bij Ricetta') . '</title></head>'
       . '<body style="margin:0;padding:0;background:#efe8da;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe8da;"><tr><td align="center" style="padding:28px 12px;">'
       . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#f7f2e8;border-radius:10px;overflow:hidden;">'
       . '<tr><td style="height:14px;font-size:0;line-height:0;background:#c62d1f;background-image:repeating-linear-gradient(90deg,#c62d1f 0 22px,#f7f2e8 22px 44px);">&nbsp;</td></tr>'
       . '<tr><td align="center" style="padding:30px 28px 10px;"><img src="' . $logo . '" width="220" alt="Ricetta" style="display:block;width:220px;max-width:70%;height:auto;border:0;"></td></tr>'
       . '<tr><td style="padding:0 28px;"><div style="height:2px;border-top:2px solid #5fa39a;border-bottom:2px solid #5fa39a;"></div></td></tr>'
       . '<tr><td style="padding:26px 32px 4px;font-family:Helvetica,Arial,sans-serif;color:#2b1d14;">'
-      . '<p style="margin:0 0 6px;font:600 12px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;">Welkom bij Ricetta</p>'
-      . '<h1 style="margin:0 0 14px;font:700 26px/1.2 \'Arial Narrow\',Helvetica,Arial,sans-serif;color:#2b1d14;">Hoi ' . $h($name) . ', je account is klaar!</h1>'
-      . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">Vanaf nu staan al je recepten op één plek: bewaar ze van een website of uit een kookboek, stel menu\'s samen en zet de boodschappen met één tik op je lijst.</p></td></tr>'
+      . '<p style="margin:0 0 6px;font:600 12px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;">' . L('Welkom bij Ricetta') . '</p>'
+      . '<h1 style="margin:0 0 14px;font:700 26px/1.2 \'Arial Narrow\',Helvetica,Arial,sans-serif;color:#2b1d14;">' . L('Hoi {name}, je account is klaar!', ['{name}' => $h($name)]) . '</h1>'
+      . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . L('Vanaf nu staan al je recepten op één plek: bewaar ze van een website of uit een kookboek, stel menu\'s samen en zet de boodschappen met één tik op je lijst.') . '</p></td></tr>'
       . '<tr><td style="padding:0 32px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fffdf8;border:1px solid #e4d9c6;border-left:4px solid #c62d1f;border-radius:6px;">'
-      . '<tr><td style="padding:16px 20px 6px;' . $lbl . '">Je naam</td></tr>'
+      . '<tr><td style="padding:16px 20px 6px;' . $lbl . '">' . L('Je naam') . '</td></tr>'
       . '<tr><td style="padding:0 20px 12px;font:700 20px/1.3 Helvetica,Arial,sans-serif;color:#2b1d14;">' . $h($name) . '</td></tr>'
       . '<tr><td style="padding:0 20px;"><div style="border-top:1px dashed #e4d9c6;"></div></td></tr>'
-      . '<tr><td style="padding:12px 20px 6px;' . $lbl . '">Tijdelijk wachtwoord</td></tr>'
+      . '<tr><td style="padding:12px 20px 6px;' . $lbl . '">' . L('Tijdelijk wachtwoord') . '</td></tr>'
       . '<tr><td style="padding:0 20px 16px;font:700 20px/1.3 \'SFMono-Regular\',Menlo,Consolas,monospace;color:#2b1d14;">' . $h($password) . '</td></tr></table></td></tr>'
       . '<tr><td align="center" style="padding:24px 32px 8px;"><a href="' . $h($site) . '" style="display:inline-block;background:#c62d1f;color:#ffffff;text-decoration:none;font:700 16px/1 Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:16px 34px;border-radius:4px;">Open Ricetta</a></td></tr>'
-      . '<tr><td align="center" style="padding:0 32px 22px;font:13px/1.5 Helvetica,Arial,sans-serif;color:#8a7a6c;">of ga naar <a href="' . $h($site) . '" style="color:#c62d1f;">' . $h(preg_replace('#^https?://|/$#', '', $site)) . '</a></td></tr>'
-      . '<tr><td style="padding:0 32px 8px;"><p style="margin:0 0 10px;font:600 12px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;">Zo begin je</p>'
+      . '<tr><td align="center" style="padding:0 32px 22px;font:13px/1.5 Helvetica,Arial,sans-serif;color:#8a7a6c;">' . L('of ga naar') . ' <a href="' . $h($site) . '" style="color:#c62d1f;">' . $h(preg_replace('#^https?://|/$#', '', $site)) . '</a></td></tr>'
+      . '<tr><td style="padding:0 32px 8px;"><p style="margin:0 0 10px;font:600 12px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;">' . L('Zo begin je') . '</p>'
       . '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="font:15px/1.5 Helvetica,Arial,sans-serif;color:#5b4c41;">'
-      . '<tr><td valign="top" width="34" style="padding:0 0 10px;"><span style="' . $dot . '">1</span></td><td style="padding:2px 0 10px;">Log in met je naam en het tijdelijke wachtwoord hierboven.</td></tr>'
-      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">2</span></td><td style="padding:2px 0 10px;">Kies meteen een eigen wachtwoord van minstens 8 tekens.</td></tr>'
-      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">3</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>.</td></tr>'
+      . '<tr><td valign="top" width="34" style="padding:0 0 10px;"><span style="' . $dot . '">1</span></td><td style="padding:2px 0 10px;">' . L('Log in met je naam en het tijdelijke wachtwoord hierboven.') . '</td></tr>'
+      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">2</span></td><td style="padding:2px 0 10px;">' . L('Kies meteen een eigen wachtwoord van minstens 8 tekens.') . '</td></tr>'
+      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">3</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> ' . L('zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>.') . '</td></tr>'
       . '</table></td></tr>'
-      . '<tr><td style="padding:14px 32px 26px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">Eet smakelijk!<br><span style="color:#2b1d14;font-weight:700;">Team Ricetta</span></td></tr>'
+      . '<tr><td style="padding:14px 32px 26px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . L('Eet smakelijk!') . '<br><span style="color:#2b1d14;font-weight:700;">Team Ricetta</span></td></tr>'
       . '<tr><td style="background:#efe8da;padding:16px 32px 20px;border-top:2px solid #5fa39a;font:12px/1.6 Helvetica,Arial,sans-serif;color:#8a7a6c;">'
-      . 'Je krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.<br>'
-      . 'Vragen? Mail naar <a href="mailto:beheer@ricetta-app.nl" style="color:#c62d1f;">beheer@ricetta-app.nl</a> · <a href="' . $h($site) . '#/settings/app/privacy" style="color:#c62d1f;">Privacy</a></td></tr>'
+      . L('Je krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.') . '<br>'
+      . L('Vragen? Mail naar') . ' <a href="mailto:beheer@ricetta-app.nl" style="color:#c62d1f;">beheer@ricetta-app.nl</a> · <a href="' . $h($site) . '#/settings/app/privacy" style="color:#c62d1f;">Privacy</a></td></tr>'
       . '</table></td></tr></table></body></html>';
-    return ['Welkom bij Ricetta: je account is klaar', $text, $html];
+    return [L('Welkom bij Ricetta: je account is klaar'), $text, $html];
 }
 
 // Welkomstmail na het bevestigen van het e-mailadres (zonder wachtwoord: dat heeft de gebruiker zelf gekozen)
@@ -591,30 +622,31 @@ function welcome_mail_verified(string $name, string $email, string $url): array 
     $h = fn($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
     $site = rtrim($url, '/') . '/';
     $logo = 'https://ricetta-app.nl/images/mail-logo.png';
-    $text = "Hoi $name,\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe logt in met je e-mailadres ($email) en het wachtwoord dat je zelf hebt gekozen.\n\n"
-        . "Open Ricetta: $site\n\nTip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm. Log daar één keer in.\n\n"
-        . "Eet smakelijk!\nTeam Ricetta\n\n--\nVragen? Mail naar beheer@ricetta-app.nl\n";
+    $text = L("Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe logt in met je e-mailadres ({email}) en het wachtwoord dat je zelf hebt gekozen.\n\n"
+        . "Open Ricetta: {site}\n\nTip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm. Log daar één keer in.\n\n"
+        . "Eet smakelijk!\nTeam Ricetta\n\n--\nVragen? Mail naar beheer@ricetta-app.nl\n",
+        ['{name}' => $name, '{email}' => $email, '{site}' => $site]);
     $dot = 'display:inline-block;width:24px;height:24px;border-radius:12px;background:#c62d1f;color:#fff;font:700 13px/24px Helvetica,Arial,sans-serif;text-align:center;';
-    $html = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welkom bij Ricetta</title></head>'
+    $html = '<!doctype html><html lang="' . $GLOBALS['lang'] . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . L('Welkom bij Ricetta') . '</title></head>'
       . '<body style="margin:0;padding:0;background:#efe8da;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe8da;"><tr><td align="center" style="padding:28px 12px;">'
       . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#f7f2e8;border-radius:10px;overflow:hidden;">'
       . '<tr><td style="height:14px;font-size:0;line-height:0;background:#c62d1f;background-image:repeating-linear-gradient(90deg,#c62d1f 0 22px,#f7f2e8 22px 44px);">&nbsp;</td></tr>'
       . '<tr><td align="center" style="padding:30px 28px 10px;"><img src="' . $logo . '" width="220" alt="Ricetta" style="display:block;width:220px;max-width:70%;height:auto;border:0;"></td></tr>'
       . '<tr><td style="padding:0 28px;"><div style="height:2px;border-top:2px solid #5fa39a;border-bottom:2px solid #5fa39a;"></div></td></tr>'
       . '<tr><td style="padding:26px 32px 4px;font-family:Helvetica,Arial,sans-serif;color:#2b1d14;">'
-      . '<p style="margin:0 0 6px;font:600 12px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;">Welkom bij Ricetta</p>'
-      . '<h1 style="margin:0 0 14px;font:700 26px/1.2 \'Arial Narrow\',Helvetica,Arial,sans-serif;color:#2b1d14;">Hoi ' . $h($name) . ', je account is klaar!</h1>'
-      . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">Vanaf nu staan al je recepten op één plek: bewaar ze van een website of uit een kookboek, stel menu\'s samen en zet de boodschappen met één tik op je lijst.</p></td></tr>'
+      . '<p style="margin:0 0 6px;font:600 12px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;">' . L('Welkom bij Ricetta') . '</p>'
+      . '<h1 style="margin:0 0 14px;font:700 26px/1.2 \'Arial Narrow\',Helvetica,Arial,sans-serif;color:#2b1d14;">' . L('Hoi {name}, je account is klaar!', ['{name}' => $h($name)]) . '</h1>'
+      . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . L('Vanaf nu staan al je recepten op één plek: bewaar ze van een website of uit een kookboek, stel menu\'s samen en zet de boodschappen met één tik op je lijst.') . '</p></td></tr>'
       . '<tr><td style="padding:0 32px 8px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="font:15px/1.5 Helvetica,Arial,sans-serif;color:#5b4c41;">'
-      . '<tr><td valign="top" width="34" style="padding:0 0 10px;"><span style="' . $dot . '">1</span></td><td style="padding:2px 0 10px;">Je logt in met je e-mailadres <b style="color:#2b1d14;">' . $h($email) . '</b> en het wachtwoord dat je zelf hebt gekozen.</td></tr>'
-      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">2</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>. Log daar één keer in.</td></tr>'
+      . '<tr><td valign="top" width="34" style="padding:0 0 10px;"><span style="' . $dot . '">1</span></td><td style="padding:2px 0 10px;">' . L('Je logt in met je e-mailadres {email} en het wachtwoord dat je zelf hebt gekozen.', ['{email}' => '<b style="color:#2b1d14;">' . $h($email) . '</b>']) . '</td></tr>'
+      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">2</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> ' . L('zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>. Log daar één keer in.') . '</td></tr>'
       . '</table></td></tr>'
       . '<tr><td align="center" style="padding:16px 32px 8px;"><a href="' . $h($site) . '" style="display:inline-block;background:#c62d1f;color:#ffffff;text-decoration:none;font:700 16px/1 Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:16px 34px;border-radius:4px;">Open Ricetta</a></td></tr>'
-      . '<tr><td style="padding:14px 32px 26px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">Eet smakelijk!<br><span style="color:#2b1d14;font-weight:700;">Team Ricetta</span></td></tr>'
+      . '<tr><td style="padding:14px 32px 26px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . L('Eet smakelijk!') . '<br><span style="color:#2b1d14;font-weight:700;">Team Ricetta</span></td></tr>'
       . '<tr><td style="background:#efe8da;padding:16px 32px 20px;border-top:2px solid #5fa39a;font:12px/1.6 Helvetica,Arial,sans-serif;color:#8a7a6c;">'
-      . 'Vragen? Mail naar <a href="mailto:beheer@ricetta-app.nl" style="color:#c62d1f;">beheer@ricetta-app.nl</a> · <a href="' . $h($site) . '#/settings/app/privacy" style="color:#c62d1f;">Privacy</a></td></tr>'
+      . L('Vragen? Mail naar') . ' <a href="mailto:beheer@ricetta-app.nl" style="color:#c62d1f;">beheer@ricetta-app.nl</a> · <a href="' . $h($site) . '#/settings/app/privacy" style="color:#c62d1f;">Privacy</a></td></tr>'
       . '</table></td></tr></table></body></html>';
-    return ['Welkom bij Ricetta: je account is klaar', $text, $html];
+    return [L('Welkom bij Ricetta: je account is klaar'), $text, $html];
 }
 
 function clean_email(string $email): string {
@@ -662,27 +694,28 @@ function verify_mail(string $name, string $code, string $link, string $purpose):
     $h = fn($v) => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
     $logo = 'https://ricetta-app.nl/images/mail-logo.png';
     $new = $purpose === 'signup';
-    $intro = $new ? 'Nog één stap: bevestig je e-mailadres, dan is je Ricetta-account klaar.' : 'Bevestig je nieuwe e-mailadres voor Ricetta. Daarna log je ermee in.';
-    $text = "Hoi $name,\n\n$intro\n\nJe code: $code\n(Vul hem in de app in. De code is 30 minuten geldig.)\n\n"
-        . "Of open deze link (24 uur geldig):\n$link\n\n"
-        . "Heb je dit niet zelf gedaan? Dan kun je deze mail negeren.\n\nTeam Ricetta\n";
-    $html = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bevestig je e-mailadres</title></head>'
+    $intro = $new ? L('Nog één stap: bevestig je e-mailadres, dan is je Ricetta-account klaar.') : L('Bevestig je nieuwe e-mailadres voor Ricetta. Daarna log je ermee in.');
+    $text = L("Hoi {name},\n\n{intro}\n\nJe code: {code}\n(Vul hem in de app in. De code is 30 minuten geldig.)\n\n"
+        . "Of open deze link (24 uur geldig):\n{link}\n\n"
+        . "Heb je dit niet zelf gedaan? Dan kun je deze mail negeren.\n\nTeam Ricetta\n",
+        ['{name}' => $name, '{intro}' => $intro, '{code}' => $code, '{link}' => $link]);
+    $html = '<!doctype html><html lang="' . $GLOBALS['lang'] . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . L('Bevestig je e-mailadres') . '</title></head>'
       . '<body style="margin:0;padding:0;background:#efe8da;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe8da;"><tr><td align="center" style="padding:28px 12px;">'
       . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#f7f2e8;border-radius:10px;overflow:hidden;">'
       . '<tr><td style="height:14px;font-size:0;line-height:0;background:#c62d1f;background-image:repeating-linear-gradient(90deg,#c62d1f 0 22px,#f7f2e8 22px 44px);">&nbsp;</td></tr>'
       . '<tr><td align="center" style="padding:30px 28px 10px;"><img src="' . $logo . '" width="200" alt="Ricetta" style="display:block;width:200px;max-width:70%;height:auto;border:0;"></td></tr>'
       . '<tr><td style="padding:0 28px;"><div style="height:2px;border-top:2px solid #5fa39a;border-bottom:2px solid #5fa39a;"></div></td></tr>'
       . '<tr><td style="padding:26px 32px 4px;font-family:Helvetica,Arial,sans-serif;color:#2b1d14;">'
-      . '<h1 style="margin:0 0 12px;font:700 24px/1.25 \'Arial Narrow\',Helvetica,Arial,sans-serif;color:#2b1d14;">Hoi ' . $h($name) . ',</h1>'
-      . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . $h($intro) . ' Vul deze code in de app in:</p></td></tr>'
+      . '<h1 style="margin:0 0 12px;font:700 24px/1.25 \'Arial Narrow\',Helvetica,Arial,sans-serif;color:#2b1d14;">' . L('Hoi {name},', ['{name}' => $h($name)]) . '</h1>'
+      . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . $h($intro) . ' ' . L('Vul deze code in de app in:') . '</p></td></tr>'
       . '<tr><td align="center" style="padding:0 32px;"><div style="display:inline-block;background:#fffdf8;border:1px solid #e4d9c6;border-radius:8px;padding:16px 26px;font:700 34px/1 \'SFMono-Regular\',Menlo,Consolas,monospace;letter-spacing:.3em;color:#2b1d14;">' . $h($code) . '</div>'
-      . '<p style="margin:10px 0 0;font:13px/1.5 Helvetica,Arial,sans-serif;color:#8a7a6c;">30 minuten geldig</p></td></tr>'
-      . '<tr><td align="center" style="padding:22px 32px 6px;font:15px/1.5 Helvetica,Arial,sans-serif;color:#5b4c41;">of tik op de knop:</td></tr>'
-      . '<tr><td align="center" style="padding:6px 32px 24px;"><a href="' . $h($link) . '" style="display:inline-block;background:#c62d1f;color:#ffffff;text-decoration:none;font:700 15px/1 Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:15px 28px;border-radius:4px;">E-mailadres bevestigen</a></td></tr>'
+      . '<p style="margin:10px 0 0;font:13px/1.5 Helvetica,Arial,sans-serif;color:#8a7a6c;">' . L('30 minuten geldig') . '</p></td></tr>'
+      . '<tr><td align="center" style="padding:22px 32px 6px;font:15px/1.5 Helvetica,Arial,sans-serif;color:#5b4c41;">' . L('of tik op de knop:') . '</td></tr>'
+      . '<tr><td align="center" style="padding:6px 32px 24px;"><a href="' . $h($link) . '" style="display:inline-block;background:#c62d1f;color:#ffffff;text-decoration:none;font:700 15px/1 Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:15px 28px;border-radius:4px;">' . L('E-mailadres bevestigen') . '</a></td></tr>'
       . '<tr><td style="background:#efe8da;padding:16px 32px 20px;border-top:2px solid #5fa39a;font:12px/1.6 Helvetica,Arial,sans-serif;color:#8a7a6c;">'
-      . 'Heb je dit niet zelf gedaan? Dan kun je deze mail negeren.<br>Vragen? Mail naar <a href="mailto:beheer@ricetta-app.nl" style="color:#c62d1f;">beheer@ricetta-app.nl</a></td></tr>'
+      . L('Heb je dit niet zelf gedaan? Dan kun je deze mail negeren.') . '<br>' . L('Vragen? Mail naar') . ' <a href="mailto:beheer@ricetta-app.nl" style="color:#c62d1f;">beheer@ricetta-app.nl</a></td></tr>'
       . '</table></td></tr></table></body></html>';
-    return [$new ? "Je code voor Ricetta: $code" : "Bevestig je e-mailadres voor Ricetta: $code", $text, $html];
+    return [$new ? L('Je code voor Ricetta: {code}', ['{code}' => $code]) : L('Bevestig je e-mailadres voor Ricetta: {code}', ['{code}' => $code]), $text, $html];
 }
 
 // Mail versturen via de mailfunctie van de hoster. Afzender: MAIL_FROM uit config.php,
@@ -1094,9 +1127,10 @@ switch ($action) {
                 db()->prepare('INSERT INTO recepten_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
                     ->execute([hash('sha256', $token), $u['id'], now_ms(), now_ms() + 3600 * 1000]);
                 $url = rtrim(app_url((string) ($b['appUrl'] ?? '')), '/') . '/#/reset/' . $token;
-                send_mail((string) $u['email'], 'Nieuw wachtwoord voor Ricetta',
-                    "Hoi {$u['name']},\n\nJe hebt gevraagd om een nieuw wachtwoord voor Ricetta. Kies het via deze link (een uur geldig):\n\n$url\n\n"
-                    . "Daarna log je in met je e-mailadres: {$u['email']}\n\nHeb je dit niet zelf gevraagd? Dan kun je deze mail negeren; je wachtwoord blijft hetzelfde.\n");
+                send_mail((string) $u['email'], L('Nieuw wachtwoord voor Ricetta'),
+                    L("Hoi {name},\n\nJe hebt gevraagd om een nieuw wachtwoord voor Ricetta. Kies het via deze link (een uur geldig):\n\n{url}\n\n"
+                    . "Daarna log je in met je e-mailadres: {email}\n\nHeb je dit niet zelf gevraagd? Dan kun je deze mail negeren; je wachtwoord blijft hetzelfde.\n",
+                    ['{name}' => $u['name'], '{url}' => $url, '{email}' => $u['email']]));
             }
         }
         out(['ok' => true]);
@@ -1203,12 +1237,12 @@ switch ($action) {
         $st = $pdo->prepare('SELECT id, pw_hash FROM recepten_users WHERE name_key = ? AND email_verified = 0');
         $st->execute([name_key($name)]);
         foreach ($st->fetchAll() as $r) if (password_verify($pw, $r['pw_hash'])) delete_user_all((int) $r['id']);
-        if (name_taken($name)) fail(409, "Er is al iemand met de naam $name. Kies een andere naam, bijvoorbeeld met je achternaam erbij.");
+        if (name_taken($name)) fail(409, L('Er is al iemand met de naam {name}. Kies een andere naam, bijvoorbeeld met je achternaam erbij.', ['{name}' => $name]));
         $pdo->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES ('account:new', ?, ?)")->execute([client_ip(), now_ms()]);
         // Nieuwe gebruikers delen standaard met iedereen in Ricetta (aan te passen bij Instellingen → Toevoegen & delen)
-        $pdo->prepare("INSERT INTO recepten_users (name, name_key, pw_hash, is_admin, must_change, share_key, created_at, last_seen, book_vis, email, email_verified)
-            VALUES (?, ?, ?, 0, 0, ?, ?, 0, 'all', ?, 0)")
-            ->execute([$name, name_key($name), password_hash($pw, PASSWORD_DEFAULT), bin2hex(random_bytes(16)), now_ms(), $email]);
+        $pdo->prepare("INSERT INTO recepten_users (name, name_key, pw_hash, is_admin, must_change, share_key, created_at, last_seen, book_vis, email, email_verified, lang)
+            VALUES (?, ?, ?, 0, 0, ?, ?, 0, 'all', ?, 0, ?)")
+            ->execute([$name, name_key($name), password_hash($pw, PASSWORD_DEFAULT), bin2hex(random_bytes(16)), now_ms(), $email, $GLOBALS['lang']]);
         $u = find_user((int) $pdo->lastInsertId());
         if (!verify_start($u, 'signup', $email, (string) ($b['appUrl'] ?? ''), false)) {
             delete_user_all((int) $u['id']);
@@ -1317,7 +1351,7 @@ switch ($action) {
         $st = $pdo->prepare("SELECT COUNT(*) FROM recepten_fails WHERE name_key = 'account:new' AND ip = ? AND at > ?");
         $st->execute([client_ip(), now_ms() - 3600 * 1000]);
         if ((int) $st->fetchColumn() >= 3) fail(429, 'Je hebt net al een account aangevraagd. Probeer het later nog eens.');
-        if (name_taken($name)) fail(409, "Er is al iemand met de naam $name. Kies een andere naam, bijvoorbeeld met je achternaam erbij.");
+        if (name_taken($name)) fail(409, L('Er is al iemand met de naam {name}. Kies een andere naam, bijvoorbeeld met je achternaam erbij.', ['{name}' => $name]));
         $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_users WHERE email = ?');
         $st->execute([$email]);
         if ((int) $st->fetchColumn()) fail(409, 'Er is al een account met dit e-mailadres. Wachtwoord vergeten? Gebruik dan "Wachtwoord vergeten?" bij het inloggen.');
@@ -1442,12 +1476,12 @@ switch ($action) {
         $b = body(); $mailed = null; $email = (string) ($u['email'] ?? '');
         if (!empty($b['mail']) && $email !== '') {
             $url = app_url((string) ($b['appUrl'] ?? ''));
-            $body = "Hoi {$u['name']},\n\nHier zijn je inloggegevens voor Ricetta.\n\n"
-                . "Open de app: $url\nNaam: {$u['name']}\nTijdelijk wachtwoord: $pw\n\n"
+            $mailed = in_lang((string) ($u['lang'] ?? 'nl'), fn() => send_mail($email, L('Je inloggegevens voor Ricetta'),
+                L("Hoi {name},\n\nHier zijn je inloggegevens voor Ricetta.\n\n"
+                . "Open de app: {url}\nNaam: {name}\nTijdelijk wachtwoord: {password}\n\n"
                 . "Bij het inloggen kies je zelf een nieuw wachtwoord.\n"
                 . "Tip: op de iPhone open je de app in Safari en kies je Deel → Zet op beginscherm.\n\n"
-                . "Eet smakelijk!\n{$me['name']}\n";
-            $mailed = send_mail($email, 'Je inloggegevens voor Ricetta', $body);
+                . "Eet smakelijk!\n{admin}\n", ['{name}' => $u['name'], '{url}' => $url, '{password}' => $pw, '{admin}' => $me['name']])));
         }
         out(['name' => $u['name'], 'password' => $pw, 'email' => $email, 'mailed' => $mailed]);
     }
@@ -1549,7 +1583,7 @@ switch ($action) {
                 if (!$new || $shopBefore['at'] === 0) continue;
                 $names = array_map(fn($i) => (string) ($i['name'] ?? $i['text'] ?? ''), $new);
                 try {
-                    push_notify([$u['id']], 'shop', ['title' => 'Boodschappen', 'body' => 'Erbij: ' . short_list($names), 'tag' => 'shop', 'url' => '#/boodschappen', 'badgeFor' => 1],
+                    push_notify([$u['id']], 'shop', ['title' => L('Boodschappen'), 'body' => L('Erbij: ') . short_list($names), 'tag' => 'shop', 'url' => '#/boodschappen', 'badgeFor' => 1],
                         substr((string) ($b['dev'] ?? ''), 0, 40));
                 } catch (Throwable $e) { /* melding mislukt: de back-up zelf is wel gelukt */ }
             }
@@ -1904,9 +1938,9 @@ switch ($action) {
                 ->execute([$userId, now_ms(), json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)]);
             try {
                 $names = array_map(fn($it) => is_array($it) ? $it['text'] : $it, $items);
-                push_notify([$userId], 'shop', ['title' => 'Boodschappen' . ($data['title'] !== '' ? ' · ' . $data['title'] : ''),
-                    'body' => count($items) . (count($items) === 1 ? ' boodschap' : ' boodschappen') . ' erbij: ' . short_list($names),
-                    'tag' => 'shop', 'url' => '#/boodschappen', 'badgeFor' => 1]);
+                in_lang(user_lang($userId), fn() => push_notify([$userId], 'shop', ['title' => L('Boodschappen') . ($data['title'] !== '' ? ' · ' . $data['title'] : ''),
+                    'body' => count($items) . (count($items) === 1 ? L(' boodschap') : L(' boodschappen')) . L(' erbij: ') . short_list($names),
+                    'tag' => 'shop', 'url' => '#/boodschappen', 'badgeFor' => 1]));
             } catch (Throwable $e) { /* melding mislukt: de boodschappen staan wel in het postvak */ }
             out(['ok' => true, 'message' => count($items) . (count($items) === 1 ? ' boodschap' : ' boodschappen') . ' naar Ricetta gestuurd']);
         }
@@ -2042,7 +2076,7 @@ switch ($action) {
         $st->execute([hash('sha256', (string) (body()['endpoint'] ?? '')), $u['id']]);
         $sub = $st->fetch();
         if (!$sub) fail(404, 'Dit toestel is niet aangemeld voor meldingen.');
-        $status = push_send_one($sub, ['title' => 'Ricetta', 'body' => 'Meldingen werken op dit toestel.', 'tag' => 'test', 'badge' => shop_badge((int) $u['id'])]);
+        $status = push_send_one($sub, ['title' => 'Ricetta', 'body' => L('Meldingen werken op dit toestel.'), 'tag' => 'test', 'badge' => shop_badge((int) $u['id'])]);
         if ($status === 404 || $status === 410) { db()->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$sub['endpoint_hash']]);
             fail(410, 'De aanmelding van dit toestel is verlopen. Zet de melding uit en weer aan.'); }
         out(['ok' => $status >= 200 && $status < 300, 'status' => $status]);
@@ -2050,4 +2084,56 @@ switch ($action) {
 
     default:
         fail(404, 'Onbekende actie.');
+}
+
+// Engelse teksten voor L(): Nederlandse tekst → Engels
+function en_texts(): array {
+    return [
+        "Er is al iemand met de naam {name}." => "There is already someone called {name}.",
+        "Er is al iemand met de naam {name}. Kies een andere naam, bijvoorbeeld met je achternaam erbij." => "There is already someone called {name}. Choose another name, for example with your surname added.",
+        "Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe naam: {name}\nTijdelijk wachtwoord: {password}\n\nOpen Ricetta: {site}\n\nZo begin je:\n1. Log in met je naam en het tijdelijke wachtwoord hierboven.\n2. Kies meteen een eigen wachtwoord van minstens 8 tekens.\n3. Tip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm.\n\nEet smakelijk!\nTeam Ricetta\n\n--\nJe krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.\nVragen? Mail naar beheer@ricetta-app.nl\n" => "Hi {name},\n\nWelcome to Ricetta! Your account is ready.\n\nYour name: {name}\nTemporary password: {password}\n\nOpen Ricetta: {site}\n\nHow to start:\n1. Log in with your name and the temporary password above.\n2. Choose your own password of at least 8 characters right away.\n3. Tip: put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share and choose Add to Home Screen.\n\nEnjoy your meal!\nTeam Ricetta\n\n--\nYou're receiving this email because you requested a Ricetta account with this email address. Didn't do that? Then you can ignore this email.\nQuestions? Email beheer@ricetta-app.nl\n",
+        "Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe logt in met je e-mailadres ({email}) en het wachtwoord dat je zelf hebt gekozen.\n\nOpen Ricetta: {site}\n\nTip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm. Log daar één keer in.\n\nEet smakelijk!\nTeam Ricetta\n\n--\nVragen? Mail naar beheer@ricetta-app.nl\n" => "Hi {name},\n\nWelcome to Ricetta! Your account is ready.\n\nYou log in with your email address ({email}) and the password you chose yourself.\n\nOpen Ricetta: {site}\n\nTip: put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share and choose Add to Home Screen. Log in there once.\n\nEnjoy your meal!\nTeam Ricetta\n\n--\nQuestions? Email beheer@ricetta-app.nl\n",
+        "Welkom bij Ricetta" => "Welcome to Ricetta",
+        "Hoi {name}, je account is klaar!" => "Hi {name}, your account is ready!",
+        "Vanaf nu staan al je recepten op één plek: bewaar ze van een website of uit een kookboek, stel menu's samen en zet de boodschappen met één tik op je lijst." => "From now on all your recipes are in one place: save them from a website or a cookbook, put together menus and add the shopping to your list with one tap.",
+        "Je naam" => "Your name",
+        "Tijdelijk wachtwoord" => "Temporary password",
+        "of ga naar" => "or go to",
+        "Zo begin je" => "How to start",
+        "Log in met je naam en het tijdelijke wachtwoord hierboven." => "Log in with your name and the temporary password above.",
+        "Kies meteen een eigen wachtwoord van minstens 8 tekens." => "Choose your own password of at least 8 characters right away.",
+        "zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>." => "put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share and choose <i>Add to Home Screen</i>.",
+        "zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>. Log daar één keer in." => "put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share and choose <i>Add to Home Screen</i>. Log in there once.",
+        "Je logt in met je e-mailadres {email} en het wachtwoord dat je zelf hebt gekozen." => "You log in with your email address {email} and the password you chose yourself.",
+        "Eet smakelijk!" => "Enjoy your meal!",
+        "Je krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren." => "You're receiving this email because you requested a Ricetta account with this email address. Didn't do that? Then you can ignore this email.",
+        "Vragen? Mail naar" => "Questions? Email",
+        "Welkom bij Ricetta: je account is klaar" => "Welcome to Ricetta: your account is ready",
+        "Nog één stap: bevestig je e-mailadres, dan is je Ricetta-account klaar." => "One more step: confirm your email address and your Ricetta account is ready.",
+        "Bevestig je nieuwe e-mailadres voor Ricetta. Daarna log je ermee in." => "Confirm your new email address for Ricetta. After that you log in with it.",
+        "Hoi {name},\n\n{intro}\n\nJe code: {code}\n(Vul hem in de app in. De code is 30 minuten geldig.)\n\nOf open deze link (24 uur geldig):\n{link}\n\nHeb je dit niet zelf gedaan? Dan kun je deze mail negeren.\n\nTeam Ricetta\n" => "Hi {name},\n\n{intro}\n\nYour code: {code}\n(Enter it in the app. The code is valid for 30 minutes.)\n\nOr open this link (valid for 24 hours):\n{link}\n\nDidn't do this yourself? Then you can ignore this email.\n\nTeam Ricetta\n",
+        "Bevestig je e-mailadres" => "Confirm your email address",
+        "Hoi {name}," => "Hi {name},",
+        "Vul deze code in de app in:" => "Enter this code in the app:",
+        "30 minuten geldig" => "Valid for 30 minutes",
+        "of tik op de knop:" => "or tap the button:",
+        "E-mailadres bevestigen" => "Confirm email address",
+        "Heb je dit niet zelf gedaan? Dan kun je deze mail negeren." => "Didn't do this yourself? Then you can ignore this email.",
+        "Je code voor Ricetta: {code}" => "Your Ricetta code: {code}",
+        "Bevestig je e-mailadres voor Ricetta: {code}" => "Confirm your email address for Ricetta: {code}",
+        "Nieuw wachtwoord voor Ricetta" => "New password for Ricetta",
+        "Hoi {name},\n\nJe hebt gevraagd om een nieuw wachtwoord voor Ricetta. Kies het via deze link (een uur geldig):\n\n{url}\n\nDaarna log je in met je e-mailadres: {email}\n\nHeb je dit niet zelf gevraagd? Dan kun je deze mail negeren; je wachtwoord blijft hetzelfde.\n" => "Hi {name},\n\nYou asked for a new password for Ricetta. Choose it via this link (valid for one hour):\n\n{url}\n\nAfter that you log in with your email address: {email}\n\nDidn't ask for this yourself? Then you can ignore this email; your password stays the same.\n",
+        "Je inloggegevens voor Ricetta" => "Your login details for Ricetta",
+        "Hoi {name},\n\nHier zijn je inloggegevens voor Ricetta.\n\nOpen de app: {url}\nNaam: {name}\nTijdelijk wachtwoord: {password}\n\nBij het inloggen kies je zelf een nieuw wachtwoord.\nTip: op de iPhone open je de app in Safari en kies je Deel → Zet op beginscherm.\n\nEet smakelijk!\n{admin}\n" => "Hi {name},\n\nHere are your login details for Ricetta.\n\nOpen the app: {url}\nName: {name}\nTemporary password: {password}\n\nWhen you log in you choose a new password yourself.\nTip: on iPhone, open the app in Safari and choose Share → Add to Home Screen.\n\nEnjoy your meal!\n{admin}\n",
+        "Wekker" => "Timer",
+        "De wekker is afgelopen." => "The timer has gone off.",
+        " en " => " and ",
+        " meer" => " more",
+        "Boodschappen" => "Shopping",
+        "Erbij: " => "Added: ",
+        " boodschap" => " item",
+        " boodschappen" => " items",
+        " erbij: " => " added: ",
+        "Meldingen werken op dit toestel." => "Notifications work on this device.",
+    ];
 }

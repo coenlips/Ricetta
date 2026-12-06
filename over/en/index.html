@@ -42,7 +42,7 @@
       if (/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)) return;   // zoekmachines: elke taal op zijn eigen adres
       var l = null; try { l = localStorage.getItem('ricetta-lang'); } catch (e) {}
       if (!l) l = (navigator.languages || [navigator.language || '']).some(function (x) { return /^nl\b/i.test(x); }) ? 'nl' : 'en';
-      if (l !== 'en' && /^(nl|en)$/.test(l)) location.replace('../' + location.hash);
+      if (l !== 'en' && /^(nl|en)$/.test(l)) location.replace('../' + location.search + location.hash);
     })();
     function setLang(l) { try { localStorage.setItem('ricetta-lang', l); } catch (e) {} }
   </script>
@@ -56,6 +56,8 @@
       color-scheme: light;
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    section { scroll-margin-top: 84px; }
     html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
     a { color: var(--accent); }
@@ -64,7 +66,9 @@
 
     /* kop: dezelfde rode blokjesrand en lijnen als in de app */
     .stripe { height: 14px; background: repeating-linear-gradient(90deg, var(--accent) 0 18px, transparent 18px 36px); }
-    header.top { border-bottom: 1px solid var(--line); box-shadow: 0 3px 0 -1px var(--bg), 0 4px 0 -1px var(--teal); }
+    header.top { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 3px 0 -1px var(--bg), 0 4px 0 -1px var(--teal); }
+    .back { display: inline-flex; align-items: center; gap: 4px; padding: 0; font: 500 16px/1 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); text-decoration: none; background: none; border: 0; cursor: pointer; }
+    .back svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     header.top .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 12px; }
     .logo { display: flex; align-items: center; gap: 6px; text-decoration: none; color: var(--accent); font: 40px/1 var(--title); letter-spacing: .02em; }
     .logo img { height: 34px; width: auto; }
@@ -139,11 +143,11 @@
   </style>
 </head>
 <body>
-  <div class="stripe" aria-hidden="true"></div>
   <header class="top">
+    <div class="stripe" aria-hidden="true"></div>
     <div class="wrap">
       <a class="logo" href="./" aria-label="Ricetta"><img src="../../images/fork.png" alt="">Ricetta</a>
-      <span class="top-r"><a class="lang" href="../" hreflang="nl" lang="nl" onclick="setLang('nl')">Nederlands</a><a class="btn" href="/">Open <span>the app</span></a></span>
+      <span class="top-r"><a class="lang" href="../" hreflang="nl" lang="nl" onclick="setLang('nl')">Nederlands</a><a class="btn" id="openApp" href="/">Open <span>the app</span></a><button type="button" class="back" id="backApp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button></span>
     </div>
   </header>
 
@@ -265,5 +269,16 @@
   <footer>
     <div class="wrap"><span>© 2026 Coen Lips · Ricetta · all rights reserved</span><a href="/">ricetta-app.nl</a></div>
   </footer>
+  <script>
+    (function () {
+      var fromApp = /[?&]app=1\b/.test(location.search);
+      try { var r = document.referrer && new URL(document.referrer); if (r && r.origin === location.origin && !/^\/over\//.test(r.pathname)) fromApp = true; } catch (e) {}
+      try { if (fromApp) sessionStorage.setItem('ricetta-over-app', '1'); else fromApp = sessionStorage.getItem('ricetta-over-app') === '1'; } catch (e) {}
+      if (!fromApp) return;
+      var b = document.getElementById('backApp'), o = document.getElementById('openApp');
+      b.hidden = false; o.hidden = true;
+      b.onclick = function () { var r = null; try { r = new URL(document.referrer); } catch (e) {} if (history.length > 1 && r && r.origin === location.origin && !/^\/over\//.test(r.pathname)) history.back(); else location.href = '/'; };
+    })();
+  </script>
 </body>
 </html>

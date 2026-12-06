@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.60.1 · 6 december 2026';
+const APP_VERSION = '1.60.2 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2644,7 +2644,7 @@ function stPage(k, sub) {
       ...(standalone ? [stRow({ icon: ICONS.check, t: tt('Op je beginscherm'), sub: tt('Ricetta is als app geïnstalleerd'), tag: 'div', right: '' })]
         : [stRow({ icon: ICONS.phone, t: tt('Op je beginscherm zetten'), sub: tt('Ricetta openen als een gewone app'), href: '#/settings/app/beginscherm' })]),
       stRow({ icon: ICONS.news, t: tt('Wat is er nieuw'), sub: `${tt('Versie')} ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
-      stRow({ icon: ICONS.shared, t: tt('Over Ricetta'), sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: I18N.lang === 'en' ? '/over/en/' : '/over/' }),
+      stRow({ icon: ICONS.shared, t: tt('Over Ricetta'), sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: I18N.lang === 'en' ? '/over/en/?app=1' : '/over/?app=1' }),
       stRow({ icon: ST_ICONS.shield, t: 'Privacy', sub: tt('Welke gegevens Ricetta bewaart en waarom'), href: '#/settings/app/privacy' }),
     ])}
     <p class="version">${tt('Versie')} ${I18N.date(APP_VERSION)}<br>© 2026 Coen Lips · ${tt('alle rechten voorbehouden')}</p>`;
@@ -3135,7 +3135,7 @@ function renderWelcome() {
         <button class="btn ghost" id="requestBtn">${tt('Gratis account aanmaken')}</button>
       </div>
       <p class="acc-note"><button class="link" id="tryBtn">${tt('Eerst zonder account proberen')}</button></p>
-      <p class="acc-note">${tt('<a class="link" href="/over/">Meer over Ricetta</a>')}</p>
+      <p class="acc-note">${tt('<a class="link" href="/over/?app=1">Meer over Ricetta</a>')}</p>
       <p class="acc-note pv-link"><button type="button" class="link" data-privacy>Privacy</button></p>
       </div>
     </section>`;

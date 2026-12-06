@@ -184,7 +184,7 @@ const I18N_EN = {
 "Log in om je eigen receptenverzameling te openen.": "Log in to open your own recipe collection.",
 "Nog geen account? Aanmaken is gratis.": "No account yet? Creating one is free.",
 "Eerst zonder account proberen": "Try without an account first",
-"<a class=\"link\" href=\"/over/\">Meer over Ricetta</a>": "<a class=\"link\" href=\"/over/en/\">More about Ricetta</a>",
+"<a class=\"link\" href=\"/over/?app=1\">Meer over Ricetta</a>": "<a class=\"link\" href=\"/over/en/?app=1\">More about Ricetta</a>",
 "Nieuw wachtwoord": "New password",
 "Nog een keer": "Once more",
 "Opslaan en beginnen": "Save and start",

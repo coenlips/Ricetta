@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.58.8 · 6 december 2026';
+const APP_VERSION = '1.58.9 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3617,7 +3617,11 @@ function openOnboarding(u, isNew, starter = null) {
     const pushBox = ov.querySelector('#obPush');
     if (pushBox) pushBox.onchange = () => { pick.push = pushBox.checked; };
     ov.querySelector('.ob-next').onclick = async () => { await apply(k); if (last) finish(); else { i++; draw(); } };
-    ov.querySelector('.ob-skip').onclick = async () => { await apply(k); after = '#/'; finish(); };
+    // Overslaan: deze stap niet toepassen en door naar de volgende stap (op de laatste stap: klaar)
+    ov.querySelector('.ob-skip').onclick = () => {
+      if (k === 'share') pick.share = 'skip';   // dan ook geen stap om mensen te kiezen
+      if (last) finish(); else { i++; draw(); }
+    };
     if (k === 'people') showPeople();
     else ov.querySelector('.ob-next').focus({ preventScroll: true });
   };

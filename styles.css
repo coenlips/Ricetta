@@ -2551,7 +2551,7 @@ body.has-requests:not(.sync-problem) .acc-btn::after { background: var(--mustard
   .mm-one .page-title { margin: 14px 0 12px; }
   .mm-one .mm-item { margin: 0 -10px; }
   .mm-one .mm-item b { font-size: 18px; }
-  .mm-solo { padding-top: 14px; padding-bottom: 24px; }
+  .mm-solo { padding-top: 2px; padding-bottom: 24px; }
   .mm-head { flex-wrap: wrap; align-items: flex-end; gap: 6px 12px; }
   .mm-head h1 { font-size: 44px; }
   .mm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; }

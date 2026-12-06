@@ -22,8 +22,8 @@ const I18N = (() => {
   if (!LANGS[chosen]) chosen = null;
   // Voor tests en een gedeelde link: ?lang=en of ?lang=nl
   try { const q = new URLSearchParams(location.search).get('lang'); if (LANGS[q]) { chosen = q; localStorage.setItem(KEY, q); } } catch { /* */ }
-  // Zolang de vertaling nog niet af is: alleen Engels met ?lang=en (of een eerder gekozen taal), anders Nederlands
-  const READY = false;
+  // Gekozen taal, anders die van de browser (Nederlands bij een Nederlandstalige browser, anders Engels)
+  const READY = true;
   const lang = chosen || (READY ? detect() : 'nl');
   try { document.documentElement.lang = lang; } catch { /* */ }
 

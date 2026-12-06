@@ -1863,6 +1863,7 @@ div.st-row { cursor: default; }
 .st-row.stack .seg3 { display: flex; width: 100%; }
 .seg3 button { flex: 1; padding: 7px 10px; border: 0; background: none; color: var(--text); font: 500 13px var(--font-label); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
 .seg3 button.on { background: var(--text); color: var(--bg); }
+.seg3.sp-lang { display: flex; margin: 4px 0 12px; }
 .st-row.soon { opacity: .55; }
 .soon-tag { font: 500 10px var(--font-label); letter-spacing: .1em; color: var(--mustard); border: 1px solid currentColor; padding: 1px 5px; border-radius: 2px; margin-left: 6px; vertical-align: 2px; }
 .st-sec.st-sec-gap { margin-top: 28px; }

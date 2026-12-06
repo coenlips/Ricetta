@@ -184,7 +184,7 @@ const I18N_EN = {
 "Log in om je eigen receptenverzameling te openen.": "Log in to open your own recipe collection.",
 "Nog geen account? Aanmaken is gratis.": "No account yet? Creating one is free.",
 "Eerst zonder account proberen": "Try without an account first",
-"<a class=\"link\" href=\"/over/\">Meer over Ricetta</a>": "<a class=\"link\" href=\"/over/\">More about Ricetta</a>",
+"<a class=\"link\" href=\"/over/\">Meer over Ricetta</a>": "<a class=\"link\" href=\"/over/en/\">More about Ricetta</a>",
 "Nieuw wachtwoord": "New password",
 "Nog een keer": "Once more",
 "Opslaan en beginnen": "Save and start",
@@ -1251,5 +1251,17 @@ const I18N_EN = {
 "We hebben net een mail gestuurd. Wacht een minuutje en probeer het dan opnieuw.": "We just sent an email. Wait a minute and then try again.",
 "Kan geen verbinding maken met de database. Controleer config.php.": "Can't connect to the database. Check config.php.",
 "De foto kon niet worden opgehaald.": "The photo couldn't be fetched.",
-"Te veel doorverwijzingen.": "Too many redirects."
+"Te veel doorverwijzingen.": "Too many redirects.",
+"{nl} Nederlands · {en} Engels": "{nl} Dutch · {en} English",
+"Kies welke van je recepten nieuwe gebruikers in één keer kunnen overnemen. Er is een startkookboek per taal.": "Choose which of your recipes new users can take over in one go. There is a starter cookbook per language.",
+"Taal": "Language",
+"Ricetta aanbevelen aan vrienden": "Recommend Ricetta to friends",
+"Via WhatsApp, Mail, …": "Via WhatsApp, Mail, …",
+"Bewaren in Ricetta": "Save in Ricetta",
+"Ricetta in het Engels: de app kiest vanzelf de taal van je browser (Nederlands bij een Nederlandse browser, anders Engels). Wisselen kan bij Instellingen → App → Taal.": "Ricetta in English: the app automatically picks the language of your browser (Dutch for a Dutch browser, otherwise English). You can switch under Settings → App → Language.",
+"In het Engels begrijpt Ricetta ook Engelse ingrediënten: cups, tablespoons, ounces en meer, en de boodschappenlijst voegt ze samen en zet ze op de juiste afdeling.": "In English, Ricetta also understands English ingredients: cups, tablespoons, ounces and more, and the shopping list merges them and puts them in the right aisle.",
+"Mails (zoals je code en de welkomstmail) en meldingen krijg je in de taal van de app.": "Emails (like your code and the welcome email) and notifications come in the language of the app.",
+"Het startkookboek heeft een Nederlandse en een Engelse versie; nieuwe gebruikers krijgen die in hun eigen taal.": "The starter cookbook has a Dutch and an English version; new users get it in their own language.",
+"De pagina Over Ricetta is er nu ook in het Engels.": "The About Ricetta page is now also available in English.",
+"Voeg toe, bijv. 2 pakken melk": "Add, e.g. 2 cartons of milk"
 };

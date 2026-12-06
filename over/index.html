@@ -33,6 +33,19 @@
     ]}
   ]}
   </script>
+  <link rel="alternate" hreflang="nl" href="https://ricetta-app.nl/over/">
+  <link rel="alternate" hreflang="en" href="https://ricetta-app.nl/over/en/">
+  <link rel="alternate" hreflang="x-default" href="https://ricetta-app.nl/over/en/">
+  <script>
+    // Zelfde taalkeuze als de app: gekozen taal, anders de taal van de browser (Nederlands of Engels)
+    (function () {
+      if (/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)) return;   // zoekmachines: elke taal op zijn eigen adres
+      var l = null; try { l = localStorage.getItem('ricetta-lang'); } catch (e) {}
+      if (!l) l = (navigator.languages || [navigator.language || '']).some(function (x) { return /^nl\b/i.test(x); }) ? 'nl' : 'en';
+      if (l !== 'nl' && /^(nl|en)$/.test(l)) location.replace('en/' + location.hash);
+    })();
+    function setLang(l) { try { localStorage.setItem('ricetta-lang', l); } catch (e) {} }
+  </script>
   <style>
     @font-face { font-family: 'Bebas Neue'; font-weight: 400; font-display: swap; src: url(../fonts/bebas-neue-400.woff2) format('woff2'); }
     @font-face { font-family: 'Oswald'; font-weight: 500; font-display: swap; src: url(../fonts/oswald-500.woff2) format('woff2'); }
@@ -61,6 +74,9 @@
     .btn.ghost:hover { background: var(--accent-soft); }
     .top .btn { padding: 10px 16px; font-size: 14px; }
 
+    .top-r { display: flex; align-items: center; gap: 16px; }
+    .lang { font: 500 14px/1 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+    .lang:hover { color: var(--accent); }
     .eyebrow { font: 500 14px/1.2 var(--label); letter-spacing: .18em; text-transform: uppercase; color: var(--mustard); margin: 0 0 10px; }
     h1, h2, h3 { font-family: var(--title); font-weight: 400; line-height: .95; letter-spacing: .01em; margin: 0; }
     h1 { font-size: clamp(52px, 9vw, 96px); }
@@ -127,7 +143,7 @@
   <header class="top">
     <div class="wrap">
       <a class="logo" href="./" aria-label="Ricetta"><img src="../images/fork.png" alt="">Ricetta</a>
-      <a class="btn" href="/">Open <span>de app</span></a>
+      <span class="top-r"><a class="lang" href="en/" hreflang="en" lang="en" onclick="setLang('en')">English</a><a class="btn" href="/">Open <span>de app</span></a></span>
     </div>
   </header>
 

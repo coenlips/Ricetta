@@ -1724,6 +1724,7 @@ switch ($action) {
         foreach ($st->fetchAll() as $row) {
             $r = json_decode((string) $row['data'], true);
             if (!is_array($r) || empty($r['starter'])) continue;
+            if (($r['starter'] === 'en') !== ($GLOBALS['lang'] === 'en')) continue;   // een startkookboek per taal
             $thumb = (is_string($r['thumbS'] ?? null) && str_starts_with($r['thumbS'], 'data:image/')) ? $r['thumbS'] : '';
             unset($r['photo'], $r['thumb'], $r['thumbS'], $r['thumbV'], $r['links'], $r['favorite'], $r['_inboxId'], $r['notes'], $r['shared'], $r['starter']);
             $r['id'] = $row['id'];

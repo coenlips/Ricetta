@@ -308,7 +308,7 @@ const Sync = (() => {
       <div class="acc-who">
         <div class="acc-avatar" aria-hidden="true">${esc((u.name || '?').charAt(0).toUpperCase())}</div>
         <div><b>${esc(u.name)}${u.admin ? ' <span class="acc-role">beheerder</span>' : ''}</b>
-          <small>${me ? `${me.recipes} ${me.recipes === 1 ? 'recept' : 'recepten'} · ` : ''}${s.busy ? tt('bezig met back-up…') : `back-up ${when(s.last)}`}</small></div>
+          <small>${me ? `${tn(me.recipes, '{n} recept', '{n} recepten')} · ` : ''}${s.busy ? tt('bezig met back-up…') : `${tt('back-up')} ${when(s.last)}`}</small></div>
       </div>
       ${s.error ? `<p class="sync-state bad">⚠️ ${esc(s.error)}</p>` : ''}
       <div class="acc-email"><span>${tt('E-mail')}</span><b>${me && me.email ? esc(me.email) : tt('<i>nog niet ingevuld: je logt nu in met je naam</i>')}</b><button class="link" id="emailBtn">${me && me.email ? tt('Wijzigen') : tt('Invullen')}</button></div>

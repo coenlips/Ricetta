@@ -8,7 +8,8 @@ module.exports = defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 2 : 3,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
-  use: { baseURL: 'http://localhost:8123', trace: 'off' },
+  // Nederlandse browser: de app is dan Nederlands (taal.spec.js test het Engels)
+  use: { baseURL: 'http://localhost:8123', trace: 'off', locale: 'nl-NL' },
   webServer: {
     command: 'python3 -m http.server 8123 --bind 127.0.0.1 --directory ..',
     url: 'http://localhost:8123/index.html',

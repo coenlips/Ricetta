@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.59.11 · 6 december 2026';
+const APP_VERSION = '1.60.0 · 6 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1723,7 +1723,7 @@ async function renderDetail(id, opts = {}) {
           ${coursesOf(r).map(c => `<span class="pill pill-course">${esc(tt(c))}</span>`).join('')}
           ${catsOf(r).map(c => `<span class="pill">${esc(tt(c))}</span>`).join('')}
           ${r.prepTime ? `<span>${ICONS.clock} ${r.cookTime ? tt('Voorbereiden') : tt('Bereidingstijd')} ${formatTime(r.prepTime)}</span>` : ''}
-          ${r.cookTime ? `<span>${ICONS.clock} Koken ${formatTime(r.cookTime)}</span>` : ''}
+          ${r.cookTime ? `<span>${ICONS.clock} ${tt('Koken')} ${formatTime(r.cookTime)}</span>` : ''}
           ${(r.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}
         </div>
         </div>
@@ -1773,7 +1773,7 @@ async function renderDetail(id, opts = {}) {
         ${r.fromStarter && !foreign ? tt('<p class="source">Uit het startkookboek</p>') : r.fromUser && !foreign ? `<p class="source">Van ${esc(r.fromUser)}</p>` : ''}
 
         ${foreign ? '' : `<div class="detail-actions">
-          <button class="btn ghost" id="shareBtn">${ICONS.share} Delen</button>
+          <button class="btn ghost" id="shareBtn">${ICONS.share} ${tt('Delen')}</button>
         </div>`}
       </section>
       ${opts.onSave ? `<div class="save-bar${opts.onDiscard ? '' : ' single'}"><button class="btn" id="saveCopy">${esc(opts.saveLabel || tt('Bewaar in mijn recepten'))}</button>${opts.onDiscard ? tt('<button class="btn ghost" id="discardCopy">Weg</button>') : ''}</div>` : ''}`;
@@ -2068,7 +2068,7 @@ async function renderEdit(id) {
 
   // iPad en laptop: Annuleer en Bewaar boven het formulier (net als bij Menu aanpassen), het accountrondje blijft in de menubalk
   const edWide = WIDE_MQ.matches;
-  const edBtns = edWide ? `<button type="button" class="btn ghost" id="cancelBtn">${tt('Annuleer')}</button><button type="button" class="btn" id="saveBtn">${ICONS.check} Bewaar</button>`
+  const edBtns = edWide ? `<button type="button" class="btn ghost" id="cancelBtn">${tt('Annuleer')}</button><button type="button" class="btn" id="saveBtn">${ICONS.check} ${tt('Bewaar')}</button>`
     : `<button class="text-btn cancel-btn" id="cancelBtn">${tt('Annuleer')}</button><button class="text-btn" id="saveBtn">${tt('Bewaar')}</button>`;
   if (edWide) setHeader({ docTitle: id ? tt('Recept aanpassen') : tt('Nieuw recept'), timer: false, actions: `${accBtnHtml()}` });
   else setHeader({ title: id ? tt('Bewerken') : tt('Nieuw recept'), back: true, timer: false, actions: edBtns });
@@ -2644,7 +2644,7 @@ function stPage(k, sub) {
       ...(standalone ? [stRow({ icon: ICONS.check, t: tt('Op je beginscherm'), sub: tt('Ricetta is als app geïnstalleerd'), tag: 'div', right: '' })]
         : [stRow({ icon: ICONS.phone, t: tt('Op je beginscherm zetten'), sub: tt('Ricetta openen als een gewone app'), href: '#/settings/app/beginscherm' })]),
       stRow({ icon: ICONS.news, t: tt('Wat is er nieuw'), sub: `${tt('Versie')} ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
-      stRow({ icon: ICONS.shared, t: tt('Over Ricetta'), sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: '/over/' }),
+      stRow({ icon: ICONS.shared, t: tt('Over Ricetta'), sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: I18N.lang === 'en' ? '/over/en/' : '/over/' }),
       stRow({ icon: ST_ICONS.shield, t: 'Privacy', sub: tt('Welke gegevens Ricetta bewaart en waarom'), href: '#/settings/app/privacy' }),
     ])}
     <p class="version">${tt('Versie')} ${I18N.date(APP_VERSION)}<br>© 2026 Coen Lips · ${tt('alle rechten voorbehouden')}</p>`;
@@ -2715,7 +2715,7 @@ function renderSettings(k = '', sub = '') {
     if (b.dataset.lang === I18N.lang) return;
     I18N.set(b.dataset.lang);
     // Opnieuw laden in de nieuwe taal (zonder ?lang= in het adres)
-    setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.toString()); }, 150);
+    setTimeout(() => { const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); location.replace(u.toString()); } else location.reload(); }, 150);
   });
   view.querySelectorAll('[data-tmode]').forEach(b => b.onclick = () => {
     Timers.setMode(b.dataset.tmode);
@@ -3181,6 +3181,13 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.60.0', date: '6 december 2026', sections: [{ items: [
+    'Ricetta in het Engels: de app kiest vanzelf de taal van je browser (Nederlands bij een Nederlandse browser, anders Engels). Wisselen kan bij Instellingen → App → Taal.',
+    'In het Engels begrijpt Ricetta ook Engelse ingrediënten: cups, tablespoons, ounces en meer, en de boodschappenlijst voegt ze samen en zet ze op de juiste afdeling.',
+    'Mails (zoals je code en de welkomstmail) en meldingen krijg je in de taal van de app.',
+    'Het startkookboek heeft een Nederlandse en een Engelse versie; nieuwe gebruikers krijgen die in hun eigen taal.',
+    'De pagina Over Ricetta is er nu ook in het Engels.',
+  ] }] },
   { v: '1.59.0', date: '6 december 2026', sections: [{ items: [
     'Nieuwe rondleiding voor nieuwe accounts: in Safari begint die met Ricetta op je beginscherm zetten, daarna gaat de rondleiding in de app verder.',
     'Kies je bij delen Alleen bepaalde mensen, dan kies je die mensen meteen in de rondleiding.',
@@ -3682,7 +3689,7 @@ function openOnboarding(u, isNew, starter = null) {
           <li><span class="n">${isAndroid ? 3 : 4}</span><span>${isAndroid ? tt('Open Ricetta vanaf je startscherm en log in met je e-mailadres. Daar gaat de rondleiding verder.') : tt('Open Ricetta vanaf je beginscherm en log in. Tik op het e-mailveld: je iPhone vult je e-mailadres en wachtwoord voor je in. Daar gaat de rondleiding verder.')}</span></li></ol>
         <p class="ob-note">${tt('Liever eerst hier rondkijken? Tik op Volgende.')}</p>`;
     ov.innerHTML = `<div class="ob-card">
-      <div class="ob-top"><button type="button" class="ob-back"${i ? '' : ' hidden'}>‹ Terug</button><div class="ob-dots">${steps.length > 1 ? steps.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('') : ''}</div>
+      <div class="ob-top"><button type="button" class="ob-back"${i ? '' : ' hidden'}>‹ ${tt('Terug')}</button><div class="ob-dots">${steps.length > 1 ? steps.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('') : ''}</div>
         <button type="button" class="ob-skip">${last ? '' : tt('Overslaan')}</button></div>
       ${body}
       <div class="ob-foot"><button type="button" class="btn ob-next">${last ? tt('Aan de slag') : tt('Volgende')}</button></div></div>`;
@@ -3946,7 +3953,11 @@ async function drawUsage(box) {
   box.innerHTML = `<div class="us-grid">${tile(tt('Vandaag'), st.today)}${tile(tt('7 dagen'), st.week)}${tile(tt('30 dagen'), st.month)}${tile(tt('12 maanden'), st.year)}</div>
     <p class="small-note">${tt('Geteld worden <b>toestellen</b>: wie Ricetta op telefoon én laptop gebruikt, telt twee keer.')} ${tn(st.month.installed, '{n} toestel heeft de app op het beginscherm.', '{n} toestellen hebben de app op het beginscherm.')} ${tn(st.activeAccounts30, '{n} account was de afgelopen 30 dagen actief.', '{n} accounts waren de afgelopen 30 dagen actief.')}${since ? ' ' + tt('Geteld sinds {d}.', { d: since }) : ''}</p>`;
 }
-function starterSub() { const n = state.recipes.filter(r => r.starter).length; return n ? tn(n, '{n} recept voor nieuwe gebruikers', '{n} recepten voor nieuwe gebruikers') : tt('Nog leeg: kies recepten voor nieuwe gebruikers'); }
+function starterSub() {
+  const n = state.recipes.filter(r => r.starter).length, en = state.recipes.filter(r => r.starter === 'en').length;
+  if (!n) return tt('Nog leeg: kies recepten voor nieuwe gebruikers');
+  return en ? tt('{nl} Nederlands · {en} Engels', { nl: n - en, en }) : tn(n, '{n} recept voor nieuwe gebruikers', '{n} recepten voor nieuwe gebruikers');
+}
 function lastSeenText(u) {
   if (!u.lastSeen) return tt('nog niet ingelogd');
   const d = new Date(u.lastSeen), now = new Date();
@@ -4390,13 +4401,13 @@ function openAccPop(btn) {
     ${document.body.classList.contains('has-requests') ? row('#/gebruikers', ICONS.user, tt('Accountaanvragen'), 'new') : ''}
     ${row('#/settings', ICONS.gear, tt('Instellingen'))}
     ${row('', ACC_OUT, tt('Uitloggen'), 'out', 'accOut')}
-    <button class="acc-tell" id="accTell">${ICONS.heart} Ricetta aanbevelen aan vrienden</button>
+    <button class="acc-tell" id="accTell">${ICONS.heart} ${tt('Ricetta aanbevelen aan vrienden')}</button>
     <a class="acc-ver" href="#/settings/nieuw">${tt('Versie')} ${esc(APP_VERSION.split(' · ')[0])} · ${tt('Wat is er nieuw')}</a>` : `
     <div class="acc-pop-who"><div class="acc-avatar anon">${ICONS.user}</div>
       <div>${tt('<b>Niet ingelogd</b>')}<small>${tt('Bewaar je recepten online en deel ze')}</small></div></div>
     ${row('#/settings/account', ICONS.user, tt('Inloggen'))}
     ${row('#/settings', ICONS.gear, tt('Instellingen'))}
-    <button class="acc-tell" id="accTell">${ICONS.heart} Ricetta aanbevelen aan vrienden</button>
+    <button class="acc-tell" id="accTell">${ICONS.heart} ${tt('Ricetta aanbevelen aan vrienden')}</button>
     <a class="acc-ver" href="#/settings/nieuw">${tt('Versie')} ${esc(APP_VERSION.split(' · ')[0])} · ${tt('Wat is er nieuw')}</a>`;
   document.body.append(pop);
   const place = () => {
@@ -4525,21 +4536,28 @@ async function copyStarter(d, list, asked = false) {
 // Beheer: kiezen welke van je eigen recepten in het startkookboek staan
 function openStarterPicker(onDone) {
   const s = openAccSheet(`<div class="sheet-head"><h3>${tt('Startkookboek')}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
-    <p class="acc-sheet-text">${tt('Kies welke van je recepten nieuwe gebruikers in één keer kunnen overnemen.')}</p>
+    <p class="acc-sheet-text">${tt('Kies welke van je recepten nieuwe gebruikers in één keer kunnen overnemen. Er is een startkookboek per taal.')}</p>
+    <span class="seg3 sp-lang" role="radiogroup" aria-label="${tt('Taal')}">${Object.entries(I18N.LANGS).map(([v, l]) => `<button type="button" role="radio" data-splang="${v}">${l}</button>`).join('')}</span>
     <div class="search mp-search">${ICONS.search}<input type="search" id="spQ" placeholder="${tt('Zoek een recept')}" autocomplete="off"></div>
     <ul class="pick mp-pick" id="spList"></ul>`, tt('Startkookboek'));
   s.el.querySelector('.sheet').classList.add('tall');
+  // starter: true (of 'nl') = Nederlands startkookboek, 'en' = Engels startkookboek
+  let lang = I18N.lang;
+  const inBook = r => lang === 'en' ? r.starter === 'en' : !!r.starter && r.starter !== 'en';
   const draw = () => {
+    s.el.querySelectorAll('[data-splang]').forEach(b => { b.classList.toggle('on', b.dataset.splang === lang); b.setAttribute('aria-checked', b.dataset.splang === lang); });
     const q = s.$('#spQ').value.trim().toLowerCase();
-    const list = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q)).sort((a, b) => (!!b.starter - !!a.starter) || a.title.localeCompare(b.title, 'nl'));
-    s.$('#spList').innerHTML = list.map(r => `<li><button type="button" class="mp-row${r.starter ? ' on' : ''}" data-sp="${esc(r.id)}" aria-pressed="${!!r.starter}"><img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${r.starter ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`).join('') || tt('<li class="pick-none">Geen recepten gevonden.</li>');
+    const list = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q)).sort((a, b) => (inBook(b) - inBook(a)) || a.title.localeCompare(b.title, I18N.locale));
+    s.$('#spList').innerHTML = list.map(r => `<li><button type="button" class="mp-row${inBook(r) ? ' on' : ''}" data-sp="${esc(r.id)}" aria-pressed="${inBook(r)}"><img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${inBook(r) ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`).join('') || tt('<li class="pick-none">Geen recepten gevonden.</li>');
     s.el.querySelectorAll('[data-sp]').forEach(bt => bt.onclick = async () => {
       const r = state.recipes.find(x => x.id === bt.dataset.sp); if (!r) return;
-      await DB.put({ ...r, starter: !r.starter, updatedAt: Date.now() });
+      const on = !inBook(r);
+      await DB.put({ ...r, starter: on ? (lang === 'en' ? 'en' : true) : false, updatedAt: Date.now() });
       await loadRecipes(); draw(); onDone?.();
-      if (!r.starter) ensureThumbs();
+      if (on) ensureThumbs();
     });
   };
+  s.el.querySelectorAll('[data-splang]').forEach(b => b.onclick = () => { lang = b.dataset.splang; draw(); });
   s.$('#spQ').oninput = draw;
   draw();
 }
@@ -4637,7 +4655,7 @@ async function renderSharedLink(token) {
   await renderDetail(null, {
     recipe: { ...d.recipe, id: `deel-${token}` }, from: d.from || 'iemand', back: false,
     message: canSave ? '' : tt('Bewaar dit recept in je eigen Ricetta: log in of vraag een account aan.'),
-    saveLabel: canSave ? (already ? tt('Nog een keer bewaren') : tt('Bewaar in mijn recepten')) : 'Bewaren in Ricetta',
+    saveLabel: canSave ? (already ? tt('Nog een keer bewaren') : tt('Bewaar in mijn recepten')) : tt('Bewaren in Ricetta'),
     onSave: async () => {
       if (!canSave) { try { sessionStorage.setItem(PENDING_LINK, token); } catch { /* */ } location.hash = '#/'; return; }
       const copy = await saveCopy(d.recipe, d.from || '');
@@ -4669,7 +4687,7 @@ async function openShareSheet(r, servings, factor) {
     <p class="sync-msg" id="sendErr" hidden></p>
     <button class="btn" id="sendBtn" disabled>${tt('Kies iemand')}</button>
     <p class="share-or">of</p>
-    <button class="btn ghost" id="sysShare">${ICONS.share} Via WhatsApp, Mail, …</button>
+    <button class="btn ghost" id="sysShare">${ICONS.share} ${tt('Via WhatsApp, Mail, …')}</button>
     <button class="btn ghost" id="pdfShare">${ICONS.pdf} ${tt('Als pdf met QR-code')}</button>
     <p class="small-note pdf-link" id="pdfLink" hidden></p>`, tt('Recept delen'));
   // Delen als tekst, met de deellink erin. Bestaat die link nog niet, dan eerst maken en daarna
@@ -4958,8 +4976,8 @@ function showBook(ownerId, d, head, filtersOpen) {
         browsing: !q && f.filter === 'all' && !f.course,
         href: r => `#/kookboek/${d.owner.id}/${encodeURIComponent(r.id)}`,
         keep: (r, where) => where === 'hero'
-          ? (mine(r) ? `<span class="btn ghost mag-keep in-hero done">${tt('✓ Bewaard')}</span>` : `<button class="btn ghost mag-keep in-hero" data-keep="${esc(r.id)}">+ Bewaar</button>`)
-          : (mine(r) ? `<span class="keep-done mag-keep card">${tt('✓ Bewaard')}</span>` : `<button class="keep-btn mag-keep card" data-keep="${esc(r.id)}">+ Bewaar</button>`),
+          ? (mine(r) ? `<span class="btn ghost mag-keep in-hero done">${tt('✓ Bewaard')}</span>` : `<button class="btn ghost mag-keep in-hero" data-keep="${esc(r.id)}">+ ${tt('Bewaar')}</button>`)
+          : (mine(r) ? `<span class="keep-done mag-keep card">${tt('✓ Bewaard')}</span>` : `<button class="keep-btn mag-keep card" data-keep="${esc(r.id)}">+ ${tt('Bewaar')}</button>`),
         courses: rCourses, cats: rCats,
         fillers: [
           { id: 'bkBooks', icon: 'shared', title: tt('Gedeeld'), sub: tt('Recepten van anderen bekijken'), on: () => { location.hash = '#/kookboeken'; } },

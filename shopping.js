@@ -495,7 +495,7 @@ const Shopping = (() => {
   function micUi(on) {
     const { input, clear } = micEls();
     document.querySelectorAll('.shop-mic').forEach(mic => { mic.classList.toggle('listening', on); mic.setAttribute('aria-label', on ? tt('Stop met luisteren') : tt('Inspreken')); mic.title = on ? tt('Stop met luisteren') : tt('Inspreken'); });
-    if (input) input.placeholder = on ? tt('Zeg wat je nodig hebt…') : 'Voeg toe, bijv. 2 pakken melk';
+    if (input) input.placeholder = on ? tt('Zeg wat je nodig hebt…') : tt('Voeg toe, bijv. 2 pakken melk');
     if (input && clear) clear.hidden = !input.value;
     input?.closest('.shop-field')?.classList.toggle('has-text', !!input.value);
   }
@@ -928,7 +928,7 @@ const Shopping = (() => {
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
           <div class="shop-title-row"><h2 class="page-title">${tt('Boodschappen')}</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
           <form class="shop-add" id="shopAdd" autocomplete="off">
-            <span class="shop-field"><input name="item" placeholder="${listening ? tt('Zeg wat je nodig hebt…') : 'Voeg toe, bijv. 2 pakken melk'}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="${tt('Veld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></span>
+            <span class="shop-field"><input name="item" placeholder="${listening ? tt('Zeg wat je nodig hebt…') : tt('Voeg toe, bijv. 2 pakken melk')}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="${tt('Veld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></span>
             <button class="btn small" aria-label="${tt('Toevoegen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10"/><path d="M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 13.5v3.5M12 13.5v3.5M15 13.5v3.5"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg></button>
           </form>
           </div>

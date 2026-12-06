@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ricetta – free recipe app for recipes, menus and shopping</title>
+  <meta name="description" content="Ricetta is a free recipe app without ads. Save recipes from any website, cook with cooking mode and timers, put together menus and keep a smart shopping list.">
+  <link rel="canonical" href="https://ricetta-app.nl/over/en/">
+  <meta name="theme-color" content="#f7f2e8">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="48x48" href="../../icons/favicon-48-v.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192-v.png">
+  <link rel="apple-touch-icon" href="../../icons/apple-touch-icon-v.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Ricetta">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:url" content="https://ricetta-app.nl/over/en/">
+  <meta property="og:title" content="Ricetta – free recipe app without ads">
+  <meta property="og:description" content="Save recipes from any website, cook with timers, put together menus and keep a smart shopping list. Free, without ads.">
+  <meta property="og:image" content="https://ricetta-app.nl/over/img/recept.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[
+    {"@type":"WebApplication","name":"Ricetta","url":"https://ricetta-app.nl/","applicationCategory":"LifestyleApplication","operatingSystem":"iOS, Android, Windows, macOS","inLanguage":"en",
+     "description":"Free recipe app without ads: save recipes from any website, cooking mode with timers, put together menus and a smart shopping list.",
+     "offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"screenshot":"https://ricetta-app.nl/over/img/recept.jpg"},
+    {"@type":"FAQPage","mainEntity":[
+      {"@type":"Question","name":"What does Ricetta cost?","acceptedAnswer":{"@type":"Answer","text":"Nothing. Ricetta is completely free, also with an account, and there are no ads."}},
+      {"@type":"Question","name":"Do I need to download anything from the App Store?","acceptedAnswer":{"@type":"Answer","text":"No. Ricetta is a web app: you open ricetta-app.nl in your browser and put the app on your phone or tablet with 'Add to Home Screen'. After that it works like a normal app, even without internet."}},
+      {"@type":"Question","name":"Do I need an account?","acceptedAnswer":{"@type":"Answer","text":"You can start right away without an account. With a free account your recipes are saved and synced between your phone, tablet and computer, and you can share recipes with others."}},
+      {"@type":"Question","name":"Which websites can I save recipes from?","acceptedAnswer":{"@type":"Answer","text":"From almost any recipe website. Paste the link and Ricetta fetches the title, photo, ingredients and method. You can also type in a recipe yourself or add a photo."}},
+      {"@type":"Question","name":"Does Ricetta work offline?","acceptedAnswer":{"@type":"Answer","text":"Yes. Your recipes, menus and shopping list are stored on your own device, so you don't need internet in the kitchen or the supermarket."}}
+    ]}
+  ]}
+  </script>
+  <link rel="alternate" hreflang="nl" href="https://ricetta-app.nl/over/">
+  <link rel="alternate" hreflang="en" href="https://ricetta-app.nl/over/en/">
+  <link rel="alternate" hreflang="x-default" href="https://ricetta-app.nl/over/en/">
+  <script>
+    // Zelfde taalkeuze als de app: gekozen taal, anders de taal van de browser (Nederlands of Engels)
+    (function () {
+      if (/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)) return;   // zoekmachines: elke taal op zijn eigen adres
+      var l = null; try { l = localStorage.getItem('ricetta-lang'); } catch (e) {}
+      if (!l) l = (navigator.languages || [navigator.language || '']).some(function (x) { return /^nl\b/i.test(x); }) ? 'nl' : 'en';
+      if (l !== 'en' && /^(nl|en)$/.test(l)) location.replace('../' + location.hash);
+    })();
+    function setLang(l) { try { localStorage.setItem('ricetta-lang', l); } catch (e) {} }
+  </script>
+  <style>
+    @font-face { font-family: 'Bebas Neue'; font-weight: 400; font-display: swap; src: url(../../fonts/bebas-neue-400.woff2) format('woff2'); }
+    @font-face { font-family: 'Oswald'; font-weight: 500; font-display: swap; src: url(../../fonts/oswald-500.woff2) format('woff2'); }
+    :root {
+      --bg: #f7f2e8; --surface: #fffdf8; --text: #2b1d14; --muted: #7a6656; --line: #e4d9c6;
+      --accent: #c62d1f; --accent-dark: #8e1a12; --accent-soft: #f2ddd6; --teal: #5fa3a0; --mustard: #a8821f;
+      --title: 'Bebas Neue', 'Oswald', Impact, sans-serif; --label: 'Oswald', 'Arial Narrow', sans-serif;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    a { color: var(--accent); }
+    img { max-width: 100%; display: block; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+    /* kop: dezelfde rode blokjesrand en lijnen als in de app */
+    .stripe { height: 14px; background: repeating-linear-gradient(90deg, var(--accent) 0 18px, transparent 18px 36px); }
+    header.top { border-bottom: 1px solid var(--line); box-shadow: 0 3px 0 -1px var(--bg), 0 4px 0 -1px var(--teal); }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 12px; }
+    .logo { display: flex; align-items: center; gap: 6px; text-decoration: none; color: var(--accent); font: 40px/1 var(--title); letter-spacing: .02em; }
+    .logo img { height: 34px; width: auto; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 4px; background: var(--accent); color: #fff; text-decoration: none; font: 500 16px/1 var(--label); letter-spacing: .08em; text-transform: uppercase; border: 2px solid var(--accent); }
+    .btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+    .btn.ghost { background: transparent; color: var(--accent); }
+    .btn.ghost:hover { background: var(--accent-soft); }
+    .top .btn { padding: 10px 16px; font-size: 14px; }
+
+    .top-r { display: flex; align-items: center; gap: 16px; }
+    .lang { font: 500 14px/1 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+    .lang:hover { color: var(--accent); }
+    .eyebrow { font: 500 14px/1.2 var(--label); letter-spacing: .18em; text-transform: uppercase; color: var(--mustard); margin: 0 0 10px; }
+    h1, h2, h3 { font-family: var(--title); font-weight: 400; line-height: .95; letter-spacing: .01em; margin: 0; }
+    h1 { font-size: clamp(52px, 9vw, 96px); }
+    h1 em { font-style: normal; color: var(--accent); }
+    h2 { font-size: clamp(40px, 6vw, 60px); }
+    h3 { font-size: 30px; }
+    .lead { font-size: 20px; color: var(--muted); max-width: 34em; }
+
+    /* telefoon met schermafbeelding */
+    .phone { width: 260px; flex: none; border-radius: 34px; padding: 9px; background: #2b1d14; box-shadow: 0 24px 40px -18px rgba(40, 20, 10, .55); }
+    .phone img { border-radius: 26px; width: 100%; height: auto; aspect-ratio: 390 / 664; object-fit: cover; object-position: top; }
+    .phone.tilt { transform: rotate(-3deg); }
+    .phone.tilt-r { transform: rotate(3deg); }
+
+    .hero { padding: 56px 0 40px; }
+    .hero .wrap { display: flex; align-items: center; gap: 48px; }
+    .hero .txt { flex: 1; }
+    .hero .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 14px; }
+    .free { display: inline-block; padding: 3px 10px; border-radius: 3px; background: var(--accent); color: #fff; font: 500 13px/1.4 var(--label); letter-spacing: .12em; text-transform: uppercase; vertical-align: middle; }
+    .checks { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font: 500 15px/1.4 var(--label); letter-spacing: .08em; text-transform: uppercase; color: var(--text); }
+    .checks li::before { content: '✓ '; color: var(--accent); }
+
+    /* functies: om en om tekst en telefoon */
+    section.feat { padding: 56px 0; border-top: 1.5px dashed var(--line); }
+    section.feat .wrap { display: flex; align-items: center; gap: 56px; }
+    section.feat:nth-of-type(even) .wrap { flex-direction: row-reverse; }
+    section.feat .txt { flex: 1; }
+    section.feat p { margin: 16px 0 0; }
+    section.feat ul { margin: 14px 0 0; padding-left: 1.1em; }
+    section.feat li { margin: 4px 0; }
+    section.feat li::marker { color: var(--accent); }
+
+    .band { background: var(--surface); border-top: 1.5px solid var(--teal); border-bottom: 1.5px solid var(--teal); padding: 56px 0; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 28px; }
+    .step { border-top: 3px solid var(--accent); padding-top: 14px; }
+    .step h3 { font-size: 26px; margin-bottom: 8px; }
+    .step p { margin: 0; color: var(--muted); font-size: 16px; }
+
+    .faq { padding: 56px 0; }
+    .faq details { border-bottom: 1.5px dashed var(--line); padding: 16px 0; }
+    .faq summary { cursor: pointer; list-style: none; font: 500 20px/1.3 var(--label); letter-spacing: .03em; display: flex; justify-content: space-between; gap: 16px; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: '+'; color: var(--accent); font-size: 26px; line-height: 1; }
+    .faq details[open] summary::after { content: '–'; }
+    .faq details p { margin: 10px 0 0; color: var(--muted); }
+
+    .end { text-align: center; padding: 56px 0 70px; }
+    .end .btn { margin-top: 22px; }
+    footer { border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--muted); font-size: 14px; }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+    @media (max-width: 760px) {
+      .hero { padding-top: 32px; }
+      .hero .wrap, section.feat .wrap, section.feat:nth-of-type(even) .wrap { flex-direction: column; align-items: flex-start; gap: 32px; }
+      .phone { width: 230px; align-self: center; }
+      .steps { grid-template-columns: 1fr; gap: 22px; }
+      .lead { font-size: 18px; }
+      .top .btn span { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stripe" aria-hidden="true"></div>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="./" aria-label="Ricetta"><img src="../../images/fork.png" alt="">Ricetta</a>
+      <span class="top-r"><a class="lang" href="../" hreflang="nl" lang="nl" onclick="setLang('nl')">Nederlands</a><a class="btn" href="/">Open <span>the app</span></a></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Recipe app · <span class="free">Free</span></p>
+          <h1>All your recipes, menus and <em>shopping</em> in one place</h1>
+          <p class="lead">Ricetta saves your recipes from any website, helps you in the kitchen with cooking mode and timers, and turns your menu into a shopping list with one tap.</p>
+          <div class="cta">
+            <a class="btn" href="/">Start for free</a>
+            <a class="btn ghost" href="#installeren">Put it on your phone</a>
+          </div>
+          <ul class="checks"><li>Free</li><li>No ads</li><li>Works offline</li><li>iPhone, Android and computer</li></ul>
+        </div>
+        <div class="phone tilt-r"><img src="../img/recepten.jpg" width="390" height="664" alt="Overview of recipes in Ricetta with photos, courses and cooking time"></div>
+      </div>
+    </section>
+
+    <section class="feat" id="recepten">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Saving recipes</p>
+          <h2>Every recipe, from every website</h2>
+          <p>Paste the link of a recipe and Ricetta fetches the title, photo, ingredients and method for you. Without ads and walls of text around it. Of course you can also type in a recipe yourself.</p>
+          <ul>
+            <li>Search and filter by course, cuisine, favourite, vegetarian or vegan</li>
+            <li>Scale servings; Ricetta remembers per recipe how many you make</li>
+            <li>Link recipes, like a sauce that goes with a main course</li>
+          </ul>
+        </div>
+        <div class="phone tilt"><img src="../img/recept.jpg" width="390" height="664" loading="lazy" alt="A recipe for ragù alla bolognese in Ricetta"></div>
+      </div>
+    </section>
+
+    <section class="feat" id="koken">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Cooking mode</p>
+          <h2>Cooking without the hassle</h2>
+          <p>In cooking mode your screen stays on and the ingredients and method are shown large. Tick off what you have already used, and set a kitchen timer from the method with one tap.</p>
+          <ul>
+            <li>Several kitchen timers at once</li>
+            <li>Swipe between ingredients, method and the next recipe</li>
+            <li>Large text, handy on the kitchen counter</li>
+          </ul>
+        </div>
+        <div class="phone tilt-r"><img src="../img/kookstand.jpg" width="390" height="664" loading="lazy" alt="Ricetta's cooking mode with ingredients you can tick off"></div>
+      </div>
+    </section>
+
+    <section class="feat" id="menus">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Menus</p>
+          <h2>A dinner in a few taps</h2>
+          <p>Put together a menu with a starter, main course and dessert, choose for how many people, and Ricetta scales all the recipes.</p>
+          <ul>
+            <li>A beautiful menu card as a PDF, or one PDF with all the recipes</li>
+            <li>Switch quickly between the recipes of your menu while cooking</li>
+            <li>Add all the ingredients to your shopping list in one go</li>
+          </ul>
+        </div>
+        <div class="phone tilt"><img src="../img/menu.jpg" width="390" height="664" loading="lazy" alt="A menu for an Italian evening in Ricetta"></div>
+      </div>
+    </section>
+
+    <section class="feat" id="boodschappen">
+      <div class="wrap">
+        <div class="txt">
+          <p class="eyebrow">Shopping list</p>
+          <h2>Smart shopping</h2>
+          <p>Ingredients from your recipes go on your list with one tap, and duplicate products are merged. In the shop you work through the list in the order of the supermarket.</p>
+          <ul>
+            <li>Sorted by aisle, in your own walking route</li>
+            <li>Dictate instead of typing</li>
+            <li>Your loyalty cards with barcode always at hand</li>
+            <li>Share your list with your housemates</li>
+          </ul>
+        </div>
+        <div class="phone tilt-r"><img src="../img/boodschappen.jpg" width="390" height="664" loading="lazy" alt="A shopping list in Ricetta, sorted by aisle"></div>
+      </div>
+    </section>
+
+    <section class="band" id="installeren">
+      <div class="wrap">
+        <p class="eyebrow">Installing</p>
+        <h2>Put Ricetta on your home screen</h2>
+        <p class="lead">Ricetta doesn't come from the App Store: it's a web app. You install it in a few seconds, and after that it works like a normal app, even without internet.</p>
+        <div class="steps">
+          <div class="step"><h3>iPhone and iPad</h3><p>Open <a href="/">ricetta-app.nl</a> in Safari, tap the share icon and choose <b>Add to Home Screen</b>.</p></div>
+          <div class="step"><h3>Android</h3><p>Open <a href="/">ricetta-app.nl</a> in Chrome, tap the menu with three dots and choose <b>Install app</b>.</p></div>
+          <div class="step"><h3>Computer</h3><p>Open <a href="/">ricetta-app.nl</a> in Chrome or Edge and click the install icon in the address bar. Or just use it in your browser.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq" id="vragen">
+      <div class="wrap">
+        <p class="eyebrow">Frequently asked questions</p>
+        <h2>Good to know</h2>
+        <details><summary>What does Ricetta cost?</summary><p>Nothing. Ricetta is completely free, also with an account, and there are no ads.</p></details>
+        <details><summary>Do I need to download anything from the App Store?</summary><p>No. Ricetta is a web app: you open ricetta-app.nl in your browser and put the app on your phone or tablet with ‘Add to Home Screen’. After that it works like a normal app, even without internet.</p></details>
+        <details><summary>Do I need an account?</summary><p>You can start right away without an account. With a free account your recipes are saved and synced between your phone, tablet and computer, and you can share recipes with others.</p></details>
+        <details><summary>Which websites can I save recipes from?</summary><p>From almost any recipe website. Paste the link and Ricetta fetches the title, photo, ingredients and method. You can also type in a recipe yourself or add a photo.</p></details>
+        <details><summary>Does Ricetta work offline?</summary><p>Yes. Your recipes, menus and shopping list are stored on your own device, so you don't need internet in the kitchen or the supermarket.</p></details>
+      </div>
+    </section>
+
+    <section class="end">
+      <div class="wrap">
+        <h2>Ready to cook?</h2>
+        <a class="btn" href="/">Start Ricetta for free</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap"><span>© 2026 Coen Lips · Ricetta · all rights reserved</span><a href="/">ricetta-app.nl</a></div>
+  </footer>
+</body>
+</html>

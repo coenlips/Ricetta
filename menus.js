@@ -602,7 +602,7 @@ ${blocks.join('\n\n---\n\n')}
       if (isStale(seq)) return;
       setHeader({ docTitle: tt('Menu aanpassen'), timer: false, actions: `${accBtnHtml()}` });
       view.innerHTML = `<div class="mm">${recipePanelHtml()}<div class="mm-main mm-edit"><div class="mm-head mm-ehead"><div class="mm-ht"><div class="mm-kick">${tt('Menu aanpassen')}</div></div>
-        <div class="mm-eacts"><button class="btn ghost" id="mkCancel">${tt('Annuleer')}</button><button class="btn" id="mkDone">${ICONS.check} Bewaar</button></div></div><div id="mmEdit"></div></div></div>`;
+        <div class="mm-eacts"><button class="btn ghost" id="mkCancel">${tt('Annuleer')}</button><button class="btn" id="mkDone">${ICONS.check} ${tt('Bewaar')}</button></div></div><div id="mmEdit"></div></div></div>`;
     } else
     setHeader({ title: tt('Menu aanpassen'), back: true, timer: false, actions: `<button class="text-btn cancel-btn" id="mkCancel">${tt('Annuleer')}</button><button class="text-btn" id="mkDone">${tt('Bewaar')}</button>` });
     // Wijzigingen worden tussendoor al bewaard; Annuleer zet de oude versie terug (of haalt een nieuw menu weg)

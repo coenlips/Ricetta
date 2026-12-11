@@ -197,3 +197,41 @@ test('iPhone: uitgelicht recept alleen bij Verrassend', async ({ page }) => {
   await expect(page.locator('#cards .card-feat')).toHaveCount(0);
   noErrors(errors);
 });
+
+test('recept aanpassen met je eigen AI: vraag kopiëren, antwoord plakken, bewaren als nieuw recept', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => { window.__clip = ''; navigator.clipboard.writeText = async t => { window.__clip = t; }; });
+  await page.locator('#cards li a').first().click();
+  await page.waitForSelector('.detail-title');
+  const orig = await page.evaluate(() => location.hash.split('/').pop());
+  const before = await page.evaluate(async () => (await DB.all()).length);
+  await page.locator('[data-adapt]:visible').first().click();
+  await page.click('[data-wish="Vegetarisch"]');
+  await page.fill('#adText', 'zonder wijn');
+  await page.screenshot({ path: 'test-results/aanpassen-1.png' });
+  await page.click('#adCopy');
+  const clip = await page.evaluate(() => window.__clip);
+  expect(clip).toContain('Wat ik wil: vegetarisch; zonder wijn.');
+  expect(clip).toContain(await title(page));
+  await page.waitForSelector('#adAnswer');
+  await page.fill('#adAnswer', 'Hier is je recept:\n```json\n' + JSON.stringify({
+    title: 'Testrecept vega', summary: 'Kip vervangen door kikkererwten.', servings: 2, diet: 'vegetarisch',
+    ingredients: [{ text: '400 g kikkererwten', replaces: '400 g kip' }, { text: '1 ui' }], removed: ['1 dl witte wijn'],
+    steps: [{ text: 'Bak de ui.' }, { text: 'Voeg de kikkererwten toe.', changed: true }],
+  }) + '\n```');
+  await page.click('#adShow');
+  await expect(page.locator('.ad-new').first()).toBeVisible();
+  await expect(page.locator('.ad-old', { hasText: '400 g kip' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/aanpassen-2.png' });
+  await page.click('#adNew');
+  await page.waitForTimeout(600);
+  expect(await title(page)).toBe('Testrecept vega');
+  const r = await page.evaluate(async () => DB.get(location.hash.split('/').pop()));
+  expect(r.id).not.toBe(orig);
+  expect(r.diet).toBe('vegetarisch');
+  expect(r.ingredients).toBe('400 g kikkererwten\n1 ui');
+  expect(r.notes).toContain('Kip vervangen door kikkererwten.');
+  expect(await page.evaluate(async () => (await DB.all()).length)).toBe(before + 1);
+  expect((await page.evaluate(async id => DB.get(id), orig)).title).not.toBe('Testrecept vega');
+  noErrors(errors);
+});

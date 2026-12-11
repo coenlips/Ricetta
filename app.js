@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.66.3 · 11 december 2026';
+const APP_VERSION = '1.66.4 · 11 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1052,7 +1052,7 @@ function renderCards() {
     el.innerHTML = `<li class="none">${tt('Geen recepten gevonden.')}</li>`;
     return;
   }
-  if (isWide()) return Mag.render(el, list, sort.mode === 'random' ? {} : { sorted: true });
+  if (isWide()) { const res = Mag.render(el, list, sort.mode === 'random' ? {} : { sorted: true }); Promise.resolve(res).then(() => Nutri.fill(el)); return res; }
   // iPhone op Verrassend: het eerste recept (met foto) uitgelicht, in een gouden lijst zoals op de iPad
   const featId = sort.mode === 'random' && list[0].photo ? list[0].id : null;
   el.innerHTML = list.map(r => {
@@ -1064,7 +1064,7 @@ function renderCards() {
           <div class="cf-kick">✦ ${[tt('Uitgelicht'), ...coursesOf(r).map(c => tt(c))].map(esc).join(' · ')}</div>
           <div class="cf-title">${esc(r.title)}${r.favorite ? ' <span class="fav">♥</span>' : ''}</div>
           ${r.description ? `<p class="cf-lead">${esc(r.description)}</p>` : ''}
-          <div class="cf-meta">${dietBadge(dietOf(r), { text: false })}${[catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div>
+          <div class="cf-meta">${dietBadge(dietOf(r), { text: false })}${[catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}${Nutri.tag(r)}</div>
         </div>
       </a></li>`;
     return `
@@ -1072,11 +1072,12 @@ function renderCards() {
         <div class="thumb"><img src="${esc(r.photo || placeholder(r.id))}" alt="" loading="lazy"></div>
         <div class="card-body">
           <div class="card-title">${esc(r.title)}${r.favorite ? ' <span class="fav">♥</span>' : ''}</div>
-          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[coursesOf(r).map(c => tt(c)).join(', '), catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div>
+          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[coursesOf(r).map(c => tt(c)).join(', '), catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}${Nutri.tag(r)}</div>
         </div>
         <span class="card-chevron">${ICONS.chevron}</span>
       </a></li>`;
   }).join('');
+  Nutri.fill(el);
 }
 
 /* ---------- Waar staat het eten op de foto? ---------- */
@@ -1329,7 +1330,7 @@ const Mag = (() => {
           ${tags.length || dietOf(r) ? `<span class="mag-kicker">${dietBadge(dietOf(r))}${tags.map(esc).join(' · ')}</span>` : ''}
           <h2 class="flag"><a href="${hrefOf(r)}">${esc(r.title)}</a></h2>
           ${leadOf(r) ? `<p class="mh-lead">${esc(leadOf(r))}</p>` : ''}
-          ${metaOf(r) ? `<span class="mag-meta">${metaOf(r).replace(tt('pers.'), tt('personen'))}</span>` : ''}
+          ${metaOf(r) || Nutri.tag(r) ? `<span class="mag-meta">${metaOf(r).replace(tt('pers.'), tt('personen'))}${Nutri.tag(r)}</span>` : ''}
           <div class="mh-actions">
             <a class="btn mh-open" href="${hrefOf(r)}">${tt('Bekijk recept')}</a>${O.keep ? O.keep(r, 'hero') : ''}
           </div>
@@ -1432,7 +1433,7 @@ const Mag = (() => {
           <div class="mc-label">
             <span class="mag-kicker">N° ${String(start + nr++).padStart(2, '0')}${kicker ? ' · ' + esc(kicker) : ''}</span>
             <h3>${esc(r.title)}</h3>
-            ${metaOf(r) || dietOf(r) ? `<span class="mag-meta">${dietBadge(dietOf(r), { text: false })}${metaOf(r) || ''}</span>` : ''}
+            ${metaOf(r) || dietOf(r) || Nutri.tag(r) ? `<span class="mag-meta">${dietBadge(dietOf(r), { text: false })}${metaOf(r) || ''}${Nutri.tag(r)}</span>` : ''}
           </div>
         </a></li>`;
     }).join('');

@@ -281,6 +281,17 @@ test('voedingswaarde: aanzetten in Instellingen, blok bij een recept, koppeling 
   await page.locator('.nv-res', { hasText: 'Ui gebakken in plantaardige olie' }).click();
   await expect(page.locator('.nv-li', { hasText: '2 uien' })).toContainText('Ui gebakken');
   expect(await page.evaluate(async () => (await DB.get('nv1')).nutri)).toEqual({ ui: '1393' });
+  // Kaartje in het overzicht: calorieën per portie
+  await page.evaluate(() => { document.querySelector('.sheet-backdrop')?.remove(); location.hash = '#/'; });
+  await page.waitForTimeout(600);
+  const card = page.locator('#cards a[href="#/r/nv1"] .nv-kcal');
+  await expect(card).toBeVisible();
+  await expect(card).toHaveText(/^( · )?\d+ kcal$/);
+  await card.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/voedingswaarde-kaartje.png' });
+  await page.evaluate(async () => { await Nutri.set(false); location.hash = '#/menus'; }); await page.waitForTimeout(200);
+  await page.evaluate(() => { location.hash = '#/'; }); await page.waitForTimeout(500);
+  expect(await page.locator('#cards .nv-kcal').count(), 'uit = geen calorieën op de kaartjes').toBe(0);
   noErrors(errors);
 });
 

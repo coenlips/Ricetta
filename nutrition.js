@@ -271,5 +271,28 @@ const Nutri = (() => {
     draw();
   }
 
-  return { on, set, load, parse, search, compute, mount, keyOf };
+  /* ---------- Kaartjes in het overzicht: calorieën per portie ---------- */
+  const kcalCache = new Map();
+  function kcalOf(r) {
+    const key = [r.id, r.updatedAt || '', r.servings || '', r.ingredients || '', JSON.stringify(r.nutri || {})].join('|');
+    if (!kcalCache.has(key)) { const c = compute(r); kcalCache.set(key, c.ok ? Math.round(c.per.kcal) : null); }
+    return kcalCache.get(key);
+  }
+  // Lege plek op het kaartje; fill() vult hem zodra de tabel er is (zo blijft het overzicht snel)
+  const tag = r => on() && state.recipes.includes(r) && r.ingredients ? `<span class="nv-kcal" data-kcal="${esc(r.id)}" hidden></span>` : '';
+  async function fill(root) {
+    if (!root || !on() || !root.querySelector('[data-kcal]')) return;
+    if (!(await load())) return;
+    const spots = [...root.querySelectorAll('[data-kcal]')];
+    for (let i = 0; i < spots.length; i++) {
+      const s = spots[i];
+      if (s.isConnected) {
+        const r = recipeById(s.dataset.kcal), k = r ? kcalOf(r) : null;
+        if (k != null) { s.textContent = (s.parentNode.textContent.trim() ? ' · ' : '') + k + ' kcal'; s.hidden = false; }
+      }
+      if (i % 25 === 24) await new Promise(res => setTimeout(res));   // lange lijsten in stukjes, zodat scrollen soepel blijft
+    }
+  }
+
+  return { on, set, load, parse, search, compute, mount, keyOf, tag, fill };
 })();

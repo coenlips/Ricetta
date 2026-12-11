@@ -46,7 +46,6 @@ Alle onderdelen staan op de eigen site. De app laadt niets van een CDN of een an
 
 - `verify_poll` en `signup` laten zien of een e-mailadres al een account heeft. Dat is gebruikelijk en lastig te vermijden.
 - De oude actie `request_account` maakt nog zonder bevestiging een account. Hij is beperkt tot 3 per uur per IP. Weghalen kan zodra niemand meer een heel oude versie van de app gebruikt.
-- `ricetta-oud-adres.zip` in de hoofdmap is een oude kopie van de app en staat openbaar online. Hij bevat geen geheimen, maar mag weg als hij niet meer nodig is.
 
 ## Maandelijkse controle
 

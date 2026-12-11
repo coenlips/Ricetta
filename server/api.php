@@ -546,7 +546,8 @@ function create_user(string $name): array {
 
 // Een gebruiker met alles erop en eraan verwijderen
 function delete_user_all(int $id): void {
-    foreach (['recepten', 'recepten_tokens', 'recepten_inbox', 'recepten_feedback', 'recepten_links', 'recepten_import_fails'] as $t) {
+    foreach (['recepten', 'recepten_tokens', 'recepten_inbox', 'recepten_feedback', 'recepten_links', 'recepten_import_fails',
+              'recepten_push', 'recepten_push_timers', 'recepten_verify', 'recepten_resets'] as $t) {
         db()->prepare("DELETE FROM $t WHERE user_id = ?")->execute([$id]);
     }
     db()->prepare('DELETE FROM recepten_book_access WHERE owner_id = ? OR viewer_id = ?')->execute([$id, $id]);
@@ -1816,6 +1817,8 @@ switch ($action) {
         $site = strtolower(preg_replace('/^www\./', '', mb_substr(trim((string) ($b['site'] ?? '')), 0, 190)));
         if ($site === '' || !preg_match('/^[a-z0-9.-]+$/', $site)) out(['ok' => true]);
         $reason = in_array($b['reason'] ?? '', ['blocked', 'norecipe', 'http', 'error', 'iphone'], true) ? $b['reason'] : 'error';
+        // Mislukte imports hooguit 90 dagen bewaren (zie de privacyverklaring)
+        db()->prepare('DELETE FROM recepten_import_fails WHERE at < ?')->execute([now_ms() - 90 * 86400 * 1000]);
         $st = db()->prepare('SELECT COUNT(*) FROM recepten_import_fails WHERE user_id = ? AND at > ?');
         $st->execute([$u['id'], now_ms() - 86400 * 1000]);
         if ((int) $st->fetchColumn() < 100) {
@@ -1828,6 +1831,7 @@ switch ($action) {
     // Beheerder: per site hoe vaak het misging, waarom, door hoeveel mensen, en het laatste adres
     case 'import_fails': {
         require_admin();
+        db()->prepare('DELETE FROM recepten_import_fails WHERE at < ?')->execute([now_ms() - 90 * 86400 * 1000]);
         $rows = db()->query("SELECT site, COUNT(*) AS n, COUNT(DISTINCT user_id) AS users, MAX(at) AS last,
             SUM(reason = 'blocked') AS blocked, SUM(reason = 'norecipe') AS norecipe, SUM(reason = 'http') AS http, SUM(reason = 'error') AS error, SUM(reason = 'iphone') AS iphone
             FROM recepten_import_fails GROUP BY site ORDER BY n DESC, last DESC LIMIT 100")->fetchAll();
@@ -2026,7 +2030,11 @@ switch ($action) {
         $kinds = array_values(array_intersect(['shop', 'admin', 'timer'], array_map('strval', (array) ($b['kinds'] ?? []))));
         if (!$u['is_admin']) $kinds = array_values(array_diff($kinds, ['admin']));
         $hash = hash('sha256', $endpoint);
-        if (!$kinds) { db()->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$hash]); out(['ok' => true, 'kinds' => []]); }
+        if (!$kinds) {
+            db()->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ?')->execute([$hash]);
+            db()->prepare('DELETE FROM recepten_push_timers WHERE endpoint_hash = ?')->execute([$hash]);
+            out(['ok' => true, 'kinds' => []]);
+        }
         db()->prepare('INSERT INTO recepten_push (endpoint_hash, user_id, endpoint, p256dh, auth, dev, kinds, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), p256dh = VALUES(p256dh), auth = VALUES(auth), dev = VALUES(dev), kinds = VALUES(kinds)')
             ->execute([$hash, $u['id'], $endpoint, $p256dh, $auth, substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($b['dev'] ?? '')), 0, 40), implode(',', $kinds), now_ms()]);
@@ -2079,6 +2087,7 @@ switch ($action) {
     case 'push_unsubscribe': {
         $u = require_user();
         db()->prepare('DELETE FROM recepten_push WHERE endpoint_hash = ? AND user_id = ?')->execute([hash('sha256', (string) (body()['endpoint'] ?? '')), $u['id']]);
+        db()->prepare('DELETE FROM recepten_push_timers WHERE endpoint_hash = ? AND user_id = ?')->execute([hash('sha256', (string) (body()['endpoint'] ?? '')), $u['id']]);
         out(['ok' => true]);
     }
 

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.64.2 · 11 december 2026';
+const APP_VERSION = '1.64.3 · 11 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3531,7 +3531,7 @@ function openPasswordSheet() {
 
 // Account aanvragen: naam en e-mailadres naar de beheerder
 // Privacyverklaring: in Instellingen → App, op het welkomstscherm en bij het aanvragen van een account
-const PRIVACY_DATE = '28 november 2026';
+const PRIVACY_DATE = '11 december 2026';
 function privacyHtml() {
   return `<div class="privacy">
     <p class="pv-lead">${tt('Ricetta is een kleine, niet-commerciële receptenapp. We verzamelen zo weinig mogelijk, verkopen niets, tonen geen advertenties en volgen je niet.')}</p>
@@ -3539,12 +3539,14 @@ function privacyHtml() {
     <p>${tt('Ricetta wordt beheerd door een particulier: de beheerder van Ricetta. Vragen over je gegevens stel je via <a href="mailto:beheer@ricetta-app.nl">beheer@ricetta-app.nl</a>.')}</p>
     <h4>${tt('Welke gegevens en waarom?')}</h4>
     <ul>
-      <li>${tt('<b>Account</b>: je naam, je e-mailadres (als je een account aanvraagt) en je wachtwoord. Het wachtwoord wordt alleen versleuteld (gehasht) bewaard; niemand kan het teruglezen. We onthouden ook wanneer je de app voor het laatst gebruikte. Je e-mailadres gebruiken we alleen om je inloggegevens te sturen, bijvoorbeeld als je je wachtwoord kwijt bent.')}</li>
+      <li>${tt('<b>Account</b>: je naam, je e-mailadres, je wachtwoord en je taal. Het wachtwoord wordt alleen versleuteld (gehasht) bewaard; niemand kan het teruglezen. Per ingelogd toestel bewaren we een inlogcode, ook alleen versleuteld. We onthouden ook wanneer je de app voor het laatst gebruikte. Je e-mailadres gebruiken we om mee in te loggen, om het te bevestigen met een code en om je een link te sturen als je je wachtwoord kwijt bent. Bevestigingscodes en wachtwoordlinks worden versleuteld bewaard en zijn hooguit 24 uur geldig. Een nieuw account dat na 7 dagen nog niet is bevestigd, wordt helemaal verwijderd.')}</li>
       <li>${tt('<b>Wat je in de app zet</b>: recepten met foto\'s en notities, favorieten, menu\'s, je boodschappenlijst, klantkaarten (winkelnaam en kaartnummer) en je instellingen. Ben je ingelogd, dan wordt dit als back-up op onze server bewaard, zodat je het op al je toestellen hebt.')}</li>
-      <li>${tt('<b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept bekijken.')}</li>
-      <li>${tt('<b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam en het IP-adres, om raden van wachtwoorden tegen te gaan. Dit wordt na 24 uur gewist.')}</li>
-      <li>${tt('<b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina voor je op. Lukt dat niet, dan bewaren we het adres van de website en de reden, zodat we de app kunnen verbeteren.')}</li>
-      <li>${tt('<b>Fouten en ideeën</b>: stuur je een melding, dan bewaren we je tekst, de versie van de app en het soort toestel en browser.')}</li>
+      <li>${tt('<b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept bekijken; we tellen hoe vaak de link is geopend. Stuur je iemand een recept, dan onthouden we naar wie, zodat die mensen bovenaan je lijst staan.')}</li>
+      <li>${tt('<b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam of het e-mailadres en het IP-adres, om raden van wachtwoorden tegen te gaan. Ook als je een account aanmaakt of een nieuw wachtwoord aanvraagt, bewaren we je IP-adres, om misbruik te beperken. Dit alles wordt na 24 uur gewist. Bij een oudere accountaanvraag (die de beheerder moest goedkeuren) bewaren we ook het IP-adres; dat verdwijnt samen met de aanvraag na goedkeuren of afwijzen.')}</li>
+      <li>${tt('<b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina voor je op. Lukt dat niet, dan bewaren we het adres van de pagina en de reden, met je account, zodat we de app kunnen verbeteren. Dit wordt na 90 dagen gewist.')}</li>
+      <li>${tt('<b>Fouten en ideeën</b>: stuur je een melding, dan bewaren we je tekst, de versie van de app en het soort toestel en browser. De beheerder krijgt je naam en tekst ook per mail. De melding blijft bewaard tot de beheerder hem verwijdert, en uiterlijk tot je account wordt verwijderd.')}</li>
+      <li>${tt('<b>Postvak</b>: recepten en boodschappen die je via een opdracht op je iPhone of vanuit de Paklijst naar Ricetta stuurt, en recepten die anderen je sturen, staan in je postvak op de server tot je ze verwerkt of verwijdert.')}</li>
+      <li>${tt('<b>Pushmeldingen</b>: zet je meldingen aan (bijvoorbeeld voor de boodschappenlijst of de kookwekker), dan bewaart de server per toestel een abonnement: het adres bij de pushdienst van Apple, Google, Mozilla of Microsoft en de sleutels van dat toestel. Van lopende wekkers bewaren we de naam en de eindtijd, tot de wekker is afgegaan. De meldingen gaan via die pushdiensten; de inhoud is versleuteld. Zet je de meldingen in de app uit, dan wordt het abonnement verwijderd.')}</li>
       <li>${tt('<b>Gebruik tellen</b>: om te weten hoeveel mensen Ricetta gebruiken, stuurt de app één keer per dag een willekeurige code van je toestel naar de server, met of je bent ingelogd en of de app op je beginscherm staat. Die code zegt niets over wie je bent; er gaat geen naam, account of IP-adres mee. We bewaren dit ruim een jaar.')}</li>
     </ul>
     <h4>${tt('Wat we niet doen')}</h4>
@@ -3563,9 +3565,9 @@ function privacyHtml() {
       <li>${tt('De app zelf (de pagina\'s) wordt geleverd via <b>GitHub Pages</b> (GitHub, VS). GitHub kan daarbij technische gegevens zoals je IP-adres kort bewaren; daar staan geen recepten of accountgegevens.')}</li>
     </ul>
     <h4>${tt('Wie kan erbij?')}</h4>
-    <p>${tt('Andere gebruikers zien alleen wat je met ze deelt. De beheerder ziet in de app de lijst met accounts (naam, e-mailadres, aantal recepten en laatste gebruik) en de meldingen. De beheerder kan technisch bij de database, maar kijkt niet in je recepten zonder jouw vraag of een dringende reden, zoals het oplossen van een storing.')}</p>
+    <p>${tt('Andere gebruikers zien alleen wat je met ze deelt. De beheerder ziet in de app de lijst met accounts (naam, e-mailadres, aantal recepten en laatste gebruik), de meldingen en de mislukte imports. De beheerder kan technisch bij de database, maar kijkt niet in je recepten zonder jouw vraag of een dringende reden, zoals het oplossen van een storing.')}</p>
     <h4>${tt('Hoe lang?')}</h4>
-    <p>${tt('Zolang je account bestaat. Wordt je account verwijderd, dan verdwijnen ook je recepten, menu\'s, boodschappenlijst, meldingen en wat je hebt gedeeld van de server. Een aanvraag voor een account wordt na goedkeuren of afwijzen verwijderd.')}</p>
+    <p>${tt('Zolang je account bestaat, tenzij hierboven een kortere termijn staat. Wordt je account verwijderd, dan verdwijnen ook je recepten, menu\'s, boodschappenlijst, postvak, foutmeldingen, deellinks, pushabonnementen en wat je hebt gedeeld van de server. Een aanvraag voor een account wordt na goedkeuren of afwijzen verwijderd.')}</p>
     <h4>${tt('Jouw rechten')}</h4>
     <p>${tt('Je mag vragen welke gegevens we van je hebben, ze laten aanpassen of laten verwijderen, ook je hele account. Mail naar <a href="mailto:beheer@ricetta-app.nl">beheer@ricetta-app.nl</a>. Je recepten kun je ook zelf als bestand downloaden via Instellingen → Toevoegen &amp; importeren → Back-up exporteren. Ben je het ergens niet mee eens, dan kun je een klacht indienen bij de <a href="https://autoriteitpersoonsgegevens.nl" target="_blank" rel="noopener">Autoriteit Persoonsgegevens</a>.')}</p>
     <p class="pv-date">${tt('Laatst bijgewerkt:')} ${tt(PRIVACY_DATE)}</p>

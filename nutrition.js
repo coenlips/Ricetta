@@ -190,7 +190,7 @@ const Nutri = (() => {
     const p = c.per, e = p.prot * 4 + p.cho * 4 + p.fat * 9 || 1;
     const shut = closed();
     return `<div class="nv${shut ? ' closed' : ''}">
-      <button type="button" class="nv-h" aria-expanded="${!shut}" data-nv-toggle><h4>${tt('Voedingswaarde')}</h4>
+      <button type="button" class="nv-h" aria-expanded="${!shut}" data-nv-toggle><svg class="nv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5c-1.6-1.2-3.6-1.4-5.2-.6C4.4 8.1 3.6 11 4.5 14.3 5.4 17.8 7.8 21 10 21c.8 0 1.3-.4 2-.4s1.2.4 2 .4c2.2 0 4.6-3.2 5.5-6.7.9-3.3.1-6.2-2.3-7.4-1.6-.8-3.6-.6-5.2.6z"/><path d="M12 7.5c0-2 .8-3.6 2.5-4.5"/><path d="M12.6 5.2c1.9.4 3.4-.3 4.2-1.9-1.9-.5-3.5.2-4.2 1.9z"/></svg><h4>${tt('Voedingswaarde')}</h4>
         <span class="nv-open-txt">${tt('per portie · 1 van {n}', { n: c.n })}</span><span class="nv-shut-txt">${tt('{k} kcal per portie', { k: Math.round(p.kcal) })}</span>
         <svg class="nv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="nv-body">

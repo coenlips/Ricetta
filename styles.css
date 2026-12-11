@@ -3224,6 +3224,7 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 .nv { margin: 22px 0 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 14px 14px 10px; }
 .nv-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .nv-h > span { margin-left: auto; }
+.nv-ico { width: 22px; height: 22px; flex: none; fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; margin: -2px 0; }
 .nv-chev { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
 .nv:not(.closed) .nv-chev { transform: rotate(180deg); }
 .nv-shut-txt, .nv.closed .nv-open-txt, .nv.closed .nv-body { display: none; }

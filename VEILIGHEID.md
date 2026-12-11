@@ -1,17 +1,17 @@
 # Veiligheid en onderhoud van Ricetta
 
-Laatste controle: 11 december 2026 (app 1.64.0)
+Laatste controle: 11 december 2026 (app 1.64.1, onderdelen bijgewerkt)
 
 ## Gebruikte onderdelen van anderen
 
 | Onderdeel | Versie in Ricetta | Nieuwste (dec 2026) | Waar | Licentie | Waarvoor |
 |---|---|---|---|---|---|
-| tesseract.js | 6.0.1 | 7.0.0 | `vendor/tesseract/` | Apache-2.0 | Tekst lezen uit een screenshot (alleen in de browser) |
-| tesseract.js-core | 6.0.0 | 6.1.2 | `vendor/tesseract/` | Apache-2.0 | Rekenhart (wasm) van tesseract |
+| tesseract.js | 7.0.0 | 7.0.0 | `vendor/tesseract/` | Apache-2.0 | Tekst lezen uit een screenshot (alleen in de browser) |
+| tesseract.js-core | 7.0.0 | 7.0.0 | `vendor/tesseract/` | Apache-2.0 | Rekenhart (wasm) van tesseract |
 | Nederlandse taaldata (tessdata nld) | 4.0.0_best_int | – | `vendor/tesseract/lang/` | Apache-2.0 | Taalgegevens voor tekst lezen |
-| zxing-wasm | 3.1.8 | 3.1.9 | `vendor/zxing/` | MIT | Barcodes scannen (klantkaarten) |
+| zxing-wasm | 3.1.9 | 3.1.9 | `vendor/zxing/` | MIT | Barcodes scannen (klantkaarten) |
 | QR Code Generator (Kazuhiko Arase) | 1.x | 2.0.4 (`qrcode-generator`) | `vendor/qrcode.js` | MIT | QR-code op de pdf |
-| @playwright/test | 1.63.0 | 1.66.0 | `tests/` | Apache-2.0 | Alleen voor de automatische tests, niet in de app |
+| @playwright/test | 1.66.0 | 1.66.0 | `tests/` | Apache-2.0 | Alleen voor de automatische tests, niet in de app |
 
 `npm audit` op deze versies: geen bekende kwetsbaarheden (11 december 2026).
 

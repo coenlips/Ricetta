@@ -156,23 +156,43 @@ const Nutri = (() => {
   const SKIP_HEAD = /benodigd|materiaal|keukengerei|equipment|tools|serveren met|garnering/i;
   const NEGLIGIBLE = /^(peper|zout|peper en zout|zout en peper|water|ijsblokjes|salt|pepper|salt and pepper)\b/i;
   const TRACE = /laurier|tijm|bakpoeder|zuiveringszout|baking (soda|powder)|vanille-?extract|vanilla extract|saffraan|saffron|bay lea|thyme/i;
-  function compute(r) {
-    const items = [];
+  // Gekoppeld onderdeel (bijv. 'Oubliehoorntjes' bij ijs): voedingswaarde uit dat recept halen.
+  // Hoeveel ervan? Grammen als die er staan, anders het aantal als porties van het onderdeel, anders het hele recept.
+  function partShare(l, p, sub) {
+    if (p.grams != null && !p.guess) {
+      const all = sub.items.reduce((a, it) => a + (it.food && it.grams != null ? it.grams : 0), 0);
+      if (all > 0) return { f: p.grams / all, txt: Math.round(p.grams) + ' g' };
+    }
+    const m = l.match(QTY_RE);
+    if (m) { const q = parseNum(m[1]); if (q > 0) return { f: q / sub.n, txt: tt('{a} van {b} porties', { a: m[1], b: sub.n }) }; }
+    return { f: 1, txt: tt('het hele recept') };
+  }
+  function compute(r, depth = 0) {
+    const items = [], all = lines(r.ingredients);
+    let parts = new Map();
+    try { if (depth < 2 && typeof relatedOf === 'function') parts = ingredientLinks(all, relatedOf(r).parts); } catch { /* geen koppelingen */ }
     let skipping = false;
-    for (const l of lines(r.ingredients)) {
-      if (l.startsWith('#')) { skipping = SKIP_HEAD.test(l); continue; }
-      if (skipping) continue;
+    all.forEach((l, i) => {
+      if (l.startsWith('#')) { skipping = SKIP_HEAD.test(l); return; }
+      if (skipping) return;
       const p = parse(l), key = keyOf(p.name);
-      if (!key) continue;
+      if (!key) return;
       const own = r.nutri && Object.prototype.hasOwnProperty.call(r.nutri, key) ? r.nutri[key] : undefined;
-      if (own === 0) { items.push({ line: l, key, skip: true }); continue; }
-      if ((p.grams == null && NEGLIGIBLE.test(p.name)) || TRACE.test(p.name)) { items.push({ line: l, key, skip: true, auto: true }); continue; }
+      if (own === 0) { items.push({ line: l, key, skip: true }); return; }
+      if (own == null && parts.has(i)) {
+        const part = parts.get(i).recipe, sub = compute(part, depth + 1);
+        if (sub.ok) { const sh = partShare(l, p, sub); items.push({ line: l, key, part, sub, share: sh.f, shareTxt: sh.txt }); return; }
+      }
+      if ((p.grams == null && NEGLIGIBLE.test(p.name)) || TRACE.test(p.name)) { items.push({ line: l, key, skip: true, auto: true }); return; }
       const food = own != null ? byCode.get(own) : alias(p.name) || search(p.name)[0];
       items.push({ line: l, key, food: food || null, grams: p.grams, guess: p.guess, own: own != null });
-    }
+    });
     const tot = Object.fromEntries(Object.keys(K).map(k => [k, 0]));
-    for (const it of items) if (it.food && it.grams != null) for (const k in K) tot[k] += (+it.food[K[k]] || 0) * it.grams / 100;
-    const counted = items.filter(i => !i.skip), ok = counted.filter(i => i.food && i.grams != null);
+    for (const it of items) {
+      if (it.part) for (const k in K) tot[k] += it.sub.tot[k] * it.share;
+      else if (it.food && it.grams != null) for (const k in K) tot[k] += (+it.food[K[k]] || 0) * it.grams / 100;
+    }
+    const counted = items.filter(i => !i.skip), ok = counted.filter(i => i.part || (i.food && i.grams != null));
     const n = Math.max(1, +r.servings || 1);
     const per = Object.fromEntries(Object.entries(tot).map(([k, v]) => [k, v / n]));
     return { items, tot, per, n, ok: ok.length, of: counted.length };
@@ -205,11 +225,12 @@ const Nutri = (() => {
 
   function itemHtml(it) {
     let sub, kcal = '';
-    if (it.skip) sub = it.auto ? tt('Telt niet mee (naar smaak)') : tt('Telt niet mee');
+    if (it.part) { sub = `${tt('uit het recept {t}', { t: esc(it.part.title) })} · ${esc(it.shareTxt)}`; kcal = Math.round(it.sub.tot.kcal * it.share) + ' kcal'; }
+    else if (it.skip) sub = it.auto ? tt('Telt niet mee (naar smaak)') : tt('Telt niet mee');
     else if (!it.food) sub = tt('Niet gevonden: tik om te kiezen');
     else if (it.grams == null) sub = `${esc(nameOf(it.food))} · ${tt('hoeveelheid onbekend')}`;
     else { sub = `${esc(nameOf(it.food))} · ${Math.round(it.grams)} g${it.guess ? ` · <span class="nv-guess">${tt('geschat')}</span>` : ''}`; kcal = Math.round(it.food[K.kcal] * it.grams / 100) + ' kcal'; }
-    const miss = !it.skip && (!it.food || it.grams == null);
+    const miss = !it.skip && !it.part && (!it.food || it.grams == null);
     return `<button type="button" class="nv-li${miss ? ' miss' : ''}${it.skip ? ' skip' : ''}" data-nv-key="${esc(it.key)}"><span>${esc(it.line)}</span><em>${sub}</em><b>${kcal || '–'}</b></button>`;
   }
 
@@ -273,7 +294,8 @@ const Nutri = (() => {
   /* ---------- Kaartjes in het overzicht: calorieën per portie ---------- */
   const kcalCache = new Map();
   function kcalOf(r) {
-    const key = [r.id, r.updatedAt || '', r.servings || '', r.ingredients || '', JSON.stringify(r.nutri || {})].join('|');
+    let rel = ''; try { rel = relatedOf(r).parts.map(x => x.id + ':' + (x.updatedAt || '')).join(','); } catch { /* geen koppelingen */ }
+    const key = [r.id, r.updatedAt || '', r.servings || '', r.ingredients || '', JSON.stringify(r.nutri || {}), rel].join('|');
     if (!kcalCache.has(key)) { const c = compute(r); kcalCache.set(key, c.ok ? Math.round(c.per.kcal) : null); }
     return kcalCache.get(key);
   }

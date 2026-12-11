@@ -257,6 +257,23 @@ test('voedingswaarde: aanzetten in Instellingen, blok bij een recept, koppeling 
   // Met de echte NEVO-tabel: rookspek, ui, rundergehakt, tomaat, halfvolle melk en pasta, voor 4 porties
   expect(Math.abs(kcal - 1045)).toBeLessThanOrEqual(3);
   await expect(page.locator('.nv-foot')).toContainText('6 van 6');
+
+  // Gekoppeld onderdeel: voedingswaarde komt uit dat recept
+  const part = await page.evaluate(async () => {
+    await DB.put({ id: 'nvh', title: 'Oubliehoorntjes', servings: 10, ingredients: '100 g bloem\n100 g suiker', steps: 'Bakken.', createdAt: Date.now() });
+    await DB.put({ id: 'nvi', title: 'IJs test', servings: 5, ingredients: '500 g yoghurt\n5 oubliehoorntjes', steps: 'Draaien.', links: [{ id: 'nvh', kind: 'part' }], createdAt: Date.now() });
+    await loadRecipes();
+    const all = Nutri.compute(recipeById('nvh')), c = Nutri.compute(recipeById('nvi'));
+    const it = c.items.find(i => i.part);
+    return { ok: c.ok, of: c.of, share: it && it.share, part: Math.round(all.tot.kcal * 0.5), got: Math.round(it.sub.tot.kcal * it.share) };
+  });
+  expect(part.ok).toBe(2); expect(part.of).toBe(2); expect(part.share).toBe(0.5); expect(part.got).toBe(part.part);
+  await page.evaluate(() => { location.hash = '#/r/nvi'; }); await page.waitForSelector('.nv-big');
+  await page.locator('[data-nv-more]').click();
+  await expect(page.locator('.nv-li').nth(1)).toContainText('uit het recept Oubliehoorntjes · 5 van 10 porties');
+  await page.screenshot({ path: 'test-results/voedingswaarde-onderdeel.png' });
+  await page.locator('[data-close]').last().click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { location.hash = '#/r/nv1'; }); await page.waitForSelector('.nv-big');
   await page.locator('.nv').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/voedingswaarde-1.png' });
   // Inklappen: alleen de kop met het aantal kcal blijft; dat blijft zo bij een ander recept

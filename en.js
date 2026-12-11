@@ -1362,4 +1362,7 @@ const I18N_EN = {
 "Je recepten blijven zoals ze zijn.": "Your recipes stay as they are.",
 "{k} kcal per portie": "{k} kcal per serving",
 "Waar de calorieën vandaan komen": "Where the calories come from",
+"{a} van {b} porties": "{a} of {b} servings",
+"het hele recept": "the whole recipe",
+"uit het recept {t}": "from the recipe {t}",
 };

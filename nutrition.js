@@ -195,7 +195,9 @@ const Nutri = (() => {
         <svg class="nv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="nv-body">
       <div class="nv-big"><div><b>${Math.round(p.kcal)}</b><small>kcal</small></div><div><b>${g(p.prot)}</b><small>${tt('eiwit')}</small></div><div><b>${g(p.cho)}</b><small>${tt('koolhydraten')}</small></div><div><b>${g(p.fat)}</b><small>${tt('vet')}</small></div></div>
+      <p class="nv-cap">${tt('Waar de calorieën vandaan komen')}</p>
       <div class="nv-bar" aria-hidden="true"><i style="width:${p.prot * 400 / e}%"></i><i style="width:${p.cho * 400 / e}%"></i><i style="width:${p.fat * 900 / e}%"></i></div>
+      <div class="nv-legend"><span><i></i>${tt('eiwit')} ${Math.round(p.prot * 400 / e)}%</span><span><i></i>${tt('koolhydraten')} ${Math.round(p.cho * 400 / e)}%</span><span><i></i>${tt('vet')} ${Math.round(p.fat * 900 / e)}%</span></div>
       <div class="nv-small"><span>${tt('waarvan suikers')} <b>${g(p.sugar)}</b></span><span>${tt('zout')} <b>${g(p.salt)}</b></span></div>
       <div class="nv-foot"><span>${tt('{a} van {b} ingrediënten', { a: c.ok, b: c.of })} · NEVO, RIVM</span><button type="button" class="link" data-nv-more>${tt('Bekijk')} ›</button></div>
       </div>

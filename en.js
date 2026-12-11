@@ -1361,4 +1361,5 @@ const I18N_EN = {
 "Nee, liever niet": "No, thanks",
 "Je recepten blijven zoals ze zijn.": "Your recipes stay as they are.",
 "{k} kcal per portie": "{k} kcal per serving",
+"Waar de calorieën vandaan komen": "Where the calories come from",
 };

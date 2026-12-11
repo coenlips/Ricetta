@@ -3235,8 +3235,14 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 .nv-big b { display: block; font: 600 26px var(--font-label); line-height: 1.1; }
 .nv-big small { font-size: 12px; color: var(--muted); }
 .nv-big div:first-child b { color: var(--accent); }
-.nv-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 4px 0 10px; background: var(--line); }
-.nv-bar i:nth-child(1) { background: #8a6d3b; } .nv-bar i:nth-child(2) { background: #c9a227; } .nv-bar i:nth-child(3) { background: var(--accent); }
+.nv-bar { display: flex; height: 10px; border-radius: 4px; overflow: hidden; margin: 0 0 8px; background: var(--line); }
+.nv-bar i:nth-child(1), .nv-legend span:nth-child(1) i { background: #8a6d3b; }
+.nv-bar i:nth-child(2), .nv-legend span:nth-child(2) i { background: #d4a72c; }
+.nv-bar i:nth-child(3), .nv-legend span:nth-child(3) i { background: var(--accent); }
+.nv-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: -2px 0 12px; font-size: 13px; color: var(--muted); }
+.nv-legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.nv-legend i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.nv-cap { margin: 4px 0 6px; font-size: 13px; color: var(--muted); }
 .nv-small { display: flex; gap: 18px; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
 .nv-small b { color: var(--text); font-weight: 600; }
 .nv-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; font-size: 13px; color: var(--muted); }

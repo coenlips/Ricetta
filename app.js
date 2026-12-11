@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.65.0 · 11 december 2026';
+const APP_VERSION = '1.66.0 · 11 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3231,6 +3231,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.66.0', date: '11 december 2026', sections: [{ items: [
+    'Nieuw: voedingswaarde per portie. Zet het aan bij Instellingen → Boodschappen & koken. Bij elk recept zie je dan calorieën, eiwit, koolhydraten, vet, suikers en zout, berekend met de Nederlandse voedingsmiddelentabel (NEVO) van het RIVM. Onder "Bekijk" kies je zelf een ander product als een ingrediënt niet goed herkend is.',
+  ] }] },
   { v: '1.65.0', date: '11 december 2026', sections: [{ items: [
     'Nieuw: recept aanpassen met AI. Tik bij een recept op het sterretje, kies wat je anders wilt (bijvoorbeeld vegetarisch of sneller) en vraag het gratis aan Claude of een andere AI. Je ziet eerst een voorstel en bewaart het als nieuw recept of in plaats van het origineel.',
   ] }] },

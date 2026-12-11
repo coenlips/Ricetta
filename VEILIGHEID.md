@@ -11,6 +11,7 @@ Laatste controle: 11 december 2026 (app 1.64.2, alle onderdelen bijgewerkt)
 | Nederlandse taaldata (tessdata nld) | 4.0.0_best_int | – | `vendor/tesseract/lang/` | Apache-2.0 | Taalgegevens voor tekst lezen |
 | zxing-wasm | 3.1.9 | 3.1.9 | `vendor/zxing/` | MIT | Barcodes scannen (klantkaarten) |
 | QR Code Generator (Kazuhiko Arase, `qrcode-generator`) | 2.0.4 | 2.0.4 | `vendor/qrcode.js` | MIT | QR-code op de pdf |
+| NEVO-tabel van het RIVM (voedingswaarden) | 2025/9.0 | 2025/9.0 | `data/nevo.json` (gemaakt met `tools/nevo2json.py`) | CC BY 4.0, bron vermelden | Voedingswaarde per portie. Komt ongeveer één keer per jaar uit; nieuwe versie downloaden bij het RIVM en omzetten |
 | @playwright/test | 1.66.0 | 1.66.0 | `tests/` | Apache-2.0 | Alleen voor de automatische tests, niet in de app |
 
 `npm audit` op deze versies: geen bekende kwetsbaarheden (11 december 2026).

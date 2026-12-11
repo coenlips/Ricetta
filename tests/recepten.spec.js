@@ -237,7 +237,6 @@ test('recept aanpassen met je eigen AI: vraag kopiëren, antwoord plakken, bewar
 });
 
 test('voedingswaarde: aanzetten in Instellingen, blok bij een recept, koppeling zelf kiezen', async ({ page }) => {
-  await page.context().route('**/data/nevo.json', r => r.fulfill({ path: require('path').join(__dirname, 'fixtures/nevo-test.json') }));
   const errors = await openApp(page);
   // Hoeveelheden omrekenen naar gram
   const parsed = await page.evaluate(() => ['250 g pancetta', '2 tenen knoflook', '1 blik (400 g) tomaten', '2 dl witte wijn', '1 el olijfolie', '2 uien', '1,5 kg aardappels', 'peper en zout']
@@ -255,21 +254,22 @@ test('voedingswaarde: aanzetten in Instellingen, blok bij een recept, koppeling 
   });
   await page.waitForSelector('.nv-big');
   const kcal = +(await page.locator('.nv-big b').first().textContent());
-  // 250 g spek 1000 + 200 g ui 70 + 400 g gehakt 920 + 400 g tomaat 88 + 15 ml melk 7 + 400 g pasta 1440 = 3525 / 4
-  expect(Math.abs(kcal - 881)).toBeLessThanOrEqual(3);
+  // Met de echte NEVO-tabel: rookspek, ui, rundergehakt, tomaat, halfvolle melk en pasta, voor 4 porties
+  expect(Math.abs(kcal - 1045)).toBeLessThanOrEqual(3);
   await expect(page.locator('.nv-foot')).toContainText('6 van 6');
   await page.locator('.nv').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/voedingswaarde-1.png' });
   await page.click('[data-nv-more]');
-  await expect(page.locator('.nv-li', { hasText: '250 g pancetta' })).toContainText('Spek');
+  await expect(page.locator('.nv-li', { hasText: '250 g pancetta' })).toContainText('Spek rook-');
+  await expect(page.locator('.nv-note')).toContainText('NEVO-online versie 2025/9.0');
   await expect(page.locator('.nv-li', { hasText: 'peper en zout' })).toContainText('Telt niet mee');
   await expect(page.locator('.nv-li', { hasText: 'Grote pan' })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/voedingswaarde-2.png' });
   // Zelf kiezen: uien → gebakken ui
   await page.locator('.nv-li', { hasText: '2 uien' }).click();
   await page.fill('#nvQ', 'ui gebakken');
-  await page.locator('.nv-res', { hasText: 'Ui gebakken' }).click();
+  await page.locator('.nv-res', { hasText: 'Ui gebakken in plantaardige olie' }).click();
   await expect(page.locator('.nv-li', { hasText: '2 uien' })).toContainText('Ui gebakken');
-  expect(await page.evaluate(async () => (await DB.get('nv1')).nutri)).toEqual({ ui: '15' });
+  expect(await page.evaluate(async () => (await DB.get('nv1')).nutri)).toEqual({ ui: '1393' });
   noErrors(errors);
 });

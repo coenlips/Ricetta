@@ -13,7 +13,11 @@ const Nutri = (() => {
     if (!loading) loading = fetch('data/nevo.json').then(r => r.ok ? r.json() : null).catch(() => null).then(d => {
       if (!d || !Array.isArray(d.f)) { loading = null; return null; }
       data = d; byCode = new Map(d.f.map(f => [f[0], f]));
-      for (const f of d.f) f.toks = toks(f[1]);
+      for (const f of d.f) {
+        f.toks = toks(f[1]);
+        const c = plain(f[1]).match(/^(\S+) (\S+)-/);   // 'Kool boeren-' → ook 'boerenkool'
+        if (c) f.toks.unshift(stem(c[2] + c[1]));
+      }
       return d;
     });
     return loading;
@@ -36,11 +40,13 @@ const Nutri = (() => {
   /* ---------- Hoeveelheid en gewicht ---------- */
   // Gewicht van één stuk, in gram (schatting)
   const PIECE = [
-    [/knoflook|teen|tenen/, 5], [/sjalot/, 30], [/lente-?ui|bosui/, 15], [/\bui|uien|onion/, 100], [/winterpeen|wortel|peen|carrot/, 80], [/bleekselderij|selderij|celery/, 40],
+    [/knoflook|teen|tenen/, 5], [/sjalot/, 30], [/lente-?ui|bosui/, 15], [/\bui|uien|onion/, 100], [/winterpeen|wortel|peen|carrot/, 80], [/knolselderij|celeriac/, 700], [/bleekselderij|selderij|celery/, 40],
     [/\beieren|\bei\b|\begg/, 55], [/kerstomaat|cherrytomaat/, 15], [/tomaat|tomaten|tomato/, 100], [/paprika|pepper/, 150], [/rode peper|chili|chilli/, 10],
     [/courgette|zucchini/, 250], [/aubergine/, 300], [/komkommer|cucumber/, 350], [/prei|leek/, 200], [/aardappel|potato/, 100], [/zoete aardappel/, 250],
-    [/citroen|lemon/, 100], [/limoen|lime/, 60], [/sinaasappel|orange/, 180], [/appel|apple/, 150], [/peer|pear/, 170], [/banaan|banana/, 120], [/avocado/, 150],
+    [/citroen|lemon/, 100], [/limoen|lime/, 60], [/sinaasappel|orange/, 180], [/appel|apple/, 150], [/peer|pear/, 170], [/banaan|bananen|banana/, 120], [/avocado/, 150],
     [/champignon|mushroom/, 15], [/bouillonblok|stock cube/, 10], [/laurier|bay leaf/, 0.2], [/kipfilet|chicken breast/, 150], [/broccoli/, 400], [/bloemkool|cauliflower/, 600],
+    [/kipdij|kippendij|chicken thigh/, 100], [/drumstick|kippenpoot|kippenbout/, 110], [/speklap/, 100], [/hamburger|burger/, 100], [/chipolata|worstje|sausage/, 30], [/rookworst/, 275], [/halloumi/, 225],
+    [/knolselderij|celeriac/, 700], [/rode kool|witte kool|savooiekool|spitskool|cabbage/, 1000], [/ijsbergsla|kropsla|krop sla|\bsla\b|lettuce/, 400], [/gember|ginger/, 10], [/gist|yeast/, 7],
     [/venkel|fennel/, 250], [/mozzarella/, 125], [/pita|wrap|tortilla/, 60], [/stokbrood|baguette/, 250], [/broodje|bolletje|roll/, 60], [/boterham|snee|sneetje/, 35],
   ];
   // Dichtheid (gram per ml) voor lepels, kopjes en liters
@@ -53,7 +59,7 @@ const Nutri = (() => {
     [/^(snuf|snufje|mespunt|mespuntje|pinch)$/, 0.5, 'g'], [/^(oz|ounce|ounces)$/, 28.35, 'g'], [/^(lb|lbs|pound|pounds)$/, 453.6, 'g'],
     [/^(handje|handjevol|handvol|handful)$/, 30, 'g'], [/^(takje|takjes|sprig)$/, 2, 'g'], [/^(blaadje|blaadjes|blad|bladeren)$/, 0.5, 'g'],
     [/^(plak|plakken|plakje|plakjes|slice|slices)$/, 20, 'g'], [/^(blik|blikken|can|cans|tin)$/, 400, 'g'], [/^(blikje|blikjes)$/, 150, 'g'],
-    [/^(bos|bosje|bunch)$/, 30, 'g'], [/^(teen|tenen|teentje|teentjes|cloves?)$/, 5, 'g'], [/^(stuks?|st)$/, 0, 'piece'],
+    [/^(bos|bosje|bunch)$/, 30, 'g'], [/^(teen|tenen|teentje|teentjes|cloves?)$/, 5, 'g'], [/^(stuks?|st|pak|pakje|pakken|zak|zakje|zakjes|krop|kropje|blok|stuk|stukje|pack|bag)$/, 0, 'piece'],
   ];
   const lookup = (list, name) => (list.find(([re]) => re.test(name)) || [])[1];
 
@@ -67,6 +73,7 @@ const Nutri = (() => {
     if (word) { qty = /hal|half/i.test(word[1]) ? 0.5 : 1; s = s.slice(word[0].length).trim(); }
     if (m && m[2]) { const b = parseNum(m[2]); if (!isNaN(b)) qty = (qty + b) / 2; }
     if (m) s = s.slice(m[0].length).trim();
+    s = s.replace(/^(blokjes?|tabletjes?)\s+(\S*bouillon)\b/i, 'bouillonblokje');   // '2 blokjes runderbouillon'
     let unit = null;
     const w = s.match(/^([a-zA-Z.]+)\b\.?\s*/);
     if (w) { const u = UNIT.find(([re]) => re.test(w[1].toLowerCase().replace(/\.$/, ''))); if (u) { unit = u; s = s.slice(w[0].length); if (isNaN(qty)) qty = 1; } }
@@ -77,6 +84,8 @@ const Nutri = (() => {
       grams = n * (isNaN(qty) ? 1 : qty);
     } else if (!isNaN(qty)) {
       if (!unit || unit[2] === 'piece') { const p = lookup(PIECE, plain(name)); if (p != null) { grams = qty * p; guess = true; } }
+      else if (unit[2] === 'g' && /blik/.test(unit[0].source) && /tonijn|tuna/.test(plain(name))) { grams = qty * 145; guess = true; }
+      else if (unit[2] === 'g' && /blik/.test(unit[0].source) && /bonen|erwten|mais|linzen|beans|chickpea/.test(plain(name))) { grams = qty * 240; guess = true; }
       else if (unit[2] === 'g') { grams = qty * unit[1]; guess = /snuf|handje|takje|blaadje|plak|blik|bos|teen/.test(unit[0].source); }
       else { const d = lookup(DENS, plain(name)); grams = qty * unit[1] * (d || 1); guess = !!d || /scheut|kopje/.test(unit[0].source); }
     }
@@ -84,8 +93,43 @@ const Nutri = (() => {
   }
 
   /* ---------- Opzoeken in de tabel ---------- */
+  // Vaste koppelingen voor veelgebruikte ingrediënten: woord in het recept → NEVO-code (eerste die past, wint)
+  const ALIAS = [
+    [/olijfolie|olijf olie|olive oil/, '601'], [/zonnebloemolie|^olie$|^olie |^oil$|bakolie|neutrale olie|plantaardige olie|vegetable oil/, '317'], [/sesamolie/, '3376'], [/kokosolie/, '3243'],
+    [/kookroom|cooking cream/, '2275'], [/slagroom|room\b|cream/, '299'], [/creme fraiche|zure room|sour cream/, '812'],
+    [/volle melk|whole milk/, '279'], [/magere melk|skimmed milk/, '294'], [/^melk|halfvolle melk|^milk/, '286'], [/karnemelk|buttermilk/, '289'], [/kokosmelk|coconut milk/, '2290'],
+    [/roomboter|^boter|butter/, '310'], [/mozzarella/, '1955'], [/parmezaan|parmigiano|parmesan|grana padano|pecorino/, '718'], [/feta/, '3362'], [/mascarpone/, '2925'],
+    [/geraspte kaas|^kaas$|goudse|jonge kaas|belegen kaas|oude kaas|grated cheese|^cheese/, '513'],
+    [/volkoren pasta|volkorenpasta|wholewheat pasta/, '811'], [/spaghetti|penne|tagliatelle|pappardelle|fusilli|macaroni|farfalle|rigatoni|linguine|orzo|lasagne|^pasta|conchiglie|orecchiette/, '4'],
+    [/zilvervlies|bruine rijst|brown rice/, '712'], [/rijst|rice/, '5'],
+    [/bouillonblok|stock cube/, '429'], [/bouillonpoeder/, '842'], [/bouillon|fond\b|stock|broth/, '1528'],
+    [/kalfsgehakt/, '1674'], [/half.om.half|gemengd gehakt/, '1434'], [/varkensgehakt/, '1421'], [/lamsgehakt/, '1444'], [/gehakt|minced beef|ground beef/, '1405'],
+    [/stoofvlees|runderlappen|sukadelap|riblap|draadjesvlees/, '1412'], [/kipdij|kippendij|dijfilet|chicken thigh/, '1305'], [/drumstick|kippenpoot|kippenbout/, '2090'], [/kipfilet|kippenborst|chicken breast/, '1634'],
+    [/ontbijtspek|bacon/, '639'], [/pancetta|spekblok|spekjes|gerookt spek/, '343'], [/zalmfilet|zalm|salmon/, '1587'], [/garnaal|garnalen|gamba|prawn|shrimp/, '3320'],
+    [/tonijnsteak/, '2297'], [/tonijn|tuna/, '1590'], [/rookworst/, '324'], [/chipolata|braadworst|worstje|sausage/, '1417'],
+    [/cherrytomaat|kerstomaat|cherry tomato/, '2731'], [/gepelde tomaten|tomaten uit blik|tomatenblokjes|tomaten in blik|canned tomato|chopped tomato|blik tomaten/, '2293'],
+    [/passata|gezeefde tomaten/, '2498'], [/tomatenpuree|tomato paste/, '141'],
+    [/sjalot|lente-?ui|bosui|shallot|spring onion/, '63'], [/rode ui|red onion/, '5459'],
+    [/knolselderij|celeriac/, '558'], [/zuurkool|sauerkraut/, '73'], [/ijsbergsla|iceberg/, '1399'],
+    [/kikkererwt|chickpea/, '660'], [/kidneybon|kidney bean/, '3184'], [/witte bonen|bruine bonen/, '660'],
+    [/walnot|walnut/, '206'], [/amandel|almond/, '198'], [/cashew/, '199'], [/hazelnot|hazelnut/, '200'], [/pinda's|pindas|peanuts/, '204'],
+    [/havermout|havervlok|oats/, '213'], [/bananen|banaan|banana/, '151'],
+    [/tortilla|wrap/, '2359'], [/stokbrood|baguette/, '2793'], [/brood|bread/, '2351'],
+    [/gedroogde gist|droge gist|^gist|dried yeast/, '1025'], [/verse gist/, '950'],
+    [/azijn|vinegar/, '2615'], [/sojasaus|soy sauce|ketjap asin/, '1213'], [/ketjap|kecap/, '1215'],
+    [/gembersiroop/, '3357'], [/ahornsiroop|maple/, '3063'], [/verse gember|gember|ginger/, '832'],
+    [/bloemkool|cauliflower/, '14'], [/^bloem$|^bloem |tarwebloem|patentbloem|zelfrijzend|all-purpose flour|^flour/, '220'], [/pure chocolade|dark chocolate/, '432'], [/melkchocolade|milk chocolate/, '431'], [/witte chocolade|white chocolate/, '2266'],
+    [/basterdsuiker|bruine suiker|brown sugar/, '374'], [/poedersuiker|kristalsuiker|^suiker|^sugar/, '377'],
+    [/basilicum|basil/, '2177'], [/kerrie|curry/, '1223'], [/^ei$|eieren|^eggs?$/, '83'], [/zoete aardappel|sweet potato/, '671'], [/aardappel|potato/, '1'], [/wortel|winterpeen|peen|carrot/, '71'],
+  ];
+  function alias(name) {
+    if (!byCode) return null;
+    const p = plain(name).replace(/\([^)]*\)/g, '').trim();
+    for (const [re, code] of ALIAS) if (re.test(p)) return byCode.get(code) || null;
+    return null;
+  }
   // Eigen woorden die in de tabel anders heten (wordt aangevuld zodra de echte tabel er is)
-  const SYN = { winterpeen: 'wortel', peen: 'wortel', pancetta: 'spek', spekblokje: 'spek', bleekselderij: 'selderij', gehakt: 'gehakt', parmezaan: 'parmezaanse', parmigiano: 'parmezaanse' };
+  const SYN = { winterpeen: 'wortel', peen: 'wortel', pancetta: 'spek', spekblokje: 'spek', parmezaan: 'parmezaanse', parmigiano: 'parmezaanse' };
   const RAW = /\b(rauw|onbereid|ongekookt|droog)\b/, COOKED = /\b(bereid|gekookt|gebakken|gestoofd|gegrild|gefrituurd|ingeblikt)\b/;
   function score(it, f) {
     let s = 0;
@@ -98,6 +142,7 @@ const Nutri = (() => {
     if (f.toks[0] && it.some(t => t === f.toks[0] || t.endsWith(f.toks[0]) || f.toks[0].startsWith(t))) s += 1.5;  // hoofdwoord van het product
     const p = plain(f[1]);
     if (RAW.test(p)) s += 0.6; else if (COOKED.test(p)) s -= 0.6;
+    if (/lunch|borrel|kant-en-klaar|huishoudelijk|maaltijd|salade|stamppot/.test(p)) s -= 1.5;   // samengestelde gerechten liever niet
     return s - f.toks.length * 0.25;
   }
   function search(text, n = 1) {
@@ -110,6 +155,7 @@ const Nutri = (() => {
   /* ---------- Rekenen ---------- */
   const SKIP_HEAD = /benodigd|materiaal|keukengerei|equipment|tools|serveren met|garnering/i;
   const NEGLIGIBLE = /^(peper|zout|peper en zout|zout en peper|water|ijsblokjes|salt|pepper|salt and pepper)\b/i;
+  const TRACE = /laurier|tijm|bakpoeder|zuiveringszout|baking (soda|powder)|vanille-?extract|vanilla extract|saffraan|saffron|bay lea|thyme/i;
   function compute(r) {
     const items = [];
     let skipping = false;
@@ -120,8 +166,8 @@ const Nutri = (() => {
       if (!key) continue;
       const own = r.nutri && Object.prototype.hasOwnProperty.call(r.nutri, key) ? r.nutri[key] : undefined;
       if (own === 0) { items.push({ line: l, key, skip: true }); continue; }
-      if (p.grams == null && NEGLIGIBLE.test(p.name)) { items.push({ line: l, key, skip: true, auto: true }); continue; }
-      const food = own != null ? byCode.get(own) : search(p.name)[0];
+      if ((p.grams == null && NEGLIGIBLE.test(p.name)) || TRACE.test(p.name)) { items.push({ line: l, key, skip: true, auto: true }); continue; }
+      const food = own != null ? byCode.get(own) : alias(p.name) || search(p.name)[0];
       items.push({ line: l, key, food: food || null, grams: p.grams, guess: p.guess, own: own != null });
     }
     const tot = Object.fromEntries(Object.keys(K).map(k => [k, 0]));

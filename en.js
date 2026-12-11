@@ -1353,4 +1353,5 @@ const I18N_EN = {
 "De voedingstabel kon niet geladen worden. Probeer het later nog eens.": "The nutrition table couldn't be loaded. Please try again later.",
 "Voedingswaarde staat aan": "Nutrition is on",
 "Voedingswaarde staat uit": "Nutrition is off",
+"Nieuw: voedingswaarde per portie. Zet het aan bij Instellingen → Boodschappen & koken. Bij elk recept zie je dan calorieën, eiwit, koolhydraten, vet, suikers en zout, berekend met de Nederlandse voedingsmiddelentabel (NEVO) van het RIVM. Onder \"Bekijk\" kies je zelf een ander product als een ingrediënt niet goed herkend is.": "New: nutrition per serving. Turn it on in Settings → Shopping & cooking. Each recipe then shows calories, protein, carbohydrates, fat, sugars and salt, calculated with the Dutch food composition table (NEVO) from RIVM. Under \"View\" you can choose another product if an ingredient wasn't recognised correctly.",
 };

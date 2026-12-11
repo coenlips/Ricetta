@@ -1345,7 +1345,7 @@ const I18N_EN = {
 "koolhydraten": "carbohydrates",
 "per portie · 1 van {n}": "per serving · 1 of {n}",
 "vet": "fat",
-"waarvan suikers": "of which sugars",
+"koolhydraten, waarvan suikers": "carbohydrates, of which sugars",
 "zout": "salt",
 "{a} van {b} ingrediënten": "{a} of {b} ingredients",
 "Voedingswaarde per portie": "Nutrition per serving",

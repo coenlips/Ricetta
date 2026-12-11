@@ -197,7 +197,7 @@ const Nutri = (() => {
       <div class="nv-big"><div><b>${Math.round(p.kcal)}</b><small>kcal</small></div>${[[p.prot, 'eiwit', 4], [p.cho, 'koolhydraten', 4], [p.fat, 'vet', 9]].map(([v, l, f], i) => `<div><b>${g(v)}</b><small><i class="nv-dot nv-d${i + 1}"></i>${tt(l)}</small><span class="nv-pct">${Math.round(v * f * 100 / e)}%</span></div>`).join('')}</div>
       <p class="nv-cap">${tt('Waar de calorieën vandaan komen')}</p>
       <div class="nv-bar" aria-hidden="true"><i style="width:${p.prot * 400 / e}%"></i><i style="width:${p.cho * 400 / e}%"></i><i style="width:${p.fat * 900 / e}%"></i></div>
-      <div class="nv-small"><span>${tt('waarvan suikers')} <b>${g(p.sugar)}</b></span><span>${tt('zout')} <b>${g(p.salt)}</b></span></div>
+      <div class="nv-small"><span><i class="nv-dot nv-d2"></i>${tt('koolhydraten, waarvan suikers')} <b>${g(p.sugar)}</b></span><span><i class="nv-dot"></i>${tt('zout')} <b>${g(p.salt)}</b></span></div>
       <div class="nv-foot"><span>${tt('{a} van {b} ingrediënten', { a: c.ok, b: c.of })} · NEVO, RIVM</span><button type="button" class="link" data-nv-more>${tt('Bekijk')} ›</button></div>
       </div>
     </div>`;

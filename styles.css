@@ -3244,7 +3244,9 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 .nv-pct { display: block; font-size: 12px; line-height: 1.2; color: var(--muted); }
 .nv-big small { line-height: 1.3; }
 .nv-cap { margin: 4px 0 6px; font-size: 13px; color: var(--muted); }
-.nv-small { display: flex; gap: 18px; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
+.nv-small { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--muted); }
+.nv-small span { display: inline-flex; align-items: center; gap: 5px; }
+.nv-small b { margin-left: -1px; }
 .nv-small b { color: var(--text); font-weight: 600; }
 .nv-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; font-size: 13px; color: var(--muted); }
 .nv-foot .link { color: var(--accent); font-weight: 600; background: none; border: 0; padding: 4px 0; font-size: 14px; cursor: pointer; white-space: nowrap; }

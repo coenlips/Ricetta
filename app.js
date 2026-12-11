@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.66.0 · 11 december 2026';
+const APP_VERSION = '1.66.1 · 11 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3696,10 +3696,10 @@ function openOnboarding(u, isNew, starter = null) {
   // Kies je 'Alleen bepaalde mensen', dan komt direct daarna een stap om die mensen te kiezen
   const inBrowser = !isStandalone() && !isDesktop;
   const stepsOf = () => [...(isNew && inBrowser ? ['home'] : []), ...(isNew ? ['welcome'] : []), 'share', ...(pick.share === 'some' ? ['people'] : []),
-    ...(isNew ? ['timer'] : []), ...(isNew && isIOS && pick.timer === 'klok' ? ['klok'] : [])];
+    ...(isNew ? ['timer'] : []), ...(isNew && isIOS && pick.timer === 'klok' ? ['klok'] : []), ...(isNew ? ['nutri'] : [])];
   let steps;
   const canPush = isNew && isStandalone() && typeof Push !== 'undefined' && Push.supported() && !Push.on('timer');
-  const pick = { start: starter ? 'yes' : 'no', share: 'all', timer: Timers.getMode() || 'app', push: canPush, people: new Set() };
+  const pick = { start: starter ? 'yes' : 'no', share: 'all', timer: Timers.getMode() || 'app', push: canPush, people: new Set(), nutri: Nutri.on() ? 'yes' : 'no' };
   let peopleData = null;
   const plusSq = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
   const ov = document.createElement('div');
@@ -3744,6 +3744,12 @@ function openOnboarding(u, isNew, starter = null) {
               <span>${tt('<b>Ook een melding</b>')}<small>${tt('Gaat ook af als Ricetta dicht is of je scherm op slot staat.')}</small></span></label>`
             : inBrowser ? `<p class="ob-sub ob-info">${tt('Een melding als Ricetta dicht is, kan zodra Ricetta op je beginscherm staat. Zet hem dan aan bij Instellingen → Meldingen.')}</p>` : ''}</div>
           ${isIOS ? opt('timer', 'klok', tt('In de Klok-app'), tt('De wekker loopt in de Klok-app, met je eigen wekkergeluid. Vraagt één keer een opdracht instellen.')) : ''}</div>
+        <p class="ob-note">${tt('Dit pas je later aan bij Instellingen → Boodschappen &amp; koken.')}</p>`
+      : k === 'nutri' ? `
+        <div class="ob-ic">${ST_ICONS.scale}</div><p class="ob-kick">${tt('Koken')}</p><h2>${tt('Wil je de voedingswaarde zien?')}</h2>
+        <p class="lead">${tt('Ricetta kan bij elk recept uitrekenen hoeveel calorieën, eiwit, koolhydraten, vet, suikers en zout er in een portie zitten.')}</p>
+        <div class="ob-opts" role="radiogroup">${opt('nutri', 'yes', tt('Ja, toon de voedingswaarde'), tt('Een schatting met de Nederlandse voedingsmiddelentabel (NEVO) van het RIVM. Alles wordt op je toestel berekend.'))}
+          ${opt('nutri', 'no', tt('Nee, liever niet'), tt('Je recepten blijven zoals ze zijn.'), tt('Standaard'))}</div>
         <p class="ob-note">${tt('Dit pas je later aan bij Instellingen → Boodschappen &amp; koken.')}</p>`
       : k === 'klok' ? `
         <div class="ob-ic">${ICONS.clock}</div><p class="ob-kick">${tt('Koken')}</p><h2>${tt('Klok-app instellen')}</h2>
@@ -3812,6 +3818,10 @@ function openOnboarding(u, isNew, starter = null) {
       }
     }
     if (k === 'people') await Sync.call('share_set', { people: [...pick.people] }).catch(() => {});
+    if (k === 'nutri' && (pick.nutri === 'yes') !== Nutri.on()) {
+      await Nutri.set(pick.nutri === 'yes');
+      if (pick.nutri === 'yes') Nutri.load();   // tabel alvast ophalen, dan werkt het ook offline
+    }
     if (k === 'timer') {
       Timers.setMode(pick.timer);
       if (pick.timer === 'app' && canPush && pick.push) { try { await Push.set('timer', true); Timers.resync(); } catch { /* geen toestemming: kan later bij Meldingen */ } }

@@ -273,3 +273,19 @@ test('voedingswaarde: aanzetten in Instellingen, blok bij een recept, koppeling 
   expect(await page.evaluate(async () => (await DB.get('nv1')).nutri)).toEqual({ ui: '1393' });
   noErrors(errors);
 });
+
+test('rondleiding: laatste stap vraagt of je de voedingswaarde wilt zien', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => openOnboarding({ id: 1, name: 'Test' }, true));
+  for (let n = 0; n < 8 && !(await page.locator('.ob h2', { hasText: 'voedingswaarde' }).count()); n++) await page.click('.ob-skip');
+  await expect(page.locator('.ob h2')).toHaveText('Wil je de voedingswaarde zien?');
+  await expect(page.locator('.ob-opt.on')).toContainText('Nee, liever niet');
+  await page.locator('.ob-opt[data-v="yes"]').click();
+  await page.screenshot({ path: 'test-results/rondleiding-voeding.png' });
+  await expect(page.locator('.ob-next')).toHaveText('Aan de slag');
+  await page.click('.ob-next');
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => AppSettings.data.nutrition)).toBe(true);
+  expect(await page.locator('.ob').count()).toBe(0);
+  noErrors(errors);
+});

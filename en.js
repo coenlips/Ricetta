@@ -1354,4 +1354,10 @@ const I18N_EN = {
 "Voedingswaarde staat aan": "Nutrition is on",
 "Voedingswaarde staat uit": "Nutrition is off",
 "Nieuw: voedingswaarde per portie. Zet het aan bij Instellingen → Boodschappen & koken. Bij elk recept zie je dan calorieën, eiwit, koolhydraten, vet, suikers en zout, berekend met de Nederlandse voedingsmiddelentabel (NEVO) van het RIVM. Onder \"Bekijk\" kies je zelf een ander product als een ingrediënt niet goed herkend is.": "New: nutrition per serving. Turn it on in Settings → Shopping & cooking. Each recipe then shows calories, protein, carbohydrates, fat, sugars and salt, calculated with the Dutch food composition table (NEVO) from RIVM. Under \"View\" you can choose another product if an ingredient wasn't recognised correctly.",
+"Wil je de voedingswaarde zien?": "Would you like to see nutrition values?",
+"Ricetta kan bij elk recept uitrekenen hoeveel calorieën, eiwit, koolhydraten, vet, suikers en zout er in een portie zitten.": "Ricetta can work out how many calories, protein, carbohydrates, fat, sugars and salt there are in a serving of each recipe.",
+"Ja, toon de voedingswaarde": "Yes, show nutrition values",
+"Een schatting met de Nederlandse voedingsmiddelentabel (NEVO) van het RIVM. Alles wordt op je toestel berekend.": "An estimate using the Dutch food composition table (NEVO) from RIVM. Everything is calculated on your device.",
+"Nee, liever niet": "No, thanks",
+"Je recepten blijven zoals ze zijn.": "Your recipes stay as they are.",
 };

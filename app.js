@@ -1786,6 +1786,7 @@ async function renderDetail(id, opts = {}) {
             ? `<li class="sub">${esc(l.replace(/^#+\s*/, ''))}</li>`
             : `<li data-i="${i}" class="${done.has('i' + i) ? 'done' : ''}"><span class="check"></span><span>${ingLinks.has(i) ? linkIngredientHtml(scaleLine(l, factor), ingLinks.get(i)) : scaleLine(l, factor)}</span></li>`).join('')}
         </ul>
+        ${Nutri.on() && !foreign ? '<div id="nutri"></div>' : ''}
 
         </div>
 
@@ -1911,6 +1912,7 @@ async function renderDetail(id, opts = {}) {
     view.querySelectorAll('[data-share]').forEach(b => b.onclick = () => openShareSheet(r, servings, factor));
     view.querySelectorAll('[data-tomenu]').forEach(b => b.onclick = () => Menus.openAddSheet(r));
     view.querySelectorAll('[data-adapt]').forEach(b => b.onclick = () => Adapt.open(r));
+    Nutri.mount(view.querySelector('#nutri'), r);
     if ($('#saveCopy')) $('#saveCopy').onclick = async e => { e.currentTarget.disabled = true; try { await opts.onSave(); } catch (err) { toast(err.message); e.currentTarget.disabled = false; } };
     if ($('#discardCopy')) $('#discardCopy').onclick = () => opts.onDiscard();
     $('#copyBtn').onclick = () => openShopSheet(r, ingr, done, factor);
@@ -2642,6 +2644,8 @@ function stPage(k, sub) {
         stRow({ icon: ICONS.clock, t: tt('Klok-app instellen'), sub: tt('Eenmalig, via de app Opdrachten'), href: '#/settings/koken/klok' }),
         stRow({ icon: ST_ICONS.bell, t: tt('Melding als de wekker afgaat'), sub: `${Push.on('timer') ? tt('Staat aan') : tt('Staat uit')} · ${tt('instellen bij Meldingen')}`, href: '#/settings/meldingen' }),
       ], tt('Kookwekker'))}
+      ${stList([stRow({ icon: ST_ICONS.scale, t: tt('Voedingswaarde per portie'), sub: tt('Calorieën, eiwit, koolhydraten, vet, suikers en zout bij elk recept (schatting met de NEVO-tabel van het RIVM)'), tag: 'label',
+        right: `<span class="switch"><input type="checkbox" id="nutriToggle" role="switch"${Nutri.on() ? ' checked' : ''}></span>` })], tt('Recepten'))}
       ${stList([stSoon(ST_ICONS.scale, tt('Eenheden'), tt('Cups en ounces omrekenen naar gram'))], tt('Binnenkort'))}`;
   }
   if (k === 'delen' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', tt('Importeren vanuit Safari en Chrome'))}
@@ -2772,6 +2776,12 @@ function renderSettings(k = '', sub = '') {
     t.disabled = false;
   });
   if ($('#pushTest')) $('#pushTest').onclick = async () => { try { await Push.test(); toast(tt('Testmelding verstuurd')); } catch (e) { toast(e.message); } };
+  if ($('#nutriToggle')) $('#nutriToggle').onchange = async e => {
+    const v = e.target.checked;
+    if (v && !(await Nutri.load())) { e.target.checked = false; toast(tt('De voedingstabel kon niet geladen worden. Probeer het later nog eens.')); return; }
+    await Nutri.set(v);
+    toast(v ? tt('Voedingswaarde staat aan') : tt('Voedingswaarde staat uit'));
+  };
   if ($('#badgeToggle')) $('#badgeToggle').onchange = async e => {
     const ok = await AppBadge.enable(e.target.checked);
     if (e.target.checked && !ok) { e.target.checked = false; toast(AppBadge.denied() ? tt('Sta meldingen voor Ricetta toe in de Instellingen van je iPhone') : tt('Zet Ricetta eerst op je beginscherm')); }

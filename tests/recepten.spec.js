@@ -235,3 +235,41 @@ test('recept aanpassen met je eigen AI: vraag kopiëren, antwoord plakken, bewar
   expect((await page.evaluate(async id => DB.get(id), orig)).title).not.toBe('Testrecept vega');
   noErrors(errors);
 });
+
+test('voedingswaarde: aanzetten in Instellingen, blok bij een recept, koppeling zelf kiezen', async ({ page }) => {
+  await page.context().route('**/data/nevo.json', r => r.fulfill({ path: require('path').join(__dirname, 'fixtures/nevo-test.json') }));
+  const errors = await openApp(page);
+  // Hoeveelheden omrekenen naar gram
+  const parsed = await page.evaluate(() => ['250 g pancetta', '2 tenen knoflook', '1 blik (400 g) tomaten', '2 dl witte wijn', '1 el olijfolie', '2 uien', '1,5 kg aardappels', 'peper en zout']
+    .map(l => { const p = Nutri.parse(l); return [p.name, p.grams == null ? null : Math.round(p.grams), p.guess]; }));
+  expect(parsed).toEqual([['pancetta', 250, false], ['knoflook', 10, true], ['tomaten', 400, false], ['witte wijn', 200, false], ['olijfolie', 14, true], ['uien', 200, true], ['aardappels', 1500, false], ['peper en zout', null, false]]);
+  await page.evaluate(() => { location.hash = '#/r/x0'; }); await page.waitForTimeout(500);
+  expect(await page.locator('.nv').count(), 'staat standaard uit').toBe(0);
+  await page.evaluate(() => { location.hash = '#/settings/koken'; }); await page.waitForTimeout(500);
+  await page.locator('label:has(#nutriToggle)').click();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => AppSettings.data.nutrition)).toBe(true);
+  const id = await page.evaluate(async () => {
+    await DB.put({ id: 'nv1', title: 'Pasta test', servings: 4, ingredients: '# Saus\n250 g pancetta\n2 uien\n400 g rundergehakt\n1 blik (400 g) tomaten\nscheutje melk\npeper en zout\n# Pasta\n400 g pasta\n# Benodigdheden\nGrote pan', steps: 'Koken.', createdAt: Date.now() });
+    await loadRecipes(); location.hash = '#/r/nv1'; return 'nv1';
+  });
+  await page.waitForSelector('.nv-big');
+  const kcal = +(await page.locator('.nv-big b').first().textContent());
+  // 250 g spek 1000 + 200 g ui 70 + 400 g gehakt 920 + 400 g tomaat 88 + 15 ml melk 7 + 400 g pasta 1440 = 3525 / 4
+  expect(Math.abs(kcal - 881)).toBeLessThanOrEqual(3);
+  await expect(page.locator('.nv-foot')).toContainText('6 van 6');
+  await page.locator('.nv').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/voedingswaarde-1.png' });
+  await page.click('[data-nv-more]');
+  await expect(page.locator('.nv-li', { hasText: '250 g pancetta' })).toContainText('Spek');
+  await expect(page.locator('.nv-li', { hasText: 'peper en zout' })).toContainText('Telt niet mee');
+  await expect(page.locator('.nv-li', { hasText: 'Grote pan' })).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/voedingswaarde-2.png' });
+  // Zelf kiezen: uien → gebakken ui
+  await page.locator('.nv-li', { hasText: '2 uien' }).click();
+  await page.fill('#nvQ', 'ui gebakken');
+  await page.locator('.nv-res', { hasText: 'Ui gebakken' }).click();
+  await expect(page.locator('.nv-li', { hasText: '2 uien' })).toContainText('Ui gebakken');
+  expect(await page.evaluate(async () => (await DB.get('nv1')).nutri)).toEqual({ ui: '15' });
+  noErrors(errors);
+});

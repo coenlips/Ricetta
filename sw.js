@@ -21,6 +21,7 @@ const FILES = [
   'pdf.js',
   'menus.js',
   'adapt.js',
+  'nutrition.js',
   'vendor/qrcode.js',
   'manifest.webmanifest',
   'icons/apple-touch-icon-v.png',

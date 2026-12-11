@@ -1,6 +1,6 @@
 # Veiligheid en onderhoud van Ricetta
 
-Laatste controle: 11 december 2026 (app 1.64.1, onderdelen bijgewerkt)
+Laatste controle: 11 december 2026 (app 1.64.2, alle onderdelen bijgewerkt)
 
 ## Gebruikte onderdelen van anderen
 
@@ -10,7 +10,7 @@ Laatste controle: 11 december 2026 (app 1.64.1, onderdelen bijgewerkt)
 | tesseract.js-core | 7.0.0 | 7.0.0 | `vendor/tesseract/` | Apache-2.0 | Rekenhart (wasm) van tesseract |
 | Nederlandse taaldata (tessdata nld) | 4.0.0_best_int | – | `vendor/tesseract/lang/` | Apache-2.0 | Taalgegevens voor tekst lezen |
 | zxing-wasm | 3.1.9 | 3.1.9 | `vendor/zxing/` | MIT | Barcodes scannen (klantkaarten) |
-| QR Code Generator (Kazuhiko Arase) | 1.x | 2.0.4 (`qrcode-generator`) | `vendor/qrcode.js` | MIT | QR-code op de pdf |
+| QR Code Generator (Kazuhiko Arase, `qrcode-generator`) | 2.0.4 | 2.0.4 | `vendor/qrcode.js` | MIT | QR-code op de pdf |
 | @playwright/test | 1.66.0 | 1.66.0 | `tests/` | Apache-2.0 | Alleen voor de automatische tests, niet in de app |
 
 `npm audit` op deze versies: geen bekende kwetsbaarheden (11 december 2026).

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.64.3 · 11 december 2026';
+const APP_VERSION = '1.64.4 · 11 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3536,7 +3536,7 @@ function privacyHtml() {
   return `<div class="privacy">
     <p class="pv-lead">${tt('Ricetta is een kleine, niet-commerciële receptenapp. We verzamelen zo weinig mogelijk, verkopen niets, tonen geen advertenties en volgen je niet.')}</p>
     <h4>${tt('Wie is verantwoordelijk?')}</h4>
-    <p>${tt('Ricetta wordt beheerd door een particulier: de beheerder van Ricetta. Vragen over je gegevens stel je via <a href="mailto:beheer@ricetta-app.nl">beheer@ricetta-app.nl</a>.')}</p>
+    <p>${tt('Ricetta wordt beheerd door een particulier: Coen Lips. Vragen over je gegevens stel je via <a href="mailto:beheer@ricetta-app.nl">beheer@ricetta-app.nl</a>.')}</p>
     <h4>${tt('Welke gegevens en waarom?')}</h4>
     <ul>
       <li>${tt('<b>Account</b>: je naam, je e-mailadres, je wachtwoord en je taal. Het wachtwoord wordt alleen versleuteld (gehasht) bewaard; niemand kan het teruglezen. Per ingelogd toestel bewaren we een inlogcode, ook alleen versleuteld. We onthouden ook wanneer je de app voor het laatst gebruikte. Je e-mailadres gebruiken we om mee in te loggen, om het te bevestigen met een code en om je een link te sturen als je je wachtwoord kwijt bent. Bevestigingscodes en wachtwoordlinks worden versleuteld bewaard en zijn hooguit 24 uur geldig. Een nieuw account dat na 7 dagen nog niet is bevestigd, wordt helemaal verwijderd.')}</li>

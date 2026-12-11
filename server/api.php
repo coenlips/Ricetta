@@ -10,6 +10,11 @@
 
 declare(strict_types=1);
 
+// Meldingen van PHP (zoals 'deprecated' bij een nieuwere PHP-versie) nooit in het antwoord: dat breekt de JSON voor de app.
+// Ze komen wel in het foutenlog van de hoster.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
 // Taal van de app (?lang=en in elke aanroep). Mails en meldingen aan gebruikers gaan in hun taal; zie L() en en_texts().
 $GLOBALS['lang'] = ($_GET['lang'] ?? '') === 'en' ? 'en' : 'nl';
 function L(string $nl, array $vars = []): string {
@@ -347,7 +352,6 @@ function push_send_one(array $sub, array $payload): int {
             'Authorization: ' . vapid_header($sub['endpoint'])]]);
     curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     return $status;
 }
 
@@ -979,7 +983,6 @@ function http_get(string $url, int $maxBytes, string $accept): array {
         $ok = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $err = curl_error($ch);
-        curl_close($ch);
         if ($ok === false && strlen($body) <= $maxBytes) fail(502, 'De website reageert niet (' . $err . ').');
         if ($status >= 300 && $status < 400 && !empty($headers['location'])) {
             $url = resolve_url($url, $headers['location']);

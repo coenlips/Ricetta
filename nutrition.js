@@ -183,15 +183,22 @@ const Nutri = (() => {
   const nameOf = f => I18N.lang === 'en' && f[2] ? f[2] : f[1];
   const source = () => data?.v || 'NEVO-online, RIVM';
 
+  // Ingeklapt of open: per toestel onthouden, voor alle recepten
+  const closed = () => { try { return localStorage.getItem('ricetta-nv-closed') === '1'; } catch { return false; } };
   function blockHtml(c) {
     if (!c.ok) return `<div class="nv nv-empty"><p>${tt('Geen voedingswaarde te berekenen: Ricetta herkent de ingrediënten of hoeveelheden niet.')}</p><div class="nv-foot"><span>${tt('NEVO, RIVM')}</span><button type="button" class="link" data-nv-more>${tt('Bekijk')} ›</button></div></div>`;
     const p = c.per, e = p.prot * 4 + p.cho * 4 + p.fat * 9 || 1;
-    return `<div class="nv">
-      <div class="nv-h"><h4>${tt('Voedingswaarde')}</h4><span>${tt('per portie · 1 van {n}', { n: c.n })}</span></div>
+    const shut = closed();
+    return `<div class="nv${shut ? ' closed' : ''}">
+      <button type="button" class="nv-h" aria-expanded="${!shut}" data-nv-toggle><h4>${tt('Voedingswaarde')}</h4>
+        <span class="nv-open-txt">${tt('per portie · 1 van {n}', { n: c.n })}</span><span class="nv-shut-txt">${tt('{k} kcal per portie', { k: Math.round(p.kcal) })}</span>
+        <svg class="nv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="nv-body">
       <div class="nv-big"><div><b>${Math.round(p.kcal)}</b><small>kcal</small></div><div><b>${g(p.prot)}</b><small>${tt('eiwit')}</small></div><div><b>${g(p.cho)}</b><small>${tt('koolhydraten')}</small></div><div><b>${g(p.fat)}</b><small>${tt('vet')}</small></div></div>
       <div class="nv-bar" aria-hidden="true"><i style="width:${p.prot * 400 / e}%"></i><i style="width:${p.cho * 400 / e}%"></i><i style="width:${p.fat * 900 / e}%"></i></div>
       <div class="nv-small"><span>${tt('waarvan suikers')} <b>${g(p.sugar)}</b></span><span>${tt('zout')} <b>${g(p.salt)}</b></span></div>
       <div class="nv-foot"><span>${tt('{a} van {b} ingrediënten', { a: c.ok, b: c.of })} · NEVO, RIVM</span><button type="button" class="link" data-nv-more>${tt('Bekijk')} ›</button></div>
+      </div>
     </div>`;
   }
 
@@ -252,6 +259,12 @@ const Nutri = (() => {
     const draw = () => {
       el.innerHTML = blockHtml(compute(r));
       el.querySelector('[data-nv-more]').onclick = () => openDetail(r, draw);
+      const t = el.querySelector('[data-nv-toggle]');
+      if (t) t.onclick = () => {
+        const shut = el.querySelector('.nv').classList.toggle('closed');
+        t.setAttribute('aria-expanded', !shut);
+        try { localStorage.setItem('ricetta-nv-closed', shut ? '1' : '0'); } catch { /* */ }
+      };
     };
     draw();
   }

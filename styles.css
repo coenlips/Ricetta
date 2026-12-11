@@ -3222,7 +3222,13 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 
 /* ---------- Voedingswaarde (NEVO) ---------- */
 .nv { margin: 22px 0 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 14px 14px 10px; }
-.nv-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.nv-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.nv-h > span { margin-left: auto; }
+.nv-chev { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.nv:not(.closed) .nv-chev { transform: rotate(180deg); }
+.nv-shut-txt, .nv.closed .nv-open-txt, .nv.closed .nv-body { display: none; }
+.nv.closed .nv-shut-txt { display: inline; color: var(--text); font-weight: 600; }
+.nv.closed { padding-bottom: 14px; }
 .nv-h h4 { font: 500 13px var(--font-label); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0; }
 .nv-h span { font-size: 13px; color: var(--muted); }
 .nv-big { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 8px; text-align: center; }

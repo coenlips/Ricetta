@@ -259,6 +259,16 @@ test('voedingswaarde: aanzetten in Instellingen, blok bij een recept, koppeling 
   await expect(page.locator('.nv-foot')).toContainText('6 van 6');
   await page.locator('.nv').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/voedingswaarde-1.png' });
+  // Inklappen: alleen de kop met het aantal kcal blijft; dat blijft zo bij een ander recept
+  await page.click('[data-nv-toggle]');
+  await expect(page.locator('.nv-big')).toBeHidden();
+  await expect(page.locator('.nv-h')).toContainText(`${kcal} kcal per portie`);
+  await page.waitForTimeout(300); await page.screenshot({ path: 'test-results/voedingswaarde-dicht.png' });
+  await page.evaluate(() => { location.hash = '#/r/x0'; }); await page.waitForTimeout(400);
+  await page.evaluate(() => { location.hash = '#/r/nv1'; }); await page.waitForSelector('.nv-h');
+  await expect(page.locator('.nv-big')).toBeHidden();
+  await page.click('[data-nv-toggle]');
+  await expect(page.locator('.nv-big')).toBeVisible();
   await page.click('[data-nv-more]');
   await expect(page.locator('.nv-li', { hasText: '250 g pancetta' })).toContainText('Spek rook-');
   await expect(page.locator('.nv-note')).toContainText('NEVO-online versie 2025/9.0');

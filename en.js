@@ -1360,4 +1360,5 @@ const I18N_EN = {
 "Een schatting met de Nederlandse voedingsmiddelentabel (NEVO) van het RIVM. Alles wordt op je toestel berekend.": "An estimate using the Dutch food composition table (NEVO) from RIVM. Everything is calculated on your device.",
 "Nee, liever niet": "No, thanks",
 "Je recepten blijven zoals ze zijn.": "Your recipes stay as they are.",
+"{k} kcal per portie": "{k} kcal per serving",
 };

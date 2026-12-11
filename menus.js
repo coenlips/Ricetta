@@ -61,7 +61,7 @@ const Menus = (() => {
         <p class="tm-sub">${esc(r.title)}</p>
         ${menus.length ? `<ul class="tm-list">${menus.map(m => {
           const n = dishesOf(m).length, inIt = (m.dishes || []).some(d => d.id === r.id);
-          return `<li><button type="button" class="tm-row${m.date && m.date < today() ? ' past' : ''}" data-m="${esc(m.id)}"><span class="tm-covers">${coverImgs(m).map(x => `<img src="${x}" alt="" loading="lazy">`).join('')}</span>
+          return `<li><button type="button" class="tm-row${m.date && m.date < today() ? ' past' : ''}" data-m="${esc(m.id)}"><span class="tm-covers">${coverImgs(m).map(x => `<img src="${esc(x)}" alt="" loading="lazy">`).join('')}</span>
             <span class="tm-tx"><small>${esc([KINDS[m.kind]?.label, short(m.date)].filter(Boolean).join(' · '))}</small><b>${esc(m.title || tt('Menu'))}</b><span>${tn(m.persons, '{n} persoon', '{n} personen')} · ${n ? `${tn(n, '{n} gerecht', '{n} gerechten')}` : tt('nog leeg')}</span></span>
             ${inIt ? '<span class="tm-in">✓ staat erin</span>' : ''}<span class="tm-chev">${NEXT}</span></button></li>`;
         }).join('')}</ul>` : tt('<p class="tm-sub">Je hebt nog geen menu\'s.</p>')}
@@ -127,7 +127,7 @@ const Menus = (() => {
       </div>
       ${menus.length ? `<ul class="mx-list">${menus.map(m => {
         const n = dishesOf(m).length;
-        return `<li><a class="mx-card${m.date && m.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(m.id)}"><div class="covers">${coverImgs(m).map(s => `<img src="${s}" alt="" loading="lazy">`).join('')}</div>
+        return `<li><a class="mx-card${m.date && m.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(m.id)}"><div class="covers">${coverImgs(m).map(s => `<img src="${esc(s)}" alt="" loading="lazy">`).join('')}</div>
           <div><span class="mx-tag">${esc([KINDS[m.kind]?.label, fmtDate(m.date, false)].filter(Boolean).join(' · '))}</span><b>${esc(m.title || tt('Menu'))}</b>
           <small>${tn(m.persons, '{n} persoon', '{n} personen')} · ${tn(n, '{n} gerecht', '{n} gerechten')}</small></div></a></li>`;
       }).join('')}</ul>` : `<div class="card-box mx-empty"><p>${tt('Nog geen menu\'s. Kies hierboven waarvoor je een menu wilt maken, of tik op de plusknop.')}</p></div>`}
@@ -146,7 +146,7 @@ const Menus = (() => {
     const kindTag = x => [x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}` : '', fmtDate(x.date, false)].filter(s => s.trim()).join(' · ');
     const item = x => { const n = dishesOf(x).length, on = x.id === selId;
       return `<a class="mm-item${on ? ' on' : ''}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
-        <div class="covers">${coverImgs(x).map(src => `<img src="${src}" alt="" loading="lazy">`).join('')}</div>
+        <div class="covers">${coverImgs(x).map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}</div>
         <div>${kindTag(x) ? `<span class="mm-tag">${esc(kindTag(x))}</span>` : ''}<b>${esc(x.title || tt('Menu'))}</b>
         <small>${tn(x.persons, '{n} persoon', '{n} personen')} · ${tn(n, '{n} gerecht', '{n} gerechten')}</small></div></a>`; };
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.63.2 · 6 december 2026';
+const APP_VERSION = '1.64.0 · 11 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -362,6 +362,15 @@ function catsByUse() {
 }
 
 const CATEGORIES = ['Italiaans', 'Oosters', 'Spaans', 'Kerst', 'Sinterklaas', 'Soep', 'Pasta', 'Quiche'];
+
+// Foto's: zacht laten verschijnen en bij een kapotte foto een vervangende tonen (zonder inline onload/onerror, i.v.m. de CSP)
+document.addEventListener('load', e => { const t = e.target; if (t.tagName === 'IMG' && t.classList.contains('fade-in')) t.classList.add('in'); }, true);
+document.addEventListener('error', e => {
+  const t = e.target;
+  if (t.tagName !== 'IMG' || !t.dataset.fallback) return;
+  const f = t.dataset.fallback; delete t.dataset.fallback; t.src = f;
+}, true);
+document.addEventListener('focusin', e => { if (e.target.id === 'shareKeyField') e.target.select(); });
 
 function toast(msg) {
   const t = $('#toast');
@@ -1049,7 +1058,7 @@ function renderCards() {
     const time = formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
     if (r.id === featId) return `
       <li class="feat-li"><a class="card-feat" href="#/r/${esc(r.id)}">
-        <img src="${r.photo}" alt="">
+        <img src="${esc(r.photo)}" alt="">
         <div class="cf-body">
           <div class="cf-kick">✦ ${[tt('Uitgelicht'), ...coursesOf(r).map(c => tt(c))].map(esc).join(' · ')}</div>
           <div class="cf-title">${esc(r.title)}${r.favorite ? ' <span class="fav">♥</span>' : ''}</div>
@@ -1059,7 +1068,7 @@ function renderCards() {
       </a></li>`;
     return `
       <li><a class="card" href="#/r/${esc(r.id)}">
-        <div class="thumb"><img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"></div>
+        <div class="thumb"><img src="${esc(r.photo || placeholder(r.id))}" alt="" loading="lazy"></div>
         <div class="card-body">
           <div class="card-title">${esc(r.title)}${r.favorite ? ' <span class="fav">♥</span>' : ''}</div>
           <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[coursesOf(r).map(c => tt(c)).join(', '), catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div>
@@ -1314,7 +1323,7 @@ const Mag = (() => {
     const tags = [...coursesOfR(r), ...catsOfR(r)].map(c => tt(c));
     return `
       <li class="mag-hero" style="grid-row:1">
-        <a class="mh-photo" href="${hrefOf(r)}" tabindex="-1"><img src="${r.photo}" alt=""></a>
+        <a class="mh-photo" href="${hrefOf(r)}" tabindex="-1"><img src="${esc(r.photo)}" alt=""></a>
         <div class="mh-text">
           ${tags.length || dietOf(r) ? `<span class="mag-kicker">${dietBadge(dietOf(r))}${tags.map(esc).join(' · ')}</span>` : ''}
           <h2 class="flag"><a href="${hrefOf(r)}">${esc(r.title)}</a></h2>
@@ -1414,7 +1423,7 @@ const Mag = (() => {
       const f = r.photo && !r._ph && PhotoFocus.peek(r, 1, zone);
       const cls = (cell.big ? ' big' : '') + (r.photo && !r._ph && !f ? ' focusing' : '') + (f && f.labelTop ? ' label-top' : '');
       const img = r.photo
-        ? `<img src="${r.photo}" alt="" loading="lazy"${f ? ` class="cropped" style="${PhotoFocus.style(f)}"` : ''}>`
+        ? `<img src="${esc(r.photo)}" alt="" loading="lazy"${f ? ` class="cropped" style="${PhotoFocus.style(f)}"` : ''}>`
         : `<img src="${placeholder(r.id)}" alt="" loading="lazy">`;
       return `
         <li class="mag-card${cls}" data-id="${esc(r.id)}" data-zone="${zone}" style="${pos}"><a href="${hrefOf(r)}">
@@ -1741,7 +1750,7 @@ async function renderDetail(id, opts = {}) {
     view.innerHTML = `${mrRail}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
-        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${r.photo}" alt="">${foreign ? '' : `<div class="hero-acts">${favBtn('hero-btn')}<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button></div>`}</div>` : ''}
+        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${esc(r.photo)}" alt="">${foreign ? '' : `<div class="hero-acts">${favBtn('hero-btn')}<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button></div>`}</div>` : ''}
         ${crumbRow('crumb-photo')}
         <div class="photo-cap">
         <h2 class="detail-title">${esc(r.title)}</h2>
@@ -2341,7 +2350,7 @@ async function renderEdit(id) {
   const preview = $('#photoPreview');
   const drawPhoto = () => {
     preview.innerHTML = photo
-      ? `<img src="${photo}" alt="">`
+      ? `<img src="${esc(photo)}" alt="">`
       : `<div class="photo-empty">${ICONS.camera}<span>${tt('Foto toevoegen')}</span></div>`;
     $('#removePhoto').hidden = !photo;
     $('#photoChange').hidden = !photo;
@@ -2609,7 +2618,7 @@ function stPage(k, sub) {
       </ol>
       <button class="btn" id="copyShareKey">${tt('Kopieer je deelsleutel')}</button>
       <label class="small-note" style="display:block;margin-top:12px">${tt('Lukt kopiëren niet? Houd de sleutel hieronder ingedrukt en kies Kopieer.')}
-        <input id="shareKeyField" readonly value="${esc(Sync.status().me?.shareKey || '')}" placeholder="${tt('Log eerst in (Account)')}" style="width:100%;margin-top:6px;font-family:monospace;font-size:15px" onfocus="this.select()"></label>
+        <input id="shareKeyField" readonly value="${esc(Sync.status().me?.shareKey || '')}" placeholder="${tt('Log eerst in (Account)')}" style="width:100%;margin-top:6px;font-family:monospace;font-size:15px"></label>
       <p class="small-note">${tt('Je deelsleutel hoort bij jouw account. Deel hem niet met anderen.')}</p>
     </div>`;
   if (k === 'koken' && sub === 'gangen') return `${stCrumb(g, tt('Gangen'))}${stHead('', tt('Gangen'))}<div class="card-box st-card"><div id="courseSettings"></div></div>`;
@@ -3209,6 +3218,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.64.0', date: '11 december 2026', sections: [{ items: [
+    'Extra beveiliging: de app voert alleen nog eigen code uit, ook als er iets vreemds in een gedeeld recept staat.',
+  ] }] },
   { v: '1.63.0', date: '6 december 2026', sections: [{ items: [
     'Op de iPhone staat bij de sortering Verrassend bovenaan een uitgelicht recept, in een gouden lijst.',
     'Op het overzicht met de sortering Verrassend: omlaag trekken en loslaten geeft een nieuwe volgorde.',
@@ -4600,7 +4612,7 @@ function openStarterPicker(onDone) {
     s.el.querySelectorAll('[data-splang]').forEach(b => { b.classList.toggle('on', b.dataset.splang === lang); b.setAttribute('aria-checked', b.dataset.splang === lang); });
     const q = s.$('#spQ').value.trim().toLowerCase();
     const list = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q)).sort((a, b) => (inBook(b) - inBook(a)) || a.title.localeCompare(b.title, I18N.locale));
-    s.$('#spList').innerHTML = list.map(r => `<li><button type="button" class="mp-row${inBook(r) ? ' on' : ''}" data-sp="${esc(r.id)}" aria-pressed="${inBook(r)}"><img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${inBook(r) ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`).join('') || tt('<li class="pick-none">Geen recepten gevonden.</li>');
+    s.$('#spList').innerHTML = list.map(r => `<li><button type="button" class="mp-row${inBook(r) ? ' on' : ''}" data-sp="${esc(r.id)}" aria-pressed="${inBook(r)}"><img src="${esc(r.photo || placeholder(r.id))}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${inBook(r) ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`).join('') || tt('<li class="pick-none">Geen recepten gevonden.</li>');
     s.el.querySelectorAll('[data-sp]').forEach(bt => bt.onclick = async () => {
       const r = state.recipes.find(x => x.id === bt.dataset.sp); if (!r) return;
       const on = !inBook(r);
@@ -4856,7 +4868,7 @@ function bookCoverList(b) {
   const free = Array.from({ length: PLACEHOLDERS }, (_, i) => `images/placeholders/p${i + 1}.svg`);
   let k = hashStr(String(b.id));
   while (t.length < 4) t.push({ ph: free.splice(k++ % free.length, 1)[0] });
-  return t.map(s => s.ph ? `<img src="${s.ph}" alt="">` : `<img src="${s}" alt="" loading="lazy" onerror="this.src='${free[0]}'">`);
+  return t.map(s => s.ph ? `<img src="${s.ph}" alt="">` : `<img src="${esc(s)}" alt="" loading="lazy" data-fallback="${free[0]}">`);
 }
 const bookCovers = b => bookCoverList(b).join('');
 // iPhone en iPad staand: per kookboek de naam en een strook met vier gerechten (op de laatste: hoeveel er nog meer zijn)
@@ -4929,7 +4941,7 @@ function showBooks(books) {
     let k = hashStr(b.id);
     while (t.length < 4) t.push({ ph: free.splice(k++ % free.length, 1)[0] });
     return t.map(s => s.ph ? `<span class="cover"><img class="in" src="${s.ph}" alt=""></span>`
-      : `<span class="cover"><img src="${s}" alt="" loading="lazy" onload="this.classList.add('in')" onerror="this.src='${free[0]}'"></span>`).join('');
+      : `<span class="cover"><img class="fade-in" src="${esc(s)}" alt="" loading="lazy" data-fallback="${free[0]}"></span>`).join('');
   };
   view.innerHTML = `<section class="settings">
     <div class="page-flag">${flagHtml(tt('Gedeeld'))}</div>
@@ -5044,7 +5056,7 @@ function showBook(ownerId, d, head, filtersOpen) {
     el.innerHTML = list.length ? list.map(r => {
       const time = formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
       return `<li><a class="card" href="#/kookboek/${d.owner.id}/${encodeURIComponent(r.id)}">
-        <div class="thumb">${r.thumbS || r.thumb ? `<img class="fade" src="${r.thumbS || r.thumb}" alt="" loading="lazy" onload="this.classList.add('in')" onerror="this.src='${placeholder(r.id)}'">` : `<img src="${placeholder(r.id)}" alt="" loading="lazy">`}</div>
+        <div class="thumb">${r.thumbS || r.thumb ? `<img class="fade fade-in" src="${esc(r.thumbS || r.thumb)}" alt="" loading="lazy" data-fallback="${placeholder(r.id)}">` : `<img src="${placeholder(r.id)}" alt="" loading="lazy">`}</div>
         <div class="card-body"><div class="card-title">${esc(r.title)}</div>
           <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[rCourses(r).map(c => tt(c)).join(', '), rCats(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div></div>
         ${mine(r) ? `<span class="keep-done">${tt('✓ bewaard')}</span>` : `<button class="keep-btn" data-keep="${esc(r.id)}">+ bewaar</button>`}
@@ -5195,7 +5207,7 @@ async function bindShareSettings() {
       const q = s.$('#recQ').value.trim().toLowerCase();
       const list = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q));
       s.$('#recList').innerHTML = list.map(r => `<li data-rid="${esc(r.id)}" class="${chosen.has(r.id) ? 'on' : ''}">
-        <img src="${r.photo || placeholder(r.id)}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick">${chosen.has(r.id) ? '✓' : ''}</span></li>`).join('');
+        <img src="${esc(r.photo || placeholder(r.id))}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick">${chosen.has(r.id) ? '✓' : ''}</span></li>`).join('');
       const all = state.recipes.every(r => chosen.has(r.id));
       s.$('#allBtn').textContent = all ? tt('Niets kiezen') : tt('Kies allemaal');
       s.$('#recSave').textContent = `${tt('Opslaan')} (${tn(chosen.size, '{n} recept', '{n} recepten')})`;

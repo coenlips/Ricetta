@@ -1277,6 +1277,7 @@ const I18N_EN = {
   'Nieuwe laadanimatie: het pannetje gaat open en er komt stoom uit.': 'New loading animation: the pot opens and lets off steam.',
   'Opnieuw sorteren': 'Shuffle again',
   'Uitgelicht': 'Featured',
+  'Extra beveiliging: de app voert alleen nog eigen code uit, ook als er iets vreemds in een gedeeld recept staat.': 'Extra security: the app only runs its own code, even if a shared recipe contains something odd.',
   'Op de iPhone staat bij de sortering Verrassend bovenaan een uitgelicht recept, in een gouden lijst.': 'On iPhone, the Surprise sort shows a featured recipe at the top, in a gold frame.',
   'Op het overzicht met de sortering Verrassend: omlaag trekken en loslaten geeft een nieuwe volgorde.': 'In the overview with the Surprise sort, pull down and release for a new order.',
 };

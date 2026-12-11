@@ -55,6 +55,9 @@ if (in_array($origin, ALLOWED_ORIGINS, true) || (in_array($_GET['action'] ?? '',
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { http_response_code(204); exit; }
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+header('X-Frame-Options: DENY');
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -322,12 +325,24 @@ function push_encrypt(string $payload, string $uaPubB64, string $authB64): strin
     return $salt . pack('N', 4096) . chr(65) . $asPub . $cipher . $tag;
 }
 
+// Alleen de echte pushdiensten van Apple, Google, Mozilla en Microsoft (de server stuurt nooit iets naar een ander adres)
+function push_endpoint_ok(string $endpoint): bool {
+    if (!preg_match('#^https://([a-z0-9.-]+)(:443)?/[^\s]{4,980}$#i', $endpoint, $m)) return false;
+    $host = strtolower($m[1]);
+    foreach (['push.apple.com', 'fcm.googleapis.com', 'android.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com'] as $ok) {
+        if ($host === $ok || str_ends_with($host, '.' . $ok)) return true;
+    }
+    return false;
+}
+
 // Stuur een melding naar één abonnement. Geeft de HTTP-status van de pushdienst terug (201 = gelukt).
 function push_send_one(array $sub, array $payload): int {
     try { $body = push_encrypt(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $sub['p256dh'], $sub['auth']); }
     catch (Throwable $e) { return 0; }
+    if (!push_endpoint_ok((string) $sub['endpoint'])) return 410;   // geen echte pushdienst: aanmelding laten opruimen
     $ch = curl_init($sub['endpoint']);
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6,
+        CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
         CURLOPT_HTTPHEADER => ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', 'TTL: 86400', 'Urgency: normal',
             'Authorization: ' . vapid_header($sub['endpoint'])]]);
     curl_exec($ch);
@@ -920,6 +935,7 @@ function check_public_url(string $url): array {
     $p = parse_url($url);
     if (!$p || !in_array(strtolower($p['scheme'] ?? ''), ['http', 'https'], true) || empty($p['host'])) fail(400, 'Ongeldig adres.');
     if (isset($p['user']) || isset($p['pass'])) fail(400, 'Ongeldig adres.');
+    if (isset($p['port']) && !in_array((int) $p['port'], [80, 443, 8080, 8443], true)) fail(400, 'Dit adres is niet toegestaan.');
     $host = $p['host'];
     if (defined('FETCH_SKIP_IP_CHECK') && FETCH_SKIP_IP_CHECK) return $p;   // alleen voor lokaal testen
     $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
@@ -927,16 +943,22 @@ function check_public_url(string $url): array {
     foreach ($ips as $ip) {
         if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) fail(400, 'Dit adres is niet toegestaan.');
     }
+    $p['ip'] = $ips[0];   // curl verbindt met precies dit (gecontroleerde) adres, niet opnieuw opzoeken
     return $p;
 }
 
 // Haalt een adres op (volgt zelf maximaal 5 doorverwijzingen, elke keer opnieuw gecontroleerd).
 function http_get(string $url, int $maxBytes, string $accept): array {
     for ($hop = 0; $hop < 6; $hop++) {
-        check_public_url($url);
+        $p = check_public_url($url);
         $headers = []; $body = '';
         $ch = curl_init($url);
+        if (!empty($p['ip']) && !filter_var($p['host'], FILTER_VALIDATE_IP)) {
+            $port = (int) ($p['port'] ?? (strtolower($p['scheme']) === 'https' ? 443 : 80));
+            curl_setopt($ch, CURLOPT_RESOLVE, [$p['host'] . ':' . $port . ':' . $p['ip']]);
+        }
         curl_setopt_array($ch, [
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
             CURLOPT_RETURNTRANSFER => false,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
@@ -1140,7 +1162,7 @@ switch ($action) {
         $b = body();
         $hash = hash('sha256', (string) ($b['token'] ?? ''));
         $pw = (string) ($b['password'] ?? '');
-        if (mb_strlen($pw) < 8) fail(400, 'Kies een wachtwoord van minstens 8 tekens.');
+        check_new_password($pw);
         $st = db()->prepare('SELECT * FROM recepten_resets WHERE token_hash = ? AND expires_at > ?');
         $st->execute([$hash, now_ms()]);
         $r = $st->fetch();
@@ -1997,7 +2019,7 @@ switch ($action) {
         $sub = (array) ($b['subscription'] ?? []);
         $endpoint = (string) ($sub['endpoint'] ?? '');
         $p256dh = (string) ($sub['keys']['p256dh'] ?? ''); $auth = (string) ($sub['keys']['auth'] ?? '');
-        if (!preg_match('#^https://[^\s]{10,990}$#', $endpoint) || strlen(b64u_dec($p256dh)) !== 65 || strlen(b64u_dec($auth)) !== 16) fail(400, 'Ongeldige aanmelding voor meldingen.');
+        if (!push_endpoint_ok($endpoint) || strlen(b64u_dec($p256dh)) !== 65 || strlen(b64u_dec($auth)) !== 16) fail(400, 'Ongeldige aanmelding voor meldingen.');
         $kinds = array_values(array_intersect(['shop', 'admin', 'timer'], array_map('strval', (array) ($b['kinds'] ?? []))));
         if (!$u['is_admin']) $kinds = array_values(array_diff($kinds, ['admin']));
         $hash = hash('sha256', $endpoint);

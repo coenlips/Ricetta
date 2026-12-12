@@ -372,3 +372,37 @@ test('wisselen van lijstje: het invoerveld blijft op zijn plek staan', async ({ 
   for (const y of seen) expect(Math.abs(y - start)).toBeLessThanOrEqual(1);
   noErrors(errors);
 });
+
+test('klantkaarten: dezelfde op elk lijstje, maar elk lijstje onthoudt welke kaart vooraan staat', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2, cards: true });
+  await page.evaluate(async () => { const l = await DB.get(Shopping.ID); l.cards.push({ id: 'c2', name: 'Kruidvat', number: '2620000654321' }); await DB.put(l); });
+  await page.evaluate(() => Shopping.createList('Drogist')); await page.evaluate(() => Shopping.switchTo('__shopping'));
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  const open = async () => { if (await page.locator('#loyalWrap.closed').count()) { await page.click('#cardToggle'); await page.waitForTimeout(400); } };
+  const front = () => page.evaluate(() => { const r = document.querySelector('#cardRail'); const mid = r.scrollLeft + r.clientWidth / 2;
+    return [...r.querySelectorAll('[data-card]')].sort((a, b) => Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) - Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid))[0].dataset.card; });
+  const pick = id => page.evaluate(id => { const r = document.querySelector('#cardRail'), c = r.querySelector(`[data-card="${id}"]`); r.scrollLeft = c.offsetLeft - (r.clientWidth - c.offsetWidth) / 2; }, id);
+  await open();
+  await expect(page.locator('#cardRail [data-card]')).toHaveCount(2);
+  await pick('c1'); await page.waitForTimeout(300);
+  expect(await front()).toBe('c1');
+  // Naar Drogist: dezelfde kaarten; daar Kruidvat vooraan zetten
+  await page.click('#shopLists'); await page.click('.lists-pop [data-list]:not(.on)');
+  await expect(page.locator('#shopName')).toHaveText('Drogist');
+  await open();
+  await expect(page.locator('#cardRail [data-card]')).toHaveCount(2);
+  await pick('c2'); await page.waitForTimeout(300);
+  // Terug: Jumbo staat weer vooraan; en bij Drogist weer Kruidvat
+  await page.click('#shopLists'); await page.click('.lists-pop [data-list]:not(.on)');
+  await expect(page.locator('#shopName')).toHaveText('Boodschappen');
+  await page.waitForTimeout(200);
+  expect(await front()).toBe('c1');
+  await page.click('#shopLists'); await page.click('.lists-pop [data-list]:not(.on)');
+  await expect(page.locator('#shopName')).toHaveText('Drogist');
+  await page.waitForTimeout(200);
+  expect(await front()).toBe('c2');
+  // Kaarten staan maar op één plek
+  const where = await page.evaluate(async () => (await DB.all()).filter(r => String(r.id).startsWith('__shopping') && r.cards && r.cards.length).map(r => r.id));
+  expect(where).toEqual(['__shopping']);
+  noErrors(errors);
+});

@@ -23,6 +23,13 @@ const Shopping = (() => {
     if (!all.some(r => r.id === ID)) all.unshift({ id: ID, items: [] });
     all.forEach(r => { if (!Array.isArray(r.items)) r.items = []; });
     lists = all.sort((a, b) => a.id === ID ? -1 : b.id === ID ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
+    // Klantkaarten die (in een eerdere versie) bij een ander lijstje zijn gezet: naar het standaardlijstje
+    const h = lists[0], stray = lists.slice(1).filter(l => Array.isArray(l.cards) && l.cards.length);
+    if (stray.length) {
+      h.cards = Array.isArray(h.cards) ? h.cards : [];
+      for (const l of stray) { for (const c of l.cards) if (!h.cards.some(x => x.id === c.id || x.number === c.number)) h.cards.push(c); delete l.cards; await DB.put(l); }
+      await DB.put(h);
+    }
     return lists;
   }
   async function load() {
@@ -64,7 +71,7 @@ const Shopping = (() => {
     const a = lists.find(x => x.id === ID), b = lists.find(x => x.id === id);
     if (!a || !b || a === b) return;
     a.name = nameOf(a); a.emoji = emojiOf_(a); a.color = colorKey(a); b.color = colorKey(b);
-    for (const k of ['name', 'emoji', 'color', 'items', 'sources']) { const t = a[k]; if (b[k] === undefined) delete a[k]; else a[k] = b[k]; if (t === undefined) delete b[k]; else b[k] = t; }
+    for (const k of ['name', 'emoji', 'color', 'card', 'items', 'sources']) { const t = a[k]; if (b[k] === undefined) delete a[k]; else a[k] = b[k]; if (t === undefined) delete b[k]; else b[k] = t; }
     const wasCur = curId();
     await DB.put(a); await DB.put(b);
     setCur(wasCur === id ? ID : wasCur === ID ? id : wasCur);
@@ -535,7 +542,10 @@ const Shopping = (() => {
   const PIPET = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4.5l5 5"/><path d="M17.8 2.7a2.1 2.1 0 0 1 3 3l-3.1 3.1-3-3z"/><path d="M14.7 5.8L5.6 14.9 5 18.9 9 18.3l9.1-9.1"/><path d="M3 21l2.5-2.5"/></svg>';
   const SCAN_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h2M17 4h2a2 2 0 0 1 2 2v2M21 16v2a2 2 0 0 1-2 2h-2M7 20H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>';
   const storeColor = name => (STORES.find(([n]) => n.toLowerCase() === String(name).trim().toLowerCase()) || [])[1] || '';
-  const cards = () => (Array.isArray(list.cards) ? list.cards : (list.cards = []));
+  // Klantkaarten horen bij alle lijstjes samen: ze staan bij het standaardlijstje (dat record wisselt nooit van plek)
+  const home = () => lists.find(l => l.id === ID) || list;
+  const cards = () => { const h = home(); return Array.isArray(h.cards) ? h.cards : (h.cards = []); };
+  const saveCards = async () => { if (home() === list) await save(); else await DB.put(home()); };
   const colorOf = c => c.color || storeColor(c.name) || DEFAULT_COLOR;
   // Donkere of lichte tekst, afhankelijk van hoe licht de kaartkleur is
   const inkOn = hex => {
@@ -646,8 +656,10 @@ const Shopping = (() => {
   }
 
   const CARDS_PLUS = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l8.5-2.5a1.3 1.3 0 0 1 1.6.9l.4 1.6"/><rect x="1.5" y="10" width="16" height="10" rx="2"/><path d="M17.5 13.2h-3.2a1.7 1.7 0 0 0 0 3.4h3.2"/><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';
-  const lastCard = () => { try { return localStorage.getItem(LAST); } catch { return null; } };
-  const rememberCard = id => { try { localStorage.setItem(LAST, id); } catch { /* geen opslag */ } };
+  // Welke kaart vooraan staat, onthoudt elk lijstje zelf (bijv. Jumbo bij het weekendlijstje, Kruidvat bij de drogist)
+  // (de oude keuze per toestel geldt alleen nog voor het standaardlijstje, tot daar een kaart is gekozen)
+  const lastCard = () => { if (list.card) return list.card; if (list.id !== ID) return null; try { return localStorage.getItem(LAST); } catch { return null; } };
+  const rememberCard = id => { if (list.card !== id) { list.card = id; DB.put(list); } };
 
   function railHtml() {
     const cs = cards();
@@ -748,13 +760,12 @@ const Shopping = (() => {
       try { Barcode.svg(number); } catch { numIn.focus(); return; }
       Object.assign(card, { name, number, color });
       if (isNew) cards().push(card);
-      rememberCard(card.id);
-      await save(); sh.close(); redraw(); window.scrollTo(0, 0);
+      await saveCards(); rememberCard(card.id); sh.close(); redraw(); window.scrollTo(0, 0);
     };
     sh.$('#cardDel')?.addEventListener('click', async () => {
       if (!confirm(`${card.name} verwijderen?`)) return;
-      list.cards = cards().filter(c => c.id !== card.id);
-      await save(); sh.close(); redraw();
+      home().cards = cards().filter(c => c.id !== card.id);
+      await saveCards(); sh.close(); redraw();
     });
   }
 

@@ -3398,3 +3398,5 @@ body.brand-head .topbar h1.egg-pop::before { animation: egg-pop .3s ease; }
 .eg-nood path { pointer-events: stroke; }
 .eg-nood .eg-hit { stroke: transparent; stroke-width: 34; }
 .eg-hint { position: fixed; left: 0; right: 0; text-align: center; font: 500 11px var(--font-label); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); opacity: 0; pointer-events: none; }
+.eg-ring { position: fixed; z-index: 2001; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; animation: eg-ring .45s ease-out forwards; }
+@keyframes eg-ring { from { opacity: .9; transform: scale(.5); } to { opacity: 0; transform: scale(1.5); } }

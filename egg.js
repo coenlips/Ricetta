@@ -114,8 +114,17 @@ const Egg = (() => {
     return `translate(${cx - 195}px, ${cy - 299}px) scale(${f.height / S / 378}) rotate(180deg)`;
   }
 
+  // Lukt de animatie niet, dan alles netjes opruimen en laten zien wat er misging (om het te kunnen oplossen)
   async function play() {
     if (busy) return;
+    try { await run(); }
+    catch (err) {
+      busy = false; document.body.classList.remove('egg-out');
+      if (root) { root.classList.remove('on'); root.querySelectorAll('*').forEach(el => el.getAnimations?.().forEach(x => x.cancel())); }
+      toast('Verrassing mislukt: ' + (err && err.message || err));
+    }
+  }
+  async function run() {
     build(); place();
     busy = true; skip = false; hideNoodle(true);
     const bf = q('.eg-fork'), nest = q('.eg-nest'), str = q('.eg-str'), body = document.body;
@@ -253,6 +262,16 @@ const Egg = (() => {
     n.addEventListener('pointercancel', up);
   }
 
+  // Rood kringetje om de vork bij elke tik, steeds iets groter
+  function ring(f, n) {
+    const el = document.createElement('div');
+    el.className = 'eg-ring';
+    const d = 30 + n * 4;
+    el.style.cssText = `left:${f.left + f.width / 2 - d / 2}px;top:${f.top + f.height / 2 - d / 2}px;width:${d}px;height:${d}px`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 500);
+  }
+
   // Tikken op de vork in het logo: vijf keer snel achter elkaar
   function onTap(e) {
     if (busy) return;
@@ -261,6 +280,7 @@ const Egg = (() => {
     if (!f || e.clientX < f.left - 24 || e.clientX > f.left + f.width + 18) return;
     taps++; clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 900);
     const k = 6 + taps * 3;
+    ring(f, taps);
     bounceLogo('egg-wig', k);
     if (taps >= 3) try { navigator.vibrate?.(12); } catch {}
     if (taps >= 5) { taps = 0; play(); }

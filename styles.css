@@ -3368,6 +3368,10 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 /* Verrassing: spaghetti draaien met de vork uit het logo (egg.js) */
 body.brand-head .topbar h1::before { transform-origin: 50% 85%; }
 body.egg-out .topbar h1::before { visibility: hidden; }
+@keyframes egg-wig { 0% { transform: rotate(0); } 30% { transform: rotate(calc(var(--egk, 9) * -1deg)); } 70% { transform: rotate(calc(var(--egk, 9) * 1deg)); } 100% { transform: rotate(0); } }
+@keyframes egg-pop { 0% { transform: scale(1.35); } 60% { transform: scale(.9); } 100% { transform: scale(1); } }
+body.brand-head .topbar h1.egg-wig::before { animation: egg-wig .26s ease; }
+body.brand-head .topbar h1.egg-pop::before { animation: egg-pop .3s ease; }
 .egg { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
 .egg.on { pointer-events: auto; }
 .eg-dim { position: fixed; left: 0; right: 0; bottom: 0; top: 0; background: rgb(28 16 10 / .62); opacity: 0; }

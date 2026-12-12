@@ -167,7 +167,7 @@ const Egg = (() => {
     await a(bf, [{ transform: 'translateY(-70px)' }, { transform: fromLogo() }], { duration: 620, easing: 'cubic-bezier(.5,0,.3,1)' });
     bf.getAnimations().forEach(x => x.cancel()); bf.style.opacity = 0;
     body.classList.remove('egg-out');
-    bounceLogo([{ transform: 'scale(1.35)' }, { transform: 'scale(.9)' }, { transform: 'scale(1)' }], 300);
+    bounceLogo('egg-pop');
     await wait(1100);
 
     // 5. Alles weg; één sliertje blijft liggen
@@ -183,8 +183,14 @@ const Egg = (() => {
   }
 
   // Wiebel of veer van de vork in het logo (een ::before; kan niet overal, dan gewoon niet)
-  function bounceLogo(kf, duration) {
-    try { document.getElementById('title').animate(kf, { duration, pseudoElement: '::before' }); } catch {}
+  // Met een CSS-klasse: dat werkt ook in Safari (animate() op een ::before niet overal)
+  function bounceLogo(kind, k = 0) {
+    const h1 = document.getElementById('title');
+    if (!h1) return;
+    h1.classList.remove('egg-wig', 'egg-pop');
+    h1.style.setProperty('--egk', k);
+    void h1.offsetWidth;   // animatie opnieuw laten beginnen
+    h1.classList.add(kind);
   }
 
   // Het sliertje onderaan: boven de tabbalk (iPhone) of onderin (iPad/laptop)
@@ -251,10 +257,11 @@ const Egg = (() => {
   function onTap(e) {
     if (busy) return;
     const f = logoFork();
-    if (!f || e.clientX < f.left - 14 || e.clientX > f.left + f.width + 14) return;
+    // ruim tikvlak: de vork is maar een paar pixels breed
+    if (!f || e.clientX < f.left - 24 || e.clientX > f.left + f.width + 18) return;
     taps++; clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 900);
     const k = 6 + taps * 3;
-    bounceLogo([{ transform: 'rotate(0)' }, { transform: `rotate(${-k}deg)` }, { transform: `rotate(${k}deg)` }, { transform: 'rotate(0)' }], 260);
+    bounceLogo('egg-wig', k);
     if (taps >= 3) try { navigator.vibrate?.(12); } catch {}
     if (taps >= 5) { taps = 0; play(); }
   }

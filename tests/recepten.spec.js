@@ -367,7 +367,9 @@ test('verrassing: 5× op de vork tikken draait spaghetti, sliertje is weg te veg
     const h1 = document.getElementById('title'), r = h1.getBoundingClientRect(), cs = getComputedStyle(h1);
     return { x: r.left + parseFloat(cs.paddingLeft) + 3, y: r.top + r.height / 2 };
   });
-  for (let i = 0; i < 5; i++) { await page.mouse.click(fork.x, fork.y); await page.waitForTimeout(120); }
+  await page.mouse.click(fork.x, fork.y);
+  await expect(page.locator('#title.egg-wig')).toHaveCount(1);   // de vork wiebelt bij elke tik
+  for (let i = 0; i < 4; i++) { await page.waitForTimeout(120); await page.mouse.click(fork.x, fork.y); }
   await expect(page.locator('.egg.on')).toHaveCount(1);
   await expect(page.locator('body.egg-out')).toHaveCount(1);
   await page.waitForTimeout(3600);

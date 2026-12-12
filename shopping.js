@@ -1205,14 +1205,18 @@ const Shopping = (() => {
   }
   async function step(dir, view, redraw) {
     const i = lists.findIndex(l => l.id === list.id), next = lists[i + dir];
-    const area = view.querySelector('.shop-left');
-    if (!next) { area?.animate?.([{ transform: 'translateX(0)' }, { transform: `translateX(${-dir * 18}px)` }, { transform: 'translateX(0)' }], { duration: 260, easing: 'ease-out' }); return; }
-    const out = area?.animate?.([{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-dir * 40}px)`, opacity: 0 }], { duration: 140, easing: 'ease-in', fill: 'forwards' });
-    if (out) await out.finished.catch(() => {});
+    // Alles in de lijst schuift mee, behalve het invoerveld: dat staat op de iPhone vast onderaan en zou met een
+    // verschuiving van een omliggend blok even op een andere plek komen te staan
+    const movers = () => { const area = view.querySelector('.shop-left'); if (!area) return [];
+      return [...area.children].flatMap(el => el.classList.contains('shop-fix') ? [...el.children].filter(c => !c.classList.contains('shop-add')) : [el]); };
+    const anim = (frames, opts) => Promise.all(movers().map(el => el.animate ? el.animate(frames, opts).finished.catch(() => {}) : null));
+    if (!next) { anim([{ transform: 'translateX(0)' }, { transform: `translateX(${-dir * 18}px)` }, { transform: 'translateX(0)' }], { duration: 260, easing: 'ease-out' }); return; }
+    await anim([{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-dir * 40}px)`, opacity: 0 }], { duration: 140, easing: 'ease-in', fill: 'forwards' });
     await switchTo(next.id);
     redraw();
-    view.querySelector('.shop-left')?.animate?.([{ transform: `translateX(${dir * 40}px)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    anim([{ transform: `translateX(${dir * 40}px)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 180, easing: 'ease-out' });
   }
+
 
   return { load, render, addFromRecipe, addLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT, listsInfo, pickerHtml, bindPicker, switchTo, createList, renameList, makeDefault, deleteList };
 })();

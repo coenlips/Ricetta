@@ -347,3 +347,26 @@ test('kort lijstje: scrollen laat de balken staan', async ({ page }) => {
   expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(false);
   noErrors(errors);
 });
+
+test('wisselen van lijstje: het invoerveld blijft op zijn plek staan', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  await page.evaluate(() => Shopping.createList('Tweede')); await page.evaluate(() => Shopping.switchTo('__shopping'));
+  await page.evaluate(() => { location.hash = '#/'; }); await page.waitForTimeout(200);
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('.shop-dots');
+  const top = () => page.evaluate(() => Math.round(document.querySelector('.shop-add').getBoundingClientRect().top));
+  const start = await top();
+  // Tijdens de veegbeweging een paar keer meten
+  const seen = await page.evaluate(async () => {
+    const el = document.querySelector('.shop-list') || document.querySelector('.shop-left');
+    const t = x => new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 });
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(250)], changedTouches: [t(250)], bubbles: true }));
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t(100)], bubbles: true }));
+    const out = [];
+    for (let k = 0; k < 20; k++) { await new Promise(r => setTimeout(r, 20)); const a = document.querySelector('.shop-add'); if (a) out.push(Math.round(a.getBoundingClientRect().top)); }
+    return out;
+  });
+  await expect(page.locator('#shopName')).toHaveText('Tweede');
+  for (const y of seen) expect(Math.abs(y - start)).toBeLessThanOrEqual(1);
+  noErrors(errors);
+});

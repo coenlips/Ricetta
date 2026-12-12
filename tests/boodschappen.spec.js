@@ -259,12 +259,12 @@ test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij
   await page.click('#shopLists');
   await page.click('.lists-pop [data-act=new]');
   await page.fill('.lists-form input', 'Drogist');
-  await page.click('.lf-emos [data-emo="🧴"]');
+  await page.click('.lf-emos [data-emo="💊"]');
   await page.click('.lf-cols [data-col="aubergine"]');
   await page.evaluate(() => document.activeElement.blur());
   await page.screenshot({ path: 'test-results/lijstjes-nieuw.png' });
   await page.click('.lists-form .btn');
-  await expect(page.locator('.lt-emo')).toHaveText('🧴');
+  await expect(page.locator('.lt-emo')).toHaveText('💊');
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.shop-list-title')).color)).toBe('rgb(122, 59, 106)');
   await expect(page.locator('#shopName')).toHaveText('Drogist');
   await expect(page.locator('.shop-item')).toHaveCount(0);

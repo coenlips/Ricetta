@@ -14,7 +14,7 @@ const Shopping = (() => {
   // Kleur en emoji per lijstje, zodat je ze ook zonder titel uit elkaar houdt
   const COLORS = { rood: '#c62d1f', mosterd: '#b08415', teal: '#2f8a84', olijf: '#667a1f', aubergine: '#7a3b6a', blauw: '#2f5f8f' };
   const COLOR_NAMES = { rood: 'Tomaat', mosterd: 'Mosterd', teal: 'Teal', olijf: 'Olijf', aubergine: 'Aubergine', blauw: 'Oceaan' };
-  const EMOJIS = ['🛒', '🧺', '🥖', '🧀', '🥩', '🐟', '🥦', '🍎', '🍷', '🍺', '🧴', '💊', '🎄', '🎂', '🏕️', '🐶', '🍼', '🏠'];
+  const EMOJIS = ['🛒', '🍞', '🧀', '🥩', '🐟', '🥦', '🍎', '🍷', '🍺', '🕹️', '💊', '🎄', '🎂', '🏕️', '🐶', '🍼', '🪚', '🛋️'];
   const colorKey = l => { if (l && COLORS[l.color]) return l.color; const keys = Object.keys(COLORS), i = Math.max(0, lists.indexOf(l)); return keys[i % keys.length]; };
   const listColor = l => COLORS[colorKey(l)];
   const emojiOf_ = l => (l && l.emoji) || (l && l.id === ID ? '🛒' : '');
@@ -1154,7 +1154,7 @@ const Shopping = (() => {
     // Naam, emoji en kleur kiezen
     const form = (title, l, okText, done) => {
       const used = listsInfo().map(x => x.colorKey);
-      let emoji = l ? emojiOf_(l) : '🧺', color = l ? colorKey(l) : (Object.keys(COLORS).find(k => !used.includes(k)) || 'teal');
+      let emoji = l ? emojiOf_(l) : '🛒', color = l ? colorKey(l) : (Object.keys(COLORS).find(k => !used.includes(k)) || 'teal');
       pop.innerHTML = `<h4>${title}</h4><form class="lists-form"><input type="text" maxlength="60" value="${esc(l ? nameOf(l) : '')}" placeholder="${tt('Bijv. Weekend, Feestje, Drogist')}" enterkeyhint="done">
         <p class="lf-lab">${tt('Emoji')}</p><div class="lf-emos">${EMOJIS.map(e => `<button type="button" data-emo="${e}" class="${e === emoji ? 'on' : ''}" aria-pressed="${e === emoji}">${e}</button>`).join('')}</div>
         <p class="lf-lab">${tt('Kleur')}</p><div class="lf-cols">${Object.entries(COLORS).map(([k, c]) => `<button type="button" data-col="${k}" style="--c:${c}" class="${k === color ? 'on' : ''}" aria-pressed="${k === color}" aria-label="${tt(COLOR_NAMES[k])}" title="${tt(COLOR_NAMES[k])}"></button>`).join('')}</div>

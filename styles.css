@@ -3358,3 +3358,10 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 .sort-pop .lf-cols button + button { border-top: 0; border-radius: 50%; }
 .sort-pop .lf-cols button:hover { background: var(--c); }
 .sort-pop .lf-cols button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+
+/* iPhone, boodschappen: meldingen boven het invoerveld (dat staat daar vast onderaan) */
+@media (max-width: 699.98px) {
+  body[data-page=shop]:has(.shop-fix .shop-add) .toast { bottom: calc(var(--tb-h, 72px) + 86px); z-index: 40; }
+  body[data-page=shop].tabs-hidden:has(.shop-fix .shop-add) .toast { bottom: calc(max(var(--safe-bottom, 0px), 12px) + 80px); }
+  body[data-page=shop].shop-typing .toast { bottom: calc(var(--kb-add, 0px) + 80px); }
+}

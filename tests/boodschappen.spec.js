@@ -406,3 +406,14 @@ test('klantkaarten: dezelfde op elk lijstje, maar elk lijstje onthoudt welke kaa
   expect(where).toEqual(['__shopping']);
   noErrors(errors);
 });
+
+test('melding staat boven het invoerveld', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  await page.click('#shareTop');   // leeg lijstje: melding
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => ({ toast: document.querySelector('#toast').getBoundingClientRect().bottom, field: document.querySelector('.shop-add input').getBoundingClientRect().top }));
+  expect(r.toast).toBeLessThanOrEqual(r.field - 4);
+  await page.screenshot({ path: 'test-results/melding-boven-veld.png' });
+  noErrors(errors);
+});

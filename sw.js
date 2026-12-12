@@ -1,7 +1,7 @@
 // Service worker: zorgt dat de app ook offline werkt.
 // Verhoog VERSION na elke wijziging, samen met APP_VERSION in app.js (major.minor.patch:
 // hele punt = grote vernieuwing, tiende = nieuwe functie, honderdste = kleine aanpassing of fix).
-const VERSION = 'v1.68.5';
+const VERSION = 'v1.68.6';
 const CACHE = `recepten-${VERSION}`;
 const FILES = [
   './',
@@ -25,11 +25,11 @@ const FILES = [
   'egg.js',
   'vendor/qrcode.js',
   'manifest.webmanifest',
-  'icons/apple-touch-icon-v.png',
-  'icons/icon-192-v.png',
-  'icons/favicon-32-v.png',
-  'icons/icon-512-v.png',
-  'icons/icon-512-maskable-v.png',
+  'icons/apple-touch-icon-w.png',
+  'icons/icon-192-w.png',
+  'icons/favicon-32-w.png',
+  'icons/icon-512-w.png',
+  'icons/icon-512-maskable-w.png',
   'fonts/bebas-neue-400.woff2',
   'fonts/oswald-500.woff2',
   'fonts/oswald-600.woff2',
@@ -71,7 +71,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
   const jobs = [self.registration.showNotification(d.title || 'Ricetta', {
-    body: d.body || '', tag: d.tag || 'ricetta', icon: 'icons/icon-192-v.png', data: { url: d.url || '' },
+    body: d.body || '', tag: d.tag || 'ricetta', icon: 'icons/icon-192-w.png', data: { url: d.url || '' },
   })];
   if (typeof d.badge === 'number' && 'setAppBadge' in self.navigator) jobs.push((d.badge > 0 ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {}));
   e.waitUntil(Promise.all(jobs.map(j => j.catch(() => {}))));

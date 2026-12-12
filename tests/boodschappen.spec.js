@@ -262,6 +262,19 @@ test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij
   await page.click('.lists-form .btn');
   await expect(page.locator('#shopName')).toHaveText('Drogist');
   await expect(page.locator('.shop-item')).toHaveCount(0);
+  // Leeg lijstje: vegen over het lege deel van het scherm werkt ook
+  const swipeAt = (dx, y) => page.evaluate(([dx, y]) => {
+    const el = document.elementFromPoint(200, y);
+    const t = x => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(250)], changedTouches: [t(250)], bubbles: true }));
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t(250 + dx)], bubbles: true }));
+  }, [dx, y]);
+  await swipeAt(150, 420);
+  await expect(page.locator('#shopName')).toHaveText('Boodschappen');
+  await page.waitForTimeout(300);
+  await swipeAt(-150, 420);
+  await expect(page.locator('#shopName')).toHaveText('Drogist');
+  await page.waitForTimeout(300);
   await page.fill('[name=item]', 'tandpasta'); await page.press('[name=item]', 'Enter');
   await expect(page.locator('.shop-item')).toHaveCount(1);
   await expect(page.locator('.shop-dots i')).toHaveCount(2);

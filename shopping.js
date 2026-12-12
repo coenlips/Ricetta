@@ -1166,22 +1166,24 @@ const Shopping = (() => {
     addEventListener('keydown', key); addEventListener('hashchange', close);
     dim.onclick = close;
   }
-  // Vegen over de lijst: naar het volgende of vorige lijstje
-  function bindSwipe(view, redraw) {
-    const area = view.querySelector('.shop-left');
-    if (!area || area._swipe) return;
-    area._swipe = true;
+  // Vegen over het hele scherm (ook over het lege deel onder de lijst): naar het volgende of vorige lijstje
+  let swipeView = null, swipeDraw = null;
+  function bindSwipe(view, redraw) { swipeView = view; swipeDraw = redraw; }
+  {
     let x0 = null, y0 = 0, t0 = 0;
-    area.addEventListener('touchstart', e => {
-      if (lists.length < 2 || e.touches.length > 1 || e.target.closest('input, textarea, .shop-add, .loyal-wrap, .dishes')) { x0 = null; return; }
+    const skip = '.topbar, .tabbar, input, textarea, .shop-add, .loyal-wrap, .dishes, .sort-pop, .sort-dim, .sheet-backdrop, .acc-sheet, .page-fab';
+    document.addEventListener('touchstart', e => {
+      x0 = null;
+      if (location.hash !== '#/boodschappen' || lists.length < 2 || e.touches.length > 1 || !swipeView?.isConnected) return;
+      if (e.target.closest(skip) || document.querySelector('.sort-pop, .sheet-backdrop')) return;
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
     }, { passive: true });
-    area.addEventListener('touchend', async e => {
+    document.addEventListener('touchend', async e => {
       if (x0 === null) return;
       const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
       x0 = null;
       if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - t0 > 800) return;
-      await step(dx < 0 ? 1 : -1, view, redraw);
+      if (location.hash === '#/boodschappen' && swipeView?.isConnected) await step(dx < 0 ? 1 : -1, swipeView, swipeDraw);
     }, { passive: true });
   }
   async function step(dir, view, redraw) {

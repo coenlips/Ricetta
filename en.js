@@ -1397,4 +1397,5 @@ const I18N_EN = {
 "Aubergine": "Aubergine",
 "Oceaan": "Ocean",
 "Wat heb je nodig?": "What do you need?",
+"Er staat nog niets op dit lijstje": "There is nothing on this list yet",
 };

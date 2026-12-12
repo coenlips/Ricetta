@@ -268,6 +268,8 @@ test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.shop-list-title')).color)).toBe('rgb(122, 59, 106)');
   await expect(page.locator('#shopName')).toHaveText('Drogist');
   await expect(page.locator('.shop-item')).toHaveCount(0);
+  await expect(page.locator('.shop-title-row #shareTop')).toHaveCount(1);   // ook bij een leeg lijstje
+  await expect(page.locator('.shop-title-row #shopRoute')).toHaveCount(1);
   // Leeg lijstje: vegen over het lege deel van het scherm werkt ook
   const swipeAt = (dx, y) => page.evaluate(([dx, y]) => {
     const el = document.elementFromPoint(200, y);

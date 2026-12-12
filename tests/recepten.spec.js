@@ -327,3 +327,25 @@ test('rondleiding: laatste stap vraagt of je de voedingswaarde wilt zien', async
   expect(await page.locator('.ob').count()).toBe(0);
   noErrors(errors);
 });
+
+test('menu-overzicht: kaartjes met datumblok, aftellen en gerechten als rondjes', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(async () => {
+    const d = new Date(); d.setDate(d.getDate() + 13);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    await DB.put({ id: '__menu-a', type: 'menu', kind: 'kerst', title: 'Kerst test', date: iso, persons: 10, dishes: ['x0', 'x1', 'x2', 'x3'].map(id => ({ id, course: 'Hoofdgerecht' })), createdAt: 1 });
+    await DB.put({ id: '__menu-b', type: 'menu', kind: 'etentje', title: 'Zonder datum', date: '', persons: 4, dishes: [{ id: 'x4', course: 'Voorgerecht' }], createdAt: 2 });
+    location.hash = '#/menus';
+  });
+  await page.waitForSelector('.mm-item');
+  const a = page.locator('.mm-item[data-mid="__menu-a"]');
+  await expect(a.locator('.mm-dt b')).toHaveText(/^\d+$/);
+  await expect(a).toContainText('nog 13 dagen');
+  await expect(a.locator('.mm-stack img')).toHaveCount(4);
+  await expect(a).toContainText('4 gerechten');
+  const b = page.locator('.mm-item[data-mid="__menu-b"]');
+  await expect(b.locator('.mm-dt.nodate')).toContainText('🍷');
+  await expect(b).toContainText('Nog geen datum · 4 personen');
+  await page.screenshot({ path: 'test-results/menu-kaartjes.png' });
+  expect(errors).toEqual([]);
+});

@@ -143,12 +143,21 @@ const Menus = (() => {
   function stripHtml(menus, selId) {
     const t = today();
     const upcoming = menus.filter(x => !(x.date && x.date < t)), past = menus.filter(x => x.date && x.date < t);
-    const kindTag = x => [x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}` : '', fmtDate(x.date, false)].filter(s => s.trim()).join(' · ');
-    const item = x => { const n = dishesOf(x).length, on = x.id === selId;
+    // Kaartje: datumblok (of het icoon van het soort menu), titel, wat het is en de gerechten als rondjes
+    const until = d => { const n = Math.round((new Date(d + 'T12:00') - new Date(t + 'T12:00')) / 864e5);
+      return n < 0 ? '' : n === 0 ? tt('vandaag') : n === 1 ? tt('morgen') : tt('nog {n} dagen', { n }); };
+    const dateBox = x => {
+      if (!x.date) return `<span class="mm-dt nodate" aria-hidden="true">${KINDS[x.kind]?.emoji || MENU_ICON}</span>`;
+      const d = new Date(x.date + 'T12:00');
+      return `<span class="mm-dt" aria-hidden="true"><i>${esc(d.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', ''))}</i><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(I18N.locale, { weekday: 'long' }))}</small></span>`;
+    };
+    const item = x => { const ds = dishesOf(x), n = ds.length, on = x.id === selId;
+      const kind = x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}`.trim() : '';
+      const info = [x.date ? kind : (kind ? `${KINDS[x.kind]?.label}` : ''), x.date ? '' : tt('Nog geen datum'), tn(x.persons, '{n} persoon', '{n} personen'), x.date ? until(x.date) : ''].filter(Boolean).join(' · ');
+      const dots = ds.slice(0, 5).map(d => `<img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy">`).join('');
       return `<a class="mm-item${on ? ' on' : ''}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
-        <div class="covers">${coverImgs(x).map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}</div>
-        <div>${kindTag(x) ? `<span class="mm-tag">${esc(kindTag(x))}</span>` : ''}<b>${esc(x.title || tt('Menu'))}</b>
-        <small>${tn(x.persons, '{n} persoon', '{n} personen')} · ${tn(n, '{n} gerecht', '{n} gerechten')}</small></div></a>`; };
+        ${dateBox(x)}<div class="mm-mid"><b>${esc(x.title || tt('Menu'))}</b><small>${esc(info)}</small>
+        <span class="mm-stack">${dots}<span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span></span></div><span class="mm-go" aria-hidden="true">›</span></a>`; };
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
       <h2 class="page-title">${tt('Menu\'s')}</h2>
       <div class="mm-new">${['kerst', 'pasen', 'etentje'].map(k => `<button class="chip" data-new="${k}">${KINDS[k].emoji} ${KINDS[k].label}</button>`).join('')}</div>

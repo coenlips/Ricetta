@@ -1365,4 +1365,9 @@ const I18N_EN = {
 "{a} van {b} porties": "{a} of {b} servings",
 "het hele recept": "the whole recipe",
 "uit het recept {t}": "from the recipe {t}",
+"vandaag": "today",
+"morgen": "tomorrow",
+"nog {n} dagen": "{n} days to go",
+"Nog geen datum": "No date yet",
+"Nog geen gerechten": "No dishes yet",
 };

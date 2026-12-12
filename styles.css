@@ -3265,3 +3265,27 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 .nv-pick-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .nv-pick-acts .link { background: none; border: 0; color: var(--accent); font-weight: 600; padding: 8px; cursor: pointer; }
 .nv-kcal { white-space: nowrap; }
+
+/* Menukaartjes in het overzicht: datumblok, titel, gerechten als rondjes */
+.mm-item { gap: 12px; }
+.mm-dt { width: 52px; flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; border-right: 1px dashed var(--line); padding-right: 10px; text-align: center; }
+.mm-dt i { font: 600 11px var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-style: normal; }
+.mm-dt b { font: 400 34px/1 var(--font-title) !important; color: var(--text); letter-spacing: 0 !important; text-transform: none !important; }
+.mm-dt small { font-size: 11px !important; color: var(--muted); margin: 0 !important; }
+.mm-dt.nodate { font-size: 26px; }
+.mm-dt.nodate svg { width: 28px; height: 28px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.mm-mid { flex: 1; min-width: 0; }
+.mm-item .mm-mid b { font: 400 23px/1.05 var(--font-title); letter-spacing: .02em; text-transform: none; color: var(--accent); }
+.mm-item .mm-mid > small { margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-stack { display: flex; align-items: center; margin-top: 6px; }
+.mm-stack img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 2px solid var(--surface); margin-left: -7px; flex: none; }
+.mm-stack img:first-child { margin-left: 0; }
+.mm-stack span { font-size: 12.5px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+.mm-go { color: var(--muted); font-size: 22px; flex: none; }
+.mm-item.on .mm-stack img { border-color: var(--accent-soft); }
+@media (max-width: 899.98px) {
+  .mm-one .mm-item { margin: 0 0 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .mm-one .mm-item + .mm-item { margin-top: 0; }
+  .mm-one .mm-item .mm-mid b { font-size: 23px; }
+}
+@media (min-width: 900px) { .mm-go { display: none; } .mm-dt { width: 44px; padding-right: 8px; } .mm-dt b { font-size: 28px !important; } .mm-item .mm-mid b { font-size: 20px; } .mm-stack img { width: 24px; height: 24px; } }

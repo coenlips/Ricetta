@@ -140,7 +140,7 @@ const Menus = (() => {
   let stripScroll = 0;
   SPLIT.addEventListener('change', () => { if (/^#\/menus?(\/[^/]+)?$/.test(location.hash)) route(); });
   // De strook met alle menu's (links op iPad liggend en laptop)
-  function stripHtml(menus, selId) {
+  function stripHtml(menus, selId, big = false) {
     const t = today();
     const upcoming = menus.filter(x => !(x.date && x.date < t)), past = menus.filter(x => x.date && x.date < t);
     // Kaartje: datumblok (of het icoon van het soort menu), titel, wat het is en de gerechten als rondjes
@@ -151,7 +151,18 @@ const Menus = (() => {
       const d = new Date(x.date + 'T12:00');
       return `<span class="mm-dt" aria-hidden="true"><i>${esc(d.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', ''))}</i><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(I18N.locale, { weekday: 'long' }))}</small></span>`;
     };
-    const item = x => { const ds = dishesOf(x), n = ds.length, on = x.id === selId;
+    // Ruim: grote foto's, kalenderblaadje met de datum en onderin hoeveel dagen het nog is
+    const bigItem = x => { const n = dishesOf(x).length, d = x.date && new Date(x.date + 'T12:00');
+      const kind = x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}`.trim() : '';
+      const tag = [kind, d ? d.toLocaleDateString(I18N.locale, { weekday: 'long' }) : tt('Nog geen datum')].filter(Boolean).join(' · ');
+      const cd = x.date ? until(x.date) : '';
+      return `<a class="mm-big${d ? '' : ' nodate'}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}">
+        <div class="mm-mos">${coverImgs(x, 3).map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
+        ${d ? `<span class="mm-cal" aria-hidden="true"><i>${esc(d.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', ''))}</i><b>${d.getDate()}</b></span>` : ''}</div>
+        <div class="mm-bd"><span class="mm-tag">${esc(tag)}</span><b>${esc(x.title || tt('Menu'))}</b></div>
+        <div class="mm-ft"><span>${ICONS.people} ${esc(x.persons || 0)}</span><span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>${cd ? `<span class="mm-cd">${esc(cd)}</span>` : ''}</div></a>`; };
+    const item = x => { if (big) return bigItem(x);
+      const ds = dishesOf(x), n = ds.length, on = x.id === selId;
       const kind = x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}`.trim() : '';
       const info = [x.date ? kind : (kind ? `${KINDS[x.kind]?.label}` : ''), x.date ? '' : tt('Nog geen datum'), tn(x.persons, '{n} persoon', '{n} personen'), x.date ? until(x.date) : ''].filter(Boolean).join(' · ');
       const dots = ds.slice(0, 5).map(d => `<img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy">`).join('');
@@ -172,8 +183,14 @@ const Menus = (() => {
     if (page) return;   // eigen pagina (iPhone): gewone links, de pagina scrolt zelf
     strip.scrollTop = stripScroll;
     strip.addEventListener('scroll', () => { stripScroll = strip.scrollTop; }, { passive: true });
-    view.querySelectorAll('.mm-item').forEach(a => a.addEventListener('click', async e => { e.preventDefault(); if (beforeLeave) await beforeLeave(); location.replace(a.getAttribute('href')); }));
+    view.querySelectorAll('.mm-item, .mm-big').forEach(a => a.addEventListener('click', async e => { e.preventDefault(); if (beforeLeave) await beforeLeave(); location.replace(a.getAttribute('href')); }));
   }
+  // Overzicht compact (lijst) of ruim (grote kaarten); per toestel onthouden
+  const bigView = () => { try { return localStorage.getItem('ricetta-menu-view') === 'ruim'; } catch { return false; } };
+  const VIEW_BIG = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="10" rx="1.5"/><path d="M3.5 17.5h17M3.5 20.5h11"/></svg>';
+  const VIEW_LIST = '<svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="5" height="5" rx="1"/><rect x="3.5" y="15" width="5" height="5" rx="1"/><path d="M11.5 5.5h9M11.5 8h6M11.5 16.5h9M11.5 19h6"/></svg>';
+  const viewBtn = () => { const big = bigView(), l = big ? tt('Compact overzicht') : tt('Ruim overzicht');
+    return `<button class="icon-btn" id="mmView" aria-label="${l}" title="${l}">${big ? VIEW_LIST : VIEW_BIG}</button>`; };
   async function renderSplit(view, id) {
     const seq = routeSeq;
     document.body.dataset.page = 'menus';
@@ -187,8 +204,8 @@ const Menus = (() => {
       // iPhone: bewerken als ronde rode knop rechtsonder (op de plek van de plusknop)
       document.body.insertAdjacentHTML('beforeend', `<button class="page-fab" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`);
     }
-    else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
-    const side = stripHtml(menus, m && m.id);
+    else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${one && !m ? viewBtn() : ''}${accBtnHtml()}` });
+    const side = stripHtml(menus, m && m.id, one && !m && bigView());
     let main = `<div class="mm-main"><p class="mm-intro">${tt('Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.')}</p></div>`;
     let dishes = [], courses = [], acts_html = '';
     if (m) {
@@ -212,7 +229,11 @@ const Menus = (() => {
           : `<div class="mm-empty"><p>${tt('Nog geen gerechten in dit menu.')}</p><button class="btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk">${ICONS.edit} ${tt('Gerechten kiezen')}</button></div>`}
       </div>`;
     }
-    if (one && !m) { view.innerHTML = `<div class="mm-one">${side}</div>`; bindStrip(view, null, true); }
+    if (one && !m) {
+      view.innerHTML = `<div class="mm-one">${side}</div>`; bindStrip(view, null, true);
+      const vb = document.getElementById('mmView');
+      if (vb) vb.onclick = () => { try { localStorage.setItem('ricetta-menu-view', bigView() ? 'compact' : 'ruim'); } catch { /* geen opslag */ } renderSplit(view, null); };
+    }
     else if (one) view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${m ? `<span class="crumb-acts">${acts_html}</span>` : ''}</div>${main}</div>`;
     else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view); }
     if (m) {

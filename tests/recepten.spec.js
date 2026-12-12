@@ -347,5 +347,16 @@ test('menu-overzicht: kaartjes met datumblok, aftellen en gerechten als rondjes'
   await expect(b.locator('.mm-dt.nodate')).toContainText('🍷');
   await expect(b).toContainText('Nog geen datum · 4 personen');
   await page.screenshot({ path: 'test-results/menu-kaartjes.png' });
+  // Ruim: knop in de bovenbalk, blijft onthouden
+  await page.click('#mmView');
+  await page.waitForSelector('.mm-big');
+  await expect(page.locator('.mm-big[data-mid="__menu-a"] .mm-cd')).toHaveText('nog 13 dagen');
+  await expect(page.locator('.mm-big[data-mid="__menu-a"] .mm-mos img')).toHaveCount(3);
+  await expect(page.locator('.mm-big[data-mid="__menu-b"]')).toContainText('Nog geen datum');
+  await page.screenshot({ path: 'test-results/menu-kaartjes-ruim.png' });
+  await page.evaluate(() => { location.hash = '#/'; }); await page.waitForTimeout(300);
+  await page.evaluate(() => { location.hash = '#/menus'; }); await page.waitForSelector('.mm-big');
+  await page.click('#mmView'); await page.waitForSelector('.mm-item');
+  expect(await page.locator('.mm-big').count()).toBe(0);
   expect(errors).toEqual([]);
 });

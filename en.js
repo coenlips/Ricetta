@@ -1370,4 +1370,6 @@ const I18N_EN = {
 "nog {n} dagen": "{n} days to go",
 "Nog geen datum": "No date yet",
 "Nog geen gerechten": "No dishes yet",
+"Compact overzicht": "Compact view",
+"Ruim overzicht": "Spacious view",
 };

@@ -3289,3 +3289,21 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
   .mm-one .mm-item .mm-mid b { font-size: 23px; }
 }
 @media (min-width: 900px) { .mm-go { display: none; } .mm-dt { width: 44px; padding-right: 8px; } .mm-dt b { font-size: 28px !important; } .mm-item .mm-mid b { font-size: 20px; } .mm-stack img { width: 24px; height: 24px; } }
+
+/* Menu-overzicht ruim: grote foto's, kalenderblaadje, aftellen */
+.mm-big { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 0 0 14px; color: var(--text); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.mm-big.past { opacity: .65; }
+.mm-mos { position: relative; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; height: 150px; }
+.mm-mos img { width: 100%; height: 100%; object-fit: cover; display: block; min-width: 0; min-height: 0; }
+.mm-mos img:first-child { grid-row: span 2; }
+.mm-cal { position: absolute; left: 12px; bottom: -24px; width: 56px; background: var(--surface); border-radius: 6px; text-align: center; box-shadow: 0 2px 8px rgb(43 29 20 / .18); overflow: hidden; }
+.mm-cal i { display: block; font: 600 11px var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: #fff; background: var(--accent); font-style: normal; padding: 2px 0; }
+.mm-cal b { display: block; font: 400 30px/1.05 var(--font-title); padding: 2px 0 1px; }
+.mm-bd { padding: 8px 14px 12px 80px; min-height: 60px; }
+.mm-big.nodate .mm-bd { padding-left: 14px; }
+.mm-bd .mm-tag { font-size: 11.5px; }
+.mm-bd b { display: block; font: 400 27px/1 var(--font-title); letter-spacing: .02em; color: var(--accent); margin-top: 2px; }
+.mm-ft { display: flex; align-items: center; gap: 14px; border-top: 1px dashed var(--line); padding: 9px 14px; font-size: 13.5px; color: var(--muted); }
+.mm-ft svg { width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; margin-right: 2px; }
+.mm-cd { margin-left: auto; font: 600 12px var(--font-label); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); padding: 2px 9px; border-radius: 20px; white-space: nowrap; }
+@media (min-width: 600px) { .mm-mos { height: 200px; } }

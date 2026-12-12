@@ -373,7 +373,10 @@ test('verrassing: 5× op de vork tikken draait spaghetti, sliertje is weg te veg
   for (let i = 0; i < 4; i++) { await page.waitForTimeout(120); await page.mouse.click(fork.x, fork.y); }
   await expect(page.locator('.egg.on')).toHaveCount(1);
   await expect(page.locator('body.egg-out')).toHaveCount(1);
-  await page.waitForTimeout(3600);
+  // nog twee tikken direct erna slaan de animatie niet over
+  for (let i = 0; i < 2; i++) { await page.waitForTimeout(120); await page.mouse.click(fork.x, fork.y); }
+  await page.mouse.click(200, 400);
+  await page.waitForTimeout(3300);
   await page.screenshot({ path: 'test-results/egg-midden.png' });
   // het nestje landt op het bord
   await expect(page.locator('.eg-buon')).toHaveCSS('opacity', '1');

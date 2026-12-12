@@ -69,8 +69,10 @@ const Egg = (() => {
     bindNoodle();
   }
 
+  // De eerste seconde niet overslaan: dan tik je vaak nog door op de vork
+  let started = 0;
   function doSkip() {
-    if (!busy || skip) return;
+    if (!busy || skip || performance.now() - started < 1200) return;
     skip = true;
     root.querySelectorAll('*').forEach(el => el.getAnimations().forEach(x => { try { x.finish(); } catch {} }));
   }
@@ -126,7 +128,7 @@ const Egg = (() => {
   }
   async function run() {
     build(); place();
-    busy = true; skip = false; hideNoodle(true);
+    busy = true; skip = false; started = performance.now(); hideNoodle(true);
     const bf = q('.eg-fork'), nest = q('.eg-nest'), str = q('.eg-str'), body = document.body;
     const nestLoops = [...nest.querySelectorAll(':scope > g')];
     root.querySelectorAll('*').forEach(el => el.getAnimations().forEach(x => x.cancel()));

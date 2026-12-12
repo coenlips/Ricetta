@@ -11,6 +11,13 @@ const Shopping = (() => {
   const curId = () => { try { return localStorage.getItem(CUR) || ID; } catch { return ID; } };
   const setCur = id => { try { if (id === ID) localStorage.removeItem(CUR); else localStorage.setItem(CUR, id); } catch { /* geen opslag */ } };
   const nameOf = l => (l && l.name) || tt('Boodschappen');
+  // Kleur en emoji per lijstje, zodat je ze ook zonder titel uit elkaar houdt
+  const COLORS = { rood: '#c62d1f', mosterd: '#b08415', teal: '#2f8a84', olijf: '#667a1f', aubergine: '#7a3b6a', blauw: '#2f5f8f' };
+  const COLOR_NAMES = { rood: 'Tomaat', mosterd: 'Mosterd', teal: 'Teal', olijf: 'Olijf', aubergine: 'Aubergine', blauw: 'Oceaan' };
+  const EMOJIS = ['🛒', '🧺', '🥖', '🧀', '🥩', '🐟', '🥦', '🍎', '🍷', '🍺', '🧴', '💊', '🎉', '🎂', '🏕️', '🐶', '🍼', '🏠'];
+  const colorKey = l => { if (l && COLORS[l.color]) return l.color; const keys = Object.keys(COLORS), i = Math.max(0, lists.indexOf(l)); return keys[i % keys.length]; };
+  const listColor = l => COLORS[colorKey(l)];
+  const emojiOf_ = l => (l && l.emoji) || (l && l.id === ID ? '🛒' : '');
   async function loadAll() {
     const all = (await DB.all()).filter(isList);
     if (!all.some(r => r.id === ID)) all.unshift({ id: ID, items: [] });
@@ -40,14 +47,15 @@ const Shopping = (() => {
   }
 
   /* ---------- Meerdere lijstjes ---------- */
-  const listsInfo = () => (lists.length ? lists : [list]).map(l => ({ id: l.id, name: nameOf(l), def: l.id === ID, open: l.items.filter(i => !i.checked).length }));
+  const listsInfo = () => (lists.length ? lists : [list]).map(l => ({ id: l.id, name: nameOf(l), def: l.id === ID, open: l.items.filter(i => !i.checked).length, emoji: emojiOf_(l), color: listColor(l), colorKey: colorKey(l) }));
   async function switchTo(id) { setCur(id); await load(); }
-  async function createList(name) {
-    const l = { id: `${ID}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, type: 'shoplist', name: name.trim().slice(0, 60), items: [], createdAt: Date.now() };
+  async function createList(name, look = {}) {
+    const l = { id: `${ID}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, type: 'shoplist', name: name.trim().slice(0, 60), items: [], createdAt: Date.now(), ...look };
     await DB.put(l); await switchTo(l.id); return l;
   }
-  async function renameList(id, name) {
+  async function renameList(id, name, look = {}) {
     await loadAll(); const l = lists.find(x => x.id === id); if (!l) return;
+    Object.assign(l, look);
     l.name = name.trim().slice(0, 60); await DB.put(l); await load();
   }
   // Standaard maken: de inhoud wisselt van plek met het standaardlijstje (dat record blijft het standaardlijstje voor de server)
@@ -55,8 +63,8 @@ const Shopping = (() => {
     await loadAll();
     const a = lists.find(x => x.id === ID), b = lists.find(x => x.id === id);
     if (!a || !b || a === b) return;
-    a.name = nameOf(a);
-    for (const k of ['name', 'items', 'sources']) { const t = a[k]; if (b[k] === undefined) delete a[k]; else a[k] = b[k]; if (t === undefined) delete b[k]; else b[k] = t; }
+    a.name = nameOf(a); a.emoji = emojiOf_(a); a.color = colorKey(a); b.color = colorKey(b);
+    for (const k of ['name', 'emoji', 'color', 'items', 'sources']) { const t = a[k]; if (b[k] === undefined) delete a[k]; else a[k] = b[k]; if (t === undefined) delete b[k]; else b[k] = t; }
     const wasCur = curId();
     await DB.put(a); await DB.put(b);
     setCur(wasCur === id ? ID : wasCur === ID ? id : wasCur);
@@ -72,7 +80,7 @@ const Shopping = (() => {
   function pickerHtml() {
     const ls = listsInfo();
     if (ls.length < 2) return '';
-    return `<div class="shop-target"><span>${tt('Op lijstje')}</span><div class="chips">${ls.map(l => `<button type="button" class="chip${l.def ? ' on' : ''}" data-target="${esc(l.id)}" aria-pressed="${l.def}">${esc(l.name)}</button>`).join('')}</div></div>`;
+    return `<div class="shop-target"><span>${tt('Op lijstje')}</span><div class="chips">${ls.map(l => `<button type="button" class="chip list-chip${l.def ? ' on' : ''}" style="--lc:${l.color}" data-target="${esc(l.id)}" aria-pressed="${l.def}">${l.emoji ? `<span class="lc-emo">${l.emoji}</span>` : ''}${esc(l.name)}</button>`).join('')}</div></div>`;
   }
   function bindPicker(root) {
     let target = ID;
@@ -988,12 +996,12 @@ const Shopping = (() => {
           <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;
       view.innerHTML = `
-        <section class="shop">
+        <section class="shop" style="--lc:${listColor(list)}">
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${ScrollFold.hidden('cardToggle') ? ' scroll-away' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
-          <div class="shop-title-row"><h2 class="page-title" id="shopName">${esc(nameOf(list))}</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button><button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
-          ${lists.length > 1 ? `<div class="shop-dots" aria-hidden="true">${lists.map(l => `<i${l.id === list.id ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}
+          <div class="shop-title-row"><h2 class="page-title shop-list-title">${emojiOf_(list) ? `<span class="lt-emo" aria-hidden="true">${emojiOf_(list)}</span>` : ''}<span id="shopName">${esc(nameOf(list))}</span></h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button><button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
+          ${lists.length > 1 ? `<div class="shop-dots" aria-hidden="true">${lists.map(l => `<i style="--c:${listColor(l)}"${l.id === list.id ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="${listening ? tt('Zeg wat je nodig hebt…') : tt('Voeg toe, bijv. 2 pakken melk')}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="${tt('Veld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></span>
             <button class="btn small" aria-label="${tt('Toevoegen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10"/><path d="M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 13.5v3.5M12 13.5v3.5M15 13.5v3.5"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg></button>
@@ -1131,24 +1139,33 @@ const Shopping = (() => {
     const close = () => { pop.remove(); dim.remove(); mark(false); removeEventListener('keydown', key); removeEventListener('hashchange', close); };
     const key = e => { if (e.key === 'Escape') close(); };
     const after = async () => { redraw(); };
-    const form = (title, value, okText, done) => {
-      pop.innerHTML = `<h4>${title}</h4><form class="lists-form"><input type="text" maxlength="60" value="${esc(value)}" placeholder="${tt('Bijv. Weekend, Feestje, Drogist')}" enterkeyhint="done"><div class="lists-form-acts"><button type="button" class="link" data-back>${tt('Annuleer')}</button><button class="btn small">${okText}</button></div></form>`;
-      const inp = pop.querySelector('input'); inp.focus(); inp.select();
+    // Naam, emoji en kleur kiezen
+    const form = (title, l, okText, done) => {
+      const used = listsInfo().map(x => x.colorKey);
+      let emoji = l ? emojiOf_(l) : '🧺', color = l ? colorKey(l) : (Object.keys(COLORS).find(k => !used.includes(k)) || 'teal');
+      pop.innerHTML = `<h4>${title}</h4><form class="lists-form"><input type="text" maxlength="60" value="${esc(l ? nameOf(l) : '')}" placeholder="${tt('Bijv. Weekend, Feestje, Drogist')}" enterkeyhint="done">
+        <p class="lf-lab">${tt('Emoji')}</p><div class="lf-emos">${EMOJIS.map(e => `<button type="button" data-emo="${e}" class="${e === emoji ? 'on' : ''}" aria-pressed="${e === emoji}">${e}</button>`).join('')}</div>
+        <p class="lf-lab">${tt('Kleur')}</p><div class="lf-cols">${Object.entries(COLORS).map(([k, c]) => `<button type="button" data-col="${k}" style="--c:${c}" class="${k === color ? 'on' : ''}" aria-pressed="${k === color}" aria-label="${tt(COLOR_NAMES[k])}" title="${tt(COLOR_NAMES[k])}"></button>`).join('')}</div>
+        <div class="lists-form-acts"><button type="button" class="link" data-back>${tt('Annuleer')}</button><button class="btn small">${okText}</button></div></form>`;
+      const inp = pop.querySelector('input'); if (!l) inp.focus();
+      const pickIn = (sel, attr, set) => pop.querySelectorAll(sel).forEach(b => b.onclick = () => { set(b.dataset[attr]); pop.querySelectorAll(sel).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
+      pickIn('[data-emo]', 'emo', v => { emoji = v; });
+      pickIn('[data-col]', 'col', v => { color = v; });
       pop.querySelector('[data-back]').onclick = draw;
-      pop.querySelector('form').onsubmit = async e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; } await done(v); close(); after(); };
+      pop.querySelector('form').onsubmit = async e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; } await done(v, { emoji, color }); close(); after(); };
     };
     function draw() {
       const ls = listsInfo(), cur = list.id;
-      pop.innerHTML = `<h4>${tt('Boodschappenlijstjes')}</h4>${ls.map(l => `<button type="button" role="menuitemradio" aria-checked="${l.id === cur}" data-list="${esc(l.id)}" class="${l.id === cur ? 'on' : ''}"><span class="ic">${l.def ? STAR : LISTS_ICON}</span>
-          <span class="t"><b>${esc(l.name)}</b><small>${[l.def ? tt('standaard') : '', l.open ? tn(l.open, '{n} te halen', '{n} te halen') : tt('leeg')].filter(Boolean).join(' · ')}</small></span>${l.id === cur ? tick : ''}</button>`).join('')}
+      pop.innerHTML = `<h4>${tt('Boodschappenlijstjes')}</h4>${ls.map(l => `<button type="button" role="menuitemradio" aria-checked="${l.id === cur}" data-list="${esc(l.id)}" class="${l.id === cur ? 'on' : ''}" style="--lc:${l.color}"><span class="ic lc-ic">${l.emoji || LISTS_ICON}</span>
+          <span class="t"><b>${esc(l.name)}${l.def ? `<i class="lc-star" aria-label="${tt('standaard')}">${STAR}</i>` : ''}</b><small>${[l.def ? tt('standaard') : '', l.open ? tn(l.open, '{n} te halen', '{n} te halen') : tt('leeg')].filter(Boolean).join(' · ')}</small></span>${l.id === cur ? tick : ''}</button>`).join('')}
         <div class="lists-acts">
           <button type="button" class="lists-act" data-act="new">+ ${tt('Nieuw lijstje')}</button>
-          <button type="button" class="lists-act" data-act="rename">${tt('Naam wijzigen')}</button>
+          <button type="button" class="lists-act" data-act="rename">${tt('Aanpassen')}</button>
           ${cur !== ID ? `<button type="button" class="lists-act" data-act="default">${tt('Maak standaard')}</button><button type="button" class="lists-act danger" data-act="delete">${tt('Verwijderen')}</button>` : ''}
         </div>${ls.length > 1 ? `<p class="sort-hint">${tt('Veeg over de lijst om te wisselen. Recepten en menu’s zetten boodschappen standaard op het lijstje met de ster.')}</p>` : ''}`;
       pop.querySelectorAll('[data-list]').forEach(b => b.onclick = async () => { await switchTo(b.dataset.list); close(); after(); });
-      pop.querySelector('[data-act=new]').onclick = () => form(tt('Nieuw lijstje'), '', tt('Maak'), v => createList(v));
-      pop.querySelector('[data-act=rename]').onclick = () => form(tt('Naam wijzigen'), nameOf(list), tt('Bewaar'), v => renameList(list.id, v));
+      pop.querySelector('[data-act=new]').onclick = () => form(tt('Nieuw lijstje'), null, tt('Maak'), (v, look) => createList(v, look));
+      pop.querySelector('[data-act=rename]').onclick = () => form(tt('Lijstje aanpassen'), list, tt('Bewaar'), (v, look) => renameList(list.id, v, look));
       const def = pop.querySelector('[data-act=default]');
       if (def) def.onclick = async () => { const n = nameOf(list); await makeDefault(list.id); close(); after(); toast(tt('{t} is nu het standaardlijstje', { t: n })); };
       const del = pop.querySelector('[data-act=delete]');

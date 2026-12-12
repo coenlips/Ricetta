@@ -259,7 +259,13 @@ test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij
   await page.click('#shopLists');
   await page.click('.lists-pop [data-act=new]');
   await page.fill('.lists-form input', 'Drogist');
+  await page.click('.lf-emos [data-emo="🧴"]');
+  await page.click('.lf-cols [data-col="aubergine"]');
+  await page.evaluate(() => document.activeElement.blur());
+  await page.screenshot({ path: 'test-results/lijstjes-nieuw.png' });
   await page.click('.lists-form .btn');
+  await expect(page.locator('.lt-emo')).toHaveText('🧴');
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.shop-list-title')).color)).toBe('rgb(122, 59, 106)');
   await expect(page.locator('#shopName')).toHaveText('Drogist');
   await expect(page.locator('.shop-item')).toHaveCount(0);
   // Leeg lijstje: vegen over het lege deel van het scherm werkt ook
@@ -279,7 +285,8 @@ test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij
   await expect(page.locator('.shop-item')).toHaveCount(1);
   await expect(page.locator('.shop-dots i')).toHaveCount(2);
   await page.evaluate(() => document.activeElement.blur());
-  await page.click('#shopLists');
+  await page.screenshot({ path: 'test-results/lijstjes-kop.png', clip: { x: 0, y: 0, width: 390, height: 300 } });
+  await page.click('#shopLists'); await page.waitForTimeout(350);
   await page.screenshot({ path: 'test-results/lijstjes-menu.png' });
   // Wisselen in het menutje
   await page.click('.lists-pop [data-list="__shopping"]');
@@ -303,7 +310,7 @@ test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij
   await page.evaluate(() => { location.hash = '#/r/x0'; }); await page.waitForSelector('#copyBtn');
   await page.click('#copyBtn');
   await expect(page.locator('.shop-target [data-target]')).toHaveCount(2);
-  await expect(page.locator('.shop-target .chip.on')).toHaveText('Boodschappen');
+  await expect(page.locator('.shop-target .chip.on')).toContainText('Boodschappen');
   await page.click('.shop-target [data-target]:not(.on)');
   await page.screenshot({ path: 'test-results/lijstjes-kiezen.png' });
   await page.click('#shopAdd');

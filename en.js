@@ -1387,4 +1387,13 @@ const I18N_EN = {
 "Lijstje {t} met alle boodschappen verwijderen?": "Delete the list {t} with everything on it?",
 "{t} verwijderd": "{t} deleted",
 "Nieuw: meerdere boodschappenlijstjes. Tik bij Boodschappen op het lijstjes-icoon in de bovenbalk om een lijstje te maken, te wisselen of een naam te geven, of veeg over de lijst. Het lijstje met de ster is het standaardlijstje; bij het toevoegen vanuit een recept of menu kies je zelf op welk lijstje het komt.": "New: multiple shopping lists. On Shopping, tap the lists icon in the top bar to create, switch or rename a list, or swipe across the list. The list with the star is the default; when adding from a recipe or menu you choose which list it goes on.",
+"Aanpassen": "Edit",
+"Lijstje aanpassen": "Edit list",
+"Emoji": "Emoji",
+"Tomaat": "Tomato",
+"Mosterd": "Mustard",
+"Teal": "Teal",
+"Olijf": "Olive",
+"Aubergine": "Aubergine",
+"Oceaan": "Ocean",
 };

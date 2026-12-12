@@ -3311,8 +3311,9 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 /* Meerdere boodschappenlijstjes */
 .shop-title-row .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shop-dots { display: flex; gap: 6px; margin: -8px 0 10px; }
-.shop-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
-.shop-dots i.on { background: var(--accent); }
+.shop-dots { align-items: center; }
+.shop-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--c, var(--line)); opacity: .45; transition: width .2s, opacity .2s; }
+.shop-dots i.on { width: 18px; opacity: 1; }
 .shop-lists-btn { position: relative; }
 .shop-lists-btn.on { background: var(--accent-soft); border-radius: 50%; }
 .lists-badge { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: #fff; font: 600 10px/16px var(--font-label); text-align: center; }
@@ -3331,3 +3332,28 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 .shop-target { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
 .shop-target > span { font: 500 11px var(--font-label); letter-spacing: .16em; text-transform: uppercase; color: var(--mustard); }
 .shop-target .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Kleur en emoji per lijstje */
+.shop-list-title { color: var(--lc, var(--text)); display: flex; align-items: center; gap: 4px; }
+.shop-list-title #shopName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-emo { font-size: 27px; line-height: 1; flex: none; transform: translateY(-3px); }
+.lists-pop .lc-ic { background: color-mix(in srgb, var(--lc) 16%, var(--surface)); color: var(--lc); font-size: 17px; }
+.lists-pop .lc-ic svg { stroke: var(--lc); }
+.lists-pop button.on b { color: var(--lc); }
+.lists-pop button.on .tick { color: var(--lc); }
+.lists-pop b { display: flex; align-items: center; gap: 6px; }
+.lc-star { display: inline-flex; font-style: normal; }
+.lc-star svg { width: 14px; height: 14px; fill: var(--mustard); stroke: none; }
+.list-chip { display: inline-flex; align-items: center; gap: 6px; }
+.list-chip .lc-emo { font-size: 15px; }
+.shop-target .list-chip.on { background: var(--lc); border-color: var(--lc); color: #fff; }
+.lf-lab { margin: 12px 0 6px; font: 500 11px var(--font-label); letter-spacing: .16em; text-transform: uppercase; color: var(--mustard); }
+.lf-emos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.sort-pop .lf-emos button { width: auto; padding: 0; height: 38px; justify-content: center; font-size: 20px; border: 1.5px solid transparent; border-radius: 8px; }
+.sort-pop .lf-emos button + button { border-top: 1.5px solid transparent; border-radius: 8px; }
+.sort-pop .lf-emos button.on { border-color: var(--text); background: var(--bg); }
+.lf-cols { display: flex; gap: 10px; flex-wrap: wrap; }
+.sort-pop .lf-cols button { width: 32px; height: 32px; padding: 0; border-radius: 50%; background: var(--c); border: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 2px var(--surface); }
+.sort-pop .lf-cols button + button { border-top: 0; border-radius: 50%; }
+.sort-pop .lf-cols button:hover { background: var(--c); }
+.sort-pop .lf-cols button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }

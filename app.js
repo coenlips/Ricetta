@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.67.2 · 12 december 2026';
+const APP_VERSION = '1.67.3 · 12 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -5351,6 +5351,8 @@ const typingNow = () => !!document.activeElement?.matches?.('input:not([type=che
     if (!small.matches || !document.body.classList.contains('has-tabbar') || Date.now() < (state.quietScrollUntil || 0) || typingNow()) { lastY = y; return; }
     if (y <= 40) { document.body.classList.remove('tabs-hidden'); lastY = y; dir('up'); return; }
     if (Math.abs(d) < 10) return;
+    // Korte pagina (bijv. een klein boodschappenlijstje): niets te scrollen, dus de balken blijven gewoon staan
+    if (document.documentElement.scrollHeight - innerHeight < 120) { document.body.classList.remove('tabs-hidden'); lastY = y; dir('up'); return; }
     const atEnd = y + innerHeight >= document.documentElement.scrollHeight - 4;   // terugveren onderaan telt niet als terugscrollen
     if (d > 0) { document.body.classList.add('tabs-hidden'); dir('down'); }
     else if (!atEnd) { document.body.classList.remove('tabs-hidden'); dir('up'); }

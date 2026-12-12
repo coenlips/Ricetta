@@ -335,3 +335,15 @@ test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij
   await expect(page.locator('.shop-dots')).toHaveCount(0);
   noErrors(errors);
 });
+
+test('kort lijstje: scrollen laat de balken staan', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  for (const [i, t] of ['melk', 'brood', 'kaas'].entries()) { await page.fill('[name=item]', t); await page.press('[name=item]', 'Enter'); await expect(page.locator('.shop-item')).toHaveCount(i + 1); }
+  await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(600);
+  // Zoals iOS bij een te hoge pagina: toch een stukje (laten) scrollen
+  await page.evaluate(() => { document.body.style.minHeight = (innerHeight + 90) + 'px'; });
+  await scrollTo(page, 90);
+  expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(false);
+  noErrors(errors);
+});

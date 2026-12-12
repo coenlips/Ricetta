@@ -1,6 +1,6 @@
 # Veiligheid en onderhoud van Ricetta
 
-Laatste controle: 11 december 2026 (app 1.64.2, alle onderdelen bijgewerkt)
+Laatste controle: 12 december 2026 (PHP-versie en wat er online komt). Onderdelen van anderen: 11 december 2026 (app 1.64.2, alle onderdelen bijgewerkt).
 
 ## Gebruikte onderdelen van anderen
 
@@ -18,10 +18,12 @@ Laatste controle: 11 december 2026 (app 1.64.2, alle onderdelen bijgewerkt)
 
 De server (`server/api.php`, `server/cron.php`) is gewone PHP zonder onderdelen van anderen. Wel belangrijk:
 
-- **PHP-versie bij Webreus.** Kijk in het controlepaneel welke versie draait. PHP 8.2 krijgt na 31 december 2026 geen beveiligingsupdates meer. Kies PHP 8.3 of 8.4.
+- **PHP-versie bij Webreus:** 8.6 (gecontroleerd op 12 december 2026). Kijk elke maand of die nog beveiligingsupdates krijgt.
 - **MySQL/MariaDB** wordt door Webreus bijgehouden.
 
 Alle onderdelen staan op de eigen site. De app laadt niets van een CDN of een andere site.
+
+Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app en de pagina `over/` nodig hebben (zie `.github/workflows/pages.yml`). `server/`, `tests/`, `tools/`, `README.md` en `VEILIGHEID.md` staan niet op ricetta-app.nl.
 
 ## Wat er al goed geregeld is
 
@@ -34,7 +36,12 @@ Alle onderdelen staan op de eigen site. De app laadt niets van een CDN of een an
 - Recepten van websites ophalen: alleen openbare adressen, elke doorverwijzing opnieuw gecontroleerd.
 - `config.php` (met het databasewachtwoord) staat niet in git.
 
-## Verbeterd bij deze controle (1.64.0)
+## Verbeterd op 12 december 2026
+
+1. **Alleen de app online.** Voorheen zette de publicatie de hele repo op ricetta-app.nl, ook `server/api.php`, `server/cron.php`, `tests/`, `tools/`, de README en dit bestand. Nu alleen de bestanden die de app nodig heeft, net als bij de Paklijst, de knutselkast en Canasta. Zo kan niemand de servercode of de testbestanden meer via de website bekijken.
+2. **PHP 8.6 bij Webreus** (gecontroleerd op 12 december 2026).
+
+## Verbeterd bij de controle van 11 december 2026 (1.64.0)
 
 1. **Content-Security-Policy** in `index.html`. De browser voert alleen scripts van de eigen site uit, ook als er ooit iets kwaads in een recept terechtkomt.
 2. **Foto-adressen worden altijd ge-escaped** in de html (bescherming tegen scripts in een gedeeld recept). Inline `onload`/`onerror` is vervangen door één centrale afhandeling.

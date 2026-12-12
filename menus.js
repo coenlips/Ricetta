@@ -498,7 +498,7 @@ ${blocks.join('\n\n---\n\n')}
       <div class="sheet-head shop-sheet-head"><button class="text-btn" data-close>${tt('Annuleer')}</button><button class="btn small" id="shopAddTop"></button></div>
       <h3 class="shop-title">${tt('Boodschappen voor {t}', { t: esc(m.title) })}</h3>
       <p class="acc-sheet-text">${tn(m.persons, 'Omgerekend naar {n} persoon; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.', 'Omgerekend naar {n} personen; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.')}</p>
-      <div class="shop-pick" id="shopPick"></div>
+      ${Shopping.pickerHtml()}<div class="shop-pick" id="shopPick"></div>
       <button class="btn" id="shopAdd"></button>`, tt('Boodschappen voor het menu'));
     const draw = () => {
       s.$('#shopPick').innerHTML = groups.map(gr => {
@@ -519,13 +519,14 @@ ${blocks.join('\n\n---\n\n')}
     };
     draw();
     s.$('#shopAddTop').onclick = () => s.$('#shopAdd').click();
+    const target = Shopping.bindPicker(s.el);
     s.$('#shopAdd').onclick = async () => {
       const pick = rows.filter(x => x.buy);
       for (const gr of groups) {
         const ls = pick.filter(x => x.gr === gr);
         if (ls.length) await Shopping.addFromRecipe(ls.map(x => x.line), gr.serv / gr.base, gr.title, {
           recipeId: gr.src.id, servings: gr.serv, sub: gr.sub || '', course: gr.course || '', courses: coursesOfMenu(m),
-          menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons });
+          menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons }, target());
       }
       await rememberPantry(rows.map(x => ({ line: x.line, buy: x.buy })));
       s.close(); Shopping.updateBadge();

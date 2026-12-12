@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.66.11 · 12 december 2026';
+const APP_VERSION = '1.67.0 · 12 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1979,7 +1979,7 @@ function openShopSheet(r, ingr, done, factor) {
     <div class="sheet-head shop-sheet-head"><button class="text-btn" data-close>${tt('Annuleer')}</button><button class="btn small" id="shopAddTop"></button></div>
     <h3 class="shop-title">${tt('Op de boodschappenlijst')}</h3>
     <p class="acc-sheet-text">${tt('Tik weg wat je al in huis hebt.')}</p>
-    <div class="shop-pick" id="shopPick"></div>
+    ${Shopping.pickerHtml()}<div class="shop-pick" id="shopPick"></div>
     <button class="btn" id="shopAdd"></button>`, tt('Op de boodschappenlijst'));
   const draw = () => {
     rows.forEach(x => { if (x.key) x.text = show(x.line, fac(x.g)); });
@@ -2010,13 +2010,14 @@ function openShopSheet(r, ingr, done, factor) {
   };
   draw();
   s.$('#shopAddTop').onclick = () => s.$('#shopAdd').click();
+  const target = Shopping.bindPicker(s.el);
   s.$('#shopAdd').onclick = async () => {
     const active = rows.filter(x => x.key && (x.g === 'main' || partOn.has(x.g)));
     const pick = active.filter(x => x.buy);
-    await Shopping.addFromRecipe(pick.filter(x => x.g === 'main').map(x => x.line), fac('main'), r.title, { recipeId: r.id, servings: serv.main });
+    await Shopping.addFromRecipe(pick.filter(x => x.g === 'main').map(x => x.line), fac('main'), r.title, { recipeId: r.id, servings: serv.main }, target());
     for (const p of parts.filter(p => partOn.has(p.id))) {
       const ls = pick.filter(x => x.g === p.id).map(x => x.line);
-      if (ls.length) await Shopping.addFromRecipe(ls, fac(p.id), p.title, { recipeId: p.id, servings: serv[p.id], sub: tt('onderdeel van {t}', { t: r.title }) });
+      if (ls.length) await Shopping.addFromRecipe(ls, fac(p.id), p.title, { recipeId: p.id, servings: serv[p.id], sub: tt('onderdeel van {t}', { t: r.title }) }, target());
     }
     // Onthouden wat je wegtikt (niet wat je tijdens het koken hebt afgestreept, en niet de onderdeel-regel zelf)
     await rememberPantry(active.filter(x => !x.used && !(x.part && partOn.has(x.part.id))).map(x => ({ line: x.line, buy: x.buy })));
@@ -3232,6 +3233,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.67.0', date: '12 december 2026', sections: [{ items: [
+    'Nieuw: meerdere boodschappenlijstjes. Tik bij Boodschappen op het lijstjes-icoon in de bovenbalk om een lijstje te maken, te wisselen of een naam te geven, of veeg over de lijst. Het lijstje met de ster is het standaardlijstje; bij het toevoegen vanuit een recept of menu kies je zelf op welk lijstje het komt.',
+  ] }] },
   { v: '1.66.0', date: '11 december 2026', sections: [{ items: [
     'Nieuw: voedingswaarde per portie. Zet het aan bij Instellingen → Boodschappen & koken. Bij elk recept zie je dan calorieën, eiwit, koolhydraten, vet, suikers en zout, berekend met de Nederlandse voedingsmiddelentabel (NEVO) van het RIVM. Onder "Bekijk" kies je zelf een ander product als een ingrediënt niet goed herkend is.',
   ] }] },

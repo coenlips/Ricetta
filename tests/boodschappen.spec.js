@@ -246,3 +246,72 @@ test('een tekstlijstje plakken: elke regel een eigen boodschap, zonder opsomming
   expect(await page.inputValue('[name=item]')).toBe('');
   noErrors(errors);
 });
+
+test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij toevoegen, standaard maken', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  for (const [i, t] of ['melk', 'brood'].entries()) { await page.fill('[name=item]', t); await page.press('[name=item]', 'Enter'); await expect(page.locator('.shop-item')).toHaveCount(i + 1); }
+  await page.evaluate(() => document.activeElement.blur());
+  await expect(page.locator('#shopName')).toHaveText('Boodschappen');
+  await expect(page.locator('.shop-title-row #shopRoute')).toHaveCount(1);
+  await expect(page.locator('#topActions #shopRoute')).toHaveCount(0);
+  // Nieuw lijstje via het menutje in de bovenbalk
+  await page.click('#shopLists');
+  await page.click('.lists-pop [data-act=new]');
+  await page.fill('.lists-form input', 'Drogist');
+  await page.click('.lists-form .btn');
+  await expect(page.locator('#shopName')).toHaveText('Drogist');
+  await expect(page.locator('.shop-item')).toHaveCount(0);
+  await page.fill('[name=item]', 'tandpasta'); await page.press('[name=item]', 'Enter');
+  await expect(page.locator('.shop-item')).toHaveCount(1);
+  await expect(page.locator('.shop-dots i')).toHaveCount(2);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.click('#shopLists');
+  await page.screenshot({ path: 'test-results/lijstjes-menu.png' });
+  // Wisselen in het menutje
+  await page.click('.lists-pop [data-list="__shopping"]');
+  await expect(page.locator('#shopName')).toHaveText('Boodschappen');
+  await expect(page.locator('.shop-item')).toHaveCount(2);
+  // Vegen: naar links = volgende lijstje
+  const swipeList = dx => page.evaluate(dx => {
+    const el = document.querySelector('.shop-list');
+    const t = x => new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 });
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(250)], changedTouches: [t(250)], bubbles: true }));
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t(250 + dx)], bubbles: true }));
+  }, dx);
+  await swipeList(-150);
+  await expect(page.locator('#shopName')).toHaveText('Drogist');
+  await page.waitForTimeout(300);
+  await swipeList(150);
+  await expect(page.locator('#shopName')).toHaveText('Boodschappen');
+  // Bolletje telt het standaardlijstje
+  await expect(page.locator('.cart-badge').first()).toHaveText('2');
+  // Toevoegen vanuit een recept: kiezen op welk lijstje
+  await page.evaluate(() => { location.hash = '#/r/x0'; }); await page.waitForSelector('#copyBtn');
+  await page.click('#copyBtn');
+  await expect(page.locator('.shop-target [data-target]')).toHaveCount(2);
+  await expect(page.locator('.shop-target .chip.on')).toHaveText('Boodschappen');
+  await page.click('.shop-target [data-target]:not(.on)');
+  await page.screenshot({ path: 'test-results/lijstjes-kiezen.png' });
+  await page.click('#shopAdd');
+  await page.waitForTimeout(400);
+  const counts = await page.evaluate(async () => Object.fromEntries((await DB.all()).filter(r => String(r.id).startsWith('__shopping')).map(r => [r.name || 'std', r.items.length])));
+  expect(counts.std).toBe(2);
+  expect(counts.Drogist).toBeGreaterThan(1);
+  // Standaard maken: Drogist wordt het standaardlijstje (en blijft open)
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopName');
+  await page.click('#shopLists'); await page.click('.lists-pop [data-list]:not(.on)');
+  await expect(page.locator('#shopName')).toHaveText('Drogist');
+  await page.click('#shopLists'); await page.click('.lists-pop [data-act=default]');
+  await expect(page.locator('#shopName')).toHaveText('Drogist');
+  await expect.poll(() => page.evaluate(async () => (await DB.get('__shopping')).name)).toBe('Drogist');
+  await expect(page.locator('.cart-badge').first()).toHaveText(/^[3-9]|\d\d/);
+  // Het andere lijstje verwijderen
+  await page.click('#shopLists'); await page.click('.lists-pop [data-list]:not(.on)');
+  await expect(page.locator('#shopName')).toHaveText('Boodschappen');
+  page.once('dialog', d => d.accept());
+  await page.click('#shopLists'); await page.click('.lists-pop [data-act=delete]');
+  await expect(page.locator('#shopName')).toHaveText('Drogist');
+  await expect(page.locator('.shop-dots')).toHaveCount(0);
+  noErrors(errors);
+});

@@ -3,12 +3,25 @@
 // Boodschappenlijst. Wordt als één apart record ('__shopping') in de receptenopslag
 // bewaard, zodat hij automatisch meegaat met de online back-up.
 const Shopping = (() => {
-  const ID = '__shopping';
+  const ID = '__shopping';   // het standaardlijstje (de server kent alleen dit record: Paklijst, meldingen, bolletje)
   let list = { id: ID, items: [] };
-
+  let lists = [];   // alle lijstjes: het standaardlijstje eerst, daarna in volgorde van aanmaken
+  const isList = r => r && (r.id === ID || String(r.id).startsWith(ID + '-')) && !r.deleted;
+  const CUR = 'ricetta-shop-list';   // welk lijstje open staat, per toestel
+  const curId = () => { try { return localStorage.getItem(CUR) || ID; } catch { return ID; } };
+  const setCur = id => { try { if (id === ID) localStorage.removeItem(CUR); else localStorage.setItem(CUR, id); } catch { /* geen opslag */ } };
+  const nameOf = l => (l && l.name) || tt('Boodschappen');
+  async function loadAll() {
+    const all = (await DB.all()).filter(isList);
+    if (!all.some(r => r.id === ID)) all.unshift({ id: ID, items: [] });
+    all.forEach(r => { if (!Array.isArray(r.items)) r.items = []; });
+    lists = all.sort((a, b) => a.id === ID ? -1 : b.id === ID ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
+    return lists;
+  }
   async function load() {
-    const r = await DB.get(ID);
-    list = r && Array.isArray(r.items) ? r : { id: ID, items: [] };
+    await loadAll();
+    list = lists.find(l => l.id === curId()) || lists[0];
+    if (list.id !== curId()) setCur(list.id);
     updateBadge();
     return list;
   }
@@ -17,6 +30,57 @@ const Shopping = (() => {
     if (Array.isArray(list.sources)) list.sources = list.sources.filter(s => list.items.some(i => i.from.includes(s.title)));
     await DB.put(list);   // DB.put zet de tijdstempel en start de back-up
     updateBadge();
+  }
+  // Iets doen met een ander lijstje dan het open lijstje (toevoegen vanuit een recept of menu)
+  async function withList(id, fn) {
+    await loadAll();
+    const cur = lists.find(l => l.id === curId()) || lists[0];
+    list = lists.find(l => l.id === id) || lists[0];
+    try { await fn(); await save(); } finally { list = cur; updateBadge(); }
+  }
+
+  /* ---------- Meerdere lijstjes ---------- */
+  const listsInfo = () => (lists.length ? lists : [list]).map(l => ({ id: l.id, name: nameOf(l), def: l.id === ID, open: l.items.filter(i => !i.checked).length }));
+  async function switchTo(id) { setCur(id); await load(); }
+  async function createList(name) {
+    const l = { id: `${ID}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, type: 'shoplist', name: name.trim().slice(0, 60), items: [], createdAt: Date.now() };
+    await DB.put(l); await switchTo(l.id); return l;
+  }
+  async function renameList(id, name) {
+    await loadAll(); const l = lists.find(x => x.id === id); if (!l) return;
+    l.name = name.trim().slice(0, 60); await DB.put(l); await load();
+  }
+  // Standaard maken: de inhoud wisselt van plek met het standaardlijstje (dat record blijft het standaardlijstje voor de server)
+  async function makeDefault(id) {
+    await loadAll();
+    const a = lists.find(x => x.id === ID), b = lists.find(x => x.id === id);
+    if (!a || !b || a === b) return;
+    a.name = nameOf(a);
+    for (const k of ['name', 'items', 'sources']) { const t = a[k]; if (b[k] === undefined) delete a[k]; else a[k] = b[k]; if (t === undefined) delete b[k]; else b[k] = t; }
+    const wasCur = curId();
+    await DB.put(a); await DB.put(b);
+    setCur(wasCur === id ? ID : wasCur === ID ? id : wasCur);
+    await load();
+  }
+  async function deleteList(id) {
+    if (id === ID) return;
+    await DB.remove(id);
+    if (curId() === id) setCur(ID);
+    await load();
+  }
+  // Kiezen op welk lijstje iets komt (in de vensters van recept en menu); niets als er maar één lijstje is
+  function pickerHtml() {
+    const ls = listsInfo();
+    if (ls.length < 2) return '';
+    return `<div class="shop-target"><span>${tt('Op lijstje')}</span><div class="chips">${ls.map(l => `<button type="button" class="chip${l.def ? ' on' : ''}" data-target="${esc(l.id)}" aria-pressed="${l.def}">${esc(l.name)}</button>`).join('')}</div></div>`;
+  }
+  function bindPicker(root) {
+    let target = ID;
+    root.querySelectorAll('[data-target]').forEach(b => b.onclick = () => {
+      target = b.dataset.target;
+      root.querySelectorAll('[data-target]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    });
+    return () => target;
   }
   const open = () => list.items.filter(i => !i.checked).length;
 
@@ -188,24 +252,24 @@ const Shopping = (() => {
 
   // meta: bij welk recept (en eventueel welk menu en welke gang) deze boodschappen horen.
   // Wordt per receptnaam bewaard in list.sources, voor de kolom Gerechten op laptop en iPad.
-  async function addFromRecipe(lines, factor, title, meta) {
-    await load();
-    lines.forEach(l => addOne(l, factor, title));
-    if (meta && title) {
-      list.sources = (list.sources || []).filter(s => s.title !== title);
-      list.sources.push({ title, ...meta });
-    }
-    await save();
+  async function addFromRecipe(lines, factor, title, meta, listId = ID) {
+    await withList(listId, () => {
+      lines.forEach(l => addOne(l, factor, title));
+      if (meta && title) {
+        list.sources = (list.sources || []).filter(s => s.title !== title);
+        list.sources.push({ title, ...meta });
+      }
+    });
   }
 
-  // Boodschappen uit een andere app (de Paklijst): ref = het id daar, zodat die kan zien wat is afgevinkt
+  // Boodschappen uit een andere app (de Paklijst): ref = het id daar, zodat die kan zien wat is afgevinkt. Altijd op het standaardlijstje.
   async function addLinked(entries, from) {
-    await load();
-    for (const e of entries) {
-      const it = addOne(typeof e === 'string' ? e : e.text, 1, from);
-      if (it && e.ref) it.refs = [...new Set([...(it.refs || []), e.ref])];
-    }
-    await save();
+    await withList(ID, () => {
+      for (const e of entries) {
+        const it = addOne(typeof e === 'string' ? e : e.text, 1, from);
+        if (it && e.ref) it.refs = [...new Set([...(it.refs || []), e.ref])];
+      }
+    });
   }
 
   /* ---------- Emoji bij een artikel (alleen als de naam precies bekend is) ---------- */
@@ -772,8 +836,10 @@ const Shopping = (() => {
 
   /* ---------- Badge op het mandje ---------- */
 
+  // Het bolletje telt het standaardlijstje (net als de server voor het app-icoon)
   function updateBadge() {
-    const n = open();
+    const d = lists.find(l => l.id === ID) || (list.id === ID ? list : null);
+    const n = d ? d.items.filter(i => !i.checked).length : 0;
     document.querySelectorAll('.cart-badge').forEach(b => { b.textContent = n; b.hidden = !n; });
     AppBadge.set(n);
   }
@@ -926,7 +992,8 @@ const Shopping = (() => {
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${ScrollFold.hidden('cardToggle') ? ' scroll-away' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
-          <div class="shop-title-row"><h2 class="page-title">${tt('Boodschappen')}</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
+          <div class="shop-title-row"><h2 class="page-title" id="shopName">${esc(nameOf(list))}</h2>${list.items.length ? `<button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button><button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
+          ${lists.length > 1 ? `<div class="shop-dots" aria-hidden="true">${lists.map(l => `<i${l.id === list.id ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="${listening ? tt('Zeg wat je nodig hebt…') : tt('Voeg toe, bijv. 2 pakken melk')}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="${tt('Veld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></span>
             <button class="btn small" aria-label="${tt('Toevoegen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10"/><path d="M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 13.5v3.5M12 13.5v3.5M15 13.5v3.5"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg></button>
@@ -1013,12 +1080,13 @@ const Shopping = (() => {
       // Knopje om de klantkaarten in en uit te klappen, in de menubalk (voor het tandwiel)
       const acts = document.querySelector('#topActions');
       acts.querySelector('#cardToggle')?.remove();
-      // Sorteren op supermarktroute: net als filteren een weergave-keuze, dus in de menubalk
+      // Supermarktroute: naast het deel-icoon in de kop
+      on('#shopRoute', () => { const r = !routeOn(); setRoute(r); draw(); toast(r ? tt('Gesorteerd op supermarktroute') : tt('Weer in je eigen volgorde')); });
+      // Wisselen tussen lijstjes: knop in de menubalk met een menutje eronder
       acts.querySelector('#shopRoute')?.remove();
-      if (list.items.length) {
-        acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button>`);
-        acts.querySelector('#shopRoute').onclick = () => { const on = !routeOn(); setRoute(on); draw(); toast(on ? tt('Gesorteerd op supermarktroute') : tt('Weer in je eigen volgorde')); };
-      }
+      acts.querySelector('#shopLists')?.remove();
+      acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn shop-lists-btn" id="shopLists" aria-haspopup="menu" aria-expanded="false" aria-label="${tt('Boodschappenlijstjes')}" title="${tt('Boodschappenlijstjes')}">${LISTS_ICON}${lists.length > 1 ? `<span class="lists-badge">${lists.length}</span>` : ''}</button>`);
+      acts.querySelector('#shopLists').onclick = e => openListsMenu(e.currentTarget, draw);
       if (!cards().length) {
         acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn card-toggle" id="cardToggle" aria-label="${tt('Klantkaart toevoegen')}" title="${tt('Klantkaart toevoegen')}">${CARDS_PLUS}</button>`);
         acts.querySelector('#cardToggle').onclick = () => editCard(null, draw);
@@ -1041,14 +1109,91 @@ const Shopping = (() => {
         list.items = []; await save(); draw();
       });
       const shareList = async () => {
-        const text = tt('Boodschappen') + '\n' + list.items.filter(i => !i.checked).map(i => '• ' + label(i)).join('\n');
-        if (navigator.share) { try { await navigator.share({ title: tt('Boodschappen'), text }); } catch { /* geannuleerd */ } }
+        const text = nameOf(list) + '\n' + list.items.filter(i => !i.checked).map(i => '• ' + label(i)).join('\n');
+        if (navigator.share) { try { await navigator.share({ title: nameOf(list), text }); } catch { /* geannuleerd */ } }
         else { await navigator.clipboard.writeText(text); toast(tt('Lijst gekopieerd')); }
       };
       on('#shareTop', shareList);
+      bindSwipe(view, draw);
     };
     draw();
   }
 
-  return { load, render, addFromRecipe, addLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT };
+  /* ---------- Lijstjes: menutje en vegen ---------- */
+  const LISTS_ICON = '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="13" height="15" rx="1.8"/><path d="M4.5 6.5v11.7a2 2 0 0 0 2 2h9.5"/><path d="M9.8 7.5h6.4M9.8 10.5h6.4M9.8 13.5h4"/></svg>';
+  function openListsMenu(btn, redraw) {
+    document.querySelector('.sort-pop')?.remove(); document.querySelector('.sort-dim')?.remove();
+    const dim = document.createElement('div'); dim.className = 'sort-dim';
+    const pop = document.createElement('div'); pop.className = 'sort-pop lists-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', tt('Boodschappenlijstjes'));
+    const tick = '<svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
+    const mark = on => { const b = document.getElementById('shopLists'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); } };
+    const close = () => { pop.remove(); dim.remove(); mark(false); removeEventListener('keydown', key); removeEventListener('hashchange', close); };
+    const key = e => { if (e.key === 'Escape') close(); };
+    const after = async () => { redraw(); };
+    const form = (title, value, okText, done) => {
+      pop.innerHTML = `<h4>${title}</h4><form class="lists-form"><input type="text" maxlength="60" value="${esc(value)}" placeholder="${tt('Bijv. Weekend, Feestje, Drogist')}" enterkeyhint="done"><div class="lists-form-acts"><button type="button" class="link" data-back>${tt('Annuleer')}</button><button class="btn small">${okText}</button></div></form>`;
+      const inp = pop.querySelector('input'); inp.focus(); inp.select();
+      pop.querySelector('[data-back]').onclick = draw;
+      pop.querySelector('form').onsubmit = async e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; } await done(v); close(); after(); };
+    };
+    function draw() {
+      const ls = listsInfo(), cur = list.id;
+      pop.innerHTML = `<h4>${tt('Boodschappenlijstjes')}</h4>${ls.map(l => `<button type="button" role="menuitemradio" aria-checked="${l.id === cur}" data-list="${esc(l.id)}" class="${l.id === cur ? 'on' : ''}"><span class="ic">${l.def ? STAR : LISTS_ICON}</span>
+          <span class="t"><b>${esc(l.name)}</b><small>${[l.def ? tt('standaard') : '', l.open ? tn(l.open, '{n} te halen', '{n} te halen') : tt('leeg')].filter(Boolean).join(' · ')}</small></span>${l.id === cur ? tick : ''}</button>`).join('')}
+        <div class="lists-acts">
+          <button type="button" class="lists-act" data-act="new">+ ${tt('Nieuw lijstje')}</button>
+          <button type="button" class="lists-act" data-act="rename">${tt('Naam wijzigen')}</button>
+          ${cur !== ID ? `<button type="button" class="lists-act" data-act="default">${tt('Maak standaard')}</button><button type="button" class="lists-act danger" data-act="delete">${tt('Verwijderen')}</button>` : ''}
+        </div>${ls.length > 1 ? `<p class="sort-hint">${tt('Veeg over de lijst om te wisselen. Recepten en menu’s zetten boodschappen standaard op het lijstje met de ster.')}</p>` : ''}`;
+      pop.querySelectorAll('[data-list]').forEach(b => b.onclick = async () => { await switchTo(b.dataset.list); close(); after(); });
+      pop.querySelector('[data-act=new]').onclick = () => form(tt('Nieuw lijstje'), '', tt('Maak'), v => createList(v));
+      pop.querySelector('[data-act=rename]').onclick = () => form(tt('Naam wijzigen'), nameOf(list), tt('Bewaar'), v => renameList(list.id, v));
+      const def = pop.querySelector('[data-act=default]');
+      if (def) def.onclick = async () => { const n = nameOf(list); await makeDefault(list.id); close(); after(); toast(tt('{t} is nu het standaardlijstje', { t: n })); };
+      const del = pop.querySelector('[data-act=delete]');
+      if (del) del.onclick = async () => {
+        if (list.items.length && !confirm(tt('Lijstje {t} met alle boodschappen verwijderen?', { t: nameOf(list) }))) return;
+        const n = nameOf(list); await deleteList(list.id); close(); after(); toast(tt('{t} verwijderd', { t: n }));
+      };
+    }
+    draw();
+    document.body.append(dim, pop);
+    const r = btn.getBoundingClientRect();
+    pop.style.top = Math.round(r.bottom + 8) + 'px';
+    pop.style.left = Math.round(Math.max(12, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 12))) + 'px';
+    mark(true);
+    addEventListener('keydown', key); addEventListener('hashchange', close);
+    dim.onclick = close;
+  }
+  // Vegen over de lijst: naar het volgende of vorige lijstje
+  function bindSwipe(view, redraw) {
+    const area = view.querySelector('.shop-left');
+    if (!area || area._swipe) return;
+    area._swipe = true;
+    let x0 = null, y0 = 0, t0 = 0;
+    area.addEventListener('touchstart', e => {
+      if (lists.length < 2 || e.touches.length > 1 || e.target.closest('input, textarea, .shop-add, .loyal-wrap, .dishes')) { x0 = null; return; }
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+    }, { passive: true });
+    area.addEventListener('touchend', async e => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - t0 > 800) return;
+      await step(dx < 0 ? 1 : -1, view, redraw);
+    }, { passive: true });
+  }
+  async function step(dir, view, redraw) {
+    const i = lists.findIndex(l => l.id === list.id), next = lists[i + dir];
+    const area = view.querySelector('.shop-left');
+    if (!next) { area?.animate?.([{ transform: 'translateX(0)' }, { transform: `translateX(${-dir * 18}px)` }, { transform: 'translateX(0)' }], { duration: 260, easing: 'ease-out' }); return; }
+    const out = area?.animate?.([{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-dir * 40}px)`, opacity: 0 }], { duration: 140, easing: 'ease-in', fill: 'forwards' });
+    if (out) await out.finished.catch(() => {});
+    await switchTo(next.id);
+    redraw();
+    view.querySelector('.shop-left')?.animate?.([{ transform: `translateX(${dir * 40}px)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  }
+
+  return { load, render, addFromRecipe, addLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT, listsInfo, pickerHtml, bindPicker, switchTo, createList, renameList, makeDefault, deleteList };
 })();

@@ -3365,3 +3365,32 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
   body[data-page=shop].tabs-hidden:has(.shop-fix .shop-add) .toast { bottom: calc(max(var(--safe-bottom, 0px), 12px) + 80px); }
   body[data-page=shop].shop-typing .toast { bottom: calc(var(--kb-add, 0px) + 80px); }
 }
+/* Verrassing: spaghetti draaien met de vork uit het logo (egg.js) */
+body.brand-head .topbar h1::before { transform-origin: 50% 85%; }
+body.egg-out .topbar h1::before { visibility: hidden; }
+.egg { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
+.egg.on { pointer-events: auto; }
+.eg-dim { position: fixed; left: 0; right: 0; bottom: 0; top: 0; background: rgb(28 16 10 / .62); opacity: 0; }
+.eg-stage { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; }
+.eg-fork { position: absolute; left: 164.5px; top: 110px; width: 61px; height: 378px; transform-origin: 50% 50%; opacity: 0; }
+.eg-spin { width: 100%; height: 100%; transform-style: preserve-3d; }
+.eg-fork img { width: 100%; height: 100%; display: block; max-width: none; transform: scaleY(-1); filter: drop-shadow(0 18px 18px rgb(0 0 0 / .35)); }
+.eg-nest { position: absolute; left: 115px; top: 362px; width: 160px; height: 100px; overflow: visible; opacity: 0; }
+.eg-str { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; }
+.eg-str path, .eg-nest path, .eg-nood path { fill: none; stroke-linecap: round; }
+.eg-pd { stroke: #c8962f; stroke-width: 7.5; }
+.eg-pl { stroke: #f1c860; stroke-width: 5; }
+.eg-ph { stroke: #fbe7a6; stroke-width: 1.6; opacity: .9; }
+.eg-s1 { stroke: #c8381c; stroke-width: 5; opacity: .55; }
+.eg-s2 { stroke: #b0281a; stroke-width: 5.4; opacity: .72; }
+.eg-mk { stroke: #fff; stroke-width: 16; }
+.eg-plate { position: absolute; left: 65px; top: 600px; width: 260px; height: 92px; opacity: 0; overflow: visible; stroke: none; }
+.eg-puddle { transform-origin: 130px 47px; }
+.eg-buon { position: absolute; left: 0; right: 0; top: 330px; text-align: center; font: 400 64px/1 var(--font-title); letter-spacing: .05em; color: #fff; text-shadow: 0 4px 18px rgb(0 0 0 / .45); opacity: 0; }
+.eg-buon small { display: block; font: 500 13px var(--font-label); letter-spacing: .25em; text-transform: uppercase; color: #f1c860; margin-top: 6px; text-shadow: none; }
+.eg-skip { position: absolute; left: 0; right: 0; bottom: 104px; text-align: center; font: 500 11px var(--font-label); letter-spacing: .2em; text-transform: uppercase; color: rgb(255 255 255 / .6); opacity: 0; }
+.eg-nood { position: fixed; left: calc(50% - 125px); width: 250px; height: 60px; overflow: visible; opacity: 0; pointer-events: none; touch-action: none; cursor: grab; }
+.eg-nood.on { pointer-events: auto; }
+.eg-nood path { pointer-events: stroke; }
+.eg-nood .eg-hit { stroke: transparent; stroke-width: 34; }
+.eg-hint { position: fixed; left: 0; right: 0; text-align: center; font: 500 11px var(--font-label); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); opacity: 0; pointer-events: none; }

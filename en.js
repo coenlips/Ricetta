@@ -1398,4 +1398,7 @@ const I18N_EN = {
 "Oceaan": "Ocean",
 "Wat heb je nodig?": "What do you need?",
 "Er staat nog niets op dit lijstje": "There is nothing on this list yet",
+"Tik om over te slaan": "Tap to skip",
+"Veeg het sliertje weg": "Swipe the noodle away",
+"Nieuw: er zit ergens in Ricetta een kleine verrassing verstopt. Kun je hem vinden? Tip: kijk eens goed naar het logo.": "New: there is a little surprise hidden somewhere in Ricetta. Can you find it? Hint: take a good look at the logo.",
 };

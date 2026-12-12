@@ -360,3 +360,32 @@ test('menu-overzicht: kaartjes met datumblok, aftellen en gerechten als rondjes'
   expect(await page.locator('.mm-big').count()).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('verrassing: 5× op de vork tikken draait spaghetti, sliertje is weg te vegen', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 4 });
+  const fork = await page.evaluate(() => {
+    const h1 = document.getElementById('title'), r = h1.getBoundingClientRect(), cs = getComputedStyle(h1);
+    return { x: r.left + parseFloat(cs.paddingLeft) + 3, y: r.top + r.height / 2 };
+  });
+  for (let i = 0; i < 5; i++) { await page.mouse.click(fork.x, fork.y); await page.waitForTimeout(120); }
+  await expect(page.locator('.egg.on')).toHaveCount(1);
+  await expect(page.locator('body.egg-out')).toHaveCount(1);
+  await page.waitForTimeout(3600);
+  await page.screenshot({ path: 'test-results/egg-midden.png' });
+  // het nestje landt op het bord
+  await expect(page.locator('.eg-buon')).toHaveCSS('opacity', '1');
+  // na afloop: vork terug in het logo, sliertje ligt onderaan boven de tabbalk
+  await expect(page.locator('.egg.on')).toHaveCount(0, { timeout: 6000 });
+  await expect(page.locator('body.egg-out')).toHaveCount(0);
+  const n = page.locator('.eg-nood.on');
+  await expect(n).toHaveCount(1);
+  await page.waitForTimeout(800);
+  const box = await n.boundingBox(), tb = await page.locator('.tabbar').boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(tb.y + 2);
+  await page.screenshot({ path: 'test-results/egg-sliertje.png' });
+  // wegvegen
+  await page.mouse.move(box.x + 95, box.y + 34); await page.mouse.down();
+  await page.mouse.move(box.x + 250, box.y + 10, { steps: 6 }); await page.mouse.up();
+  await expect(n).toHaveCount(0);
+  noErrors(errors);
+});

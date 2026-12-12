@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.67.11 · 12 december 2026';
+const APP_VERSION = '1.68.0 · 12 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3233,6 +3233,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.68.0', date: '12 december 2026', sections: [{ items: [
+    'Nieuw: er zit ergens in Ricetta een kleine verrassing verstopt. Kun je hem vinden? Tip: kijk eens goed naar het logo.',
+  ] }] },
   { v: '1.67.0', date: '12 december 2026', sections: [{ items: [
     'Nieuw: meerdere boodschappenlijstjes. Tik bij Boodschappen op het lijstjes-icoon in de bovenbalk om een lijstje te maken, te wisselen of een naam te geven, of veeg over de lijst. Het lijstje met de ster is het standaardlijstje; bij het toevoegen vanuit een recept of menu kies je zelf op welk lijstje het komt.',
   ] }] },

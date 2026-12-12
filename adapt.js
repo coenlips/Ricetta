@@ -117,7 +117,7 @@ ${recipe}
         <p class="ad-kicker">✦ ${tt('Met je eigen AI')}</p>
         <p class="acc-sheet-text">${tt('Kies wat je anders wilt. Ricetta maakt er een vraag van voor Claude (of een andere AI). Daarna plak je het antwoord hier terug en zie je eerst een voorstel; je recept blijft gewoon staan.')}</p>
         <div class="ad-chips">${WISHES.map(w => `<button type="button" class="chip" data-wish="${esc(w)}" aria-pressed="false">${WISH_ICON[w] || ''}${tt(w)}</button>`).join('')}</div>
-        <div class="ad-row"><span>${tt('Aantal personen')}</span><span class="ad-step"><button type="button" data-n="-1" aria-label="${tt('Minder')}">−</button><b id="adN">${servings}</b><button type="button" data-n="1" aria-label="${tt('Meer')}">+</button></span></div>
+        <div class="ad-row"><span>${tt('Aantal personen')}</span><span class="stepper shop-stepper" aria-label="${tt('Aantal porties')}"><button type="button" data-n="-1" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <b id="adN">${servings}</b></span><button type="button" data-n="1" aria-label="${tt('Meer porties')}">+</button></span></div>
         <label class="sheet-label">${tt('Of zeg het zelf')}<textarea class="ad-text" id="adText" rows="2" placeholder="${tt('Bijv. zonder wijn, of met wat er nog ligt: courgette en paprika')}"></textarea></label>
         <button class="btn ad-wide" id="adCopy">${ICONS.copy} ${tt('Kopieer de vraag')}</button>
         <p class="small-note">${tt('Ricetta stuurt zelf niets naar een AI. Jij bepaalt waar je de vraag plakt.')}</p>

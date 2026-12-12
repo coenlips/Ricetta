@@ -3200,9 +3200,6 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 .ad-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 .ad-chips .chip { font-size: 15px; padding: 7px 12px; }
 .ad-row { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 4px; font-weight: 600; }
-.ad-step { display: flex; align-items: center; gap: 14px; }
-.ad-step button { width: 36px; height: 36px; border-radius: 18px; border: 1.5px solid var(--accent); background: none; color: var(--accent); font-size: 20px; line-height: 1; }
-.ad-step b { font: 400 26px var(--font-title); min-width: 28px; text-align: center; }
 .ad-text { width: 100%; box-sizing: border-box; font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); resize: vertical; }
 .ad-answer { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
 .ad-wide { width: 100%; margin-top: 16px; }

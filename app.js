@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.66.8 · 11 december 2026';
+const APP_VERSION = '1.66.9 · 12 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 

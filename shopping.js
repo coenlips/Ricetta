@@ -14,7 +14,7 @@ const Shopping = (() => {
   // Kleur en emoji per lijstje, zodat je ze ook zonder titel uit elkaar houdt
   const COLORS = { rood: '#c62d1f', mosterd: '#b08415', teal: '#2f8a84', olijf: '#667a1f', aubergine: '#7a3b6a', blauw: '#2f5f8f' };
   const COLOR_NAMES = { rood: 'Tomaat', mosterd: 'Mosterd', teal: 'Teal', olijf: 'Olijf', aubergine: 'Aubergine', blauw: 'Oceaan' };
-  const EMOJIS = ['🛒', '🍞', '🧀', '🥩', '🐟', '🥦', '🍎', '🍷', '🍺', '🕹️', '💊', '🎄', '🎂', '🏕️', '🐶', '🍼', '🪚', '🛋️'];
+  const EMOJIS = ['🛒', '🍞', '🧀', '🥩', '🐟', '🥦', '🍎', '🍷', '🍺', '🧴', '💊', '🎄', '🎂', '🏕️', '🐶', '🕹️', '🪚', '🛋️'];
   const colorKey = l => { if (l && COLORS[l.color]) return l.color; const keys = Object.keys(COLORS), i = Math.max(0, lists.indexOf(l)); return keys[i % keys.length]; };
   const listColor = l => COLORS[colorKey(l)];
   const emojiOf_ = l => (l && l.emoji) || (l && l.id === ID ? '🛒' : '');

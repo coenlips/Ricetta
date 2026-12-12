@@ -25,7 +25,7 @@ jobs:
       - run: |
           mkdir _site
           cp index.html styles.css sw.js manifest.webmanifest favicon.ico robots.txt sitemap.xml .nojekyll _site/
-          cp i18n.js en.js db.js config.js sync.js app.js timer.js importer.js barcode.js scanner.js shopping.js pdf.js menus.js adapt.js nutrition.js _site/
+          cp i18n.js en.js db.js config.js sync.js app.js timer.js importer.js barcode.js scanner.js shopping.js pdf.js menus.js adapt.js nutrition.js egg.js _site/
           cp -r over vendor data fonts icons images _site/
           [ -f CNAME ] && cp CNAME _site/ || true
       - uses: actions/upload-pages-artifact@v3

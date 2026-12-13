@@ -3434,5 +3434,6 @@ body.cook #nutri { display: none; }
   .shop-field .field-scan { right: 40px; }
   .shop-field input { padding-right: 84px; }
 }
-.shop-img { flex: none; width: 34px; height: 34px; object-fit: contain; background: #fff; border-radius: 6px; margin: -4px -2px -4px -2px; box-shadow: inset 0 0 0 1px var(--line); }
+.shop-img { flex: none; width: 34px; height: 34px; object-fit: contain; margin: -4px -2px; mix-blend-mode: multiply; }   /* witte productachtergrond valt weg in het papier */
 .shop-item.done .shop-img { opacity: .45; filter: grayscale(1); }
+@media (prefers-color-scheme: dark) { .shop-img { mix-blend-mode: normal; border-radius: 6px; } }

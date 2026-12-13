@@ -3415,3 +3415,9 @@ body.brand-head .topbar h1.egg-pop::before { animation: egg-pop .3s ease; }
 @keyframes eg-ring { from { opacity: .9; transform: scale(.5); } to { opacity: 0; transform: scale(1.5); } }
 /* Boodschappen: route, delen en microfoon dicht naast elkaar */
 .shop-title-row .shop-share + .shop-share { margin-left: -8px; }
+
+/* Zwevende knoppen: crème rand en zachte schaduw, zodat ze los van de pagina liggen (zelfde stijl als de kookknop) */
+.fab, .page-fab { box-shadow: 0 0 0 4px var(--bg), 0 8px 18px rgb(60 20 10 / .28); }
+@media (max-width: 699px) {
+  .shop-fix .shop-add .btn.small, .shop-fix .shop-add input { box-shadow: 0 0 0 4px var(--bg), 0 8px 18px rgb(60 20 10 / .28); }
+}

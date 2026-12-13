@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.68.10 · 13 december 2026';
+const APP_VERSION = '1.68.11 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1500,6 +1500,24 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') setWakeLock(!!state.cookMode);
 });
 
+/* Kookknop rechtsonder: pil met 'Start koken' die bij het eerste scrollen een rondje wordt (per recept) */
+let cookFabMini = null, cookFabWatch = null;
+function watchCookFab(id) {
+  if (cookFabWatch) removeEventListener('scroll', cookFabWatch, true);
+  const y0 = scrollY, t0 = Date.now();
+  cookFabWatch = e => {
+    const fab = document.querySelector('body > .cook-fab');
+    if (!fab) { removeEventListener('scroll', cookFabWatch, true); cookFabWatch = null; return; }
+    if (Date.now() - t0 < 500) return;   // terugzetten van de scrollplek bij openen telt niet
+    const el = e.target;
+    const moved = el === document || el === document.documentElement ? Math.abs(scrollY - y0) > 8 : el.scrollTop > 8;
+    if (!moved) return;
+    fab.classList.add('mini'); cookFabMini = id;
+    removeEventListener('scroll', cookFabWatch, true); cookFabWatch = null;
+  };
+  addEventListener('scroll', cookFabWatch, { passive: true, capture: true });
+}
+
 /* ---------- Kookstand met twee schermen ---------- */
 
 function setCookMode(on) {
@@ -1735,7 +1753,13 @@ async function renderDetail(id, opts = {}) {
   });
   const mrRail = foreign ? '' : menuRailHtml(r);   // vegen tussen de recepten van het menu
   // Kookstand: zwevende knop rechtsonder (op de plek van de plusknop); in de body, zodat vegen hem niet meeschuift
-  if (!foreign) document.body.insertAdjacentHTML('beforeend', `<button class="page-fab cook-fab cook-btn" data-cook aria-pressed="false" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>`);
+  // Eerst een pil met 'Start koken'; bij scrollen wordt het weer een rondje, tot je een ander recept opent
+  if (!foreign) {
+    const mini = cookFabMini === r.id;
+    if (!mini) cookFabMini = null;
+    document.body.insertAdjacentHTML('beforeend', `<button class="page-fab cook-fab cook-btn${mini ? ' mini' : ''}" data-cook aria-pressed="false" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}<span class="cf-label">${tt('Start koken')}</span></button>`);
+    if (!mini) watchCookFab(r.id);
+  }
   Shopping.updateBadge();
 
   const ingr = lines(r.ingredients);

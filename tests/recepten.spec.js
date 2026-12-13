@@ -395,3 +395,23 @@ test('verrassing: 5× op de vork tikken draait spaghetti, sliertje is weg te veg
   await expect(n).toHaveCount(0);
   noErrors(errors);
 });
+
+test('kookknop: pil met Start koken, rondje na scrollen, weer pil bij een ander recept', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => { location.hash = '#/r/x1'; });
+  const fab = page.locator('body > .cook-fab');
+  await expect(fab).toBeVisible();
+  await expect(fab.locator('.cf-label')).toHaveText('Start koken');
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: 'test-results/cookfab-pil.png' });
+  expect((await fab.boundingBox()).width).toBeGreaterThan(120);
+  await scrollTo(page, 300);
+  await expect(fab).toHaveClass(/mini/);
+  await page.waitForTimeout(400);
+  expect(Math.round((await fab.boundingBox()).width)).toBeLessThan(60);
+  await page.screenshot({ path: 'test-results/cookfab-rond.png' });
+  await page.evaluate(() => { location.hash = '#/r/x2'; });
+  await page.waitForTimeout(400);
+  await expect(page.locator('body > .cook-fab')).not.toHaveClass(/mini/);
+  noErrors(errors);
+});

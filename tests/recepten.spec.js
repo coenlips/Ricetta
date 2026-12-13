@@ -284,6 +284,12 @@ test('voedingswaarde: aanzetten in Instellingen, blok bij een recept, koppeling 
   await page.evaluate(() => { location.hash = '#/r/x0'; }); await page.waitForTimeout(400);
   await page.evaluate(() => { location.hash = '#/r/nv1'; }); await page.waitForSelector('.nv-h');
   await expect(page.locator('.nv-big')).toBeHidden();
+  // Kookstand: geen voedingswaarde
+  await page.locator('body > .cook-fab').click();
+  await expect(page.locator('body')).toHaveClass(/\bcook\b/);
+  await expect(page.locator('#nutri')).toBeHidden();
+  await page.locator('#cookOff').click();
+  await expect(page.locator('#nutri')).toBeVisible();
   await page.click('[data-nv-toggle]');
   await expect(page.locator('.nv-big')).toBeVisible();
   await page.click('[data-nv-more]');

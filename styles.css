@@ -3421,3 +3421,6 @@ body.brand-head .topbar h1.egg-pop::before { animation: egg-pop .3s ease; }
 @media (max-width: 699px) {
   .shop-fix .shop-add .btn.small, .shop-fix .shop-add input { box-shadow: 0 0 0 4px var(--bg), 0 8px 18px rgb(60 20 10 / .28); }
 }
+
+/* Kookstand: geen voedingswaarde, alleen ingrediënten en bereiding */
+body.cook #nutri { display: none; }

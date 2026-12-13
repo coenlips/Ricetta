@@ -3527,7 +3527,7 @@ body[data-page=list]:not(.no-fab-btn) .fab.pill:not([hidden]) { display: flex; }
 .bravo-fly.img { width: 30px; height: 34px; object-fit: contain; mix-blend-mode: multiply; }
 @media (prefers-color-scheme: dark) { .bravo-fly.img, .bravo-mand .load > .img { mix-blend-mode: normal; } }
 .bravo-stamp { position: absolute; left: 50%; top: 42%; opacity: 0; transform: translate(-50%, -50%) rotate(-9deg) scale(2.4); text-align: center; color: var(--accent); pointer-events: none; }
-.bravo-stamp .ring { border: 5px solid currentColor; border-radius: 14px; padding: 10px 26px 4px; background: color-mix(in srgb, var(--bg) 82%, transparent);
+.bravo-stamp .ring { border: 5px solid currentColor; border-radius: 14px; padding: 10px 26px 4px; background: #fff;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.9'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.9'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .bravo-stamp b { display: block; font: 400 84px/1 var(--font-title); letter-spacing: .04em; white-space: nowrap; }

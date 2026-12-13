@@ -2938,7 +2938,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   .shop-field input { padding-right: 44px; }
 
   /* iPhone: het invoerveld staat onderaan, net boven de tabbalk; scrollen laat het verdwijnen en terugkomen */
-  .shop-fix .shop-add { position: fixed; z-index: 35; left: 0; right: 0; bottom: var(--tb-h, 72px); margin: 0; padding: 10px 16px 16px; background: transparent;
+  .shop-fix .shop-add { position: fixed; z-index: 35; left: 0; right: 0; bottom: var(--tb-h, 72px); margin: 0; padding: 10px 16px 26px; background: transparent;
     box-shadow: none; pointer-events: none; max-height: none; overflow: visible; opacity: 1; transition: transform .25s ease, bottom .25s ease, padding-bottom .25s ease; }
   body.tabs-hidden .shop-fix .shop-add { bottom: max(var(--safe-bottom, 0px), 12px); padding-bottom: 0; }   /* tabbalk weg: wat lager */
   .shop-fix.add-hidden .shop-add { max-height: none; opacity: 1; margin: 0; transform: translateY(calc(100% + var(--tb-h, 72px) + 24px)); }
@@ -2975,9 +2975,9 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 .shop-add .btn.small { width: 54px; height: 54px; }
 .shop-add .btn.small svg { width: 31px; height: 31px; stroke-width: 1.9; stroke-linejoin: round; }   /* mandje met plus: zelfde maat en lijndikte als de andere twee */
 @media (max-width: 699px) {
-  /* zelfde plek als de plusknop bij de boodschappen: 16px van de rand en 16px boven de tabbalk */
-  body.has-tabbar .fab { right: 16px; bottom: calc(var(--tb-h, 72px) + 16px); }
-  body.has-tabbar.tabs-hidden .fab { transform: translateY(calc(var(--tb-h, 72px) + 16px - max(var(--safe-bottom, 0px), 12px))); }
+  /* zelfde plek als de plusknop bij de boodschappen: 16px van de rand en 26px boven de tabbalk */
+  body.has-tabbar .fab { right: 16px; bottom: calc(var(--tb-h, 72px) + 26px); }
+  body.has-tabbar.tabs-hidden .fab { transform: translateY(calc(var(--tb-h, 72px) + 26px - max(var(--safe-bottom, 0px), 12px))); }
 }
 
 /* iPhone: na naar beneden scrollen schuift de bovenbalk weg (samen met de tabbalk). De rode markies blijft staan,
@@ -3178,13 +3178,14 @@ body.cook .hero-acts { display: none; }
 .page-fab:active { transform: scale(.94); }
 body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 @media (max-width: 699px) {
-  body.has-tabbar .page-fab { right: 16px; bottom: calc(var(--tb-h, 72px) + 16px); }
-  body.has-tabbar.tabs-hidden .page-fab { transform: translateY(calc(var(--tb-h, 72px) + 16px - max(var(--safe-bottom, 0px), 12px))); }
+  body.has-tabbar .page-fab { right: 16px; bottom: calc(var(--tb-h, 72px) + 26px); }
+  body.has-tabbar.tabs-hidden .page-fab { transform: translateY(calc(var(--tb-h, 72px) + 26px - max(var(--safe-bottom, 0px), 12px))); }
 }
 @media (min-width: 700px) { body.has-tabbar .page-fab { right: 28px; bottom: calc(28px + var(--safe-bottom, 0px)); } }
 
 /* Kookknop als pil met 'Start koken'; na scrollen weer een rondje */
 .page-fab.cook-fab { width: auto; min-width: 54px; border-radius: 27px; display: flex; align-items: center; justify-content: flex-start; padding: 0 0 0 11px;
+  box-shadow: 0 0 0 4px var(--bg), 0 8px 18px rgb(60 20 10 / .28);
   transition: transform .25s ease, padding .3s ease; }
 .page-fab.cook-fab svg { flex: none; }
 .cook-fab .cf-label { display: block; overflow: hidden; white-space: nowrap; max-width: 140px; padding: 0 20px 0 8px; font: 400 19px/1 var(--font-title); letter-spacing: .05em; text-transform: uppercase; padding-top: 2px;
@@ -3373,7 +3374,7 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 
 /* iPhone, boodschappen: meldingen boven het invoerveld (dat staat daar vast onderaan) */
 @media (max-width: 699.98px) {
-  body[data-page=shop]:has(.shop-fix .shop-add) .toast { bottom: calc(var(--tb-h, 72px) + 86px); z-index: 40; }
+  body[data-page=shop]:has(.shop-fix .shop-add) .toast { bottom: calc(var(--tb-h, 72px) + 96px); z-index: 40; }
   body[data-page=shop].tabs-hidden:has(.shop-fix .shop-add) .toast { bottom: calc(max(var(--safe-bottom, 0px), 12px) + 80px); }
   body[data-page=shop].shop-typing .toast { bottom: calc(var(--kb-add, 0px) + 80px); }
 }

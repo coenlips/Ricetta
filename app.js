@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.70.5 · 13 december 2026';
+const APP_VERSION = '1.70.6 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1509,7 +1509,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') setWakeLock(!!state.cookMode);
 });
 
-/* Animaties (feestje bij een volle mand, de verrassing in het logo) aan of uit; staat standaard aan. Per toestel. */
+/* Animaties (feestje bij een volle mand, Eet smakelijk na de laatste stap, de verrassing in het logo) aan of uit; staat standaard aan. Per toestel. */
 const Anim = {
   on() { try { return localStorage.getItem('ricetta-anim') !== '0'; } catch { return true; } },
   set(v) { try { if (v) localStorage.removeItem('ricetta-anim'); else localStorage.setItem('ricetta-anim', '0'); } catch { /* geen opslag */ } },
@@ -1846,7 +1846,7 @@ async function renderDetail(id, opts = {}) {
               : `<li data-s="${i}" class="${done.has('s' + i) ? 'done' : ''}${curStep === 's' + i ? ' current' : ''}"><span class="num">${++n}</span><p>${Timers.linkify(esc(l), esc(`${r.title} · stap ${n}`))}</p></li>`).join('');
           })()}
         </ol>
-        <div class="bon-appetit${feestOf(r) ? ` feest feest-${feestOf(r)}` : ''}" id="bonApp" ${allStepsDone() ? '' : 'hidden'} aria-live="polite">
+        <div class="bon-appetit${feestOf(r) ? ` feest feest-${feestOf(r)}` : ''}" id="bonApp" ${Anim.on() && allStepsDone() ? '' : 'hidden'} aria-live="polite">
           ${bonAppHtml(r)}
         </div>
         </div>
@@ -1935,7 +1935,7 @@ async function renderDetail(id, opts = {}) {
         });
         if (curStep) centerStep(view.querySelector(`[data-s="${curStep.slice(1)}"]`));
       } else return;   // buiten de kookstand: stappen niet afvinken
-      const ba = $('#bonApp'), show = allStepsDone();
+      const ba = $('#bonApp'), show = Anim.on() && allStepsDone();   // uit als animaties uit staan (Instellingen › App)
       if (ba.hidden === show) {
         ba.hidden = !show;
         if (show) requestAnimationFrame(() => ba.scrollIntoView({ behavior: 'smooth', block: state.cookMode ? 'end' : 'nearest' }));
@@ -2734,7 +2734,7 @@ function stPage(k, sub) {
         right: `<span class="seg3" role="radiogroup" aria-label="Taal · Language">${Object.entries(I18N.LANGS).map(([v, l]) => `<button type="button" role="radio" data-lang="${v}" lang="${v}" class="${I18N.lang === v ? 'on' : ''}" aria-checked="${I18N.lang === v}">${l}</button>`).join('')}</span>` }),
       ...(standalone ? [stRow({ icon: ICONS.check, t: tt('Op je beginscherm'), sub: tt('Ricetta is als app geïnstalleerd'), tag: 'div', right: '' })]
         : [stRow({ icon: ICONS.phone, t: tt('Op je beginscherm zetten'), sub: tt('Ricetta openen als een gewone app'), href: '#/settings/app/beginscherm' })]),
-      stRow({ icon: ICONS.bounce, t: tt('Animaties'), sub: tt('Feestjes, zoals de mand als je alle boodschappen hebt afgevinkt'), tag: 'label',
+      stRow({ icon: ICONS.bounce, t: tt('Animaties'), sub: tt('Feestjes, zoals Eet smakelijk na het laatste stapje en de mand als je alles hebt afgevinkt'), tag: 'label',
         right: `<span class="switch"><input type="checkbox" id="animToggle" role="switch"${Anim.on() ? ' checked' : ''}></span>` }),
       stRow({ icon: ICONS.news, t: tt('Wat is er nieuw'), sub: `${tt('Versie')} ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
       stRow({ icon: ICONS.shared, t: tt('Over Ricetta'), sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: I18N.lang === 'en' ? '/over/en/?app=1' : '/over/?app=1' }),

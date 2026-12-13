@@ -1445,7 +1445,7 @@ const I18N_EN = {
   "Alles in de mand": "All in the basket",
   "Nieuw: vink je de laatste boodschap op je lijst af, dan springen je producten in een mand die met een hupje wegrolt, en krijg je een stempel. Bravo!": "New: tick off the last item on your list and your groceries jump into a basket that hops away, followed by a stamp. Bravo!",
   "Animaties": "Animations",
-  "Feestjes, zoals de mand als je alle boodschappen hebt afgevinkt": "Little celebrations, like the basket when you tick off all your groceries",
+  "Feestjes, zoals Eet smakelijk na het laatste stapje en de mand als je alles hebt afgevinkt": "Little celebrations, like Enjoy your meal after the last step and the basket when you tick everything off",
   "Animaties staan aan": "Animations are on",
   "Animaties staan uit": "Animations are off",
 };

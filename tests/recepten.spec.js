@@ -471,3 +471,22 @@ test('verrassing staat uit als animaties uit staan', async ({ page }) => {
   await expect(page.locator('.egg.on')).toHaveCount(0);
   noErrors(errors);
 });
+
+test('Eet smakelijk na de laatste stap, niet als animaties uit staan', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  const finish = async () => {
+    await page.evaluate(() => { location.hash = '#/r/x1'; });
+    await page.locator('body > .cook-fab').click();
+    await expect(page.locator('body')).toHaveClass(/\bcook\b/);
+    await page.evaluate(() => { const s = [...document.querySelectorAll('[data-s]')].pop(); s.click(); s.click(); });
+  };
+  await finish();
+  await expect(page.locator('#bonApp')).not.toHaveAttribute('hidden', '');
+  await page.locator('#cookOff').click();
+  await page.evaluate(() => { Anim.set(false); location.hash = '#/'; });
+  await page.waitForTimeout(300);
+  await finish();
+  await page.waitForTimeout(300);
+  await expect(page.locator('#bonApp')).toHaveAttribute('hidden', '');
+  noErrors(errors);
+});

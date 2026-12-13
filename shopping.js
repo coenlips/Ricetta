@@ -1423,7 +1423,7 @@ const Shopping = (() => {
           item.checked = !item.checked;
           li.classList.toggle('done', item.checked);
           li.classList.add('just');
-          if (item.checked && list.items.every(i => i.checked)) allInBasket(view);
+          if (item.checked && list.items.every(i => i.checked) && Anim.on()) allInBasket(view);
           await save();
           clearTimeout(moveTimer);
           moveTimer = setTimeout(() => { if (view.isConnected && location.hash === '#/boodschappen') draw(); }, 1000);

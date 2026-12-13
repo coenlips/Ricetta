@@ -656,3 +656,20 @@ test('alles afgevinkt met Verminder beweging: alleen de stempel', async ({ page 
   await expect(page.locator('.bravo-fly')).toHaveCount(0);
   noErrors(errors);
 });
+
+test('animaties uitzetten in Instellingen › App: geen mand en stempel', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/settings/app'; });
+  const sw = page.locator('#animToggle');
+  await expect(sw).toBeChecked();
+  await page.locator('label', { has: sw }).click();
+  await expect(sw).not.toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem('ricetta-anim'))).toBe('0');
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  await page.evaluate(() => { const inp = document.querySelector('[name=item]'); inp.value = 'melk'; document.querySelector('#shopAdd').requestSubmit(); });
+  await page.evaluate(() => document.activeElement.blur());
+  await page.locator('.shop-item', { hasText: 'melk' }).locator('.shop-name').click();
+  await page.waitForTimeout(600);
+  await expect(page.locator('.bravo-fx')).toHaveCount(0);
+  noErrors(errors);
+});

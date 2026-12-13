@@ -440,6 +440,11 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await page.click('#shopScan');
   await expect(page.locator('.shop-item', { hasText: 'Calvé Pindakaas' })).toContainText('2');
   await expect(page.locator('.shop-item')).toHaveCount(1);
+  // Tekst lijnt gelijk uit bij een plaatje en bij een emoji
+  await page.evaluate(async () => { const inp = document.querySelector('[name=item]'); inp.value = 'tomaten'; document.querySelector('#shopAdd').requestSubmit(); });
+  await expect(page.locator('.shop-item .shop-emo')).toHaveCount(1);
+  const xs = await page.locator('.shop-item .shop-text').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().left)));
+  expect(new Set(xs).size).toBe(1);
   await page.screenshot({ path: 'test-results/scan-product.png' });
   // Tik op het plaatje: productinformatie (en het product wordt niet afgevinkt)
   await page.locator('.shop-item .shop-img').click();
@@ -455,6 +460,6 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   // Onbekend product: niets erbij, melding
   await page.click('#shopScan');
   await expect(page.locator('.toast')).toContainText('Dit product kennen we niet');
-  await expect(page.locator('.shop-item')).toHaveCount(1);
+  await expect(page.locator('.shop-item')).toHaveCount(2);
   noErrors(errors);
 });

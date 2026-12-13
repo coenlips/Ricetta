@@ -2099,7 +2099,7 @@ body:not(.cook) .bon-appetit { display: none; }
 }
 /* Verhuismelding */
 /* Boodschappen: emoji vooraan bij bekende artikelen */
-.shop-emo { flex: none; font-size: 20px; line-height: 1.15; margin: 0 -4px 0 -2px; }
+.shop-emo { flex: none; width: 30px; text-align: center; font-size: 20px; line-height: 1.15; margin: 0 -2px; }   /* even breed als een productplaatje, zodat de tekst gelijk uitlijnt */
 .shop-item.done .shop-emo { opacity: .45; filter: grayscale(1); }
 .shop-item.just .shop-text { transition: color .2s; }
 /* Klantkaarten op de boodschappenlijst */
@@ -3434,7 +3434,7 @@ body.cook #nutri { display: none; }
   .shop-field .field-scan { right: 40px; }
   .shop-field input { padding-right: 84px; }
 }
-.shop-img { flex: none; width: 34px; height: 34px; object-fit: contain; margin: -4px -2px; mix-blend-mode: multiply; }   /* witte productachtergrond valt weg in het papier */
+.shop-img { flex: none; width: 30px; height: 34px; object-fit: contain; margin: -4px -2px; mix-blend-mode: multiply; }   /* witte productachtergrond valt weg in het papier */
 .shop-item.done .shop-img { opacity: .45; filter: grayscale(1); }
 @media (prefers-color-scheme: dark) { .shop-img { mix-blend-mode: normal; border-radius: 6px; } }
 

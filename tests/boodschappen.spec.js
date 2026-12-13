@@ -435,7 +435,7 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await page.waitForSelector('#shopScan');
   await page.evaluate(() => { window.__codes = ['8710908000000', '8710908000000', '8710400000000']; Scanner.open = async () => window.__codes.shift(); });
   await page.click('#shopScan');
-  await expect(page.locator('.shop-item', { hasText: 'Calvé Pindakaas 350 g' })).toBeVisible();
+  await expect(page.locator('.shop-item', { hasText: 'Calvé Pindakaas' })).toBeVisible();
   await expect(page.locator('.shop-item .shop-img')).toHaveCount(1);
   // Plaatje staat op het toestel (data-adres), zodat het niet steeds opnieuw van internet komt
   expect(await page.locator('.shop-item .shop-img').getAttribute('src')).toMatch(/^data:image\/jpeg/);
@@ -464,9 +464,10 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await expect(page.locator('.toast')).toContainText('Dit product kennen we niet');
   // Afdeling uit de categorieën van Open Food Facts (sap bij Dranken, niet bij Groente en fruit); inhoud niet dubbel
   await page.evaluate(() => { window.__codes = ['8711000000001', '8711000000002']; });
-  await page.click('#shopScan'); await expect(page.locator('.shop-item', { hasText: 'CoolBest Mango dream 1 l' })).toBeVisible();
-  await page.click('#shopScan'); await expect(page.locator('.shop-item', { hasText: 'Jumbo Duo Hagelslag Mix 600 g' })).toBeVisible();
-  await expect(page.locator('.shop-item', { hasText: '600 gram' })).toHaveCount(0);
+  await page.click('#shopScan'); await expect(page.locator('.shop-item', { hasText: 'CoolBest Mango dream' })).toBeVisible();
+  await page.click('#shopScan'); await expect(page.locator('.shop-item', { hasText: 'Jumbo Duo Hagelslag Mix' })).toBeVisible();
+  await expect(page.locator('.shop-item', { hasText: 'Hagelslag' }).locator('.shop-name')).toHaveText('Jumbo Duo Hagelslag Mix');
+  await expect(page.locator('.shop-item', { hasText: 'Hagelslag' }).locator('small')).toHaveText('600 gram');
   await page.click('#shopRoute');
   const aisleOf = t => page.locator('.shop-list', { has: page.locator('.shop-item', { hasText: t }) }).evaluate(ul => ul.previousElementSibling.textContent);
   expect(await aisleOf('CoolBest')).toBe('Dranken');
@@ -513,5 +514,42 @@ test('aantallen aanpassen met plus en min', async ({ page }) => {
   await row('gehakt').locator('.shop-name').click();
   await expect(row('gehakt').locator('.shop-qty')).toHaveCount(0, { timeout: 3000 });
   await expect(row('gehakt')).toContainText('500 g gehakt');
+  noErrors(errors);
+});
+
+test('gescand product: inhoud in het onderschrift; wisselen naar een ander lijstje', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.route('https://world.openfoodfacts.org/**', route => route.fulfill({ json: { status: 1, product: { product_name: 'Duo Hagelslag Mix 600 g', brands: 'Jumbo', quantity: '600 gram', categories_tags: ['en:breakfasts'] } } }));
+  const drog = await page.evaluate(async () => { const l = await Shopping.createList('Drogist', { emoji: '🧴' }); await Shopping.switchTo(Shopping.ID); return l.id; });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; });
+  await page.waitForSelector('#shopScan');
+  await page.evaluate(() => { Scanner.open = async () => '8711000000002'; });
+  await page.click('#shopScan');
+  const row = page.locator('.shop-item', { hasText: 'Hagelslag' });
+  await expect(row.locator('.shop-name')).toHaveText('Jumbo Duo Hagelslag Mix');
+  await expect(row.locator('small')).toHaveText('600 gram');
+  // Oudere scan met de inhoud nog in de naam: wordt omgezet
+  await page.evaluate(async () => { const l = await DB.get(Shopping.ID); l.items.push({ id: 'old1', qty: null, unit: '', name: 'CoolBest Mango dream 1 l', code: '8711000000001', aisle: 'Dranken', checked: false, from: [] }); await DB.put(l); location.hash = '#/menus'; });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { location.hash = '#/boodschappen'; });
+  await expect(page.locator('.shop-item', { hasText: 'CoolBest' }).locator('.shop-name')).toHaveText('CoolBest Mango dream');
+  await expect(page.locator('.shop-item', { hasText: 'CoolBest' }).locator('small')).toHaveText('1 l');
+  // Wisselen: rechts van het deel-icoon; op de plek van het vinkvakje kies je het lijstje
+  await expect(page.locator('#shareTop + #shopMove')).toHaveCount(1);
+  await page.click('#shopMove');
+  await expect(page.locator('.shop-item [data-move]')).toHaveCount(2);
+  await row.locator('[data-move]').click();
+  await page.screenshot({ path: 'test-results/wisselen.png' });
+  await page.locator('.lists-pop [data-to]', { hasText: 'Drogist' }).click();
+  await expect(page.locator('.shop-item', { hasText: 'Hagelslag' })).toHaveCount(0);
+  await expect(page.locator('.toast')).toContainText('staat nu op Drogist');
+  const moved = await page.evaluate(async id => (await DB.get(id)).items.map(i => [i.name, i.size, i.code]), drog);
+  expect(moved).toEqual([['Jumbo Duo Hagelslag Mix', '600 gram', '8711000000002']]);
+  // In de wisselstand vink je niets af
+  await page.locator('.shop-item', { hasText: 'CoolBest' }).locator('.shop-name').click();
+  await page.waitForTimeout(300);
+  await expect(page.locator('.shop-item.done')).toHaveCount(0);
+  await page.click('#shopMove');
+  await expect(page.locator('.shop-item [data-move]')).toHaveCount(0);
   noErrors(errors);
 });

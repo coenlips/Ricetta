@@ -3473,3 +3473,8 @@ body.cook #nutri { display: none; }
 .shop-qty button:disabled { color: var(--line); cursor: default; }
 .shop-qty b { min-width: 22px; text-align: center; font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .shop-item:has(.shop-qty) .shop-del { margin-left: -4px; }
+
+/* Boodschappen: wisselstand (verplaatsen naar een ander lijstje) */
+.shop-swap.on { background: var(--accent-soft); }
+.shop-move { flex: none; width: 28px; height: 28px; margin: -3px -3px -3px -3px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.shop-move svg { width: 17px; height: 17px; }

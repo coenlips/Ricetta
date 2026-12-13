@@ -1435,4 +1435,9 @@ const I18N_EN = {
   "Streepjescode": "Barcode",
   "Gegevens van": "Data from",
   "Productinformatie ophalen lukt nu niet. Ben je online?": "Couldn't fetch product information right now. Are you online?",
+  "Naar ander lijstje": "To another list",
+  "Verplaatsen naar ander lijstje": "Move to another list",
+  "Verplaatsen naar": "Move to",
+  "{t} staat nu op {l}": "{t} is now on {l}",
+  "Tik links naast een boodschap om hem naar een ander lijstje te verplaatsen": "Tap left of an item to move it to another list",
 };

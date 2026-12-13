@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.69.18 · 13 december 2026';
+const APP_VERSION = '1.69.19 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1500,10 +1500,17 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') setWakeLock(!!state.cookMode);
 });
 
-/* Kookknop rechtsonder: pil met 'Start koken' die bij het eerste scrollen een rondje wordt (per recept) */
-let cookFabMini = null, cookFabWatch = null;
+/* Kookknop rechtsonder: pil met 'Start koken' die bij het eerste scrollen, of na 3 seconden, een rondje wordt.
+   Rond blijft hij zolang het recept open staat; open je het (of een ander) recept opnieuw, dan weer een pil. */
+let cookFabMini = null, cookFabWatch = null, cookFabTimer = null;
+addEventListener('hashchange', () => { if (cookFabMini && location.hash.split('?')[0] !== '#/r/' + cookFabMini) cookFabMini = null; });
 function watchCookFab(id) {
   if (cookFabWatch) removeEventListener('scroll', cookFabWatch, true);
+  clearTimeout(cookFabTimer);
+  cookFabTimer = setTimeout(() => {
+    const fab = document.querySelector('body > .cook-fab');
+    if (fab && cookFabWatch) { fab.classList.add('mini'); cookFabMini = id; removeEventListener('scroll', cookFabWatch, true); cookFabWatch = null; }
+  }, 3000);
   const y0 = scrollY, t0 = Date.now();
   cookFabWatch = e => {
     const fab = document.querySelector('body > .cook-fab');
@@ -1512,7 +1519,7 @@ function watchCookFab(id) {
     const el = e.target;
     const moved = el === document || el === document.documentElement ? Math.abs(scrollY - y0) > 8 : el.scrollTop > 8;
     if (!moved) return;
-    fab.classList.add('mini'); cookFabMini = id;
+    fab.classList.add('mini'); cookFabMini = id; clearTimeout(cookFabTimer);
     removeEventListener('scroll', cookFabWatch, true); cookFabWatch = null;
   };
   addEventListener('scroll', cookFabWatch, { passive: true, capture: true });

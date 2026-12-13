@@ -402,7 +402,7 @@ test('verrassing: 5× op de vork tikken draait spaghetti, sliertje is weg te veg
   noErrors(errors);
 });
 
-test('kookknop: pil met Start koken, rondje na scrollen, weer pil bij een ander recept', async ({ page }) => {
+test('kookknop: pil met Start koken, rondje na scrollen of 3 seconden, weer pil bij opnieuw openen', async ({ page }) => {
   const errors = await openApp(page);
   await page.evaluate(() => { location.hash = '#/r/x1'; });
   const fab = page.locator('body > .cook-fab');
@@ -418,6 +418,14 @@ test('kookknop: pil met Start koken, rondje na scrollen, weer pil bij een ander 
   await page.screenshot({ path: 'test-results/cookfab-rond.png' });
   await page.evaluate(() => { location.hash = '#/r/x2'; });
   await page.waitForTimeout(400);
+  await expect(page.locator('body > .cook-fab')).not.toHaveClass(/mini/);
+  // Zonder scrollen klapt hij na 3 seconden in
+  await expect(page.locator('body > .cook-fab')).toHaveClass(/mini/, { timeout: 4500 });
+  // Terug naar de lijst en hetzelfde recept opnieuw open: weer een pil
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { location.hash = '#/r/x2'; });
+  await expect(page.locator('body > .cook-fab')).toBeVisible();
   await expect(page.locator('body > .cook-fab')).not.toHaveClass(/mini/);
   noErrors(errors);
 });

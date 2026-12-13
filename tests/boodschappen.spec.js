@@ -424,7 +424,9 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await page.route('https://world.openfoodfacts.org/**', route => {
     const code = route.request().url().match(/product\/(\d+)/)[1];
     if (code === '8710400000000') return route.fulfill({ json: { status: 0 } });
-    route.fulfill({ json: { status: 1, product: { product_name_nl: 'Pindakaas', brands: 'Calvé,Unilever', quantity: '350 g', image_front_small_url: 'https://images.openfoodfacts.org/x/front.200.png' } } });
+    route.fulfill({ json: { status: 1, product: { product_name_nl: 'Pindakaas', brands: 'Calvé,Unilever', quantity: '350 g', image_front_small_url: 'https://images.openfoodfacts.org/x/front.200.png',
+      image_front_url: 'https://images.openfoodfacts.org/x/front.400.png', nutriscore_grade: 'c', nova_group: 3, ingredients_text_nl: 'Pinda\'s 92%, plantaardige olie, suiker, zout', allergens_tags: ['en:peanuts'], traces_tags: ['en:nuts'],
+      nutriments: { 'energy-kcal_100g': 633, fat_100g: 50, 'saturated-fat_100g': 9.4, carbohydrates_100g: 11, sugars_100g: 7.5, fiber_100g: 6.1, proteins_100g: 24, salt_100g: 1.1 } } } });
   });
   await page.route('https://images.openfoodfacts.org/**', route => route.fulfill({ body: png, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } }));
   await page.evaluate(() => { location.hash = '#/boodschappen'; });
@@ -439,6 +441,17 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await expect(page.locator('.shop-item', { hasText: 'Calvé Pindakaas' })).toContainText('2');
   await expect(page.locator('.shop-item')).toHaveCount(1);
   await page.screenshot({ path: 'test-results/scan-product.png' });
+  // Tik op het plaatje: productinformatie (en het product wordt niet afgevinkt)
+  await page.locator('.shop-item .shop-img').click();
+  await expect(page.locator('.pi-name')).toHaveText('Pindakaas');
+  await expect(page.locator('.pi-sub')).toContainText('Calvé, Unilever · 350 g');
+  await expect(page.locator('.pi-ns i.on')).toHaveText('C');
+  await expect(page.locator('.pi')).toContainText('pinda');
+  await expect(page.locator('.pi')).toContainText('Kan sporen bevatten van noten');
+  await expect(page.locator('.pi-nut')).toContainText('633 kcal');
+  await page.screenshot({ path: 'test-results/scan-product-info.png' });
+  await page.locator('.sheet [data-close]').click();
+  await expect(page.locator('.shop-item.done')).toHaveCount(0);
   // Onbekend product: niets erbij, melding
   await page.click('#shopScan');
   await expect(page.locator('.toast')).toContainText('Dit product kennen we niet');

@@ -3437,3 +3437,32 @@ body.cook #nutri { display: none; }
 .shop-img { flex: none; width: 34px; height: 34px; object-fit: contain; margin: -4px -2px; mix-blend-mode: multiply; }   /* witte productachtergrond valt weg in het papier */
 .shop-item.done .shop-img { opacity: .45; filter: grayscale(1); }
 @media (prefers-color-scheme: dark) { .shop-img { mix-blend-mode: normal; border-radius: 6px; } }
+
+/* Productinformatie (tik op het productplaatje in de boodschappenlijst) */
+.shop-img { cursor: pointer; }
+.pi { padding-bottom: 8px; }
+.pi-top { display: flex; gap: 16px; align-items: center; margin: 4px 0 14px; }
+.pi-img { flex: none; width: 96px; height: 120px; object-fit: contain; mix-blend-mode: multiply; }
+.pi-name { margin: 0; font: 400 26px/1.1 var(--font-title); letter-spacing: .03em; }
+.pi-sub { margin: 6px 0 0; color: var(--muted); }
+.pi-wait, .pi-muted { color: var(--muted); }
+.pi h4 { margin: 18px 0 6px; font: 400 15px var(--font-title); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.pi p { margin: 0; line-height: 1.45; }
+.pi-ingr { font-size: 15px; }
+.pi-scores { display: flex; flex-wrap: wrap; gap: 14px 22px; padding: 12px 0 4px; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+.pi-score { display: flex; flex-direction: column; gap: 5px; }
+.pi-score small { font-size: 12px; color: var(--muted); max-width: 150px; }
+.pi-ns { display: inline-flex; border-radius: 8px; overflow: hidden; }
+.pi-ns i { font: 700 13px/1 system-ui, sans-serif; font-style: normal; color: #fff; width: 22px; height: 26px; display: grid; place-items: center; opacity: .45; transition: none; }
+.pi-ns i.on { opacity: 1; width: 30px; height: 30px; margin: -2px 0; border-radius: 6px; font-size: 17px; }
+.ns-a, .eco-a { background: #038141; } .ns-b, .eco-b { background: #85bb2f; } .ns-c, .eco-c { background: #e8b400; }
+.ns-d, .eco-d { background: #ee8100; } .ns-e, .eco-e { background: #e63e11; }
+.pi-nova, .pi-eco { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; color: #fff; font: 700 17px system-ui, sans-serif; }
+.nova-1 { background: #00aa00; } .nova-2 { background: #e8b400; } .nova-3 { background: #ff6600; } .nova-4 { background: #e00000; }
+.pi-nut { width: 100%; border-collapse: collapse; font-size: 15px; }
+.pi-nut td { padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.pi-nut td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.pi-nut tr.sub td:first-child { padding-left: 14px; color: var(--muted); }
+.pi-foot { margin-top: 18px !important; font-size: 13px; color: var(--muted); }
+.pi-foot a { color: var(--accent); }
+@media (prefers-color-scheme: dark) { .pi-img { mix-blend-mode: normal; border-radius: 8px; } }

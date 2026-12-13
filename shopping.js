@@ -616,6 +616,60 @@ const Shopping = (() => {
       if (changed) { await save(); after(); }
     } finally { fixingImgs = false; }
   }
+  // Productinformatie (tik op het plaatje in de lijst): alles wat Open Food Facts over het product weet
+  const infoCache = new Map();
+  const ALLERGENS = { gluten: 'gluten', milk: 'melk', eggs: 'ei', nuts: 'noten', peanuts: 'pinda', soybeans: 'soja', celery: 'selderij', mustard: 'mosterd',
+    'sesame-seeds': 'sesam', 'sulphur-dioxide-and-sulphites': 'sulfiet', lupin: 'lupine', molluscs: 'weekdieren', fish: 'vis', crustaceans: 'schaaldieren' };
+  const NOVA = { 1: 'Onbewerkt of weinig bewerkt', 2: 'Bewerkte keukeningrediënten', 3: 'Bewerkt voedsel', 4: 'Sterk bewerkt voedsel' };
+  async function productInfo(code) {
+    if (infoCache.has(code)) return infoCache.get(code);
+    const f = 'product_name,product_name_nl,product_name_en,brands,quantity,image_front_url,nutriscore_grade,nova_group,ecoscore_grade,environmental_score_grade,ingredients_text,ingredients_text_nl,ingredients_text_en,allergens_tags,traces_tags,labels,nutriments,serving_size,categories,stores,origins';
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${f}`);
+    if (!r.ok) throw new Error('http');
+    const d = await r.json();
+    const p = d && d.status === 1 ? d.product : null;
+    if (p) infoCache.set(code, p);
+    return p;
+  }
+  function openProduct(item) {
+    const sh = openAccSheet(`<div class="sheet-head"><h3>${tt('Product')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div><div class="pi" id="piBody">
+      <div class="pi-top">${item.img ? `<img class="pi-img" src="${esc(item.img)}" alt="">` : ''}<div><h2 class="pi-name">${esc(item.name)}</h2></div></div>
+      <p class="pi-wait">${tt('Productinformatie ophalen…')}</p></div>`, tt('Product'));
+    const body = sh.$('#piBody');
+    const lang = I18N.lang === 'en' ? 'en' : 'nl';
+    const num = (v, d = 1) => v == null || v === '' || isNaN(+v) ? '' : String(Math.round(+v * 10 ** d) / 10 ** d).replace('.', lang === 'en' ? '.' : ',');
+    productInfo(item.code).then(p => {
+      if (!body.isConnected) return;
+      if (!p) { body.querySelector('.pi-wait').textContent = tt('Open Food Facts weet (nog) niets over dit product.'); return; }
+      const name = (lang === 'en' ? p.product_name_en || p.product_name : p.product_name_nl || p.product_name) || p.product_name || item.name;
+      const brand = String(p.brands || '').split(',').map(x => x.trim()).filter(Boolean).join(', ');
+      const ingr = (lang === 'en' ? p.ingredients_text_en || p.ingredients_text : p.ingredients_text_nl || p.ingredients_text) || '';
+      const tagNames = tags => [...new Set((tags || []).map(t => String(t).replace(/^[a-z]{2}:/, '')).map(t => lang === 'nl' ? ALLERGENS[t] || t : t.replace(/-/g, ' ')))];
+      const allergens = tagNames(p.allergens_tags), traces = tagNames(p.traces_tags).filter(t => !allergens.includes(t));
+      const ns = String(p.nutriscore_grade || '').toLowerCase(), eco = String(p.environmental_score_grade || p.ecoscore_grade || '').toLowerCase();
+      const n = p.nutriments || {};
+      const rows = [[tt('Energie'), n['energy-kcal_100g'] != null ? `${num(n['energy-kcal_100g'], 0)} kcal` : ''],
+        [tt('Vet'), num(n.fat_100g) && `${num(n.fat_100g)} g`], [tt('waarvan verzadigd'), num(n['saturated-fat_100g']) && `${num(n['saturated-fat_100g'])} g`, 1],
+        [tt('Koolhydraten'), num(n.carbohydrates_100g) && `${num(n.carbohydrates_100g)} g`], [tt('waarvan suikers'), num(n.sugars_100g) && `${num(n.sugars_100g)} g`, 1],
+        [tt('Vezels'), num(n.fiber_100g) && `${num(n.fiber_100g)} g`], [tt('Eiwit'), num(n.proteins_100g) && `${num(n.proteins_100g)} g`],
+        [tt('Zout'), num(n.salt_100g, 2) && `${num(n.salt_100g, 2)} g`]].filter(r => r[1]);
+      const grade = /^[a-e]$/;
+      body.innerHTML = `
+        <div class="pi-top">${p.image_front_url ? `<img class="pi-img" src="${esc(p.image_front_url)}" alt="" referrerpolicy="no-referrer">` : item.img ? `<img class="pi-img" src="${esc(item.img)}" alt="">` : ''}
+          <div><h2 class="pi-name">${esc(name)}</h2>${brand || p.quantity ? `<p class="pi-sub">${esc([brand, p.quantity].filter(Boolean).join(' · '))}</p>` : ''}</div></div>
+        ${grade.test(ns) || p.nova_group || grade.test(eco) ? `<div class="pi-scores">
+          ${grade.test(ns) ? `<div class="pi-score"><span class="pi-ns">${'abcde'.split('').map(g => `<i class="ns-${g}${g === ns ? ' on' : ''}">${g.toUpperCase()}</i>`).join('')}</span><small>Nutri-Score</small></div>` : ''}
+          ${p.nova_group ? `<div class="pi-score"><span class="pi-nova nova-${+p.nova_group}">${+p.nova_group}</span><small>NOVA · ${tt(NOVA[+p.nova_group] || '')}</small></div>` : ''}
+          ${grade.test(eco) ? `<div class="pi-score"><span class="pi-eco eco-${eco}">${eco.toUpperCase()}</span><small>${tt('Milieuscore')}</small></div>` : ''}
+        </div>` : ''}
+        ${allergens.length || traces.length ? `<h4>${tt('Allergenen')}</h4><p>${allergens.length ? `<b>${esc(allergens.join(', '))}</b>` : ''}${traces.length ? `${allergens.length ? '<br>' : ''}<span class="pi-muted">${tt('Kan sporen bevatten van')} ${esc(traces.join(', '))}</span>` : ''}</p>` : ''}
+        ${ingr ? `<h4>${tt('Ingrediënten')}</h4><p class="pi-ingr">${esc(ingr.replace(/_/g, ''))}</p>` : ''}
+        ${rows.length ? `<h4>${tt('Voedingswaarde per 100 g')}</h4><table class="pi-nut">${rows.map(r => `<tr${r[2] ? ' class="sub"' : ''}><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>` : ''}
+        ${p.labels ? `<h4>${tt('Keurmerken')}</h4><p>${esc(String(p.labels).split(',').map(x => x.trim().replace(/^[a-z]{2}:/, '')).filter(Boolean).join(', '))}</p>` : ''}
+        ${p.origins ? `<h4>${tt('Herkomst')}</h4><p>${esc(p.origins)}</p>` : ''}
+        <p class="pi-foot">${tt('Streepjescode')} ${esc(item.code)} · ${tt('Gegevens van')} <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}" target="_blank" rel="noopener">Open Food Facts</a></p>`;
+    }).catch(() => { if (body.isConnected) body.querySelector('.pi-wait').textContent = tt('Productinformatie ophalen lukt nu niet. Ben je online?'); });
+  }
   function addProduct(code, prod) {
     const same = list.items.find(i => !i.checked && i.code === code);
     if (same) { same.qty = (same.qty || 1) + 1; return same; }
@@ -1154,6 +1208,7 @@ const Shopping = (() => {
       view.querySelectorAll('.shop-item').forEach(li => {
         const item = list.items.find(i => i.id === li.dataset.id);
         li.onclick = async e => {
+          if (e.target.closest('.shop-img') && item.code) { openProduct(item); return; }
           if (e.target.closest('.shop-del')) {
             list.items = list.items.filter(i => i !== item);
             clearTimeout(moveTimer);

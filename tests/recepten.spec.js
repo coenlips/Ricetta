@@ -184,7 +184,7 @@ test('overzicht op Verrassend: omlaag trekken sorteert opnieuw', async ({ page }
   const order = () => page.locator('#cards li a').evaluateAll(as => as.map(a => a.getAttribute('href')).join());
   const before = await order();
   await pullDown(page);
-  await expect.poll(order, { timeout: 3000 }).not.toBe(before);
+  await expect.poll(order, { timeout: 2500 }).not.toBe(before);
   noErrors(errors);
 });
 
@@ -402,7 +402,7 @@ test('verrassing: 5× op de vork tikken draait spaghetti, sliertje is weg te veg
   noErrors(errors);
 });
 
-test('kookknop: pil met Start koken, rondje na scrollen of 2 seconden, weer pil bij opnieuw openen', async ({ page }) => {
+test('kookknop: pil met Start koken, rondje na scrollen of 1,5 seconde, weer pil bij opnieuw openen', async ({ page }) => {
   const errors = await openApp(page);
   await page.evaluate(() => { location.hash = '#/r/x1'; });
   const fab = page.locator('body > .cook-fab');
@@ -419,8 +419,8 @@ test('kookknop: pil met Start koken, rondje na scrollen of 2 seconden, weer pil 
   await page.evaluate(() => { location.hash = '#/r/x2'; });
   await page.waitForTimeout(400);
   await expect(page.locator('body > .cook-fab')).not.toHaveClass(/mini/);
-  // Zonder scrollen klapt hij na 2 seconden in
-  await expect(page.locator('body > .cook-fab')).toHaveClass(/mini/, { timeout: 3000 });
+  // Zonder scrollen klapt hij na 1,5 seconde in
+  await expect(page.locator('body > .cook-fab')).toHaveClass(/mini/, { timeout: 2500 });
   // Terug naar de lijst en hetzelfde recept opnieuw open: weer een pil
   await page.evaluate(() => { location.hash = '#/'; });
   await page.waitForTimeout(300);
@@ -430,7 +430,7 @@ test('kookknop: pil met Start koken, rondje na scrollen of 2 seconden, weer pil 
   noErrors(errors);
 });
 
-test('plusknop: pil met Voeg toe bij Recepten en Menu\'s, na 2 seconden een rondje, weer pil als je terugkomt', async ({ page }) => {
+test('plusknop: pil met Voeg toe bij Recepten en Menu\'s, na 1,5 seconde een rondje, weer pil als je terugkomt', async ({ page }) => {
   const errors = await openApp(page);
   const fab = page.locator('#addBtn');
   await expect(fab).toBeVisible();
@@ -438,14 +438,14 @@ test('plusknop: pil met Voeg toe bij Recepten en Menu\'s, na 2 seconden een rond
   await page.waitForTimeout(500);
   expect((await fab.boundingBox()).width).toBeGreaterThan(120);
   await page.screenshot({ path: 'test-results/plus-pil.png' });
-  await expect(fab).toHaveClass(/mini/, { timeout: 3000 });
+  await expect(fab).toHaveClass(/mini/, { timeout: 2500 });
   await page.waitForTimeout(400);
   expect(Math.round((await fab.boundingBox()).width)).toBeLessThan(60);
   // Naar Menu's: weer een pil, met de stolp
   await page.evaluate(() => { location.hash = '#/menus'; });
   await expect(fab).toHaveAttribute('data-mode', 'menu');
   await expect(fab).not.toHaveClass(/mini/);
-  await expect(fab).toHaveClass(/mini/, { timeout: 3000 });
+  await expect(fab).toHaveClass(/mini/, { timeout: 2500 });
   // Recept open en terug naar Recepten: weer een pil; scrollen maakt hem rond
   await page.evaluate(() => { location.hash = '#/r/x1'; });
   await expect(page.locator('body > .cook-fab')).toBeVisible();

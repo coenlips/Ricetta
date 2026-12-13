@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.69.20 · 13 december 2026';
+const APP_VERSION = '1.69.21 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -751,7 +751,7 @@ function updateTabs(page, sub) {
     btn.innerHTML = (mode === 'menu' ? Menus.MENU_PLUS : POT_PLUS) + `<span class="cf-label">${tt('Voeg toe')}</span>`;
     btn.setAttribute('aria-label', mode === 'menu' ? tt('Nieuw menu') : tt('Nieuw recept'));
   }
-  // Net op Recepten of Menu's gekomen: eerst een pil met 'Voeg toe', na 3 seconden of bij scrollen een rondje
+  // Net op Recepten of Menu's gekomen: eerst een pil met 'Voeg toe', na 2 seconden of bij scrollen een rondje
   const fabKey = show && fab ? fab : '';
   if (fabKey !== addFabKey) {
     addFabKey = fabKey;
@@ -1509,7 +1509,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* Zwevende knoppen als pil met tekst ('Start koken' bij een recept, 'Voeg toe' bij Recepten en Menu's).
-   Bij het eerste scrollen, of na 3 seconden, worden ze een rondje. Kom je opnieuw op de pagina, dan weer een pil. */
+   Bij het eerste scrollen, of na 2 seconden, worden ze een rondje. Kom je opnieuw op de pagina, dan weer een pil. */
 const cookFabWatch = {}, addFabWatch = {};
 let cookFabMini = null, addFabKey = null;
 addEventListener('hashchange', () => { if (cookFabMini && location.hash.split('?')[0] !== '#/r/' + cookFabMini) cookFabMini = null; });
@@ -1517,7 +1517,7 @@ function watchPill(w, alive, shrink) {
   const stop = () => { if (w.scroll) removeEventListener('scroll', w.scroll, true); clearTimeout(w.timer); w.scroll = w.timer = null; };
   stop();
   const go = () => { stop(); if (alive()) shrink(); };
-  w.timer = setTimeout(go, 3000);
+  w.timer = setTimeout(go, 2000);
   const y0 = scrollY, t0 = Date.now();
   w.scroll = e => {
     if (!alive()) return stop();

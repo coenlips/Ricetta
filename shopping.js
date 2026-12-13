@@ -729,7 +729,7 @@ const Shopping = (() => {
   }
   function openProduct(item) {
     const sh = openAccSheet(`<div class="sheet-head"><h3>${tt('Product')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div><div class="pi" id="piBody">
-      <div class="pi-top">${item.img ? `<img class="pi-img" src="${esc(item.img)}" alt="">` : ''}<div><h2 class="pi-name">${esc(item.name)}</h2></div></div>
+      <div class="pi-top">${item.img ? `<img class="pi-img${baked.has(item.img) ? ' on-paper' : ''}" src="${esc(baked.get(item.img) || item.img)}" alt="">` : ''}<div><h2 class="pi-name">${esc(item.name)}</h2></div></div>
       <p class="pi-wait">${tt('Productinformatie ophalen…')}</p></div>`, tt('Product'));
     sheetDrag(sh);
     const body = sh.$('#piBody');
@@ -752,8 +752,13 @@ const Shopping = (() => {
         [tt('Vezels'), num(n.fiber_100g) && `${num(n.fiber_100g)} g`], [tt('Eiwit'), num(n.proteins_100g) && `${num(n.proteins_100g)} g`],
         [tt('Zout'), num(n.salt_100g, 2) && `${num(n.salt_100g, 2)} g`]].filter(r => r[1]);
       const grade = /^[a-e]$/;
+      // Meteen het kleine plaatje van de lijst laten staan (of de al bewerkte grote); de grote wordt
+      // op de achtergrond opgehaald en pas gewisseld als hij klaar is, zodat er nooit een leeg vak staat.
+      const big = p.image_front_url || '', current = body.querySelector('.pi-img');
+      const shown = baked.has(big) ? big : current ? null : big || item.img || '';
+      const keep = !shown && current;
       body.innerHTML = `
-        <div class="pi-top">${p.image_front_url ? `<img class="pi-img" src="${esc(p.image_front_url)}" alt="" referrerpolicy="no-referrer">` : item.img ? `<img class="pi-img" src="${esc(item.img)}" alt="">` : ''}
+        <div class="pi-top">${shown ? `<img class="pi-img${baked.has(shown) ? ' on-paper' : ''}" src="${esc(baked.get(shown) || shown)}" alt="" referrerpolicy="no-referrer">` : keep ? '<i id="piKeep"></i>' : ''}
           <div><h2 class="pi-name">${esc(name)}</h2>${brand || p.quantity ? `<p class="pi-sub">${esc([brand, p.quantity].filter(Boolean).join(' · '))}</p>` : ''}</div></div>
         ${grade.test(ns) || p.nova_group || grade.test(eco) ? `<div class="pi-scores">
           ${grade.test(ns) ? `<div class="pi-score"><span class="pi-ns">${'abcde'.split('').map(g => `<i class="ns-${g}${g === ns ? ' on' : ''}">${g.toUpperCase()}</i>`).join('')}</span><small>Nutri-Score</small></div>` : ''}
@@ -767,17 +772,28 @@ const Shopping = (() => {
         ${p.origins ? `<h4>${tt('Herkomst')}</h4><p>${esc(p.origins)}</p>` : ''}
         ${(() => { let b = ''; try { b = Barcode.svg(item.code, { height: 60 }); } catch { /* geen geldige code */ } return `<div class="pi-code" aria-label="${tt('Streepjescode')} ${esc(item.code)}">${b}<span>${esc(item.code)}</span></div>`; })()}
         <p class="pi-foot">${tt('Gegevens van')} <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}" target="_blank" rel="noopener">Open Food Facts</a></p>`;
-      paperImg(body.querySelector('.pi-img'));
+      if (keep) body.querySelector('#piKeep').replaceWith(current);
+      if (big) paperImg(body.querySelector('.pi-img'), big);
     }).catch(() => { if (body.isConnected) body.querySelector('.pi-wait').textContent = tt('Productinformatie ophalen lukt nu niet. Ben je online?'); });
-    paperImg(body.querySelector('.pi-img'));
+    if (item.img) paperImg(body.querySelector('.pi-img'), item.img);
   }
   // Witte achtergrond van een productfoto laten opgaan in het papier. In een scrollend venster werkt mix-blend-mode
   // op de iPhone niet, dus de foto zelf omrekenen: vermenigvuldigen met de achtergrondkleur (wit wordt papier).
-  async function paperImg(img) {
-    if (!img || matchMedia('(prefers-color-scheme: dark)').matches) return;
+  const baked = new Map();
+  function swapWhenLoaded(img, src) {
+    const pre = new Image();
+    pre.referrerPolicy = 'no-referrer';
+    pre.onload = () => { if (img.isConnected && img.dataset.want === src) img.src = src; };
+    pre.src = src;
+  }
+  async function paperImg(img, src) {
+    if (!img || !src) return;
+    img.dataset.want = src;
+    if (matchMedia('(prefers-color-scheme: dark)').matches) { if (img.src !== src && /^https:/.test(src)) swapWhenLoaded(img, src); return; }
+    if (baked.has(src)) { img.src = baked.get(src); img.classList.add('on-paper'); return; }
     try {
-      const r = await fetch(img.src);
-      if (!r.ok) return;
+      const r = await fetch(src, { referrerPolicy: 'no-referrer' });
+      if (!r.ok) throw new Error(r.status);
       const bmp = await createImageBitmap(await r.blob());
       const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas');
@@ -787,10 +803,11 @@ const Shopping = (() => {
       g.fillRect(0, 0, c.width, c.height);
       g.globalCompositeOperation = 'multiply';
       g.drawImage(bmp, 0, 0, c.width, c.height);
-      if (!img.isConnected) return;
-      img.src = c.toDataURL('image/jpeg', .9);
+      baked.set(src, c.toDataURL('image/jpeg', .9));
+      if (!img.isConnected || img.dataset.want !== src) return;
+      img.src = baked.get(src);
       img.classList.add('on-paper');
-    } catch { /* dan blijft de gewone foto staan */ }
+    } catch { if (/^https:/.test(src)) swapWhenLoaded(img, src); /* anders blijft de gewone foto staan */ }
   }
   function addProduct(code, prod) {
     const same = list.items.find(i => !i.checked && i.code === code);

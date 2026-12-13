@@ -455,6 +455,15 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await expect(page.locator('.pi-ns i.on')).toHaveText('C');
   // de witte achtergrond van de foto is ingebakken in de papierkleur (werkt ook op de iPhone)
   await expect(page.locator('.pi-img.on-paper')).toHaveAttribute('src', /^data:image\/jpeg/);
+  // Tweede keer openen: de bewerkte foto staat er meteen, zonder opnieuw te laden
+  const loads = [];
+  page.on('request', r => { if (r.url().startsWith('https://images.openfoodfacts.org/')) loads.push(r.url()); });
+  const baked = await page.locator('.pi-img').getAttribute('src');
+  await page.click('.sheet [data-close]');
+  await expect(page.locator('#piBody')).toHaveCount(0);
+  await page.locator('.shop-item .shop-img').click();
+  await expect(page.locator('.pi-img')).toHaveAttribute('src', baked);
+  expect(loads).toEqual([]);
   await expect(page.locator('.pi')).toContainText('pinda');
   await expect(page.locator('.pi-al:not(.tr)')).toHaveText('🥜pinda');
   await expect(page.locator('.pi-al.tr')).toHaveText('🌰noten');

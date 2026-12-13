@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.68.8 · 13 december 2026';
+const APP_VERSION = '1.68.9 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4902,21 +4902,21 @@ async function cachedLoad(seq, key, fetcher, show, fail) {
 const BOOK_SPLIT = matchMedia('(min-width: 900px)');
 BOOK_SPLIT.addEventListener('change', () => { if (/^#\/kookboek(en|\/\d+)$/.test(location.hash)) route(); });
 let bookStripScroll = 0;
-function bookCoverList(b) {
-  const t = (b.thumbs || []).slice(0, 4);
+function bookCoverList(b, n = 4) {
+  const t = (b.thumbs || []).slice(0, n);
   const free = Array.from({ length: PLACEHOLDERS }, (_, i) => `images/placeholders/p${i + 1}.svg`);
   let k = hashStr(String(b.id));
-  while (t.length < 4) t.push({ ph: free.splice(k++ % free.length, 1)[0] });
+  while (t.length < n) t.push({ ph: free.splice(k++ % free.length, 1)[0] });
   return t.map(s => s.ph ? `<img src="${s.ph}" alt="">` : `<img src="${esc(s)}" alt="" loading="lazy" data-fallback="${free[0]}">`);
 }
 const bookCovers = b => bookCoverList(b).join('');
-// iPhone en iPad staand: per kookboek de naam en een strook met vier gerechten (op de laatste: hoeveel er nog meer zijn)
+// iPhone en iPad staand: per kookboek de naam en een strook met vijf vierkante gerechten (op de laatste: hoeveel er nog meer zijn)
 function bookRowHtml(b) {
-  const more = b.count > 4 ? b.count - 3 : 0;
+  const more = b.count > 5 ? b.count - 4 : 0;
   return `<a class="bk-row" href="#/kookboek/${b.id}">
     <span class="mm-tag">${tt('Le Ricette di')}</span>
     <div class="bk-row-head"><b>${esc(b.name)}</b><small>${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · <span class="bk-new">${tt('{n} nieuw', { n: b.new })}</span>` : ''}</small></div>
-    <div class="bk-strip">${bookCoverList(b).slice(0, Math.max(1, Math.min(4, b.count))).map((img, k) => `<span${k === 3 && more ? ` class="more" data-more="+${more}"` : ''}>${img}</span>`).join('')}</div>
+    <div class="bk-strip">${bookCoverList(b, 5).slice(0, Math.max(1, Math.min(5, b.count))).map((img, k) => `<span${k === 4 && more ? ` class="more" data-more="+${more}"` : ''}>${img}</span>`).join('')}</div>
   </a>`;
 }
 async function renderBooksSplit(ownerId) {

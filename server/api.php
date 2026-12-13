@@ -58,11 +58,13 @@ if (in_array($origin, ALLOWED_ORIGINS, true) || (in_array($_GET['action'] ?? '',
     header('Access-Control-Max-Age: 86400');
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { http_response_code(204); exit; }
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: no-store');
-header('X-Content-Type-Options: nosniff');
-header('Referrer-Policy: no-referrer');
-header('X-Frame-Options: DENY');
+if (!headers_sent()) {   // de cronjob heeft zijn antwoord al gestuurd (zie cron.php)
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: no-referrer');
+    header('X-Frame-Options: DENY');
+}
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -82,8 +84,10 @@ function share_key_user(PDO $pdo, string $key): int {
 }
 
 function fail(int $status, string $message): void {
-    http_response_code($status);
-    header('Content-Type: application/json; charset=utf-8');
+    if (!headers_sent()) {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+    }
     echo json_encode(['error' => $message], JSON_UNESCAPED_UNICODE);
     exit;
 }

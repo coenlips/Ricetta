@@ -4,12 +4,30 @@
 //  - via een url (zoals bij Webreus of cron-job.org): https://api.ricetta-app.nl/cron.php?key=JOUW_CRON_KEY
 //    Zet daarvoor in config.php: const CRON_KEY = 'een lange willekeurige code';
 //  - via de opdrachtregel: php /pad/naar/cron.php
-// Het script loopt steeds ongeveer een minuut en kijkt elke 2 seconden of er een wekker afloopt.
+// Het script antwoordt meteen "ok" en loopt daarna nog ongeveer een minuut door: elke 2 seconden kijkt het of er een wekker afloopt.
 // Draait de cronjob maar elke 5 minuten (zoals bij Webreus)? Zet dan &run=300 achter de url: dan loopt het 5 minuten door.
+// Meteen antwoorden en daarna pas het werk doen: cronservices (zoals cron-job.org) wachten hooguit 30 seconden
+// op antwoord. Bleef de verbinding open tot het script klaar was, dan telde elke run als 'mislukt (timeout)' en
+// zet de service de cronjob na een reeks mislukkingen vanzelf uit.
+function cron_answer_now(): void {
+    ignore_user_abort(true);   // doorgaan nadat de verbinding dicht is
+    http_response_code(200);
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('Content-Encoding: none');   // niet inpakken: dan klopt de lengte hieronder
+    header('Content-Length: 3');
+    header('Connection: close');
+    echo "ok\n";
+    if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); return; }      // PHP-FPM
+    if (function_exists('litespeed_finish_request')) { litespeed_finish_request(); return; }  // LiteSpeed
+    while (ob_get_level() > 0) @ob_end_flush();
+    flush();
+}
 if (PHP_SAPI !== 'cli') {
     @include_once __DIR__ . '/config.php';
     $key = (string) ($_GET['key'] ?? '');
     $ok = defined('CRON_KEY') && strlen((string) CRON_KEY) >= 16 && hash_equals((string) CRON_KEY, $key);
+    if ($ok) cron_answer_now();
     // Elke aanroep bijhouden (tijd, of de code klopte, wie belde), zodat de beheerder kan zien of de cronjob van de hoster aankomt.
     // De code zelf wordt niet bewaard.
     try {
@@ -23,7 +41,7 @@ if (PHP_SAPI !== 'cli') {
         $pdo = null;
     } catch (Throwable $e) { /* bijhouden mislukt: niet erg */ }
     if (!$ok) { http_response_code(404); exit; }
-    ignore_user_abort(true);   // ook doorgaan als de cronservice de verbinding na 30 seconden verbreekt
+    ob_start(static fn() => '');   // wat api.php hierna nog uitvoert, gaat nergens meer heen
 }
 define('RICETTA_CRON', true);
 $_GET['action'] = 'cron_timers';

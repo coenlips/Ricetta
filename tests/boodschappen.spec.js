@@ -454,7 +454,9 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await expect(page.locator('.pi-sub')).toContainText('Calvé, Unilever · 350 g');
   await expect(page.locator('.pi-ns i.on')).toHaveText('C');
   await expect(page.locator('.pi')).toContainText('pinda');
-  await expect(page.locator('.pi')).toContainText('Kan sporen bevatten van noten');
+  await expect(page.locator('.pi-al:not(.tr)')).toHaveText('🥜pinda');
+  await expect(page.locator('.pi-al.tr')).toHaveText('🌰noten');
+  await expect(page.locator('.pi')).toContainText('Kan sporen bevatten van');
   await expect(page.locator('.pi-nut')).toContainText('633 kcal');
   await expect(page.locator('.pi-code svg.barcode')).toHaveCount(1);
   await expect(page.locator('.pi-code span')).toHaveText('8710908000000');

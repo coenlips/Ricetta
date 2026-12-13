@@ -3495,3 +3495,10 @@ body.cook #nutri { display: none; }
 .pi-code .barcode { display: block; width: 100%; height: 56px; }
 .pi-code span { display: block; margin-top: 5px; font: 500 13px/1 ui-monospace, Menlo, monospace; letter-spacing: .14em; color: #000; }
 .pi .pi-foot { margin-top: 10px !important; text-align: center; }
+
+/* Productinformatie: allergenen als labeltjes met een emoji */
+.pi-als { display: flex; flex-wrap: wrap; gap: 6px; }
+.pi-al { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--text); font-weight: 600; font-size: 15px; }
+.pi-al i { font-style: normal; font-size: 17px; line-height: 1; }
+.pi-al.tr { background: none; border: 1px dashed var(--line); font-weight: 400; color: var(--muted); }
+.pi .pi-tr { margin: 10px 0 6px; font-size: 14px; }

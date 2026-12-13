@@ -713,6 +713,9 @@ const Shopping = (() => {
   const infoCache = new Map();
   const ALLERGENS = { gluten: 'gluten', milk: 'melk', eggs: 'ei', nuts: 'noten', peanuts: 'pinda', soybeans: 'soja', celery: 'selderij', mustard: 'mosterd',
     'sesame-seeds': 'sesam', 'sulphur-dioxide-and-sulphites': 'sulfiet', lupin: 'lupine', molluscs: 'weekdieren', fish: 'vis', crustaceans: 'schaaldieren' };
+  // Een emoji bij elk van de 14 allergenen die op het etiket moeten staan (waar geen eigen emoji voor bestaat: iets wat erop lijkt)
+  const ALLERGEN_EMOJI = { gluten: '🌾', milk: '🥛', eggs: '🥚', nuts: '🌰', peanuts: '🥜', soybeans: '🫘', celery: '🥬', mustard: '🌭',
+    'sesame-seeds': '🥯', 'sulphur-dioxide-and-sulphites': '🍷', lupin: '🌼', molluscs: '🦪', fish: '🐟', crustaceans: '🦐' };
   const NOVA = { 1: 'Onbewerkt of weinig bewerkt', 2: 'Bewerkte keukeningrediënten', 3: 'Bewerkt voedsel', 4: 'Sterk bewerkt voedsel' };
   async function productInfo(code) {
     if (infoCache.has(code)) return infoCache.get(code);
@@ -738,8 +741,9 @@ const Shopping = (() => {
       const name = (lang === 'en' ? p.product_name_en || p.product_name : p.product_name_nl || p.product_name) || p.product_name || item.name;
       const brand = String(p.brands || '').split(',').map(x => x.trim()).filter(Boolean).join(', ');
       const ingr = (lang === 'en' ? p.ingredients_text_en || p.ingredients_text : p.ingredients_text_nl || p.ingredients_text) || '';
-      const tagNames = tags => [...new Set((tags || []).map(t => String(t).replace(/^[a-z]{2}:/, '')).map(t => lang === 'nl' ? ALLERGENS[t] || t : t.replace(/-/g, ' ')))];
-      const allergens = tagNames(p.allergens_tags), traces = tagNames(p.traces_tags).filter(t => !allergens.includes(t));
+      const tagNames = tags => [...new Set((tags || []).map(t => String(t).replace(/^[a-z]{2}:/, '')))].map(id => ({ id, name: lang === 'nl' ? ALLERGENS[id] || id.replace(/-/g, ' ') : id.replace(/-/g, ' ') }));
+      const allergens = tagNames(p.allergens_tags), traces = tagNames(p.traces_tags).filter(t => !allergens.some(a => a.id === t.id));
+      const chips = (list, cls) => list.map(a => `<span class="pi-al${cls}">${ALLERGEN_EMOJI[a.id] ? `<i aria-hidden="true">${ALLERGEN_EMOJI[a.id]}</i>` : ''}${esc(a.name)}</span>`).join('');
       const ns = String(p.nutriscore_grade || '').toLowerCase(), eco = String(p.environmental_score_grade || p.ecoscore_grade || '').toLowerCase();
       const n = p.nutriments || {};
       const rows = [[tt('Energie'), n['energy-kcal_100g'] != null ? `${num(n['energy-kcal_100g'], 0)} kcal` : ''],
@@ -756,7 +760,7 @@ const Shopping = (() => {
           ${p.nova_group ? `<div class="pi-score"><span class="pi-nova nova-${+p.nova_group}">${+p.nova_group}</span><small>NOVA · ${tt(NOVA[+p.nova_group] || '')}</small></div>` : ''}
           ${grade.test(eco) ? `<div class="pi-score"><span class="pi-eco eco-${eco}">${eco.toUpperCase()}</span><small>${tt('Milieuscore')}</small></div>` : ''}
         </div>` : ''}
-        ${allergens.length || traces.length ? `<h4>${tt('Allergenen')}</h4><p>${allergens.length ? `<b>${esc(allergens.join(', '))}</b>` : ''}${traces.length ? `${allergens.length ? '<br>' : ''}<span class="pi-muted">${tt('Kan sporen bevatten van')} ${esc(traces.join(', '))}</span>` : ''}</p>` : ''}
+        ${allergens.length || traces.length ? `<h4>${tt('Allergenen')}</h4>${allergens.length ? `<div class="pi-als">${chips(allergens, '')}</div>` : ''}${traces.length ? `<p class="pi-muted pi-tr">${tt('Kan sporen bevatten van')}</p><div class="pi-als">${chips(traces, ' tr')}</div>` : ''}` : ''}
         ${ingr ? `<h4>${tt('Ingrediënten')}</h4><p class="pi-ingr">${esc(ingr.replace(/_/g, ''))}</p>` : ''}
         ${rows.length ? `<h4>${tt('Voedingswaarde per 100 g')}</h4><table class="pi-nut">${rows.map(r => `<tr${r[2] ? ' class="sub"' : ''}><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>` : ''}
         ${p.labels ? `<h4>${tt('Keurmerken')}</h4><p>${esc(String(p.labels).split(',').map(x => x.trim().replace(/^[a-z]{2}:/, '')).filter(Boolean).join(', '))}</p>` : ''}

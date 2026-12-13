@@ -761,7 +761,8 @@ const Shopping = (() => {
         ${rows.length ? `<h4>${tt('Voedingswaarde per 100 g')}</h4><table class="pi-nut">${rows.map(r => `<tr${r[2] ? ' class="sub"' : ''}><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>` : ''}
         ${p.labels ? `<h4>${tt('Keurmerken')}</h4><p>${esc(String(p.labels).split(',').map(x => x.trim().replace(/^[a-z]{2}:/, '')).filter(Boolean).join(', '))}</p>` : ''}
         ${p.origins ? `<h4>${tt('Herkomst')}</h4><p>${esc(p.origins)}</p>` : ''}
-        <p class="pi-foot">${tt('Streepjescode')} ${esc(item.code)} · ${tt('Gegevens van')} <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}" target="_blank" rel="noopener">Open Food Facts</a></p>`;
+        ${(() => { let b = ''; try { b = Barcode.svg(item.code, { height: 60 }); } catch { /* geen geldige code */ } return `<div class="pi-code" aria-label="${tt('Streepjescode')} ${esc(item.code)}">${b}<span>${esc(item.code)}</span></div>`; })()}
+        <p class="pi-foot">${tt('Gegevens van')} <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}" target="_blank" rel="noopener">Open Food Facts</a></p>`;
     }).catch(() => { if (body.isConnected) body.querySelector('.pi-wait').textContent = tt('Productinformatie ophalen lukt nu niet. Ben je online?'); });
   }
   function addProduct(code, prod) {

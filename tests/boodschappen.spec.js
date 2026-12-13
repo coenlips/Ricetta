@@ -456,6 +456,12 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await expect(page.locator('.pi')).toContainText('pinda');
   await expect(page.locator('.pi')).toContainText('Kan sporen bevatten van noten');
   await expect(page.locator('.pi-nut')).toContainText('633 kcal');
+  await expect(page.locator('.pi-code svg.barcode')).toHaveCount(1);
+  await expect(page.locator('.pi-code span')).toHaveText('8710908000000');
+  await page.evaluate(() => { const sh = document.querySelector('.sheet'); sh.scrollTop = sh.scrollHeight; });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: 'test-results/scan-product-code.png' });
+  await page.evaluate(() => { document.querySelector('.sheet').scrollTop = 0; });
   await page.screenshot({ path: 'test-results/scan-product-info.png' });
   // Naar beneden trekken sluit het venster; een klein stukje veert terug
   await expect(page.locator('.sheet .sheet-grab')).toHaveCount(1);

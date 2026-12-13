@@ -588,3 +588,25 @@ test('gescand product: inhoud in het onderschrift; wisselen naar een ander lijst
   await expect(page.locator('.shop-item [data-move]')).toHaveCount(0);
   noErrors(errors);
 });
+
+test('scanner: camera blijft even aan, zodat de iPhone niet bij elke scan opnieuw om toestemming vraagt', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => {
+    window.__gum = 0;
+    navigator.mediaDevices.getUserMedia = async () => { window.__gum++; const c = document.createElement('canvas'); c.width = 64; c.height = 48; c.getContext('2d').fillRect(0, 0, 64, 48); return c.captureStream(5); };
+  });
+  const scanOnce = async () => {
+    const p = page.evaluate(() => Scanner.open({ title: 'Test' }));
+    await expect(page.locator('#scanHint')).toHaveText('Houd de streepjescode in het kader');
+    await page.click('#scanCancel');
+    await p;
+  };
+  await scanOnce();
+  await scanOnce();
+  expect(await page.evaluate(() => window.__gum)).toBe(1);
+  // Na het vrijgeven (achtergrond of twee minuten niets) start de camera echt opnieuw
+  await page.evaluate(() => Scanner.release());
+  await scanOnce();
+  expect(await page.evaluate(() => window.__gum)).toBe(2);
+  noErrors(errors);
+});

@@ -33,6 +33,34 @@ const Scanner = (() => {
     return r.length ? clean(r[0].text) : '';
   }
 
+  // De camera blijft na een scan even aan staan (stil, zonder beeld te gebruiken). Een app op het beginscherm
+  // van de iPhone vraagt namelijk bij elke nieuwe camerastart opnieuw toestemming; zo hoeft dat maar één keer
+  // per reeks scans. Na twee minuten niets, of als de app naar de achtergrond gaat, gaat hij echt uit.
+  const KEEP_MS = 2 * 60 * 1000;
+  let kept = null, keptTimer = null;
+  function release() {
+    clearTimeout(keptTimer);
+    if (kept) kept.getTracks().forEach(t => t.stop());
+    kept = null;
+  }
+  function park(stream) {
+    if (!stream) return;
+    if (document.hidden) { stream.getTracks().forEach(t => t.stop()); return; }
+    stream.getTracks().forEach(t => { t.enabled = false; });
+    kept = stream;
+    clearTimeout(keptTimer);
+    keptTimer = setTimeout(release, KEEP_MS);
+  }
+  function takeKept() {
+    clearTimeout(keptTimer);
+    const s = kept; kept = null;
+    if (s && s.getVideoTracks().some(t => t.readyState === 'live')) { s.getTracks().forEach(t => { t.enabled = true; }); return s; }
+    if (s) s.getTracks().forEach(t => t.stop());
+    return null;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+  window.addEventListener('pagehide', release);
+
   // Opent de zoeker. Geeft het gescande nummer terug, of '' bij annuleren.
   // opts.title: kop bovenin; opts.formats: welke soorten codes (standaard alles)
   function open(opts = {}) {
@@ -60,7 +88,8 @@ const Scanner = (() => {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        if (stream) stream.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+        park(stream);
         const close = () => { wrap.remove(); document.body.classList.remove('scanning'); resolve(value); };
         if (value) {
           frame.classList.add('found'); frame.innerHTML = '';
@@ -108,8 +137,8 @@ const Scanner = (() => {
           return;
         }
         try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-          if (done) { stream.getTracks().forEach(t => t.stop()); return; }
+          stream = takeKept() || await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+          if (done) { park(stream); return; }
           video.srcObject = stream;
           await video.play().catch(() => {});
           hint.textContent = tt('Houd de streepjescode in het kader');
@@ -121,5 +150,5 @@ const Scanner = (() => {
     });
   }
 
-  return { open, fromImage, load };
+  return { open, fromImage, load, release };
 })();

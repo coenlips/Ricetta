@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.70.2 · 13 december 2026';
+const APP_VERSION = '1.70.3 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1508,7 +1508,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') setWakeLock(!!state.cookMode);
 });
 
-/* Animaties (feestje bij een volle mand) aan of uit; staat standaard aan. Per toestel. */
+/* Animaties (feestje bij een volle mand, de verrassing in het logo) aan of uit; staat standaard aan. Per toestel. */
 const Anim = {
   on() { try { return localStorage.getItem('ricetta-anim') !== '0'; } catch { return true; } },
   set(v) { try { if (v) localStorage.removeItem('ricetta-anim'); else localStorage.setItem('ricetta-anim', '0'); } catch { /* geen opslag */ } },
@@ -2733,7 +2733,7 @@ function stPage(k, sub) {
         right: `<span class="seg3" role="radiogroup" aria-label="Taal · Language">${Object.entries(I18N.LANGS).map(([v, l]) => `<button type="button" role="radio" data-lang="${v}" lang="${v}" class="${I18N.lang === v ? 'on' : ''}" aria-checked="${I18N.lang === v}">${l}</button>`).join('')}</span>` }),
       ...(standalone ? [stRow({ icon: ICONS.check, t: tt('Op je beginscherm'), sub: tt('Ricetta is als app geïnstalleerd'), tag: 'div', right: '' })]
         : [stRow({ icon: ICONS.phone, t: tt('Op je beginscherm zetten'), sub: tt('Ricetta openen als een gewone app'), href: '#/settings/app/beginscherm' })]),
-      stRow({ icon: ICONS.basket, t: tt('Animaties'), sub: tt('Mand en stempel als je alle boodschappen hebt afgevinkt'), tag: 'label',
+      stRow({ icon: ICONS.basket, t: tt('Animaties'), sub: tt('Feestjes, zoals de mand als je alle boodschappen hebt afgevinkt'), tag: 'label',
         right: `<span class="switch"><input type="checkbox" id="animToggle" role="switch"${Anim.on() ? ' checked' : ''}></span>` }),
       stRow({ icon: ICONS.news, t: tt('Wat is er nieuw'), sub: `${tt('Versie')} ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
       stRow({ icon: ICONS.shared, t: tt('Over Ricetta'), sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: I18N.lang === 'en' ? '/over/en/?app=1' : '/over/?app=1' }),

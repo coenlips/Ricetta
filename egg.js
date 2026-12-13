@@ -276,7 +276,7 @@ const Egg = (() => {
 
   // Tikken op de vork in het logo: vijf keer snel achter elkaar
   function onTap(e) {
-    if (busy) return;
+    if (busy || (typeof Anim !== 'undefined' && !Anim.on())) return;   // animaties uit in Instellingen › App
     const f = logoFork();
     // ruim tikvlak: de vork is maar een paar pixels breed
     if (!f || e.clientX < f.left - 24 || e.clientX > f.left + f.width + 18) return;

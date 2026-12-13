@@ -457,3 +457,17 @@ test('plusknop: pil met Voeg toe bij Recepten en Menu\'s, na 1,5 seconde een ron
   await expect(fab).toHaveClass(/mini/, { timeout: 1500 });
   noErrors(errors);
 });
+
+test('verrassing staat uit als animaties uit staan', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 4 });
+  await page.evaluate(() => Anim.set(false));
+  const fork = await page.evaluate(() => {
+    const h1 = document.getElementById('title'), r = h1.getBoundingClientRect(), cs = getComputedStyle(h1);
+    return { x: r.left + parseFloat(cs.paddingLeft) + 3, y: r.top + r.height / 2 };
+  });
+  for (let i = 0; i < 5; i++) { await page.mouse.click(fork.x, fork.y); await page.waitForTimeout(120); }
+  await page.waitForTimeout(400);
+  await expect(page.locator('.eg-ring')).toHaveCount(0);
+  await expect(page.locator('.egg.on')).toHaveCount(0);
+  noErrors(errors);
+});

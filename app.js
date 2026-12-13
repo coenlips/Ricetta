@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.69.19 · 13 december 2026';
+const APP_VERSION = '1.69.20 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -748,8 +748,16 @@ function updateTabs(page, sub) {
   const btn = $('#addBtn'), mode = fab || 'recipe';
   if (btn.dataset.mode !== mode) {
     btn.dataset.mode = mode;
-    btn.innerHTML = mode === 'menu' ? Menus.MENU_PLUS : POT_PLUS;
+    btn.innerHTML = (mode === 'menu' ? Menus.MENU_PLUS : POT_PLUS) + `<span class="cf-label">${tt('Voeg toe')}</span>`;
     btn.setAttribute('aria-label', mode === 'menu' ? tt('Nieuw menu') : tt('Nieuw recept'));
+  }
+  // Net op Recepten of Menu's gekomen: eerst een pil met 'Voeg toe', na 3 seconden of bij scrollen een rondje
+  const fabKey = show && fab ? fab : '';
+  if (fabKey !== addFabKey) {
+    addFabKey = fabKey;
+    btn.classList.add('pill');
+    btn.classList.remove('mini');
+    if (fabKey) watchPill(addFabWatch, () => btn.isConnected && !btn.hidden && btn.classList.contains('pill'), () => btn.classList.add('mini'));
   }
   if (show) Shopping.updateBadge();
 }
@@ -1500,29 +1508,28 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') setWakeLock(!!state.cookMode);
 });
 
-/* Kookknop rechtsonder: pil met 'Start koken' die bij het eerste scrollen, of na 3 seconden, een rondje wordt.
-   Rond blijft hij zolang het recept open staat; open je het (of een ander) recept opnieuw, dan weer een pil. */
-let cookFabMini = null, cookFabWatch = null, cookFabTimer = null;
+/* Zwevende knoppen als pil met tekst ('Start koken' bij een recept, 'Voeg toe' bij Recepten en Menu's).
+   Bij het eerste scrollen, of na 3 seconden, worden ze een rondje. Kom je opnieuw op de pagina, dan weer een pil. */
+const cookFabWatch = {}, addFabWatch = {};
+let cookFabMini = null, addFabKey = null;
 addEventListener('hashchange', () => { if (cookFabMini && location.hash.split('?')[0] !== '#/r/' + cookFabMini) cookFabMini = null; });
-function watchCookFab(id) {
-  if (cookFabWatch) removeEventListener('scroll', cookFabWatch, true);
-  clearTimeout(cookFabTimer);
-  cookFabTimer = setTimeout(() => {
-    const fab = document.querySelector('body > .cook-fab');
-    if (fab && cookFabWatch) { fab.classList.add('mini'); cookFabMini = id; removeEventListener('scroll', cookFabWatch, true); cookFabWatch = null; }
-  }, 3000);
+function watchPill(w, alive, shrink) {
+  const stop = () => { if (w.scroll) removeEventListener('scroll', w.scroll, true); clearTimeout(w.timer); w.scroll = w.timer = null; };
+  stop();
+  const go = () => { stop(); if (alive()) shrink(); };
+  w.timer = setTimeout(go, 3000);
   const y0 = scrollY, t0 = Date.now();
-  cookFabWatch = e => {
-    const fab = document.querySelector('body > .cook-fab');
-    if (!fab) { removeEventListener('scroll', cookFabWatch, true); cookFabWatch = null; return; }
+  w.scroll = e => {
+    if (!alive()) return stop();
     if (Date.now() - t0 < 500) return;   // terugzetten van de scrollplek bij openen telt niet
     const el = e.target;
     const moved = el === document || el === document.documentElement ? Math.abs(scrollY - y0) > 8 : el.scrollTop > 8;
-    if (!moved) return;
-    fab.classList.add('mini'); cookFabMini = id; clearTimeout(cookFabTimer);
-    removeEventListener('scroll', cookFabWatch, true); cookFabWatch = null;
+    if (moved) go();
   };
-  addEventListener('scroll', cookFabWatch, { passive: true, capture: true });
+  addEventListener('scroll', w.scroll, { passive: true, capture: true });
+}
+function watchCookFab(id) {
+  watchPill(cookFabWatch, () => !!document.querySelector('body > .cook-fab'), () => { document.querySelector('body > .cook-fab').classList.add('mini'); cookFabMini = id; });
 }
 
 /* ---------- Kookstand met twee schermen ---------- */

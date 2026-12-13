@@ -1440,4 +1440,5 @@ const I18N_EN = {
   "Verplaatsen naar": "Move to",
   "{t} staat nu op {l}": "{t} is now on {l}",
   "Tik links naast een boodschap om hem naar een ander lijstje te verplaatsen": "Tap left of an item to move it to another list",
+  "Voeg toe": "Add",
 };

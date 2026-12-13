@@ -429,3 +429,31 @@ test('kookknop: pil met Start koken, rondje na scrollen of 3 seconden, weer pil 
   await expect(page.locator('body > .cook-fab')).not.toHaveClass(/mini/);
   noErrors(errors);
 });
+
+test('plusknop: pil met Voeg toe bij Recepten en Menu\'s, na 3 seconden een rondje, weer pil als je terugkomt', async ({ page }) => {
+  const errors = await openApp(page);
+  const fab = page.locator('#addBtn');
+  await expect(fab).toBeVisible();
+  await expect(fab.locator('.cf-label')).toHaveText('Voeg toe');
+  await page.waitForTimeout(500);
+  expect((await fab.boundingBox()).width).toBeGreaterThan(120);
+  await page.screenshot({ path: 'test-results/plus-pil.png' });
+  await expect(fab).toHaveClass(/mini/, { timeout: 4500 });
+  await page.waitForTimeout(400);
+  expect(Math.round((await fab.boundingBox()).width)).toBeLessThan(60);
+  // Naar Menu's: weer een pil, met de stolp
+  await page.evaluate(() => { location.hash = '#/menus'; });
+  await expect(fab).toHaveAttribute('data-mode', 'menu');
+  await expect(fab).not.toHaveClass(/mini/);
+  await expect(fab).toHaveClass(/mini/, { timeout: 4500 });
+  // Recept open en terug naar Recepten: weer een pil; scrollen maakt hem rond
+  await page.evaluate(() => { location.hash = '#/r/x1'; });
+  await expect(page.locator('body > .cook-fab')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/'; });
+  await expect(fab).toBeVisible();
+  await expect(fab).not.toHaveClass(/mini/);
+  await page.waitForTimeout(700);
+  await scrollTo(page, 300);
+  await expect(fab).toHaveClass(/mini/, { timeout: 1500 });
+  noErrors(errors);
+});

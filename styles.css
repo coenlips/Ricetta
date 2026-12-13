@@ -3513,3 +3513,28 @@ body.cook #nutri { display: none; }
   transition: max-width .3s ease, padding .3s ease, opacity .2s ease; }
 .fab.pill.mini .cf-label { max-width: 0; padding-left: 0; padding-right: 12px; opacity: 0; }
 body[data-page=list]:not(.no-fab-btn) .fab.pill:not([hidden]) { display: flex; }
+
+/* Alles afgevinkt: producten springen in een mand, mand rolt weg, stempel 'Bravo!' */
+.bravo-fx { position: fixed; inset: 0; z-index: 300; overflow: hidden; }
+.bravo-mand { position: absolute; left: 50%; bottom: calc(40px + var(--safe-bottom, 0px)); width: 132px; height: 120px; margin-left: -66px; opacity: 0; transform-origin: 50% 100%; color: var(--accent); pointer-events: none; }
+@media (max-width: 699px) { body.has-tabbar .bravo-mand { bottom: calc(var(--tb-h, 72px) + 120px); } }
+.bravo-mand svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bravo-mand .front { z-index: 2; }
+.bravo-mand .load { position: absolute; left: 12px; right: 12px; top: 24px; height: 40px; }
+.bravo-mand .load > * { position: absolute; font-size: 32px; line-height: 1; width: auto; }
+.bravo-mand .load > .img { width: 32px; height: 36px; object-fit: contain; mix-blend-mode: multiply; }
+.bravo-fly { position: absolute; left: 0; top: 0; font-size: 24px; line-height: 1; width: auto; will-change: transform; pointer-events: none; }
+.bravo-fly.img { width: 30px; height: 34px; object-fit: contain; mix-blend-mode: multiply; }
+@media (prefers-color-scheme: dark) { .bravo-fly.img, .bravo-mand .load > .img { mix-blend-mode: normal; } }
+.bravo-stamp { position: absolute; left: 50%; top: 42%; opacity: 0; transform: translate(-50%, -50%) rotate(-9deg) scale(2.4); text-align: center; color: var(--accent); pointer-events: none; }
+.bravo-stamp .ring { border: 5px solid currentColor; border-radius: 14px; padding: 10px 26px 4px; background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.9'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.9'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.bravo-stamp b { display: block; font: 400 84px/1 var(--font-title); letter-spacing: .04em; white-space: nowrap; }
+.bravo-stamp span { display: block; font: 400 20px/1 var(--font-title); letter-spacing: .14em; text-transform: uppercase; margin: 2px 0 8px; white-space: nowrap; }
+.bravo-stamp.go { animation: bravoStamp 2.6s cubic-bezier(.2,.9,.3,1) forwards; }
+@keyframes bravoStamp { 0% { opacity: 0; transform: translate(-50%,-50%) rotate(-4deg) scale(2.4); } 14% { opacity: 1; transform: translate(-50%,-50%) rotate(-9deg) scale(.94); } 20% { transform: translate(-50%,-50%) rotate(-9deg) scale(1.03); } 26%, 80% { opacity: 1; transform: translate(-50%,-50%) rotate(-9deg) scale(1); } 100% { opacity: 0; transform: translate(-50%,-50%) rotate(-9deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .bravo-stamp.go { animation: bravoFade 2.6s forwards; }
+  @keyframes bravoFade { 0% { opacity: 0; transform: translate(-50%,-50%) rotate(-9deg); } 12%, 80% { opacity: 1; transform: translate(-50%,-50%) rotate(-9deg); } 100% { opacity: 0; transform: translate(-50%,-50%) rotate(-9deg); } }
+}

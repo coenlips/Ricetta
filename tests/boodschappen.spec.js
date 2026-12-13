@@ -620,3 +620,39 @@ test('scanner: camera blijft even aan, zodat de iPhone niet bij elke scan opnieu
   expect(await page.evaluate(() => window.__gum)).toBe(2);
   noErrors(errors);
 });
+
+test('alles afgevinkt: producten springen in de mand, mand rolt weg, stempel Bravo', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  for (const t of ['tomaten', 'kaas', 'brood']) {
+    await page.evaluate(t => { const inp = document.querySelector('[name=item]'); inp.value = t; document.querySelector('#shopAdd').requestSubmit(); }, t);
+    await expect(page.locator('.shop-item', { hasText: t })).toBeVisible();
+  }
+  await page.evaluate(() => document.activeElement.blur());
+  await page.locator('.shop-item', { hasText: 'tomaten' }).locator('.shop-name').click();
+  await page.locator('.shop-item', { hasText: 'kaas' }).locator('.shop-name').click();
+  await expect(page.locator('.bravo-fx')).toHaveCount(0);
+  await page.locator('.shop-item', { hasText: 'brood' }).locator('.shop-name').click();
+  await expect(page.locator('.bravo-fx .bravo-mand')).toHaveCount(1);
+  await expect(page.locator('.bravo-fx .bravo-fly')).not.toHaveCount(0);
+  await expect(page.locator('.bravo-mand .load > *')).toHaveCount(3, { timeout: 2000 });
+  await page.screenshot({ path: 'test-results/bravo-mand.png' });
+  await expect(page.locator('.bravo-stamp.go')).toHaveCount(1, { timeout: 2500 });
+  await expect(page.locator('.bravo-stamp b')).toHaveText('Bravo!');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/bravo-stempel.png' });
+  await expect(page.locator('.bravo-fx')).toHaveCount(0, { timeout: 4000 });
+  noErrors(errors);
+});
+
+test('alles afgevinkt met Verminder beweging: alleen de stempel', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  await page.evaluate(() => { const inp = document.querySelector('[name=item]'); inp.value = 'melk'; document.querySelector('#shopAdd').requestSubmit(); });
+  await page.evaluate(() => document.activeElement.blur());
+  await page.locator('.shop-item', { hasText: 'melk' }).locator('.shop-name').click();
+  await expect(page.locator('.bravo-stamp.go')).toHaveCount(1);
+  await expect(page.locator('.bravo-fly')).toHaveCount(0);
+  noErrors(errors);
+});

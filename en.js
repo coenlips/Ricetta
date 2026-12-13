@@ -1441,4 +1441,7 @@ const I18N_EN = {
   "{t} staat nu op {l}": "{t} is now on {l}",
   "Tik links naast een boodschap om hem naar een ander lijstje te verplaatsen": "Tap left of an item to move it to another list",
   "Voeg toe": "Add",
+  "Bravo!": "Bravo!",
+  "Alles in de mand": "All in the basket",
+  "Nieuw: vink je de laatste boodschap op je lijst af, dan springen je producten in een mand die met een hupje wegrolt, en krijg je een stempel. Bravo!": "New: tick off the last item on your list and your groceries jump into a basket that hops away, followed by a stamp. Bravo!",
 };

@@ -809,6 +809,59 @@ const Shopping = (() => {
       img.classList.add('on-paper');
     } catch { if (/^https:/.test(src)) swapWhenLoaded(img, src); /* anders blijft de gewone foto staan */ }
   }
+  // Alles afgevinkt: de producten springen in een mand, die rolt met een paar hupjes weg, en dan een stempel 'Bravo!'.
+  // Met 'Verminder beweging' alleen de stempel.
+  const BASKET_BACK = '<svg viewBox="0 0 132 120" aria-hidden="true"><path d="M30 52 Q66 -6 102 52" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></svg>';
+  const BASKET_FRONT = '<svg class="front" viewBox="0 0 132 120" aria-hidden="true"><path d="M8 54h116l-14 58a8 8 0 0 1-8 6H30a8 8 0 0 1-8-6Z" fill="currentColor"/><path d="M8 54h116" stroke="rgb(0 0 0 / .25)" stroke-width="8" stroke-linecap="round"/><g stroke="var(--bg)" stroke-width="5" stroke-linecap="round" opacity=".9"><path d="M46 70v32M66 70v32M86 70v32"/></g></svg>';
+  function allInBasket(view) {
+    document.querySelector('.bravo-fx')?.remove();
+    const fx = document.createElement('div');
+    fx.className = 'bravo-fx';
+    fx.setAttribute('aria-hidden', 'true');
+    fx.innerHTML = `<div class="bravo-mand">${BASKET_BACK}<div class="load"></div>${BASKET_FRONT}</div>
+      <div class="bravo-stamp"><div class="ring"><b>${tt('Bravo!')}</b><span>${tt('Alles in de mand')}</span></div></div>`;
+    document.body.appendChild(fx);
+    const mand = fx.querySelector('.bravo-mand'), load = fx.querySelector('.load'), stamp = fx.querySelector('.bravo-stamp');
+    const timers = [], later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const end = () => { timers.forEach(clearTimeout); fx.remove(); };
+    const doStamp = () => { stamp.classList.add('go'); later(end, 2700); };
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (navigator.vibrate) navigator.vibrate(15);
+    fx.addEventListener('click', end);
+    if (reduce || !mand.animate) { doStamp(); return; }
+    // Welke producten springen: wat nu in beeld staat (hooguit 10), met hun plek van dit moment
+    const H = innerHeight;
+    const src = [...view.querySelectorAll('.shop-item .shop-img, .shop-item .shop-emo')]
+      .map(el => ({ el, r: el.getBoundingClientRect() })).filter(x => x.r.width && x.r.bottom > 0 && x.r.top < H).slice(0, 10);
+    mand.animate([{ opacity: 0, transform: 'translateY(60px) scale(.6)' }, { opacity: 1, transform: 'translateY(-8px) scale(1.06)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out', fill: 'forwards' });
+    const n = src.length, slot = i => ({ x: n > 1 ? i * (76 / (n - 1)) : 38, y: i % 2 ? 6 : 0, r: (i * 37 % 30) - 15 });
+    later(() => {
+      const M = mand.getBoundingClientRect();
+      src.forEach(({ el, r }, i) => later(() => {
+        const f = el.cloneNode(true), t = slot(i);
+        f.className = 'bravo-fly' + (el.tagName === 'IMG' ? ' img' : '');
+        fx.appendChild(f);
+        const x1 = M.left + 12 + t.x, y1 = M.top + 24 + t.y, hy = Math.min(r.top, y1) - 90;
+        f.animate([{ transform: `translate(${r.left}px,${r.top}px)` },
+          { transform: `translate(${(r.left + x1) / 2}px,${hy}px) rotate(${t.r * 2}deg) scale(1.25)`, offset: .45 },
+          { transform: `translate(${x1}px,${y1}px) rotate(${t.r}deg)` }], { duration: 520, easing: 'cubic-bezier(.35,0,.55,1)', fill: 'forwards' }).onfinish = () => {
+          f.remove();
+          const k = el.cloneNode(true);
+          k.className = el.tagName === 'IMG' ? 'img' : '';
+          k.style.cssText = `left:${t.x}px;top:${t.y}px;transform:rotate(${t.r}deg)`;
+          load.appendChild(k);
+          mand.animate([{ transform: 'none' }, { transform: 'scale(1.06,.92)' }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+        };
+      }, i * 110));
+      later(() => {
+        const W = innerWidth - M.left + 20;
+        mand.animate([{ transform: 'none' }, { transform: `translate(${W * .12}px,-34px) rotate(10deg)`, offset: .2 }, { transform: `translate(${W * .28}px,0) rotate(16deg)`, offset: .42 },
+          { transform: `translate(${W * .46}px,-20px) rotate(24deg)`, offset: .62 }, { transform: `translate(${W * .64}px,0) rotate(30deg)`, offset: .8 }, { transform: `translate(${W}px,-6px) rotate(40deg)` }],
+          { duration: 760, easing: 'cubic-bezier(.45,0,.7,1)', fill: 'forwards' });
+        later(doStamp, 620);
+      }, Math.max(0, n - 1) * 110 + 520 + 260);
+    }, 260);
+  }
   function addProduct(code, prod) {
     const same = list.items.find(i => !i.checked && i.code === code);
     if (same) { same.qty = (same.qty || 1) + 1; return same; }
@@ -1370,6 +1423,7 @@ const Shopping = (() => {
           item.checked = !item.checked;
           li.classList.toggle('done', item.checked);
           li.classList.add('just');
+          if (item.checked && list.items.every(i => i.checked)) allInBasket(view);
           await save();
           clearTimeout(moveTimer);
           moveTimer = setTimeout(() => { if (view.isConnected && location.hash === '#/boodschappen') draw(); }, 1000);

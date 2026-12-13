@@ -21,7 +21,7 @@ test.describe('Engelstalige browser', () => {
   test('de app is Engels, met een Engels voorbeeldrecept', async ({ page }) => {
     const errors = await open(page);
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
-    expect((await tabs(page)).join(' ')).toMatch(/Recipes.*Menus.*Shopping/i);
+    expect((await tabs(page)).join(' ')).toMatch(/Recipes.*Menus.*Store/i);
     await page.locator('#cards li a').first().click();
     await expect(page.locator('.ingredients')).toContainText(/tablespoon|tbsp|onion|garlic/i);
     expect(errors).toEqual([]);

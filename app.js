@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.71.3 · 13 december 2026';
+const APP_VERSION = '1.71.4 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -737,7 +737,7 @@ function updateTabs(page, sub) {
   if (cur === 'recepten') state.recipeTabHash = page === 'r' ? location.hash : null;
   const recHref = cur !== 'recepten' && state.recipeTabHash ? state.recipeTabHash : '#/';
   const tabs = [['recepten', recHref, ICONS.pot, tt('Recepten')], ['menus', '#/menus', Menus.MENU_ICON, tt("Menu's")],
-    ['boodschappen', '#/boodschappen', ICONS.basket, tt('Boodschappen')], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.shared, tt('Gedeeld')]] : [])];
+    ['boodschappen', '#/boodschappen', ICONS.basket, tt('Winkel')], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.shared, tt('Gedeeld')]] : [])];
   // In de menubalk op iPad en laptop heet het eerste tabblad 'Jouw recepten'; onderin op de iPhone blijft het 'Recepten'
   const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? tt('Jouw recepten') : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
   for (const el of [$('#tabbar'), $('#topTabs')]) { el.hidden = !show; if (show) el.innerHTML = html(el.id === 'topTabs'); el.style.setProperty('--tabs', tabs.length); }

@@ -42,7 +42,7 @@ test.describe('Engelstalige browser', () => {
     const list = await page.evaluate(async () => {
       await Shopping.addFromRecipe(['2 cups milk', '1 cup milk', '1 tomato', '2 tomatoes'], 1, 'Test');
       location.hash = '#/boodschappen'; await new Promise(r => setTimeout(r, 500));
-      return [...document.querySelectorAll('.shop-list li')].map(li => li.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
+      return [...document.querySelectorAll('.shop-list li')].map(li => `${li.querySelector('.shop-qty b')?.textContent || ''} ${li.querySelector('.shop-name').textContent}`.trim()).join(' | ');
     });
     expect(list).toMatch(/3 cups milk/);
     expect(list).toMatch(/3 tomatoes/);

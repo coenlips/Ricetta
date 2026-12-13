@@ -566,6 +566,36 @@ const Shopping = (() => {
   // Kaartje met streepjescode (zonder pijltjes)
   const CARDS_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7.5l11-3.2a1.5 1.5 0 0 1 1.85 1.03l.6 2.17"/><rect x="2.5" y="7.5" width="19" height="12" rx="2.2"/><path d="M21.5 11.5h-4a2 2 0 0 0 0 4h4"/><circle cx="17.6" cy="13.5" r=".6" fill="currentColor"/></svg>';
   // Kaartje met plusje: nog geen klantkaarten, eerste toevoegen
+  const SCAN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg>';
+
+  // Product scannen: naam en plaatje opzoeken bij Open Food Facts (open database, alleen de streepjescode gaat erheen)
+  const PRODUCT_FORMATS = ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E'];
+  async function lookupProduct(code) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_nl,product_name_en,brands,quantity,image_front_small_url,image_front_url,image_small_url`, { signal: ctl.signal });
+      if (!r.ok) return null;
+      const d = await r.json();
+      const p = d && d.status === 1 && d.product;
+      if (!p) return null;
+      const base = (I18N.lang === 'en' ? p.product_name_en || p.product_name : p.product_name_nl || p.product_name) || p.product_name_nl || p.product_name_en || '';
+      const brand = String(p.brands || '').split(',')[0].trim();
+      let name = base.trim();
+      if (brand && !name.toLowerCase().includes(brand.toLowerCase())) name = name ? `${brand} ${name}` : brand;
+      if (!name) return null;
+      const qty = String(p.quantity || '').trim();
+      return { name: qty && qty.length < 16 && !name.includes(qty) ? `${name} ${qty}` : name, img: p.image_front_small_url || p.image_small_url || p.image_front_url || '' };
+    } finally { clearTimeout(t); }
+  }
+  function addProduct(code, prod) {
+    const same = list.items.find(i => !i.checked && i.code === code);
+    if (same) { same.qty = (same.qty || 1) + 1; return same; }
+    const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), qty: null, unit: '', name: prod.name, code, checked: false, from: [] };
+    if (/^https:\/\//.test(prod.img)) item.img = prod.img;
+    list.items.push(item);
+    return item;
+  }
+
   const MIC = '<svg class="go-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
 
   // Inspreken met de spraakherkenning van het toestel (Safari/Chrome). Wat je zegt komt in het veld;
@@ -1002,7 +1032,7 @@ const Shopping = (() => {
       const row = i => `
         <li class="shop-item${i.checked ? ' done' : ''}" data-id="${esc(i.id)}">
           <span class="check"></span>
-          ${emojiOf(i.name) ? `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>` : ''}
+          ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : emojiOf(i.name) ? `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>` : ''}
           <span class="shop-text">${amount(i) ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.from.length ? `<small>${tt('voor {t}', { t: esc(i.from.join(', ')) })}</small>` : ''}</span>
           <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;
@@ -1014,7 +1044,7 @@ const Shopping = (() => {
           <div class="shop-title-row"><h2 class="page-title shop-list-title">${emojiOf_(list) ? `<span class="lt-emo" aria-hidden="true">${emojiOf_(list)}</span>` : ''}<span id="shopName">${esc(nameOf(list))}</span></h2><button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button><button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button><button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
           ${lists.length > 1 ? `<div class="shop-dots" aria-hidden="true">${lists.map(l => `<i style="--c:${listColor(l)}"${l.id === list.id ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}
           <form class="shop-add" id="shopAdd" autocomplete="off">
-            <span class="shop-field"><input name="item" placeholder="${listening ? tt('Zeg wat je nodig hebt…') : tt('Wat heb je nodig?')}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="${tt('Veld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></span>
+            <span class="shop-field"><input name="item" placeholder="${listening ? tt('Zeg wat je nodig hebt…') : tt('Wat heb je nodig?')}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="${tt('Veld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="field-scan" id="shopScan" aria-label="${tt('Product scannen')}" title="${tt('Product scannen')}">${SCAN}</button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></span>
             <button class="btn small" aria-label="${tt('Toevoegen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10"/><path d="M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 13.5v3.5M12 13.5v3.5M15 13.5v3.5"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg></button>
           </form>
           </div>
@@ -1059,6 +1089,23 @@ const Shopping = (() => {
         const added = list.items.length - before;
         toast(added === n ? tn(n, '{n} boodschap toegevoegd', '{n} boodschappen toegevoegd') : tt('{n} boodschappen verwerkt ({m} samengevoegd met wat er al stond)', { n, m: n - added }));
       });
+      // Streepjescode van een product scannen: naam en plaatje komen op de lijst
+      view.querySelector('#shopScan').onclick = async () => {
+        if (listening) stopListening();
+        const code = await Scanner.open({ title: tt('Scan een product'), formats: PRODUCT_FORMATS });
+        if (!code) return;
+        let prod = null;
+        toast(tt('Product opzoeken…'));
+        try { prod = await lookupProduct(code); } catch { prod = undefined; }
+        if (!prod) {
+          toast(prod === undefined ? tt('Product opzoeken lukt nu niet. Ben je online? Typ de naam zelf in.') : tt('Dit product kennen we niet. Typ de naam zelf in.'));
+          showAdd(true); view.querySelector('[name=item]')?.focus();
+          return;
+        }
+        const it = addProduct(code, prod);
+        await save(); draw();
+        toast(it.qty > 1 ? tt('{t}: nu {n} stuks', { t: it.name, n: it.qty }) : tt('{t} staat op je lijst', { t: it.name }));
+      };
       view.querySelector('#shopAdd').onsubmit = async e => {
         e.preventDefault();
         const v = input.value.trim();

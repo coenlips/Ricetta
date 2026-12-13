@@ -417,3 +417,29 @@ test('melding staat boven het invoerveld', async ({ page }) => {
   await page.screenshot({ path: 'test-results/melding-boven-veld.png' });
   noErrors(errors);
 });
+
+test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee keer scannen telt op', async ({ page }) => {
+  const errors = await openApp(page);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await page.route('https://world.openfoodfacts.org/**', route => {
+    const code = route.request().url().match(/product\/(\d+)/)[1];
+    if (code === '8710400000000') return route.fulfill({ json: { status: 0 } });
+    route.fulfill({ json: { status: 1, product: { product_name_nl: 'Pindakaas', brands: 'Calvé,Unilever', quantity: '350 g', image_front_small_url: 'https://images.openfoodfacts.org/x/front.200.png' } } });
+  });
+  await page.route('https://images.openfoodfacts.org/**', route => route.fulfill({ body: png, contentType: 'image/png' }));
+  await page.evaluate(() => { location.hash = '#/boodschappen'; });
+  await page.waitForSelector('#shopScan');
+  await page.evaluate(() => { window.__codes = ['8710908000000', '8710908000000', '8710400000000']; Scanner.open = async () => window.__codes.shift(); });
+  await page.click('#shopScan');
+  await expect(page.locator('.shop-item', { hasText: 'Calvé Pindakaas 350 g' })).toBeVisible();
+  await expect(page.locator('.shop-item .shop-img')).toHaveCount(1);
+  await page.click('#shopScan');
+  await expect(page.locator('.shop-item', { hasText: 'Calvé Pindakaas' })).toContainText('2');
+  await expect(page.locator('.shop-item')).toHaveCount(1);
+  await page.screenshot({ path: 'test-results/scan-product.png' });
+  // Onbekend product: niets erbij, melding
+  await page.click('#shopScan');
+  await expect(page.locator('.toast')).toContainText('Dit product kennen we niet');
+  await expect(page.locator('.shop-item')).toHaveCount(1);
+  noErrors(errors);
+});

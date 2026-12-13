@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.68.14 · 13 december 2026';
+const APP_VERSION = '1.69.0 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3257,6 +3257,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.69.0', date: '13 december 2026', sections: [{ items: [
+    'Nieuw: scan de streepjescode van een product bij Boodschappen. Tik op het streepjescode-icoon in het invoerveld en houd het product voor de camera. De naam en een plaatje van het product komen op je lijst; scan je hetzelfde product nog eens, dan telt Ricetta het op. De productgegevens komen uit Open Food Facts; alleen de streepjescode gaat daarheen.',
+  ] }] },
   { v: '1.68.0', date: '12 december 2026', sections: [{ items: [
     'Nieuw: er zit ergens in Ricetta een kleine verrassing verstopt. Kun je hem vinden? Tip: kijk eens goed naar het logo.',
   ] }] },
@@ -3604,7 +3607,7 @@ function privacyHtml() {
     <ul>
       <li>${tt('Geen advertenties, geen trackers en geen statistiekdiensten van anderen; we tellen alleen zelf, anoniem, hoeveel toestellen de app gebruiken.')}</li>
       <li>${tt('We verkopen of geven je gegevens niet aan anderen.')}</li>
-      <li>${tt('De camera wordt alleen gebruikt om de streepjescode van een klantkaart te scannen; de beelden blijven op je toestel.')}</li>
+      <li>${tt('De camera wordt alleen gebruikt om een streepjescode te scannen (van een klantkaart of een product); de beelden blijven op je toestel.')}</li>
     </ul>
     <h4>${tt('Inspreken')}</h4>
     <p>${tt('Spreek je boodschappen in met de microfoonknop, dan zet de spraakherkenning van je toestel (Apple of Google) je stem om in tekst. Ricetta krijgt alleen die tekst, geen geluid.')}</p>
@@ -3613,6 +3616,7 @@ function privacyHtml() {
     <h4>${tt('Waar staan de gegevens?')}</h4>
     <ul>
       <li>${tt('De server, de database en de mail draaien bij <b>Webreus</b>, een hostingbedrijf in Nederland.')}</li>
+      <li>${tt('Scan je een product bij Boodschappen, dan vraagt de app de naam en het plaatje op bij <b>Open Food Facts</b>, een open productdatabase (Frankrijk). Alleen de streepjescode gaat daarheen, zonder account of naam; wel ziet Open Food Facts daarbij je IP-adres. Het plaatje in je lijst komt ook rechtstreeks van hun site.')}</li>
       <li>${tt('De app zelf (de pagina\'s) wordt geleverd via <b>GitHub Pages</b> (GitHub, VS). GitHub kan daarbij technische gegevens zoals je IP-adres kort bewaren; daar staan geen recepten of accountgegevens.')}</li>
     </ul>
     <h4>${tt('Wie kan erbij?')}</h4>

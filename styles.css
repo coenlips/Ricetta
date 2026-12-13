@@ -3424,3 +3424,15 @@ body.brand-head .topbar h1.egg-pop::before { animation: egg-pop .3s ease; }
 
 /* Kookstand: geen voedingswaarde, alleen ingrediënten en bereiding */
 body.cook #nutri { display: none; }
+
+/* Boodschappen: product scannen (knop in het invoerveld) en het productplaatje in de lijst */
+.shop-field .field-scan { display: grid; place-items: center; position: absolute; right: 2px; top: 0; bottom: 0; width: 40px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; }
+.shop-field .field-scan svg { width: 22px; height: 22px; }
+.shop-field.has-text .field-scan { display: none; }
+.shop-field input { padding-right: 44px; }
+@media (max-width: 699px) {
+  .shop-field .field-scan { right: 40px; }
+  .shop-field input { padding-right: 84px; }
+}
+.shop-img { flex: none; width: 34px; height: 34px; object-fit: contain; background: #fff; border-radius: 6px; margin: -4px -2px -4px -2px; box-shadow: inset 0 0 0 1px var(--line); }
+.shop-item.done .shop-img { opacity: .45; filter: grayscale(1); }

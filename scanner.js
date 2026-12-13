@@ -1,6 +1,6 @@
 'use strict';
 
-// Streepjescode van een klantkaart scannen met de camera.
+// Streepjescode scannen met de camera: van een klantkaart, of van een product voor de boodschappenlijst.
 // Gebruikt zxing (vendor/zxing, MIT/Apache), alleen geladen als je echt gaat scannen;
 // alles gebeurt op het toestel, er gaat geen beeld naar internet.
 const Scanner = (() => {
@@ -27,22 +27,24 @@ const Scanner = (() => {
 
   const clean = t => String(t || '').replace(/\s+/g, '');
 
-  async function fromImage(file) {
+  async function fromImage(file, formats = FORMATS) {
     const Z = await load();
-    const r = await Z.readBarcodes(file, { formats: FORMATS, tryHarder: true, maxNumberOfSymbols: 1 });
+    const r = await Z.readBarcodes(file, { formats, tryHarder: true, maxNumberOfSymbols: 1 });
     return r.length ? clean(r[0].text) : '';
   }
 
   // Opent de zoeker. Geeft het gescande nummer terug, of '' bij annuleren.
-  function open() {
+  // opts.title: kop bovenin; opts.formats: welke soorten codes (standaard alles)
+  function open(opts = {}) {
+    const title = opts.title || tt('Scan je kaart'), formats = opts.formats || FORMATS;
     return new Promise(resolve => {
       const wrap = document.createElement('div');
       wrap.className = 'scan-view';
       wrap.setAttribute('role', 'dialog');
-      wrap.setAttribute('aria-label', tt('Scan je kaart'));
+      wrap.setAttribute('aria-label', title);
       wrap.innerHTML = `
         <video class="cam" playsinline muted autoplay></video>
-        <div class="scan-top"><button type="button" id="scanCancel">${tt('Annuleer')}</button>${tt('<b>Scan je kaart</b>')}<span></span></div>
+        <div class="scan-top"><button type="button" id="scanCancel">${tt('Annuleer')}</button><b>${esc(title)}</b><span></span></div>
         <div class="scan-frame"><div class="scan-line"></div></div>
         <p class="scan-hint" id="scanHint">${tt('Camera starten…')}</p>
         <div class="scan-bottom">
@@ -75,7 +77,7 @@ const Scanner = (() => {
         if (!f) return;
         hint.textContent = tt('Foto bekijken…');
         try {
-          const v = await fromImage(f);
+          const v = await fromImage(f, formats);
           if (v) finish(v); else hint.textContent = tt('Geen streepjescode gevonden. Probeer het nog eens, wat dichterbij en met genoeg licht.');
         } catch (err) { hint.textContent = err.message; }
         e.target.value = '';
@@ -91,7 +93,7 @@ const Scanner = (() => {
           canvas.width = w; canvas.height = h;
           ctx.drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h);
           try {
-            const r = await Z.readBarcodes(ctx.getImageData(0, 0, w, h), { formats: FORMATS, tryHarder: false, maxNumberOfSymbols: 1 });
+            const r = await Z.readBarcodes(ctx.getImageData(0, 0, w, h), { formats, tryHarder: false, maxNumberOfSymbols: 1 });
             if (r.length && r[0].text) return finish(clean(r[0].text));
           } catch { /* volgende beeldje */ }
         }

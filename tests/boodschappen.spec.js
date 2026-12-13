@@ -639,6 +639,7 @@ test('alles afgevinkt: producten springen in de mand, mand rolt weg, stempel Bra
   await page.screenshot({ path: 'test-results/bravo-mand.png' });
   await expect(page.locator('.bravo-stamp.go')).toHaveCount(1, { timeout: 2500 });
   await expect(page.locator('.bravo-stamp b')).toHaveText('Bravo!');
+  await expect(page.locator('.bravo-stamp span')).toHaveText('Cuciniamo!');
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/bravo-stempel.png' });
   await expect(page.locator('.bravo-fx')).toHaveCount(0, { timeout: 4000 });

@@ -819,7 +819,7 @@ const Shopping = (() => {
     fx.className = 'bravo-fx';
     fx.setAttribute('aria-hidden', 'true');
     fx.innerHTML = `<div class="bravo-mand">${BASKET_BACK}<div class="load"></div>${BASKET_FRONT}</div>
-      <div class="bravo-stamp"><div class="ring"><b>${tt('Bravo!')}</b><span>${tt('Alles in de mand')}</span></div></div>`;
+      <div class="bravo-stamp"><div class="ring"><b>${tt('Bravo!')}</b><span lang="it">Cuciniamo!</span></div></div>`;
     document.body.appendChild(fx);
     const mand = fx.querySelector('.bravo-mand'), load = fx.querySelector('.load'), stamp = fx.querySelector('.bravo-stamp');
     const timers = [], later = (fn, ms) => timers.push(setTimeout(fn, ms));

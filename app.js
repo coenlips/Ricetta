@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.70.3 · 13 december 2026';
+const APP_VERSION = '1.70.4 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -33,6 +33,7 @@ const ICONS = {
   timerPlus: '<svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="7"/><path d="M10 10.5v3.5l2.2 1.6"/><path d="M8 3.5h4M10 3.5V7"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketPlus: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketShare: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 8.5v-6M16.8 5.2l2.7-2.7 2.7 2.7"/></svg>',
+  bounce: '<svg viewBox="0 0 24 24"><path d="M8.2 11.6c3-1.6 5.4-.4 6.8 9.4 1-5.6 2.4-9.2 4-11.2" stroke-width="2.6"/><circle cx="19.6" cy="5.6" r="3.4" fill="currentColor" stroke="none"/><circle cx="5.2" cy="13.4" r="1.5" fill="currentColor" stroke="none"/><circle cx="2.4" cy="17.6" r="1.5" fill="currentColor" stroke="none"/></svg>',
   basket: '<svg viewBox="0 0 24 24"><path d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10"/><path d="M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 13.5v3.5M12 13.5v3.5M15 13.5v3.5"/></svg>',
   cloud: '<svg viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 9.2 4.7 4.7 0 0 0 7 18.5z"/></svg>',
   dice: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg>',
@@ -2733,7 +2734,7 @@ function stPage(k, sub) {
         right: `<span class="seg3" role="radiogroup" aria-label="Taal · Language">${Object.entries(I18N.LANGS).map(([v, l]) => `<button type="button" role="radio" data-lang="${v}" lang="${v}" class="${I18N.lang === v ? 'on' : ''}" aria-checked="${I18N.lang === v}">${l}</button>`).join('')}</span>` }),
       ...(standalone ? [stRow({ icon: ICONS.check, t: tt('Op je beginscherm'), sub: tt('Ricetta is als app geïnstalleerd'), tag: 'div', right: '' })]
         : [stRow({ icon: ICONS.phone, t: tt('Op je beginscherm zetten'), sub: tt('Ricetta openen als een gewone app'), href: '#/settings/app/beginscherm' })]),
-      stRow({ icon: ICONS.basket, t: tt('Animaties'), sub: tt('Feestjes, zoals de mand als je alle boodschappen hebt afgevinkt'), tag: 'label',
+      stRow({ icon: ICONS.bounce, t: tt('Animaties'), sub: tt('Feestjes, zoals de mand als je alle boodschappen hebt afgevinkt'), tag: 'label',
         right: `<span class="switch"><input type="checkbox" id="animToggle" role="switch"${Anim.on() ? ' checked' : ''}></span>` }),
       stRow({ icon: ICONS.news, t: tt('Wat is er nieuw'), sub: `${tt('Versie')} ${CHANGELOG[0].v.split('.').slice(0, 2).join('.')}`, href: '#/settings/nieuw' }),
       stRow({ icon: ICONS.shared, t: tt('Over Ricetta'), sub: tt('Wat de app allemaal kan, om te delen met anderen'), href: I18N.lang === 'en' ? '/over/en/?app=1' : '/over/?app=1' }),

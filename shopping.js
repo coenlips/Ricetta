@@ -1126,7 +1126,8 @@ const Shopping = (() => {
       if (d < 0 && addHidden && Date.now() - hiddenAt > 500) showAdd(true);
       lastY = now;
     }, { passive: true, capture: true });
-    document.addEventListener('touchstart', e => { if (here()) { startY = e.touches[0].clientY; startTop = y(); } else startY = null; }, { passive: true });
+    // Niet als je in een venster of menu trekt (bijvoorbeeld de productinformatie naar beneden wegtrekken)
+    document.addEventListener('touchstart', e => { if (here() && !e.target.closest('.sheet-backdrop, .sort-pop, .sort-dim') && !document.querySelector('.sheet-backdrop')) { startY = e.touches[0].clientY; startTop = y(); } else startY = null; }, { passive: true });
     document.addEventListener('touchmove', e => {
       if (startY === null || startTop > 0 || e.touches[0].clientY - startY < 40) return;
       startY = null;   // bovenaan omlaag trekken: klantkaarten open, en nog een keer trekken: weer dicht

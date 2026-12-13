@@ -469,8 +469,20 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await drag(30);
   await page.waitForTimeout(300);
   await expect(page.locator('.sheet .pi')).toBeVisible();
+  await page.locator('.sheet [data-close]').click(); await expect(page.locator('.sheet .pi')).toHaveCount(0);
+  await page.evaluate(async () => { const l = await DB.get(Shopping.ID); l.cards = [{ id: 'c1', name: 'Jumbo', number: '2620000123456' }]; await DB.put(l); location.hash = '#/menus'; });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { location.hash = '#/boodschappen'; });
+  await page.waitForSelector('#loyalWrap:not(.none)');
+  await page.locator('.shop-item .shop-img').click();
+  await expect(page.locator('.pi-name')).toHaveText('Pindakaas');
+  await page.waitForTimeout(300);
+  const cardsOpen = () => page.evaluate(() => !document.querySelector('#loyalWrap')?.classList.contains('closed'));
+  const before = await cardsOpen();
   await drag(220);
   await expect(page.locator('.sheet .pi')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(await cardsOpen(), 'klantkaarten klappen niet mee open of dicht').toBe(before);
   await expect(page.locator('.shop-item.done')).toHaveCount(0);
   // Onbekend product: niets erbij, melding
   await page.click('#shopScan');

@@ -3452,12 +3452,14 @@ body.cook #nutri { display: none; }
 .pi-scores { display: flex; flex-wrap: wrap; gap: 14px 22px; padding: 12px 0 4px; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
 .pi-score { display: flex; flex-direction: column; gap: 5px; }
 .pi-score small { font-size: 12px; color: var(--muted); max-width: 150px; }
-.pi-ns { display: inline-flex; border-radius: 8px; overflow: hidden; }
-.pi-ns i { font: 700 13px/1 system-ui, sans-serif; font-style: normal; color: #fff; width: 22px; height: 26px; display: grid; place-items: center; opacity: .45; transition: none; }
-.pi-ns i.on { opacity: 1; width: 30px; height: 30px; margin: -2px 0; border-radius: 6px; font-size: 17px; }
+.pi-ns { display: inline-flex; align-items: center; height: 34px; padding: 0 2px; }
+.pi-ns i { font: 700 13px/1 system-ui, sans-serif; font-style: normal; color: #fff; width: 24px; height: 24px; display: grid; place-items: center; opacity: .4; }
+.pi-ns i:first-child { border-radius: 7px 0 0 7px; }
+.pi-ns i:last-child { border-radius: 0 7px 7px 0; }
+.pi-ns i.on { position: relative; z-index: 1; opacity: 1; width: 30px; height: 34px; margin: 0 -3px; border-radius: 8px; font-size: 18px; box-shadow: 0 0 0 2px var(--bg); }
 .ns-a, .eco-a { background: #038141; } .ns-b, .eco-b { background: #85bb2f; } .ns-c, .eco-c { background: #e8b400; }
 .ns-d, .eco-d { background: #ee8100; } .ns-e, .eco-e { background: #e63e11; }
-.pi-nova, .pi-eco { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; color: #fff; font: 700 17px system-ui, sans-serif; }
+.pi-nova, .pi-eco { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: #fff; font: 700 17px system-ui, sans-serif; }
 .nova-1 { background: #00aa00; } .nova-2 { background: #e8b400; } .nova-3 { background: #ff6600; } .nova-4 { background: #e00000; }
 .pi-nut { width: 100%; border-collapse: collapse; font-size: 15px; }
 .pi-nut td { padding: 5px 0; border-bottom: 1px dashed var(--line); }

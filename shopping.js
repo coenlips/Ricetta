@@ -570,10 +570,26 @@ const Shopping = (() => {
 
   // Product scannen: naam en plaatje opzoeken bij Open Food Facts (open database, alleen de streepjescode gaat erheen)
   const PRODUCT_FORMATS = ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E'];
+  // Afdeling (voor de supermarktroute) uit de categorieën van Open Food Facts; eerste treffer telt
+  const OFF_AISLES = [
+    ['Diepvries', /^en:frozen/],
+    ['Bier en wijn', /^en:(alcoholic-beverages|beers|wines|spirits|ciders)$/],
+    ['Dranken', /^en:(beverages|waters|juices|sodas|coffees|teas|plant-based-beverages)$/],
+    ['Kruiden, bakken en ontbijt', /^en:(spreads|sweet-spreads|breakfasts|breakfast-cereals|chocolate-sprinkles|honeys|jams|peanut-butters|hazelnut-spreads|flours|sugars|spices|herbs|baking-aids|nuts|dried-fruits)$/],
+    ['Kaas en vleeswaren', /^en:(cheeses|hams|prepared-meats|cold-cuts|salamis)$/],
+    ['Zuivel en eieren', /^en:(dairies|eggs|milks|yogurts|butters|creams|desserts)$/],
+    ['Vlees, vis en vega', /^en:(meats|fishes|seafood|meat-alternatives|poultries)$/],
+    ['Brood en bakkerij', /^en:(breads|pastries|viennoiseries)$/],
+    ['Pasta, rijst en wereldkeuken', /^en:(pastas|rices|noodles|legumes|cereal-grains)$/],
+    ['Sauzen, olie en conserven', /^en:(sauces|condiments|canned-foods|vegetable-oils|fats|soups|broths)$/],
+    ['Koek, snoep en chips', /^en:(snacks|sweet-snacks|salty-snacks|biscuits-and-cakes|biscuits|cakes|chips-and-fries|crisps|confectioneries|chocolates|candies)$/],
+    ['Groente en fruit', /^en:(fruits|vegetables|fresh-fruits|fresh-vegetables|fruits-and-vegetables-based-foods)$/],
+  ];
+  const aisleFromTags = tags => { tags = tags || []; for (const [a, re] of OFF_AISLES) if (tags.some(t => re.test(t))) return a; return ''; };
   async function lookupProduct(code) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
     try {
-      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_nl,product_name_en,brands,quantity,image_front_small_url,image_front_url,image_small_url`, { signal: ctl.signal });
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_nl,product_name_en,brands,quantity,image_front_small_url,image_front_url,image_small_url,categories_tags`, { signal: ctl.signal });
       if (!r.ok) return null;
       const d = await r.json();
       const p = d && d.status === 1 && d.product;
@@ -584,8 +600,11 @@ const Shopping = (() => {
       if (brand && !name.toLowerCase().includes(brand.toLowerCase())) name = name ? `${brand} ${name}` : brand;
       if (!name) return null;
       const qty = String(p.quantity || '').trim();
+      // Inhoud er alleen achter als die nog niet in de naam staat ('600 g' en '600 gram' tellen als hetzelfde)
+      const qNum = (qty.match(/\d+(?:[.,]\d+)?/) || [''])[0];
+      const hasQty = !qty || name.toLowerCase().includes(qty.toLowerCase()) || (qNum && new RegExp(`(^|[^\\d])${qNum.replace(/[.,]/, '[.,]')}\\s*[a-z]`, 'i').test(name));
       const img = p.image_front_small_url || p.image_small_url || p.image_front_url || '';
-      return { name: qty && qty.length < 16 && !name.includes(qty) ? `${name} ${qty}` : name, img: /^https:\/\//.test(img) ? await smallImg(img) : '' };
+      return { name: !hasQty && qty.length < 16 ? `${name} ${qty}` : name, aisle: aisleFromTags(p.categories_tags), img: /^https:\/\//.test(img) ? await smallImg(img) : '' };
     } finally { clearTimeout(t); }
   }
   // Plaatje klein maken en op het toestel bewaren (als data-adres), zodat het niet bij elk opnieuw tekenen van de lijst
@@ -608,11 +627,19 @@ const Shopping = (() => {
   async function storeImgs(after) {
     if (fixingImgs) return;
     const todo = list.items.filter(i => /^https:/.test(i.img || '') && !imgFailed.has(i.img));
-    if (!todo.length) return;
+    const noAisle = list.items.filter(i => i.code && i.aisle === undefined && !imgFailed.has('c' + i.code));
+    if (!todo.length && !noAisle.length) return;
     fixingImgs = true;
     try {
       let changed = false;
       for (const i of todo) { const d = await smallImg(i.img); if (d.startsWith('data:')) { i.img = d; changed = true; } else imgFailed.add(i.img); }
+      for (const i of noAisle) {
+        try {
+          const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(i.code)}.json?fields=categories_tags`);
+          const d = r.ok ? await r.json() : null;
+          if (d && d.status === 1) { i.aisle = aisleFromTags(d.product.categories_tags); changed = true; } else imgFailed.add('c' + i.code);
+        } catch { imgFailed.add('c' + i.code); }
+      }
       if (changed) { await save(); after(); }
     } finally { fixingImgs = false; }
   }
@@ -675,6 +702,7 @@ const Shopping = (() => {
     if (same) { same.qty = (same.qty || 1) + 1; return same; }
     const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), qty: null, unit: '', name: prod.name, code, checked: false, from: [] };
     if (/^(https:\/\/|data:image\/)/.test(prod.img)) item.img = prod.img;
+    if (prod.aisle) item.aisle = prod.aisle;
     list.items.push(item);
     return item;
   }
@@ -993,7 +1021,7 @@ const Shopping = (() => {
   function routeHtml(todo, row) {
     const order = aisleOrder();
     const groups = new Map(order.map(a => [a, []]));
-    todo.forEach(i => groups.get(aisleOf(i.name)).push(i));
+    todo.forEach(i => (groups.get(i.aisle) || groups.get(aisleOf(i.name))).push(i));
     return order.filter(a => groups.get(a).length).map(a => `<h4 class="shop-aisle">${esc(tt(a))}</h4><ul class="shop-list">${groups.get(a).map(row).join('')}</ul>`).join('');
   }
 
@@ -1115,7 +1143,7 @@ const Shopping = (() => {
       const row = i => `
         <li class="shop-item${i.checked ? ' done' : ''}" data-id="${esc(i.id)}">
           <span class="check"></span>
-          ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : emojiOf(i.name) ? `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>` : ''}
+          ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>`}
           <span class="shop-text">${amount(i) ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.from.length ? `<small>${tt('voor {t}', { t: esc(i.from.join(', ')) })}</small>` : ''}</span>
           <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;

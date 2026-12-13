@@ -424,6 +424,8 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await page.route('https://world.openfoodfacts.org/**', route => {
     const code = route.request().url().match(/product\/(\d+)/)[1];
     if (code === '8710400000000') return route.fulfill({ json: { status: 0 } });
+    if (code === '8711000000001') return route.fulfill({ json: { status: 1, product: { product_name: 'Mango dream', brands: 'CoolBest', quantity: '1 l', categories_tags: ['en:plant-based-foods-and-beverages', 'en:beverages', 'en:fruits-based-foods', 'en:juices'] } } });
+    if (code === '8711000000002') return route.fulfill({ json: { status: 1, product: { product_name: 'Duo Hagelslag Mix 600 g', brands: 'Jumbo', quantity: '600 gram', categories_tags: ['en:breakfasts', 'en:sweet-spreads', 'en:chocolate-sprinkles'] } } });
     route.fulfill({ json: { status: 1, product: { product_name_nl: 'Pindakaas', brands: 'Calvé,Unilever', quantity: '350 g', image_front_small_url: 'https://images.openfoodfacts.org/x/front.200.png',
       image_front_url: 'https://images.openfoodfacts.org/x/front.400.png', nutriscore_grade: 'c', nova_group: 3, ingredients_text_nl: 'Pinda\'s 92%, plantaardige olie, suiker, zout', allergens_tags: ['en:peanuts'], traces_tags: ['en:nuts'],
       nutriments: { 'energy-kcal_100g': 633, fat_100g: 50, 'saturated-fat_100g': 9.4, carbohydrates_100g: 11, sugars_100g: 7.5, fiber_100g: 6.1, proteins_100g: 24, salt_100g: 1.1 } } } });
@@ -460,6 +462,25 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   // Onbekend product: niets erbij, melding
   await page.click('#shopScan');
   await expect(page.locator('.toast')).toContainText('Dit product kennen we niet');
-  await expect(page.locator('.shop-item')).toHaveCount(2);
+  // Afdeling uit de categorieën van Open Food Facts (sap bij Dranken, niet bij Groente en fruit); inhoud niet dubbel
+  await page.evaluate(() => { window.__codes = ['8711000000001', '8711000000002']; });
+  await page.click('#shopScan'); await expect(page.locator('.shop-item', { hasText: 'CoolBest Mango dream 1 l' })).toBeVisible();
+  await page.click('#shopScan'); await expect(page.locator('.shop-item', { hasText: 'Jumbo Duo Hagelslag Mix 600 g' })).toBeVisible();
+  await expect(page.locator('.shop-item', { hasText: '600 gram' })).toHaveCount(0);
+  await page.click('#shopRoute');
+  const aisleOf = t => page.locator('.shop-list', { has: page.locator('.shop-item', { hasText: t }) }).evaluate(ul => ul.previousElementSibling.textContent);
+  expect(await aisleOf('CoolBest')).toBe('Dranken');
+  expect(await aisleOf('Hagelslag')).toBe('Kruiden, bakken en ontbijt');
+  // Elke regel heeft een vak voor plaatje of emoji, dus alle tekst begint op dezelfde plek
+  await page.evaluate(() => { const inp = document.querySelector('[name=item]'); inp.value = 'jam'; document.querySelector('#shopAdd').requestSubmit(); });
+  await expect(page.locator('.shop-item', { hasText: 'jam' })).toBeVisible();
+  const xs2 = await page.locator('.shop-item .shop-text').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().left)));
+  expect(new Set(xs2).size).toBe(1);
+  await page.screenshot({ path: 'test-results/scan-route.png' });
+  await page.click('#shopRoute');
+  await page.evaluate(() => { window.__codes = ['8710400000000']; });
+  await page.click('#shopScan');
+  await expect(page.locator('.toast')).toContainText('Dit product kennen we niet');
+  await expect(page.locator('.shop-item')).toHaveCount(5);
   noErrors(errors);
 });

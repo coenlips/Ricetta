@@ -484,3 +484,34 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await expect(page.locator('.shop-item')).toHaveCount(5);
   noErrors(errors);
 });
+
+test('aantallen aanpassen met plus en min', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => { location.hash = '#/boodschappen'; });
+  await page.waitForSelector('#shopAdd');
+  const add = async t => { await page.evaluate(t => { const inp = document.querySelector('[name=item]'); inp.value = t; document.querySelector('#shopAdd').requestSubmit(); }, t); await expect(page.locator('.shop-item', { hasText: t.split(' ').pop() })).toBeVisible(); };
+  await add('400 g gehakt'); await add('1 ei'); await add('basilicum');
+  const row = t => page.locator('.shop-item', { hasText: t });
+  const qty = t => row(t).locator('.shop-qty b');
+  await expect(qty('gehakt')).toHaveText('400 g');
+  await row('gehakt').locator('[data-q="1"]').click(); await expect(qty('gehakt')).toHaveText('450 g');
+  await row('gehakt').locator('[data-q="1"]').click(); await expect(qty('gehakt')).toHaveText('500 g');
+  await row('gehakt').locator('[data-q="1"]').click(); await expect(qty('gehakt')).toHaveText('600 g');
+  await row('gehakt').locator('[data-q="-1"]').click(); await expect(qty('gehakt')).toHaveText('500 g');
+  // Eén ei: min kan niet; plus maakt er 2 eieren van
+  await expect(row('ei').locator('[data-q="-1"]')).toBeDisabled();
+  await row('ei').locator('[data-q="1"]').click();
+  await expect(qty('eieren')).toHaveText('2');
+  await expect(row('eieren').locator('[data-q="-1"]')).toBeEnabled();
+  // Zonder aantal: telt als 1
+  await expect(qty('basilicum')).toHaveText('1');
+  await row('basilicum').locator('[data-q="1"]').click(); await expect(qty('basilicum')).toHaveText('2');
+  // Tikken op plus of min vinkt niets af
+  await expect(page.locator('.shop-item.done')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/plus-min.png' });
+  // Afgevinkt: geen knoppen, aantal in de tekst
+  await row('gehakt').locator('.shop-name').click();
+  await expect(row('gehakt').locator('.shop-qty')).toHaveCount(0, { timeout: 3000 });
+  await expect(row('gehakt')).toContainText('500 g gehakt');
+  noErrors(errors);
+});

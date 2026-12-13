@@ -196,6 +196,28 @@ const Shopping = (() => {
   }
   const label = i => [amount(i), i.name].filter(Boolean).join(' ');
 
+  // Aantal aanpassen met plus en min: per stuk 1; grammen en milliliters per 50 (tot 500) of 100; eetlepels enz. per 1
+  function stepOf(i) {
+    const q = i.qty == null ? 1 : i.qty;
+    if (['g', 'ml'].includes(i.unit)) return q < 500 ? 50 : 100;
+    if (['kg', 'l', 'lb'].includes(i.unit)) return 0.5;
+    return 1;
+  }
+  function bump(i, dir) {
+    const st = stepOf(i);
+    let q = i.qty == null ? 1 : i.qty;
+    if (!NO_ROUND.includes(i.unit)) q = Math.max(1, Math.ceil(q - 0.01));   // zoals het op de lijst staat
+    if (dir < 0 && ['g', 'ml'].includes(i.unit) && q <= 500) q = Math.ceil(q / 50) * 50 - 50;
+    else if (dir < 0 && ['g', 'ml'].includes(i.unit)) q = Math.ceil(q / 100) * 100 - 100;
+    else if (dir > 0 && ['g', 'ml'].includes(i.unit)) q = Math.floor(q / st) * st + st;
+    else q = Math.round((q + dir * st) * 100) / 100;
+    if (q < st) return false;
+    i.qty = q;
+    if (q > 1 && i.sing && !i.unit) { i.name = pluralName(i.name); i.sing = false; }
+    return true;
+  }
+  const canDown = i => bump({ ...i }, -1);   // op een kopie proberen
+
   // Voegt toe of telt op bij een bestaande, nog niet afgevinkte boodschap
   // Een tussenkopje in de ingrediënten ("Voor de soep", "Saus:") is geen boodschap
   const isHeading = line => {
@@ -1144,7 +1166,8 @@ const Shopping = (() => {
         <li class="shop-item${i.checked ? ' done' : ''}" data-id="${esc(i.id)}">
           <span class="check"></span>
           ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>`}
-          <span class="shop-text">${amount(i) ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.from.length ? `<small>${tt('voor {t}', { t: esc(i.from.join(', ')) })}</small>` : ''}</span>
+          <span class="shop-text">${amount(i) && i.checked ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.from.length ? `<small>${tt('voor {t}', { t: esc(i.from.join(', ')) })}</small>` : ''}</span>
+          ${i.checked ? '' : `<span class="shop-qty"><button type="button" data-q="-1" aria-label="${tt('Minder')}"${canDown(i) ? '' : ' disabled'}>−</button><b>${esc(amount(i) || '1')}</b><button type="button" data-q="1" aria-label="${tt('Meer')}">+</button></span>`}
           <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;
       view.innerHTML = `
@@ -1236,6 +1259,11 @@ const Shopping = (() => {
       view.querySelectorAll('.shop-item').forEach(li => {
         const item = list.items.find(i => i.id === li.dataset.id);
         li.onclick = async e => {
+          const qb = e.target.closest('[data-q]');
+          if (qb || e.target.closest('.shop-qty')) {
+            if (qb && !qb.disabled && bump(item, +qb.dataset.q)) { await save(); draw(); }
+            return;
+          }
           if (e.target.closest('.shop-img') && item.code) { openProduct(item); return; }
           if (e.target.closest('.shop-del')) {
             list.items = list.items.filter(i => i !== item);

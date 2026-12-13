@@ -1447,4 +1447,5 @@ const I18N_EN = {
   "Feestjes, zoals Eet smakelijk na het laatste stapje en de mand als je alles hebt afgevinkt": "Little celebrations, like Enjoy your meal after the last step and the basket when you tick everything off",
   "Animaties staan aan": "Animations are on",
   "Animaties staan uit": "Animations are off",
+  "Nieuw: de tabbalk onderin op de iPhone zweeft nu als een doorschijnende pil boven je recepten. Het tabblad waar je bent krijgt een turquoise pilletje.": "New: the tab bar at the bottom of the iPhone now floats as a translucent pill above your recipes. The tab you are on gets a turquoise highlight.",
 };

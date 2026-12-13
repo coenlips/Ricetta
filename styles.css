@@ -3538,3 +3538,21 @@ body[data-page=list]:not(.no-fab-btn) .fab.pill:not([hidden]) { display: flex; }
   .bravo-stamp.go { animation: bravoFade 2.6s forwards; }
   @keyframes bravoFade { 0% { opacity: 0; transform: translate(-50%,-50%) rotate(-9deg); } 12%, 80% { opacity: 1; transform: translate(-50%,-50%) rotate(-9deg); } 100% { opacity: 0; transform: translate(-50%,-50%) rotate(-9deg); } }
 }
+
+/* iPhone: tabbalk als zwevende, doorschijnende pil; het actieve tabblad in een licht turquoise pilletje met een iets groter icoon */
+.tabbar { left: 14px; right: 14px; bottom: max(10px, calc(var(--safe-bottom, 0px) - 6px)); padding: 6px; border-radius: 34px;
+  background: rgb(253 250 244 / .5); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+  box-shadow: 0 0 0 1px rgb(120 90 60 / .14), 0 10px 28px -8px rgb(60 30 10 / .35), inset 0 1px 0 rgb(255 255 255 / .8); }
+.tabbar::before, .tabbar a.on::after { display: none !important; }
+.tabbar a { padding: 0; height: 52px; justify-content: center; border-radius: 26px; transition: background .2s, color .2s; }
+.tabbar a span:not(.tb-badge) { display: none; }
+.tabbar a svg { width: 28px; height: 28px; stroke-width: 1.9; transition: width .2s, height .2s; }
+.tabbar a.on { background: rgb(95 163 160 / .2); color: #3f7f7c; }
+.tabbar a.on svg { width: 32px; height: 32px; }
+.tabbar .tb-badge { top: 4px; left: calc(50% + 8px); box-shadow: 0 0 0 2px #fdfaf4; }
+body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
+@media (prefers-color-scheme: dark) {
+  .tabbar { background: rgb(29 22 17 / .55); box-shadow: 0 0 0 1px rgb(255 240 220 / .12), 0 10px 28px -8px rgb(0 0 0 / .6), inset 0 1px 0 rgb(255 255 255 / .08); }
+  .tabbar a.on { background: rgb(111 183 179 / .22); color: #8fd0cc; }
+  .tabbar .tb-badge { box-shadow: 0 0 0 2px var(--bg); }
+}

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.70.7 · 13 december 2026';
+const APP_VERSION = '1.71.0 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3281,6 +3281,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.71.0', date: '13 december 2026', sections: [{ items: [
+    'Nieuw: de tabbalk onderin op de iPhone zweeft nu als een doorschijnende pil boven je recepten. Het tabblad waar je bent krijgt een turquoise pilletje.',
+  ] }] },
   { v: '1.70.0', date: '13 december 2026', sections: [{ items: [
     'Nieuw: vink je de laatste boodschap op je lijst af, dan springen je producten in een mand die met een hupje wegrolt, en krijg je een stempel. Bravo!',
   ] }] },
@@ -5436,7 +5439,8 @@ const typingNow = () => !!document.activeElement?.matches?.('input:not([type=che
   const small = matchMedia('(max-width: 699px)');
   let lastY = scrollY;
   const tb = $('#tabbar');
-  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tb-h', tb.getBoundingClientRect().height + 'px')).observe(tb);
+  // --tb-h: hoogte van de zwevende balk plus de ruimte eronder, zodat knoppen en invoerveld er netjes boven staan
+  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tb-h', tb.getBoundingClientRect().height + (parseFloat(getComputedStyle(tb).bottom) || 0) + 'px')).observe(tb);
   // Het invoerveld van de boodschappen luistert mee (event 'scrolldir'), zodat het precies tegelijk beweegt
   const dir = d => document.dispatchEvent(new CustomEvent('scrolldir', { detail: d }));
   addEventListener('scroll', () => {

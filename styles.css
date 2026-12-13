@@ -3491,7 +3491,7 @@ body.cook #nutri { display: none; }
 .sheet-grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 2px; }
 
 /* Productinformatie: de streepjescode als echte streepjescode, onderaan */
-.pi-code { width: 200px; margin: 22px 0 0; padding: 10px 12px 8px; background: #fff; border-radius: 8px; text-align: center; }
+.pi-code { width: 200px; margin: 22px auto 0; padding: 10px 12px 8px; background: #fff; border-radius: 8px; text-align: center; }
 .pi-code .barcode { display: block; width: 100%; height: 56px; }
 .pi-code span { display: block; margin-top: 5px; font: 500 13px/1 ui-monospace, Menlo, monospace; letter-spacing: .14em; color: #000; }
-.pi .pi-foot { margin-top: 10px !important; }
+.pi .pi-foot { margin-top: 10px !important; text-align: center; }

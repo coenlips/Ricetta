@@ -584,14 +584,43 @@ const Shopping = (() => {
       if (brand && !name.toLowerCase().includes(brand.toLowerCase())) name = name ? `${brand} ${name}` : brand;
       if (!name) return null;
       const qty = String(p.quantity || '').trim();
-      return { name: qty && qty.length < 16 && !name.includes(qty) ? `${name} ${qty}` : name, img: p.image_front_small_url || p.image_small_url || p.image_front_url || '' };
+      const img = p.image_front_small_url || p.image_small_url || p.image_front_url || '';
+      return { name: qty && qty.length < 16 && !name.includes(qty) ? `${name} ${qty}` : name, img: /^https:\/\//.test(img) ? await smallImg(img) : '' };
     } finally { clearTimeout(t); }
+  }
+  // Plaatje klein maken en op het toestel bewaren (als data-adres), zodat het niet bij elk opnieuw tekenen van de lijst
+  // weer van Open Food Facts komt, en ook offline te zien is
+  async function smallImg(url) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) return url;
+      const bmp = await createImageBitmap(await r.blob());
+      const k = Math.min(1, 96 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', .82);
+    } catch { return url; }
+  }
+  // Oudere gescande producten met een plaatje van internet: één keer omzetten
+  let fixingImgs = false;
+  const imgFailed = new Set();
+  async function storeImgs(after) {
+    if (fixingImgs) return;
+    const todo = list.items.filter(i => /^https:/.test(i.img || '') && !imgFailed.has(i.img));
+    if (!todo.length) return;
+    fixingImgs = true;
+    try {
+      let changed = false;
+      for (const i of todo) { const d = await smallImg(i.img); if (d.startsWith('data:')) { i.img = d; changed = true; } else imgFailed.add(i.img); }
+      if (changed) { await save(); after(); }
+    } finally { fixingImgs = false; }
   }
   function addProduct(code, prod) {
     const same = list.items.find(i => !i.checked && i.code === code);
     if (same) { same.qty = (same.qty || 1) + 1; return same; }
     const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), qty: null, unit: '', name: prod.name, code, checked: false, from: [] };
-    if (/^https:\/\//.test(prod.img)) item.img = prod.img;
+    if (/^(https:\/\/|data:image\/)/.test(prod.img)) item.img = prod.img;
     list.items.push(item);
     return item;
   }
@@ -1032,7 +1061,7 @@ const Shopping = (() => {
       const row = i => `
         <li class="shop-item${i.checked ? ' done' : ''}" data-id="${esc(i.id)}">
           <span class="check"></span>
-          ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : emojiOf(i.name) ? `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>` : ''}
+          ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : emojiOf(i.name) ? `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>` : ''}
           <span class="shop-text">${amount(i) ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.from.length ? `<small>${tt('voor {t}', { t: esc(i.from.join(', ')) })}</small>` : ''}</span>
           <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;
@@ -1060,6 +1089,7 @@ const Shopping = (() => {
           </div>${dishesHtml()}</div>
         </section>`;
 
+      storeImgs(() => { if (location.hash === '#/boodschappen') draw(); });
       // Staan de klantkaarten vast bovenin, dan komt de kop met het invoerveld eronder te staan in plaats van eroverheen
       const lw = view.querySelector('#loyalWrap');
       if (lw && window.ResizeObserver) new ResizeObserver(() => view.style.setProperty('--lw-h', lw.getBoundingClientRect().height + 'px')).observe(lw);

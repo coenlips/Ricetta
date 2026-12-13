@@ -426,13 +426,15 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
     if (code === '8710400000000') return route.fulfill({ json: { status: 0 } });
     route.fulfill({ json: { status: 1, product: { product_name_nl: 'Pindakaas', brands: 'Calvé,Unilever', quantity: '350 g', image_front_small_url: 'https://images.openfoodfacts.org/x/front.200.png' } } });
   });
-  await page.route('https://images.openfoodfacts.org/**', route => route.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('https://images.openfoodfacts.org/**', route => route.fulfill({ body: png, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } }));
   await page.evaluate(() => { location.hash = '#/boodschappen'; });
   await page.waitForSelector('#shopScan');
   await page.evaluate(() => { window.__codes = ['8710908000000', '8710908000000', '8710400000000']; Scanner.open = async () => window.__codes.shift(); });
   await page.click('#shopScan');
   await expect(page.locator('.shop-item', { hasText: 'Calvé Pindakaas 350 g' })).toBeVisible();
   await expect(page.locator('.shop-item .shop-img')).toHaveCount(1);
+  // Plaatje staat op het toestel (data-adres), zodat het niet steeds opnieuw van internet komt
+  expect(await page.locator('.shop-item .shop-img').getAttribute('src')).toMatch(/^data:image\/jpeg/);
   await page.click('#shopScan');
   await expect(page.locator('.shop-item', { hasText: 'Calvé Pindakaas' })).toContainText('2');
   await expect(page.locator('.shop-item')).toHaveCount(1);

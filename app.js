@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.69.1 · 13 december 2026';
+const APP_VERSION = '1.69.2 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3616,7 +3616,7 @@ function privacyHtml() {
     <h4>${tt('Waar staan de gegevens?')}</h4>
     <ul>
       <li>${tt('De server, de database en de mail draaien bij <b>Webreus</b>, een hostingbedrijf in Nederland.')}</li>
-      <li>${tt('Scan je een product bij Boodschappen, dan vraagt de app de naam en het plaatje op bij <b>Open Food Facts</b>, een open productdatabase (Frankrijk). Alleen de streepjescode gaat daarheen, zonder account of naam; wel ziet Open Food Facts daarbij je IP-adres. Het plaatje in je lijst komt ook rechtstreeks van hun site.')}</li>
+      <li>${tt('Scan je een product bij Boodschappen, dan vraagt de app de naam en het plaatje op bij <b>Open Food Facts</b>, een open productdatabase (Frankrijk). Alleen de streepjescode gaat daarheen, zonder account of naam; wel ziet Open Food Facts daarbij je IP-adres. Het plaatje wordt één keer van hun site gehaald en daarna klein bij je boodschappenlijst bewaard.')}</li>
       <li>${tt('De app zelf (de pagina\'s) wordt geleverd via <b>GitHub Pages</b> (GitHub, VS). GitHub kan daarbij technische gegevens zoals je IP-adres kort bewaren; daar staan geen recepten of accountgegevens.')}</li>
     </ul>
     <h4>${tt('Wie kan erbij?')}</h4>

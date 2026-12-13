@@ -3486,3 +3486,6 @@ body.cook #nutri { display: none; }
   .shop-title-row .shop-share + .shop-share { margin-left: -12px; }
   .shop-title-row .shop-share:not(.title-mic):nth-last-child(1 of :not(.title-mic)) { margin-right: -4px; }
 }
+
+/* Greepje bovenaan een venster dat je naar beneden kunt wegtrekken */
+.sheet-grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 2px; }

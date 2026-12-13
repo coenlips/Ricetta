@@ -728,6 +728,7 @@ const Shopping = (() => {
     const sh = openAccSheet(`<div class="sheet-head"><h3>${tt('Product')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div><div class="pi" id="piBody">
       <div class="pi-top">${item.img ? `<img class="pi-img" src="${esc(item.img)}" alt="">` : ''}<div><h2 class="pi-name">${esc(item.name)}</h2></div></div>
       <p class="pi-wait">${tt('Productinformatie ophalen…')}</p></div>`, tt('Product'));
+    sheetDrag(sh);
     const body = sh.$('#piBody');
     const lang = I18N.lang === 'en' ? 'en' : 'nl';
     const num = (v, d = 1) => v == null || v === '' || isNaN(+v) ? '' : String(Math.round(+v * 10 ** d) / 10 ** d).replace('.', lang === 'en' ? '.' : ',');

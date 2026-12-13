@@ -457,7 +457,20 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await expect(page.locator('.pi')).toContainText('Kan sporen bevatten van noten');
   await expect(page.locator('.pi-nut')).toContainText('633 kcal');
   await page.screenshot({ path: 'test-results/scan-product-info.png' });
-  await page.locator('.sheet [data-close]').click();
+  // Naar beneden trekken sluit het venster; een klein stukje veert terug
+  await expect(page.locator('.sheet .sheet-grab')).toHaveCount(1);
+  const drag = dist => page.evaluate(async dist => {
+    const el = document.querySelector('.sheet');
+    const t = y => new Touch({ identifier: 1, target: el, clientX: 200, clientY: y });
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(300)], bubbles: true, cancelable: true }));
+    for (let i = 1; i <= 6; i++) { el.dispatchEvent(new TouchEvent('touchmove', { touches: [t(300 + dist * i / 6)], bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 40)); }
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true, cancelable: true }));
+  }, dist);
+  await drag(30);
+  await page.waitForTimeout(300);
+  await expect(page.locator('.sheet .pi')).toBeVisible();
+  await drag(220);
+  await expect(page.locator('.sheet .pi')).toHaveCount(0);
   await expect(page.locator('.shop-item.done')).toHaveCount(0);
   // Onbekend product: niets erbij, melding
   await page.click('#shopScan');

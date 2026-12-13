@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.69.10 · 13 december 2026';
+const APP_VERSION = '1.69.11 · 13 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3558,6 +3558,41 @@ function openAccSheet(html, label) {
   const close = () => { wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 200); };
   wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
   return { el: wrap, close, $: s => wrap.querySelector(s) };
+}
+
+// Venster van onderen sluiten door het naar beneden te trekken (alleen als de inhoud bovenaan staat; anders gewoon scrollen)
+function sheetDrag(s) {
+  const sheet = s.el.querySelector('.sheet');
+  if (!sheet) return;
+  sheet.insertAdjacentHTML('afterbegin', '<div class="sheet-grab" aria-hidden="true"></div>');
+  let y0 = null, dy = 0, t0 = 0, dragging = false;
+  sheet.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest('input, textarea, select')) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); dragging = false;
+  }, { passive: true });
+  sheet.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    const d = e.touches[0].clientY - y0;
+    if (!dragging) {
+      if (d <= 4 || sheet.scrollTop > 0) { if (d < -4 || sheet.scrollTop > 0) y0 = null; return; }
+      dragging = true; sheet.style.transition = 'none';
+    }
+    dy = Math.max(0, d);
+    sheet.style.transform = `translateY(${dy}px)`;
+    e.preventDefault();
+  }, { passive: false });
+  const end = () => {
+    if (y0 == null) return;
+    y0 = null;
+    if (!dragging) return;
+    dragging = false;
+    sheet.style.transition = '';
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+    if (dy > Math.min(140, sheet.offsetHeight * 0.3) || (fast && dy > 40)) { sheet.style.transform = 'translateY(100%)'; s.close(); }
+    else sheet.style.transform = '';
+  };
+  sheet.addEventListener('touchend', end);
+  sheet.addEventListener('touchcancel', end);
 }
 
 function openPasswordSheet() {

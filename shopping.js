@@ -767,7 +767,30 @@ const Shopping = (() => {
         ${p.origins ? `<h4>${tt('Herkomst')}</h4><p>${esc(p.origins)}</p>` : ''}
         ${(() => { let b = ''; try { b = Barcode.svg(item.code, { height: 60 }); } catch { /* geen geldige code */ } return `<div class="pi-code" aria-label="${tt('Streepjescode')} ${esc(item.code)}">${b}<span>${esc(item.code)}</span></div>`; })()}
         <p class="pi-foot">${tt('Gegevens van')} <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}" target="_blank" rel="noopener">Open Food Facts</a></p>`;
+      paperImg(body.querySelector('.pi-img'));
     }).catch(() => { if (body.isConnected) body.querySelector('.pi-wait').textContent = tt('Productinformatie ophalen lukt nu niet. Ben je online?'); });
+    paperImg(body.querySelector('.pi-img'));
+  }
+  // Witte achtergrond van een productfoto laten opgaan in het papier. In een scrollend venster werkt mix-blend-mode
+  // op de iPhone niet, dus de foto zelf omrekenen: vermenigvuldigen met de achtergrondkleur (wit wordt papier).
+  async function paperImg(img) {
+    if (!img || matchMedia('(prefers-color-scheme: dark)').matches) return;
+    try {
+      const r = await fetch(img.src);
+      if (!r.ok) return;
+      const bmp = await createImageBitmap(await r.blob());
+      const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const g = c.getContext('2d');
+      g.fillStyle = getComputedStyle(img.closest('.sheet') || document.body).backgroundColor || '#f7f2e8';
+      g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'multiply';
+      g.drawImage(bmp, 0, 0, c.width, c.height);
+      if (!img.isConnected) return;
+      img.src = c.toDataURL('image/jpeg', .9);
+      img.classList.add('on-paper');
+    } catch { /* dan blijft de gewone foto staan */ }
   }
   function addProduct(code, prod) {
     const same = list.items.find(i => !i.checked && i.code === code);

@@ -3502,3 +3502,4 @@ body.cook #nutri { display: none; }
 .pi-al i { font-style: normal; font-size: 17px; line-height: 1; }
 .pi-al.tr { background: none; border: 1px dashed var(--line); font-weight: 400; color: var(--muted); }
 .pi .pi-tr { margin: 10px 0 6px; font-size: 14px; }
+.pi-img.on-paper { mix-blend-mode: normal; }

@@ -453,6 +453,8 @@ test('product scannen: naam en plaatje van Open Food Facts op de lijst, twee kee
   await expect(page.locator('.pi-name')).toHaveText('Pindakaas');
   await expect(page.locator('.pi-sub')).toContainText('Calvé, Unilever · 350 g');
   await expect(page.locator('.pi-ns i.on')).toHaveText('C');
+  // de witte achtergrond van de foto is ingebakken in de papierkleur (werkt ook op de iPhone)
+  await expect(page.locator('.pi-img.on-paper')).toHaveAttribute('src', /^data:image\/jpeg/);
   await expect(page.locator('.pi')).toContainText('pinda');
   await expect(page.locator('.pi-al:not(.tr)')).toHaveText('🥜pinda');
   await expect(page.locator('.pi-al.tr')).toHaveText('🌰noten');

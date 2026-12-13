@@ -1,7 +1,7 @@
 // Service worker: zorgt dat de app ook offline werkt.
 // Verhoog VERSION na elke wijziging, samen met APP_VERSION in app.js (major.minor.patch:
 // hele punt = grote vernieuwing, tiende = nieuwe functie, honderdste = kleine aanpassing of fix).
-const VERSION = 'v1.71.2';
+const VERSION = 'v1.71.3';
 const CACHE = `recepten-${VERSION}`;
 const FILES = [
   './',
@@ -31,6 +31,7 @@ const FILES = [
   'icons/icon-512-w.png',
   'icons/icon-512-maskable-w.png',
   'fonts/bebas-neue-400.woff2',
+  'fonts/oswald-300.woff2',
   'fonts/oswald-500.woff2',
   'fonts/oswald-600.woff2',
   'images/bolognese.jpg',

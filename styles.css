@@ -36,6 +36,7 @@
 }
 
 @font-face { font-family: 'Bebas Neue'; font-weight: 400; font-display: swap; src: url(fonts/bebas-neue-400.woff2) format('woff2'); }
+@font-face { font-family: 'Oswald'; font-weight: 300; font-display: swap; src: url(fonts/oswald-300.woff2) format('woff2'); }
 @font-face { font-family: 'Oswald'; font-weight: 500; font-display: swap; src: url(fonts/oswald-500.woff2) format('woff2'); }
 @font-face { font-family: 'Oswald'; font-weight: 600; font-display: swap; src: url(fonts/oswald-600.woff2) format('woff2'); }
 
@@ -3556,3 +3557,10 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
   .tabbar a.on { background: rgb(111 183 179 / .22); color: #8fd0cc; }
   .tabbar .tb-badge { box-shadow: 0 0 0 2px var(--bg); }
 }
+
+/* Tabbalk: namen onder de iconen, in een dunne letter */
+.tabbar a { height: 58px; gap: 1px; }
+.tabbar a span:not(.tb-badge) { display: block; font: 300 10.5px/1.2 var(--font-label); letter-spacing: .09em; text-transform: uppercase; }
+.tabbar a svg { width: 26px; height: 26px; }
+.tabbar a.on svg { width: 29px; height: 29px; }
+.tabbar a.on span:not(.tb-badge) { font-weight: 500; }

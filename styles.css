@@ -3584,5 +3584,5 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 /* Zoekveld in het overzicht wat hoger, meer lucht eronder (ruimte voor de crème rand en schaduw blijft) */
 .lh-inner { padding-top: 6px; margin-top: -6px; }
 .list-head .list-tools + * { margin-top: 18px; }
-@media (max-width: 699.98px) { body[data-page=list] .list-head { padding-top: 6px; } }
-@media (min-width: 700px) { body[data-page=list] .list-head { padding-top: 10px; } }
+@media (max-width: 699.98px) { body[data-page=list] .list-head { padding-top: 10px; } }
+@media (min-width: 700px) { body[data-page=list] .list-head { padding-top: 14px; } }

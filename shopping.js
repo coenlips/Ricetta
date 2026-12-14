@@ -912,6 +912,7 @@ const Shopping = (() => {
   }
   // Doorluisteren na toevoegen: de herkenning blijft lopen; heardFrom = vanaf welk stukje het volgende item begint
   let heardFrom = 0, heardLen = 0;
+  let saidTimer = 0;
   function startRec() {
     heardFrom = 0; heardLen = 0;
     try { recog.start(); } catch { /* liep al: gewoon verder */ }
@@ -930,6 +931,9 @@ const Shopping = (() => {
       const { input } = micEls();
       if (input) input.value = n ? n[0].toUpperCase() + n.slice(1) : '';
       micUi(true);
+      // Even stil (1,4 s) na wat je zei: het item zelf toevoegen; er is dan geen toetsenbord met Enter
+      clearTimeout(saidTimer);
+      if (n) saidTimer = setTimeout(() => { const f = document.querySelector('#shopAdd'); if (listening && f && micEls().input?.value.trim()) f.requestSubmit(); }, 1400);
     };
     me.onend = () => {
       ending = false; alive = false;

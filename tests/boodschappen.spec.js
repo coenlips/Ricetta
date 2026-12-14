@@ -682,3 +682,28 @@ test('boodschap toevoegen met Enter (mandje staat grijs vooraan in het veld)', a
   expect(go).toBeLessThan(20);
   noErrors(errors);
 });
+
+test('inspreken: na even stilte wordt het item vanzelf toegevoegd', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.SpeechRecognition = window.webkitSpeechRecognition = class {
+      start() { window.__rec = this; this.said = []; }
+      stop() { setTimeout(() => this.onend && this.onend(), 50); }
+      abort() { this.stop(); }
+    };
+    window.__say = text => { const r = window.__rec; r.said.push(text);
+      r.onresult({ results: r.said.map(t => Object.assign([{ transcript: t }], { isFinal: true })) }); };
+  });
+  const errors = await openApp(page, { recipes: 1 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  await page.locator('.shop-mic:visible').first().click();
+  await page.evaluate(() => window.__say('tomaten'));
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => [...document.querySelectorAll('.shop-name')].map(n => n.textContent))).not.toContain('Tomaten');
+  await page.waitForTimeout(1100);
+  expect(await page.evaluate(() => [...document.querySelectorAll('.shop-name')].map(n => n.textContent))).toContain('Tomaten');
+  expect(await page.inputValue('[name=item]')).toBe('');
+  await page.evaluate(() => window.__say('kaas'));
+  await page.waitForTimeout(1700);
+  expect(await page.evaluate(() => [...document.querySelectorAll('.shop-name')].map(n => n.textContent))).toContain('Kaas');
+  noErrors(errors);
+});

@@ -3576,3 +3576,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
   .acc-btn[aria-expanded=true]::before, .acc-btn.on::before, .acc-btn.anon.on::before, .acc-btn.anon[aria-expanded=true]::before { background: color-mix(in srgb, #6fb7b3 24%, #1d1611); box-shadow: 0 0 0 1px rgb(201 162 74 / .75), 0 6px 16px -6px rgb(0 0 0 / .6); }
   .icon-btn.acc-btn[aria-expanded=true], .icon-btn.acc-btn.on, .icon-btn.acc-btn.anon.on, .icon-btn.acc-btn.anon[aria-expanded=true] { color: #8fd0cc; }
 }
+
+/* Zoekveld in het overzicht: zelfde als het invoerveld van de boodschappen (rood randje, crème rand met schaduw, rood icoon) */
+.list-tools .search { border: 1.5px solid var(--accent); padding-left: 18px; color: var(--accent); box-shadow: 0 0 0 4px var(--bg), 0 8px 18px rgb(60 20 10 / .28); }
+.list-tools .search input { font: 17px -apple-system, system-ui, sans-serif; color: var(--text); }

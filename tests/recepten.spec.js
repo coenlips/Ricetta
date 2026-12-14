@@ -507,3 +507,12 @@ test('vergrootglas: zoekveld krijgt meteen focus, dichtklappen haalt de focus we
   await expect(page.locator('#q')).not.toBeFocused();
   noErrors(errors);
 });
+
+test('lange lijst wordt in delen opgebouwd, en is daarna compleet', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 60 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForTimeout(400);
+  const first = await page.evaluate(async () => { location.hash = '#/'; await new Promise(r => setTimeout(r, 120)); return document.querySelectorAll('#cards li').length; });
+  expect(first).toBeLessThanOrEqual(12);
+  await expect(page.locator('#cards li')).toHaveCount(61, { timeout: 3000 });
+  noErrors(errors);
+});

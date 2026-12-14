@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.71.14 · 14 december 2026';
+const APP_VERSION = '1.71.15 · 14 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1070,7 +1070,7 @@ function renderCards() {
   if (isWide()) { const res = Mag.render(el, list, sort.mode === 'random' ? {} : { sorted: true }); Promise.resolve(res).then(() => Nutri.fill(el)); return res; }
   // iPhone op Verrassend: het eerste recept (met foto) uitgelicht, in een gouden lijst zoals op de iPad
   const featId = sort.mode === 'random' && list[0].photo ? list[0].id : null;
-  el.innerHTML = list.map(r => {
+  const item = r => {
     const time = formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
     if (r.id === featId) return `
       <li class="feat-li"><a class="card-feat" href="#/r/${esc(r.id)}">
@@ -1091,8 +1091,23 @@ function renderCards() {
         </div>
         <span class="card-chevron">${ICONS.chevron}</span>
       </a></li>`;
-  }).join('');
+  };
+  // Lange lijst in delen opbouwen: eerst wat in beeld past, de rest pas nadat het tabblad-pilletje is verschoven,
+  // in stukjes per beeldje. Zo blijft het schuiven soepel. Terug uit een recept: alles in één keer (voor de oude plek).
+  const seq = renderCards.seq = (renderCards.seq || 0) + 1;
+  const back = state.pendingBack && state.pendingBack.hash === location.hash;
+  const FIRST = 12, STEP = 12;
+  el.innerHTML = (back ? list : list.slice(0, FIRST)).map(item).join('');
   Nutri.fill(el);
+  if (back || list.length <= FIRST) return;
+  let i = FIRST;
+  const more = () => {
+    if (renderCards.seq !== seq || !el.isConnected) return;
+    el.insertAdjacentHTML('beforeend', list.slice(i, i += STEP).map(item).join(''));
+    Nutri.fill(el);
+    if (i < list.length) requestAnimationFrame(more);
+  };
+  setTimeout(() => requestAnimationFrame(more), 350);
 }
 
 /* ---------- Waar staat het eten op de foto? ---------- */

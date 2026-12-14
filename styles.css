@@ -3619,7 +3619,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 
 /* Rode rand helemaal aan de buitenkant (om de crème rand heen); de rode mandjesknop vult nu de hele hoogte van het veld */
 .shop-add input, .list-tools .search { border-color: transparent !important; }
-.shop-fix .shop-add input, .list-tools .search { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5.5px var(--accent), 0 8px 18px rgb(60 20 10 / .28) !important; }
+.shop-fix .shop-add input, .list-tools .search { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--accent), 0 8px 18px rgb(60 20 10 / .28) !important; }
 .shop-add .shop-go { top: 0; right: 0; height: 100% !important; }
 .shop-add .shop-go svg { width: 27px !important; height: 27px !important; }
 

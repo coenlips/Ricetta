@@ -3586,3 +3586,12 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 .list-head .list-tools + * { margin-top: 18px; }
 @media (max-width: 699.98px) { body[data-page=list] .list-head { padding-top: 10px; } }
 @media (min-width: 700px) { body[data-page=list] .list-head { padding-top: 14px; } }
+
+/* Tabbalk: het turquoise pilletje schuift naar het nieuwe tabblad in plaats van te verspringen */
+.tabbar::after { content: ''; position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / var(--tabs, 3)); border-radius: 26px;
+  background: color-mix(in srgb, #5fa3a0 22%, #f7f2e8); transform: translateX(calc(var(--tb-i, 0) * 100%)); transition: transform .32s cubic-bezier(.25, .8, .25, 1), opacity .2s; pointer-events: none; }
+.tabbar.no-cur::after { opacity: 0; }
+.tabbar a { z-index: 1; }
+.tabbar a.on { background: none; }
+@media (prefers-color-scheme: dark) { .tabbar::after { background: color-mix(in srgb, #6fb7b3 24%, #1d1611); } }
+@media (prefers-reduced-motion: reduce) { .tabbar::after { transition: none; } }

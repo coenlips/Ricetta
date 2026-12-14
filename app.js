@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.71.8 · 14 december 2026';
+const APP_VERSION = '1.71.9 · 14 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -970,6 +970,11 @@ function renderList() {
   renderCards();
   Importer.checkInbox({ maxAge: 20000 });   // toont meteen wat er al bekend is, en kijkt zo nu en dan op de server
 }
+
+// Enter in een zoekveld: klaar met typen, dus het toetsenbord weg (de resultaten staan er al)
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing && e.target.matches?.('input[type=search]')) { e.preventDefault(); e.target.blur(); }
+});
 
 // In- en uitklappen van zoeken en filters. Soepel doordat alleen geschoven wordt (transform):
 // het menu schuift onder de kopbalk weg en de recepten schuiven mee. De echte opmaak

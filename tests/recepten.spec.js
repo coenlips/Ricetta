@@ -499,6 +499,10 @@ test('vergrootglas: zoekveld krijgt meteen focus, dichtklappen haalt de focus we
   await expect(page.locator('#q')).toBeFocused();
   await page.keyboard.type('ragu');
   await expect(page.locator('#q')).toHaveValue('ragu');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#q')).not.toBeFocused();
+  await expect(page.locator('#q')).toHaveValue('ragu');
+  await page.click('#q');
   await page.click('#filterToggle'); await page.waitForTimeout(400);
   await expect(page.locator('#q')).not.toBeFocused();
   noErrors(errors);

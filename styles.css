@@ -3598,7 +3598,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 
 /* Boodschappen: invoerveld schermbreed, de rode mandjesknop zit rechts ín het veld (veld blijft even hoog) */
 .shop-add .shop-field { flex: 1; }
-.shop-add .shop-go { position: absolute; z-index: 1; right: 5px; top: 50%; transform: translateY(-50%); width: 40px !important; height: 40px !important; box-shadow: none !important; }
+.shop-add .shop-go { position: absolute; z-index: 1; right: 2px; top: 50%; transform: translateY(-50%); width: 40px !important; height: 40px !important; box-shadow: none !important; }
 .shop-add .shop-go:active { transform: translateY(-50%) scale(.94); }
 .shop-add .shop-go svg { width: 24px !important; height: 24px !important; }
 .shop-field .search-clear { right: 50px; }

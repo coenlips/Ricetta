@@ -3612,7 +3612,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 }
 .shop-field.has-text input { padding-right: 90px; }
 
-/* Zoekveld (recepten) en invoerveld (boodschappen) precies even hoog, ook op iOS: vaste hoogte van 44px */
-.list-tools .search { box-sizing: border-box; height: 44px; }
+/* Zoekveld (recepten) en invoerveld (boodschappen) precies even hoog, ook op iOS: vaste hoogte van 54px, net als de ronde plusknoppen */
+.list-tools .search { box-sizing: border-box; height: 54px; }
 .list-tools .search input { padding-top: 0; padding-bottom: 0; height: 100%; }
-.shop-add input { box-sizing: border-box; height: 44px; padding-top: 0; padding-bottom: 0; }
+.shop-add input { box-sizing: border-box; height: 54px; padding-top: 0; padding-bottom: 0; }

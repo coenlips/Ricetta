@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.71.7 · 14 december 2026';
+const APP_VERSION = '1.71.8 · 14 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -960,6 +960,7 @@ function renderList() {
     btn.setAttribute('aria-expanded', open);
     try { localStorage.setItem('ricetta-filters-open2', open ? '1' : '0'); } catch {}
     foldFilters(head, open);
+    if (open) $('#q')?.focus({ preventScroll: true });   // meteen kunnen typen
   };
   if ($('#surprise')) bindShuffle($('#surprise'), () => {
     Mag.shuffle();
@@ -5233,6 +5234,8 @@ function showBook(ownerId, d, head, filtersOpen) {
     btn.setAttribute('aria-expanded', open);
     try { localStorage.setItem('ricetta-filters-open2', open ? '1' : '0'); } catch {}
     foldFilters($('#bookHead'), open);   // net als in je eigen overzicht: onder de kopbalk door, vaandel en recepten schuiven mee
+
+    if (open) $('#bookQ')?.focus({ preventScroll: true });
   };
   draw();
   if (y > 0) { if (root === view) scrollTo(0, y); else root.scrollTop = y; }   // ververst na het tonen van de bewaarde versie: op dezelfde plek blijven

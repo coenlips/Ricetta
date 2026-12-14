@@ -490,3 +490,16 @@ test('Eet smakelijk na de laatste stap, niet als animaties uit staan', async ({ 
   await expect(page.locator('#bonApp')).toHaveAttribute('hidden', '');
   noErrors(errors);
 });
+
+test('vergrootglas: zoekveld krijgt meteen focus, dichtklappen haalt de focus weg', async ({ page }) => {
+  const errors = await openApp(page);
+  const open = await page.getAttribute('#filterToggle', 'aria-expanded');
+  if (open === 'true') { await page.click('#filterToggle'); await page.waitForTimeout(400); }
+  await page.click('#filterToggle');
+  await expect(page.locator('#q')).toBeFocused();
+  await page.keyboard.type('ragu');
+  await expect(page.locator('#q')).toHaveValue('ragu');
+  await page.click('#filterToggle'); await page.waitForTimeout(400);
+  await expect(page.locator('#q')).not.toBeFocused();
+  noErrors(errors);
+});

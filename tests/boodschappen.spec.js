@@ -672,3 +672,13 @@ test('animaties uitzetten in Instellingen › App: geen mand en stempel', async 
   await expect(page.locator('.bravo-fx')).toHaveCount(0);
   noErrors(errors);
 });
+
+test('boodschap toevoegen met Enter (mandje staat grijs vooraan in het veld)', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('.shop-add input');
+  await page.fill('.shop-add input', 'melk'); await page.press('.shop-add input', 'Enter'); await page.waitForTimeout(300);
+  await expect(page.locator('.shop-list')).toContainText('melk');
+  const go = await page.evaluate(() => { const g = document.querySelector('.shop-go').getBoundingClientRect(), i = document.querySelector('.shop-add input').getBoundingClientRect(); return g.left - i.left; });
+  expect(go).toBeLessThan(20);
+  noErrors(errors);
+});

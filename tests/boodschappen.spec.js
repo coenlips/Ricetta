@@ -673,7 +673,7 @@ test('animaties uitzetten in Instellingen › App: geen mand en stempel', async 
   noErrors(errors);
 });
 
-test('boodschap toevoegen met Enter (mandje staat grijs vooraan in het veld)', async ({ page }) => {
+test('boodschap toevoegen met Enter (mandje staat rood vooraan in het veld)', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('.shop-add input');
   await page.fill('.shop-add input', 'melk'); await page.press('.shop-add input', 'Enter'); await page.waitForTimeout(300);

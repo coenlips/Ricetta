@@ -3623,8 +3623,8 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 .shop-add .shop-go { top: 0; right: 0; height: 100% !important; }
 .shop-add .shop-go svg { width: 27px !important; height: 27px !important; }
 
-/* Boodschappen: geen rode knop meer; een grijs mandje aan het begin van het veld (zoals het loepje bij zoeken). Enter voegt toe. */
-.shop-add .shop-go { top: 0; left: 6px; right: auto; height: 100% !important; width: 40px !important; aspect-ratio: auto; background: none !important; color: #a9a5a0 !important; border: 0; display: grid; place-items: center; }
+/* Boodschappen: geen rode knop meer; een rood mandje aan het begin van het veld (zoals het loepje bij zoeken). Enter voegt toe. */
+.shop-add .shop-go { top: 0; left: 6px; right: auto; height: 100% !important; width: 40px !important; aspect-ratio: auto; background: none !important; color: var(--accent) !important; border: 0; display: grid; place-items: center; }
 .shop-add .shop-go:active { transform: none; opacity: .6; }
 .shop-add .shop-go svg { width: 23px !important; height: 23px !important; stroke-width: 1.9 !important; }
 .shop-add input { padding-left: 46px !important; }
@@ -3637,4 +3637,4 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
   .shop-field input { padding-right: 84px; }
   .shop-field.has-text input { padding-right: 44px; }
 }
-@media (prefers-color-scheme: dark) { .shop-add .shop-go { color: #8a827a !important; } }
+

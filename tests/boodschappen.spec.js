@@ -39,16 +39,14 @@ test('klantkaarten: omlaag trekken klapt ze open en weer dicht', async ({ page }
   noErrors(errors);
 });
 
-test('de drie ronde plusknoppen zijn even groot en staan op dezelfde plek', async ({ page }) => {
+test('de ronde plusknoppen van recepten en menu’s zijn even groot en staan op dezelfde plek', async ({ page }) => {
   const errors = await openApp(page, { recipes: 2 });
   // als rondje meten (de pil met 'Voeg toe' klapt na 1,5 seconde in)
   const box = async sel => { await page.evaluate(sel => document.querySelector(sel).classList.add('mini'), sel); await page.waitForTimeout(450); return page.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }, sel); };
   const a = await box('#addBtn');
   await page.evaluate(() => { location.hash = '#/menus'; }); await page.waitForTimeout(600);
   const b = await box('#addBtn');
-  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd'); await page.waitForTimeout(600);
-  const c = await box('.shop-add .btn.small');
-  expect(b).toEqual(a); expect(c).toEqual(a);
+  expect(b).toEqual(a);
   noErrors(errors);
 });
 

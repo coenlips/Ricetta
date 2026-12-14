@@ -3564,3 +3564,15 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 .tabbar a svg { width: 26px; height: 26px; }
 .tabbar a.on svg { width: 29px; height: 29px; }
 .tabbar a.on span:not(.tb-badge) { font-weight: 500; }
+
+/* Accountknop in de stijl van de tabbalk: crème, dun goud randje, zachte schaduw; open = licht turquoise */
+.acc-btn::before, .acc-btn.anon::before { inset: 3px; background: #fdfaf4; box-shadow: 0 0 0 1px #c9a24a, 0 6px 16px -6px rgb(60 30 10 / .35), inset 0 1px 0 rgb(255 255 255 / .8); }
+.icon-btn.acc-btn, .acc-btn.anon { color: var(--muted); }
+.acc-btn svg { width: 22px; height: 22px; }
+.acc-btn[aria-expanded=true]::before, .acc-btn.on::before, .acc-btn.anon.on::before, .acc-btn.anon[aria-expanded=true]::before { background: color-mix(in srgb, #5fa3a0 22%, #f7f2e8); box-shadow: 0 0 0 1px #c9a24a, 0 6px 16px -6px rgb(60 30 10 / .35); }
+.icon-btn.acc-btn[aria-expanded=true], .icon-btn.acc-btn.on, .icon-btn.acc-btn.anon.on, .icon-btn.acc-btn.anon[aria-expanded=true] { color: #3f7f7c; }
+@media (prefers-color-scheme: dark) {
+  .acc-btn::before, .acc-btn.anon::before { background: #241b15; box-shadow: 0 0 0 1px rgb(201 162 74 / .75), 0 6px 16px -6px rgb(0 0 0 / .6); }
+  .acc-btn[aria-expanded=true]::before, .acc-btn.on::before, .acc-btn.anon.on::before, .acc-btn.anon[aria-expanded=true]::before { background: color-mix(in srgb, #6fb7b3 24%, #1d1611); box-shadow: 0 0 0 1px rgb(201 162 74 / .75), 0 6px 16px -6px rgb(0 0 0 / .6); }
+  .icon-btn.acc-btn[aria-expanded=true], .icon-btn.acc-btn.on, .icon-btn.acc-btn.anon.on, .icon-btn.acc-btn.anon[aria-expanded=true] { color: #8fd0cc; }
+}

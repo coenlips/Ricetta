@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.71.25 · 14 december 2026';
+const APP_VERSION = '1.72.0 · 16 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3302,6 +3302,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.72.0', date: '16 december 2026', sections: [{ items: [
+    'Beter: een recept uit een tijdschrift inlezen werkt nu ook met twee kolommen naast elkaar. Benodigdheden en de tip onderaan komen in je notities.',
+  ] }] },
   { v: '1.71.0', date: '13 december 2026', sections: [{ items: [
     'Nieuw: de tabbalk onderin op de iPhone zweeft nu als een doorschijnende pil boven je recepten. Het tabblad waar je bent krijgt een turquoise pilletje.',
   ] }] },

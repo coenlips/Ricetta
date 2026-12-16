@@ -46,3 +46,30 @@ test('vier screenshots van Franse uiensoep, door elkaar gekozen, worden één ne
   expect(await page.evaluate(() => document.querySelector('#photoPreview img')?.src || '')).toMatch(/^data:image\//);
   noErrors(errors);
 });
+
+test('tijdschriftpagina met twee kolommen (foto, kopjes, opsommingstekens, tip) wordt een net recept', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openApp(page, { recipes: 1 });
+  await page.evaluate(() => Importer.openSheet());
+  await page.setInputFiles('#shotInput', [path.join(__dirname, 'tijdschrift-appeltaart.png')]);
+  await page.waitForFunction(() => location.hash === '#/new' || /geen recept|lukte niet|niet worden geladen/.test(document.querySelector('#addMsg')?.textContent || ''), null, { timeout: 90_000 });
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => location.hash)).toBe('#/new');
+  expect(await page.inputValue('textarea[name=title]')).toMatch(/^Oma Els.? appeltaart$/);
+  const ingr = (await page.inputValue('[name=ingredients]')).split('\n');
+  expect(ingr).toHaveLength(11);
+  expect(ingr[0]).toBe('250 g roomboter');
+  expect(ingr).toContain('2 eieren');
+  expect(ingr).toContain('Snufje zout');
+  expect(ingr[10]).toBe('3 theelepels kaneel');
+  const steps = (await page.evaluate(() => document.querySelector('#stepsEd').innerText)).split('\n').filter(Boolean);
+  expect(steps).toHaveLength(8);
+  expect(steps[0]).toMatch(/^Doe de roomboter/);
+  expect(steps[7]).toMatch(/aansnijdt\.$/);
+  const notes = await page.inputValue('[name=notes]');
+  expect(notes).toMatch(/Benodigdheden: Springvorm van 24 cm/);
+  expect(notes).toMatch(/Tip van dokter Tamara: Misschien gaat de taart niet op/);
+  expect(await page.evaluate(() => document.querySelector('[name=servings]')?.value)).toBe('10');
+  expect(await page.evaluate(() => document.querySelector('#photoPreview img')?.src || '')).toMatch(/^data:image\//);
+  noErrors(errors);
+});

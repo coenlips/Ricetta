@@ -131,13 +131,20 @@ const Importer = (() => {
   // Alleen een hoeveelheid (de rest van het ingrediënt staat op de volgende regel), bijv. "1 kg" of "2 el"
   const QTY = /^(\d+([.,]\d+)?|\d+\s*\/\s*\d+|[½¼¾⅓⅔]|\d+\s*[½¼¾])(\s*-\s*\d+)?\s*(kg|g|gr|gram|grams|mg|l|liter|litres?|dl|cl|ml|el|eetlepels?|tl|theelepels?|tbsp|tsp|tablespoons?|teaspoons?|cups?|oz|lbs?|cloves?|pinch|st|stuks?|snufje|snuf|teen|tenen|teentjes?|blik(ken)?|pak(ken)?|zakjes?|bos(je|sen)?|takjes?|plak(ken)?|plakjes?|kopjes?|scheutje|mespunt|blaadjes?|stengels?)?\.?$/i;
   // Kopje van een tip onder de bereiding (op een screenshot soms met een icoontje ervoor)
-  const TIP = /^[^A-Za-zÀ-ÿ]{0,3}\s*((vega|veggie|vegan|bewaar|serveer|combinatie|wijn|variatie|kook|bereidings|extra)?tips?|variatie|weetje|let op)\s*:?$/i;
+  // ook met een afzender erachter, zoals in tijdschriften: 'Tip van dokter Tamara', 'Tip van de chef'
+  const TIP = /^[^A-Za-zÀ-ÿ]{0,3}\s*((?:vega|veggie|vegan|bewaar|serveer|combinatie|wijn|variatie|kook|bereidings|extra)?tips?(?:\s+van\s+[^:.]{2,40})?|variatie|weetje|let op)\s*:?$/i;
   const toMin = t => { const h = t.match(/(\d+)\s*(u|uur|h|hrs?|hours?)\b/i), m = t.match(/(\d+)\s*min/i); return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0); };
 
   function fromText(text) {
     const all = String(text).split(/\r?\n/).map(l => l.replace(/[​­]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
     if (!all.length) return null;
-    const ii = all.findIndex(l => ING.test(l));
+    let ii = all.findIndex(l => ING.test(l));
+    // Tijdschrift: eerst 'Benodigdheden' (springvorm, mixer), daarna pas 'Ingrediënten'. Die spullen gaan naar de notities.
+    let tools = '';
+    if (ii >= 0 && /^benodigdheden/i.test(all[ii])) {
+      const real = all.findIndex((l, i) => i > ii && i <= ii + 8 && ING.test(l) && !/^benodigdheden/i.test(l));
+      if (real > ii) { tools = all.slice(ii + 1, real).filter(l => !NOISE.test(l)).join(', '); ii = real; }
+    }
     let si = all.findIndex((l, i) => STEP.test(l) && i > ii);
     if (si < 0 && ii >= 0) {
       const n = l => +((l.match(/^(?:stap\s*)?(\d{1,2})[.):]?\s+[A-Za-zÀ-ÿ]/i) || [])[1] || 0);
@@ -158,7 +165,7 @@ const Importer = (() => {
     const headText = head.join('\n');
 
     // Personen: "4 personen", of "Aantal personen" met het getal op een van de regels erna
-    const sv = all.join(' '); let servings = parseInt((sv.match(/(\d+)\s*(personen|persoon|porties|pers\.|servings|people|portions)/i) || sv.match(/\b(?:serves|servings:?|makes)\s*(\d+)/i) || [])[1], 10) || 0;
+    const sv = all.join(' '); let servings = parseInt((sv.match(/\bpersonen\s*:\s*(\d+)/i) || sv.match(/(\d+)\s*(personen|persoon|porties|pers\.|servings|people|portions)/i) || sv.match(/\b(?:serves|servings:?|makes)\s*(\d+)/i) || [])[1], 10) || 0;
     const ap = all.findIndex(l => /^aantal personen$/i.test(l));
     if (!servings && ap >= 0) servings = +(all.slice(ap + 1, ap + 4).join(' ').match(/\d+/) || [])[0] || 0;
     // Tijden: "30 min. bereiden" is voorbereiden; oventijd, wachten, koken telt als kooktijd
@@ -188,7 +195,7 @@ const Importer = (() => {
         const tips = []; let cur = null;
         for (const l of part.slice(ti)) {
           const m = l.match(TIP);
-          if (m) tips.push(cur = capital(m[1].toLowerCase()) + ':');
+          if (m) tips.push(cur = capital(m[1] === m[1].toUpperCase() ? m[1].toLowerCase() : m[1]) + ':');
           else if (cur && !NOISE.test(l)) tips[tips.length - 1] += ' ' + l;
         }
         notes = tips.filter(t => !/:$/.test(t)).join('\n');
@@ -221,7 +228,7 @@ const Importer = (() => {
     }
     return {
       title: capital(title), description, categories: [], tags: [], servings: servings || 4, prepTime, cookTime,
-      ingredients: ingredients.join('\n'), steps: stepLines.join('\n'), notes, imageUrl: '',
+      ingredients: ingredients.join('\n'), steps: stepLines.join('\n'), notes: [tools && tt('Benodigdheden') + ': ' + tools, notes].filter(Boolean).join('\n'), imageUrl: '',
       foundSections: ii >= 0 || si >= 0,
     };
   }
@@ -350,7 +357,13 @@ const Importer = (() => {
       let photo = '';
       const words = (data.blocks || []).flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || []).flatMap(l => (l.words || []).filter(w => w.confidence > 50 && /[\p{L}\d]{2}/u.test(w.text)).map(w => w.bbox))));
       try { photo = findPhoto(canvas, words); } catch { /* zonder foto verder */ }
-      const text = ocrLines(data) || data.text || '';
+      const parts = ocrPieces(data);
+      for (const l of parts.retry.slice(0, 40)) {
+        const again = await rereadLine(worker, canvas, l);
+        if (again) parts.pieces.push({ ...l, t: again.t, conf: again.conf });
+        else if (l.conf >= 60) parts.pieces.push(l);   // de eerste lezing was al goed genoeg
+      }
+      const text = ocrAssemble(parts) || data.text || '';
       shots.push({ i, photo, text, rank: shotRank(text, photo) });
     }
     ocrLog = () => {};
@@ -403,25 +416,123 @@ const Importer = (() => {
   // Regels weer aan elkaar plakken waar de tekst op het scherm alleen was afgebroken (een volle regel, met de
   // volgende regel in dezelfde alinea). Korte regels, zoals ingrediënten, blijven los. Tussen alinea's een witregel.
   const JUNK_LINE = /^(\d{1,2}:\d{2}(\s+\S{1,4}){0,4}|.{0,15}\b(www\.)?[a-z0-9-]+\.(nl|com|be|de|org|net|eu)\b.{0,15}|annuleren|gereed|klaar)$/i;
-  function ocrLines(data) {
-    const lines = [];
+  // Eén onzeker gelezen regel opnieuw lezen: alleen het stuk vanaf het eerste echte woord (zonder opsommingsteken),
+  // drie keer zo groot en als losse regel. Geeft de tekst terug als die nu wel zeker is, anders niets.
+  async function rereadLine(worker, canvas, l) {
+    try {
+      const x0 = Math.max(0, Math.min(...l.words.map(w => w.bbox.x0)) - 6), x1 = Math.min(canvas.width, l.x1 + 8);
+      const y0 = Math.max(0, l.y0 - 6), y1 = Math.min(canvas.height, l.y1 + 6), k = 3;
+      if (x1 - x0 < 10 || y1 - y0 < 6) return null;
+      const c = document.createElement('canvas'); c.width = (x1 - x0) * k + 40; c.height = (y1 - y0) * k + 40;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingQuality = 'high'; g.drawImage(canvas, x0, y0, x1 - x0, y1 - y0, 20, 20, (x1 - x0) * k, (y1 - y0) * k);
+      await worker.setParameters({ tessedit_pageseg_mode: '7' });
+      const { data } = await worker.recognize(c);
+      const t = String(data.text || '').replace(/\s+/g, ' ').trim();
+      return data.confidence >= Math.max(70, l.conf) && /\p{L}{2}/u.test(t) ? { t, conf: data.confidence } : null;
+    } catch { return null; }
+    finally { try { await worker.setParameters({ tessedit_pageseg_mode: '3' }); } catch { /* laat maar */ } }
+  }
+  // Twee (of meer) kolommen naast elkaar, zoals in een tijdschrift: Tesseract leest dan soms dwars over de kolommen heen
+  // ('…helemaal niet Bereidingswijze'). Zoek een lege verticale strook in het midden waar (bijna) geen woord overheen
+  // loopt, met aan beide kanten echte tekst. Geeft de x van die strook terug, of null bij één kolom.
+  function findGutter(all) {
+    // alleen goed gelezen tekst (de foto levert 'woorden' vol ruis op die overal overheen lopen)
+    const rows = all.filter(r => r.l.confidence >= 60).map(r => ({ ...r, words: r.words.filter(w => w.confidence > 50) })).filter(r => r.words.length);
+    const ws = rows.flatMap(r => r.words);
+    if (ws.length < 20) return null;
+    const minX = Math.min(...ws.map(w => w.bbox.x0)), maxX = Math.max(...ws.map(w => w.bbox.x1)), w = maxX - minX;
+    if (w < 200) return null;
+    const step = w / 200, free = [];
+    for (let i = 0; i <= 200; i++) {
+      const x = minX + i * step;
+      if (x < minX + 0.25 * w || x > minX + 0.75 * w) { free.push(false); continue; }
+      const cross = rows.filter(r => r.words.some(v => v.bbox.x0 < x && v.bbox.x1 > x)).length;
+      free.push(cross <= Math.max(1, rows.length * 0.03));
+    }
+    // breedste vrije strook
+    let best = null;
+    for (let i = 0; i < free.length; i++) {
+      if (!free[i]) continue;
+      let j = i; while (j + 1 < free.length && free[j + 1]) j++;
+      if (!best || j - i > best[1] - best[0]) best = [i, j];
+      i = j;
+    }
+    if (!best || (best[1] - best[0] + 1) * step < 0.015 * w) return null;
+    const x0 = minX + best[0] * step, x1 = minX + best[1] * step, mid = (x0 + x1) / 2;
+    // aan beide kanten genoeg tekst, en lopende tekst (geen tabel met hoeveelheden rechts)
+    const side = (r, left) => r.words.filter(v => left ? v.bbox.x1 <= x1 : v.bbox.x0 >= x0).map(v => v.text).join(' ');
+    const L = rows.map(r => side(r, true)).filter(t => t.length > 2), R = rows.map(r => side(r, false)).filter(t => t.length > 2);
+    const median = a => { const b = a.map(t => t.length).sort((p, q) => p - q); return b[Math.floor(b.length / 2)] || 0; };
+    if (L.length < 6 || R.length < 6 || median(L) < 14 || median(R) < 14) return null;
+    return mid;
+  }
+  function ocrLines(data) { return ocrAssemble(ocrPieces(data)); }
+  function ocrPieces(data) {
+    const rows = [];
     (data.blocks || []).forEach((b, bi) => (b.paragraphs || []).forEach((p, pi) => (p.lines || []).forEach(l => {
-      const t = String(l.text || '').replace(/\s+/g, ' ').trim();
-      const ws = (l.words || []).map(w => w.bbox).sort((a, b) => a.x0 - b.x0);
-      const gap = ws.reduce((g, w, i) => i ? Math.max(g, w.x0 - ws[i - 1].x1) : 0, 0);   // grootste gat tussen woorden
-      // Onzeker gelezen (stukjes van de foto, icoontjes) en de statusbalk/adresbalk van de telefoon overslaan
-      if (!t || l.confidence < 60 || JUNK_LINE.test(t)) return;
-      lines.push({ t, x0: l.bbox.x0, x1: l.bbox.x1, gap, para: bi + '.' + pi });
+      rows.push({ l, para: bi + '.' + pi, words: (l.words || []).filter(w => String(w.text || '').trim() && w.bbox) });
     })));
-    if (!lines.length) return '';
-    const rights = lines.map(l => l.x1).sort((a, b) => a - b), lefts = lines.map(l => l.x0).sort((a, b) => a - b);
-    const right = rights[Math.floor(rights.length * 0.95)], left = lefts[Math.floor(lefts.length * 0.05)];
-    const w = Math.max(1, right - left);
+    const gutter = findGutter(rows);
+    // Een stuk regel: de hele regel, of bij kolommen het deel links of rechts van de strook
+    const piece = (words, r, side) => {
+      const whole = words.length === r.words.length;
+      const t = String(whole ? r.l.text || words.map(w => w.text).join(' ') : words.map(w => w.text).join(' ')).replace(/\s+/g, ' ').trim();
+      const ws = words.map(w => w.bbox).sort((a, b) => a.x0 - b.x0);
+      const box = whole && r.l.bbox ? r.l.bbox : { x0: Math.min(...ws.map(b => b.x0)), x1: Math.max(...ws.map(b => b.x1)), y0: Math.min(...ws.map(b => b.y0)), y1: Math.max(...ws.map(b => b.y1)) };
+      // zekerheid over de echte woorden: een opsommingsteken (•) wordt vaak onzeker als + of » gelezen en trekt de regel anders omlaag
+      const real = words.filter(w => /[\p{L}\d]/u.test(w.text) && !/^[^\p{L}\d]+$/u.test(w.text));
+      const conf = gutter == null && whole ? r.l.confidence : (real.length ? real : words).reduce((a, w) => a + (w.confidence || 0), 0) / Math.max(1, (real.length ? real : words).length);
+      const gap = ws.reduce((g, w, i) => i ? Math.max(g, w.x0 - ws[i - 1].x1) : 0, 0);   // grootste gat tussen woorden
+      return { t, x0: box.x0, x1: box.x1, y0: box.y0, y1: box.y1, conf, gap, para: r.para, side, words: real };
+    };
+    let pieces = [];
+    for (const r of rows) {
+      if (!r.words.length) { if (r.l.text && r.l.bbox) pieces.push({ ...piece([], r, 0), t: String(r.l.text).replace(/\s+/g, ' ').trim(), conf: r.l.confidence, x0: r.l.bbox.x0, x1: r.l.bbox.x1, y0: r.l.bbox.y0, y1: r.l.bbox.y1 }); continue; }
+      if (gutter == null) { pieces.push(piece(r.words, r, 0)); continue; }
+      const c = w => (w.bbox.x0 + w.bbox.x1) / 2;
+      const L = r.words.filter(w => c(w) < gutter), R = r.words.filter(w => c(w) >= gutter);
+      if (r.words.some(w => w.bbox.x0 < gutter && w.bbox.x1 > gutter)) pieces.push(piece(r.words, r, 0));   // over de volle breedte
+      else { if (L.length) pieces.push(piece(L, r, 1)); if (R.length) pieces.push(piece(R, r, 2)); }
+    }
+    // Onzeker gelezen (stukjes van de foto, icoontjes) en de statusbalk/adresbalk van de telefoon overslaan.
+    // Bij kolommen: onzekere regels met echte woorden erin nog een keer los laten lezen (zie ocrImages)
+    const retry = gutter == null ? [] : pieces.filter(l => l.t && l.conf < 85 && /\p{L}{3}/u.test(l.t) && l.words && l.words.length);
+    pieces = pieces.filter(l => l.t && (l.conf >= 85 || (l.conf >= 60 && gutter == null)) && !JUNK_LINE.test(l.t));
+    return { pieces, gutter, retry };
+  }
+  function ocrAssemble({ pieces, gutter }) {
+    pieces = pieces.filter(l => l.t && !JUNK_LINE.test(l.t));
+    if (!pieces.length) return '';
+    if (gutter != null) {
+      // Leesvolgorde: per stuk tussen twee brede regels eerst de linkerkolom, dan de rechter. Alinea's binnen een kolom
+      // opnieuw bepalen aan de witruimte tussen de regels (Tesseract nam ze dwars over de kolommen).
+      pieces.sort((a, b) => a.y0 - b.y0);
+      const hs = pieces.map(l => l.y1 - l.y0).sort((a, b) => a - b), lh = hs[Math.floor(hs.length / 2)] || 20;
+      const out = []; let band = [], bandNo = 0;
+      const flush = () => {
+        for (const sd of [1, 2]) {
+          let prev = null, n = 0;
+          for (const l of band.filter(x => x.side === sd)) { if (prev && l.y0 - prev.y1 > 0.75 * lh) n++; l.para = `b${bandNo}s${sd}p${n}`; out.push(l); prev = l; }
+        }
+        band = []; bandNo++;
+      };
+      for (const l of pieces) { if (l.side === 0) { flush(); l.para = 'w' + bandNo; out.push(l); } else band.push(l); }
+      flush();
+      pieces = out;
+    }
+    // per kolom de linker- en rechterkant van de tekst
+    const edges = {};
+    for (const sd of [0, 1, 2]) {
+      const ps = pieces.filter(l => l.side === sd); if (!ps.length) continue;
+      const rights = ps.map(l => l.x1).sort((a, b) => a - b), lefts = ps.map(l => l.x0).sort((a, b) => a - b);
+      edges[sd] = { right: rights[Math.floor(rights.length * 0.95)], left: lefts[Math.floor(lefts.length * 0.05)] };
+    }
     // vol = loopt tot (bijna) de rechterkant én is doorlopende tekst (geen label met een pijltje of knop helemaal rechts)
-    const full = l => l.x1 >= right - 0.2 * w && l.gap < 0.08 * w && /[\p{L}\d,;:\-–]$/u.test(l.t);
+    const full = l => { const e = edges[l.side], w = Math.max(1, e.right - e.left); return l.x1 >= e.right - 0.2 * w && l.gap < 0.08 * w && /[\p{L}\d,;:\-–]$/u.test(l.t); };
     const out = [];
-    lines.forEach((l, i) => {
-      const prev = lines[i - 1];
+    pieces.forEach((l, i) => {
+      const prev = pieces[i - 1];
       if (prev && prev.para === l.para && full(prev) && !/^(\d+[.)]?|stap \d+)\s/i.test(l.t) && !ING.test(l.t) && !STEP.test(l.t)) out[out.length - 1] += ' ' + l.t;
       else { if (prev && prev.para !== l.para) out.push(''); out.push(l.t); }
     });

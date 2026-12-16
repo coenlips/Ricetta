@@ -1448,4 +1448,6 @@ const I18N_EN = {
   "Animaties staan aan": "Animations are on",
   "Animaties staan uit": "Animations are off",
   "Nieuw: de tabbalk onderin op de iPhone zweeft nu als een doorschijnende pil boven je recepten. Het tabblad waar je bent krijgt een turquoise pilletje.": "New: the tab bar at the bottom of the iPhone now floats as a translucent pill above your recipes. The tab you are on gets a turquoise highlight.",
+  "Beter: een recept uit een tijdschrift inlezen werkt nu ook met twee kolommen naast elkaar. Benodigdheden en de tip onderaan komen in je notities.": "Better: reading a recipe from a magazine now also works with two columns side by side. Equipment and the tip at the bottom go into your notes.",
+  "Benodigdheden": "Equipment",
 };

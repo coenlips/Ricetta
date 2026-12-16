@@ -481,13 +481,13 @@ ${blocks.join('\n\n---\n\n')}
     const groups = [];
     dishes.forEach(({ r, course }) => {
       const parts = relatedOf(r).parts.filter(Boolean);
-      const linked = ingredientLinks(lines(r.ingredients), parts);
+      const linked = ingredientLinks(ingrNoTools(r.ingredients), parts);
       groups.push({ g: r.id, src: r, title: r.title, course, skip: new Set(linked.keys()) });
       parts.forEach(p => groups.push({ g: r.id + '>' + p.id, src: p, title: p.title, course, sub: tt('onderdeel van {t}', { t: r.title }), skip: new Set() }));
     });
     groups.forEach(gr => { gr.base = Math.max(1, +gr.src.servings || 1); gr.serv = m.persons; });
     const rows = [];
-    groups.forEach(gr => lines(gr.src.ingredients).forEach((l, i) => {
+    groups.forEach(gr => ingrNoTools(gr.src.ingredients).forEach((l, i) => {
       if (l.startsWith('#') || gr.skip.has(i) || Shopping.isHeading(l)) return;
       const home = inPantry(l);
       rows.push({ key: gr.g + ':' + i, gr, line: l, buy: !home, home });

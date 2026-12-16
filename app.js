@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.72.0 · 16 december 2026';
+const APP_VERSION = '1.73.0 · 16 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -155,7 +155,7 @@ function findRecipeInLines(ingrLines, recipe, skip = new Set()) {
   for (const part of cands) {
     for (let i = 0; i < ingrLines.length; i++) {
       const l = ingrLines[i];
-      if (l.startsWith('#') || skip.has(i)) continue;
+      if (l.startsWith('#') || l.startsWith('@') || skip.has(i)) continue;
       const lw = wordsOf(l);
       for (let k = 0; k + part.length <= lw.length; k++) {
         if (part.every((w, j) => sameWord(w, lw[k + j].w))) return { i, phrase: l.slice(lw[k].start, lw[k + part.length - 1].end) };
@@ -201,12 +201,12 @@ function goRecipe(id, fromId) {
 }
 // Kookstand: gekoppeld recept als spiekvenster, zodat je je plek niet kwijtraakt
 function openPeek(x, fromId) {
-  const ing = lines(x.ingredients), st = lines(x.steps);
+  const ing = ingrForShow(x), st = lines(x.steps).map(noAt);
   const sheet = openAccSheet(`
     <div class="sheet-head"><h3>${esc(x.title)}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
     <div class="peek">
       <h4>${tn(x.servings || 1, 'Ingrediënten ({n} portie)', tt('Ingrediënten ({n} porties)'))}</h4>
-      <ul>${ing.map(l => l.startsWith('#') ? `<li class="peek-sub">${esc(l.replace(/^#+\s*/, ''))}</li>` : `<li>${esc(l)}</li>`).join('')}</ul>
+      <ul>${ing.map(l => l.startsWith('#') ? `<li class="peek-sub">${esc(l.replace(/^#+\s*/, ''))}</li>` : `<li>${esc(l.replace(/^@\s*/, ''))}</li>`).join('')}</ul>
       <h4>${tt('Bereiding')}</h4>
       <ol>${st.map(l => l.startsWith('#') ? `<li class="peek-sub">${esc(l.replace(/^#+\s*/, ''))}</li>` : `<li>${esc(l)}</li>`).join('')}</ol>
       <button class="btn ghost" id="peekOpen">${tt('Open het hele recept')}</button>
@@ -383,6 +383,32 @@ function toast(msg) {
 }
 
 const lines = text => String(text || '').split('\n').map(l => l.trim()).filter(Boolean);
+// Benodigdheden (vergiet, mandoline): '@ vergiet' als eigen regel bij de ingrediënten, of '@mandoline' midden in een stap
+// of ingrediënt. Ook alles onder een kopje '# Benodigdheden' telt mee. Ze staan samen onder een eigen kopje onder de
+// ingrediënten, en gaan niet mee naar de boodschappenlijst of de voedingswaarden.
+const TOOL_HEAD = /^#+\s*(benodigdheden|keukengerei|gereedschap|materiaal|equipment|tools)\s*:?\s*$/i;
+const TOOL_AT = /(^|[\s(“"'‘])@([\p{L}\d][\p{L}\d-]*)/gu;
+const noAt = t => String(t).replace(TOOL_AT, '$1$2');
+const isTool = l => /^@/.test(l) || TOOL_HEAD.test(l);
+function splitTools(ingText, stepText = '') {
+  const ing = [], tools = []; let inTools = false;
+  for (const l of lines(ingText)) {
+    if (l.startsWith('#')) { inTools = TOOL_HEAD.test(l); if (!inTools) ing.push(l); continue; }
+    if (inTools || l.startsWith('@')) { const t = l.replace(/^@\s*/, '').replace(/\.$/, '').trim(); if (t) tools.push(t); continue; }
+    for (const m of l.matchAll(TOOL_AT)) tools.push(m[2]);
+    ing.push(noAt(l));
+  }
+  for (const l of lines(stepText)) for (const m of l.matchAll(TOOL_AT)) tools.push(m[2]);
+  const seen = new Set();
+  return { ing, tools: tools.map(t => t.charAt(0).toUpperCase() + t.slice(1)).filter(t => { const k = t.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }) };
+}
+// Ingrediënten zonder benodigdheden (boodschappen, voedingswaarden, koppelingen)
+const ingrNoTools = text => splitTools(text).ing;
+// Ingrediënten om te tonen: daaronder het kopje Benodigdheden met de spullen (als '@ …'-regels)
+function ingrForShow(r) {
+  const { ing, tools } = splitTools(r.ingredients, r.steps);
+  return tools.length ? [...ing, '# ' + tt('Benodigdheden'), ...tools.map(t => '@ ' + t)] : ing;
+}
 
 function formatTime(min) {
   min = Number(min) || 0;
@@ -1699,7 +1725,7 @@ const ING_SKIP = new Set(['stuk', 'stuks', 'stukje', 'stukjes', 'blokjes', 'plak
 function ingredientKeys(lines) {
   const out = [];
   lines.forEach((l, i) => {
-    if (!l || l.startsWith('#') || Shopping.isHeading(l)) return;
+    if (!l || isTool(l) || l.startsWith('#') || Shopping.isHeading(l)) return;
     const name = (Shopping.parse(l).name || '').toLowerCase()
       .replace(/\(.*?\)/g, ' ').split(/,|\+| \bvoor\b | \bom\b | \bin\b | \bnaar\b | \bals\b | \bvan\b /)[0]
       .replace(/[^a-zà-ÿ' -]/gi, ' ').replace(/\s+/g, ' ').trim();
@@ -1804,7 +1830,7 @@ async function renderDetail(id, opts = {}) {
   }
   Shopping.updateBadge();
 
-  const ingr = lines(r.ingredients);
+  const ingr = ingrForShow(r);
   const steps = lines(r.steps);
   const ingLinks = foreign ? new Map() : ingredientLinks(ingr, relatedOf(r).parts);
   // echte stappen (geen #kopje); als ze allemaal zijn afgestreept: 'Eet smakelijk!' (of 'Proost!')
@@ -1850,7 +1876,8 @@ async function renderDetail(id, opts = {}) {
         </div>
         <ul class="ingredients">
           ${ingr.map((l, i) => l.startsWith('#')
-            ? `<li class="sub">${esc(l.replace(/^#+\s*/, ''))}</li>`
+            ? `<li class="sub${TOOL_HEAD.test(l) ? ' tools-head' : ''}">${esc(l.replace(/^#+\s*/, ''))}</li>`
+            : l.startsWith('@') ? `<li data-i="${i}" class="tool${done.has('i' + i) ? ' done' : ''}"><span class="check"></span><span>${esc(l.replace(/^@\s*/, ''))}</span></li>`
             : `<li data-i="${i}" class="${done.has('i' + i) ? 'done' : ''}"><span class="check"></span><span>${ingLinks.has(i) ? linkIngredientHtml(scaleLine(l, factor), ingLinks.get(i)) : scaleLine(l, factor)}</span></li>`).join('')}
         </ul>
         ${Nutri.on() && !foreign ? '<div id="nutri"></div>' : ''}
@@ -1864,7 +1891,7 @@ async function renderDetail(id, opts = {}) {
             let n = 0; // nummering loopt door over de kopjes heen
             return steps.map((l, i) => l.startsWith('#')
               ? `<li class="sub">${esc(l.replace(/^#+\s*/, ''))}</li>`
-              : `<li data-s="${i}" class="${done.has('s' + i) ? 'done' : ''}${curStep === 's' + i ? ' current' : ''}"><span class="num">${++n}</span><p>${Timers.linkify(esc(l), esc(`${r.title} · stap ${n}`))}</p></li>`).join('');
+              : `<li data-s="${i}" class="${done.has('s' + i) ? 'done' : ''}${curStep === 's' + i ? ' current' : ''}"><span class="num">${++n}</span><p>${Timers.linkify(esc(noAt(l)), esc(`${r.title} · stap ${n}`))}</p></li>`).join('');
           })()}
         </ol>
         <div class="bon-appetit${feestOf(r) ? ` feest feest-${feestOf(r)}` : ''}" id="bonApp" ${Anim.on() && allStepsDone() ? '' : 'hidden'} aria-live="polite">
@@ -2023,6 +2050,7 @@ function openShopSheet(r, ingr, done, factor) {
   // Alle regels: hoofdrecept (g = 'main') en per onderdeel (g = id van het onderdeel)
   const rows = [];
   ingr.forEach((l, i) => {
+    if (isTool(l)) return;   // benodigdheden koop je niet
     if (l.startsWith('#')) { rows.push({ g: 'main', sub: l.replace(/^#+\s*/, '') }); return; }
     if (Shopping.isHeading(l)) { rows.push({ g: 'main', sub: l.replace(/:\s*$/, '') }); return; }
     const used = done.has('i' + i), home = !used && inPantry(l);
@@ -2030,7 +2058,7 @@ function openShopSheet(r, ingr, done, factor) {
   });
   const partOn = new Set(parts.map(p => p.id));
   for (const p of parts) {
-    lines(p.ingredients).forEach((l, j) => {
+    ingrNoTools(p.ingredients).forEach((l, j) => {
       if (l.startsWith('#')) { rows.push({ g: p.id, sub: l.replace(/^#+\s*/, '') }); return; }
       if (Shopping.isHeading(l)) { rows.push({ g: p.id, sub: l.replace(/:\s*$/, '') }); return; }
       const home = inPantry(l);
@@ -2100,8 +2128,9 @@ function openShopSheet(r, ingr, done, factor) {
 
 function recipeAsText(r, servings, factor) {
   const tmp = document.createElement('div');
-  const ingr = lines(r.ingredients).map(l => {
+  const ingr = ingrForShow(r).map(l => {
     if (l.startsWith('#')) return '\n' + l.replace(/^#+\s*/, '') + ':';
+    if (l.startsWith('@')) return '• ' + l.replace(/^@\s*/, '');
     tmp.innerHTML = scaleLine(l, factor);
     return '• ' + tmp.textContent;
   });
@@ -2114,7 +2143,7 @@ function recipeAsText(r, servings, factor) {
     '\nBereiding:',
     ...(() => {
       let n = 0;
-      return lines(r.steps).map(s => s.startsWith('#') ? '\n' + s.replace(/^#+\s*/, '') + ':' : `${++n}. ${s}`);
+      return lines(r.steps).map(s => s.startsWith('#') ? '\n' + s.replace(/^#+\s*/, '') + ':' : `${++n}. ${noAt(s)}`);
     })(),
     r.notes ? `\nNotities:\n${r.notes}` : '',
     (() => { const { parts, withs } = relatedOf(r); const all = [...parts, ...withs]; return all.length ? `\n${tt('Zie ook:')} ${all.map(x => x.title).join(', ')}` : ''; })(),
@@ -2136,6 +2165,7 @@ async function shareIngredients(r, ingr, done, servings, factor) {
   const out = [];
   let head = null;
   ingr.forEach((l, i) => {
+    if (isTool(l)) return;
     if (l.startsWith('#')) { head = l.replace(/^#+\s*/, ''); return; }
     if (done.has('i' + i)) return;
     if (head) { out.push(`\n${head}:`); head = null; }
@@ -2238,11 +2268,11 @@ async function renderEdit(id) {
         <div class="ed-two">
           <section class="ed-sec"><h3>${tt('Ingrediënten')}</h3>
             <textarea name="ingredients" class="grow" rows="6" aria-label="${tt('Ingrediënten')}" placeholder="${tt('250 g bloem&#10;2 eieren&#10;# Voor de saus&#10;1/2 l melk')}">${esc(r.ingredients)}</textarea>
-            <p class="hint">${tt('Eén per regel. Begin met <code>#</code> voor een kopje.')}</p>
+            <p class="hint">${tt('Eén per regel. Begin met <code>#</code> voor een kopje, en met <code>@</code> voor benodigdheden (<code>@ vergiet</code>).')}</p>
           </section>
           <section class="ed-sec"><h3>${tt('Bereiding')}</h3>
             <div class="ed-text" id="stepsEd" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="${tt('Bereiding')}" spellcheck="true" data-placeholder="${tt('Verwarm de oven voor.&#10;Meng de bloem met de eieren.&#10;# Voor de saus&#10;Smelt de boter in een pan.')}">${esc(r.steps)}</div>
-            <p class="hint">${tt('Eén stap per regel. Begin met <code>#</code> voor een kopje.')}</p>
+            <p class="hint">${tt('Eén stap per regel. Begin met <code>#</code> voor een kopje. Zet <code>@</code> voor benodigdheden (<code>@mandoline</code>), die komen onder de ingrediënten.')}</p>
           </section>
         </div>
 
@@ -3302,6 +3332,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.73.0', date: '16 december 2026', sections: [{ items: [
+    'Nieuw: benodigdheden. Zet <code>@</code> voor een regel bij de ingrediënten (<code>@ vergiet</code>) of voor een woord in de bereiding (<code>@mandoline</code>). Ze komen onder een eigen kopje onder de ingrediënten en niet op je boodschappenlijst.',
+  ] }] },
   { v: '1.72.0', date: '16 december 2026', sections: [{ items: [
     'Beter: een recept uit een tijdschrift inlezen werkt nu ook met twee kolommen naast elkaar. Benodigdheden en de tip onderaan komen in je notities.',
   ] }] },

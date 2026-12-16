@@ -151,7 +151,7 @@ test('ingrediënten delen: alleen wat niet is afgevinkt', async ({ page }) => {
   });
   await page.locator('#cards li a').first().click();
   await page.waitForSelector('#ingShareBtn');
-  const items = page.locator('.ingredients li[data-i]');
+  const items = page.locator('.ingredients li[data-i]:not(.tool)');
   const n = await items.count();
   const first = (await items.nth(0).textContent()).trim(), second = (await items.nth(1).textContent()).trim();
   await items.nth(0).click(); await items.nth(1).click();
@@ -514,5 +514,28 @@ test('lange lijst wordt in delen opgebouwd, en is daarna compleet', async ({ pag
   const first = await page.evaluate(async () => { location.hash = '#/'; await new Promise(r => setTimeout(r, 120)); return document.querySelectorAll('#cards li').length; });
   expect(first).toBeLessThanOrEqual(12);
   await expect(page.locator('#cards li')).toHaveCount(61, { timeout: 3000 });
+  noErrors(errors);
+});
+
+test('benodigdheden met @: eigen kopje onder de ingrediënten, niet op de boodschappenlijst', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await page.evaluate(async () => {
+    const r = await DB.get('x0');
+    await DB.put({ ...r, id: 'tl', title: 'Gereedschap', ingredients: '500 g aardappels\n@ vergiet\n2 uien', steps: 'Kook de aardappels en giet ze af.\nSnijd de uien op de @mandoline.\nSnijd nog een ui met de @mandoline.' });
+    await loadRecipes(); location.hash = '#/r/tl';
+  });
+  await page.waitForTimeout(700);
+  const ing = await page.$$eval('.ingredients li', ls => ls.map(l => l.className + '|' + l.textContent.trim()));
+  expect(ing.map(s => s.split('|')[1])).toEqual(['500 g aardappels', '2 uien', 'Benodigdheden', 'Vergiet', 'Mandoline']);
+  expect(ing[2]).toMatch(/sub/);
+  expect(ing[3]).toMatch(/tool/);
+  const steps = await page.$eval('.steps', el => el.textContent);
+  expect(steps).toContain('op de mandoline');
+  expect(steps).not.toContain('@');
+  await page.click('#copyBtn');
+  await page.waitForSelector('.shop-row');
+  const rows = await page.$$eval('.shop-row', bs => bs.map(b => b.textContent.trim()).join(' / '));
+  expect(rows).toMatch(/aardappels/);
+  expect(rows).not.toMatch(/vergiet|mandoline/i);
   noErrors(errors);
 });

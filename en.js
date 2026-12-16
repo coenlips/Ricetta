@@ -104,9 +104,9 @@ const I18N_EN = {
 "Koken": "Cook",
 "<b>Zichtbaar voor anderen</b>": "<b>Visible to others</b>",
 "250 g bloem&#10;2 eieren&#10;# Voor de saus&#10;1/2 l melk": "250 g flour&#10;2 eggs&#10;# For the sauce&#10;1/2 l milk",
-"Eén per regel. Begin met <code>#</code> voor een kopje.": "One per line. Start with <code>#</code> for a heading.",
+"Eén per regel. Begin met <code>#</code> voor een kopje, en met <code>@</code> voor benodigdheden (<code>@ vergiet</code>).": "One per line. Start with <code>#</code> for a heading, and with <code>@</code> for equipment (<code>@ colander</code>).",
 "Verwarm de oven voor.&#10;Meng de bloem met de eieren.&#10;# Voor de saus&#10;Smelt de boter in een pan.": "Preheat the oven.&#10;Mix the flour with the eggs.&#10;# For the sauce&#10;Melt the butter in a pan.",
-"Eén stap per regel. Begin met <code>#</code> voor een kopje.": "One step per line. Start with <code>#</code> for a heading.",
+"Eén stap per regel. Begin met <code>#</code> voor een kopje. Zet <code>@</code> voor benodigdheden (<code>@mandoline</code>), die komen onder de ingrediënten.": "One step per line. Start with <code>#</code> for a heading. Put <code>@</code> before equipment (<code>@mandoline</code>); it is listed below the ingredients.",
 "Onderdelen, zoals de saus of het deeg, en recepten die er lekker bij passen.": "Parts, like the sauce or the dough, and recipes that go well with it.",
 "Extra": "Extra",
 "Tips, variaties, bron…": "Tips, variations, source…",
@@ -1450,4 +1450,5 @@ const I18N_EN = {
   "Nieuw: de tabbalk onderin op de iPhone zweeft nu als een doorschijnende pil boven je recepten. Het tabblad waar je bent krijgt een turquoise pilletje.": "New: the tab bar at the bottom of the iPhone now floats as a translucent pill above your recipes. The tab you are on gets a turquoise highlight.",
   "Beter: een recept uit een tijdschrift inlezen werkt nu ook met twee kolommen naast elkaar. Benodigdheden en de tip onderaan komen in je notities.": "Better: reading a recipe from a magazine now also works with two columns side by side. Equipment and the tip at the bottom go into your notes.",
   "Benodigdheden": "Equipment",
+  "Nieuw: benodigdheden. Zet <code>@</code> voor een regel bij de ingrediënten (<code>@ vergiet</code>) of voor een woord in de bereiding (<code>@mandoline</code>). Ze komen onder een eigen kopje onder de ingrediënten en niet op je boodschappenlijst.": "New: equipment. Put <code>@</code> before a line in the ingredients (<code>@ colander</code>) or before a word in the method (<code>@mandoline</code>). They get their own heading below the ingredients and stay off your shopping list.",
 };

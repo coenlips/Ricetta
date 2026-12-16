@@ -139,11 +139,11 @@ const Importer = (() => {
     const all = String(text).split(/\r?\n/).map(l => l.replace(/[​­]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
     if (!all.length) return null;
     let ii = all.findIndex(l => ING.test(l));
-    // Tijdschrift: eerst 'Benodigdheden' (springvorm, mixer), daarna pas 'Ingrediënten'. Die spullen gaan naar de notities.
-    let tools = '';
+    // Tijdschrift: eerst 'Benodigdheden' (springvorm, mixer), daarna pas 'Ingrediënten'. Die spullen worden '@'-regels.
+    let tools = [];
     if (ii >= 0 && /^benodigdheden/i.test(all[ii])) {
       const real = all.findIndex((l, i) => i > ii && i <= ii + 8 && ING.test(l) && !/^benodigdheden/i.test(l));
-      if (real > ii) { tools = all.slice(ii + 1, real).filter(l => !NOISE.test(l)).join(', '); ii = real; }
+      if (real > ii) { tools = all.slice(ii + 1, real).filter(l => !NOISE.test(l)).map(l => '@ ' + l.replace(/^[•·\-–*]\s*/, '')); ii = real; }
     }
     let si = all.findIndex((l, i) => STEP.test(l) && i > ii);
     if (si < 0 && ii >= 0) {
@@ -228,7 +228,7 @@ const Importer = (() => {
     }
     return {
       title: capital(title), description, categories: [], tags: [], servings: servings || 4, prepTime, cookTime,
-      ingredients: ingredients.join('\n'), steps: stepLines.join('\n'), notes: [tools && tt('Benodigdheden') + ': ' + tools, notes].filter(Boolean).join('\n'), imageUrl: '',
+      ingredients: [...ingredients, ...tools].join('\n'), steps: stepLines.join('\n'), notes, imageUrl: '',
       foundSections: ii >= 0 || si >= 0,
     };
   }

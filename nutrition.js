@@ -168,7 +168,7 @@ const Nutri = (() => {
     return { f: 1, txt: tt('het hele recept') };
   }
   function compute(r, depth = 0) {
-    const items = [], all = lines(r.ingredients);
+    const items = [], all = typeof ingrNoTools === 'function' ? ingrNoTools(r.ingredients) : lines(r.ingredients);
     let parts = new Map();
     try { if (depth < 2 && typeof relatedOf === 'function') parts = ingredientLinks(all, relatedOf(r).parts); } catch { /* geen koppelingen */ }
     let skipping = false;

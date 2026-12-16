@@ -209,7 +209,7 @@ const RecipePdf = (() => {
     const ingX = mm(14), ingW = mm(56), stX = mm(77), stW = mm(56.5), stX2 = stX + stW + mm(6);
     let s = 1, ing, st, fIng, fSt;
     for (; s >= .7; s -= .03) {
-      ing = blocks(ctx, 'ing', lines(r.ingredients), ingW, s); st = blocks(ctx, 'step', lines(r.steps), stW, s);
+      ing = blocks(ctx, 'ing', ingrForShow(r).map(l => l.replace(/^@\s*/, '')), ingW, s); st = blocks(ctx, 'step', lines(r.steps).map(noAt), stW, s);
       fIng = flow(ing.items, [{ x: ingX, w: ingW }], top + mm(9), promoTop);
       fSt = flow(st.items, [{ x: stX, w: stW }, { x: stX2, w: stW }], top + mm(9), promoTop);
       if (!fIng.rest.length && !fSt.rest.length) break;

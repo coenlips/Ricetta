@@ -1,0 +1,57 @@
+# Ricetta
+
+Receptenapp (PWA) voor iPhone en iPad: recepten bewaren en omrekenen, kookstand, kookwekker, boodschappenlijst, menu's, recepten van websites importeren. Werkt offline (IndexedDB) en heeft een online back-up met accounts op de eigen server. Interface in het Nederlands en Engels.
+
+- App: https://ricetta-app.nl (GitHub Pages, workflow `.github/workflows/pages.yml`)
+- Server: https://api.ricetta-app.nl/api.php (PHP + MySQL bij Webreus, map `server/`)
+
+## Belangrijkste bestanden
+- `index.html` – basispagina, met Content-Security-Policy
+- `app.js` – schermen, porties omrekenen, instellingen, `APP_VERSION` en het wijzigingsregister `CHANGELOG`
+- `db.js` – opslag op het toestel (IndexedDB)
+- `sync.js`, `config.js` – online back-up (app-kant) en het adres van de server
+- `shopping.js` – boodschappenlijst; `timer.js` – kookwekker; `menus.js` – menu's
+- `importer.js`, `scanner.js`, `adapt.js` – recepten toevoegen (website, tekst plakken, foto, handmatig)
+- `barcode.js` – klantkaarten; `pdf.js` – recept als pdf; `nutrition.js` – voedingswaarde (`data/nevo.json`)
+- `i18n.js`, `en.js` – vertaling: Nederlandse tekst in de code via `tt('…')`, Engels in `en.js`
+- `styles.css` – opmaak, licht en donker
+- `sw.js` – service worker voor offline gebruik, met de lijst `FILES`
+- `over/` – de Over-pagina (Nederlands en `over/en/`)
+- `vendor/` – onderdelen van anderen (tesseract, zxing, qrcode), staan in VEILIGHEID.md
+- `server/` – `api.php`, `cron.php`, `index.html`, `config.example.php`, uitleg in `server/LEESMIJ.md`
+- `tests/` – Playwright-tests in een nagebootste iPhone en iPad
+- `VEILIGHEID.md` – onderdelen van anderen, wat geregeld is, maandelijkse controle
+
+## Starten en testen
+- Starten: `python3 -m http.server 8000` in de hoofdmap, open http://localhost:8000
+- Testen: `cd tests && npm ci && npx playwright test --trace off`
+- GitHub draait de tests bij elke push en pull request (Actions → Tests).
+- Schermafbeeldingen van tests horen buiten de repo.
+
+## Versienummer bij een wijziging aan de app
+- Verhoog `VERSION` in `sw.js` én `APP_VERSION` in `app.js` (met de datum), altijd samen.
+- Major.minor.patch: hele punt = grote vernieuwing, tiende = nieuwe functie, honderdste = kleine aanpassing of fix.
+- Nieuwe tiende versie: één item bovenaan `CHANGELOG` in `app.js`. Honderdsten krijgen geen eigen item.
+- Nieuw bestand voor de app: ook in `FILES` in `sw.js` en in de `cp`-regels van `.github/workflows/pages.yml`.
+
+## Online zetten
+- Vanzelf: elke push naar `main` zet de app binnen een paar minuten op ricetta-app.nl.
+- Alleen de app komt online; `server/`, `tests/`, `tools/`, README, VEILIGHEID.md, `.claude/` en CLAUDE.md niet.
+- Zelf doen door Coen: na een wijziging in `server/` alle bestanden uit `server/` uploaden naar de servermap
+  (`config.php` op de server laten staan; die staat bewust niet in git).
+
+## Vaste wensen
+- Niet inzoomen door dubbeltikken: `touch-action: manipulation` (knijpen om te zoomen mag blijven).
+- Nieuwe tekst in de app altijd via `tt('…')` met een Engelse vertaling in `en.js`.
+- De app laadt niets van een CDN of een andere site; alles staat op de eigen site.
+- Databasevragen altijd met `prepare()`; ieder ziet alleen de eigen recepten.
+- Teksten en foto-adressen van gebruikers altijd escapen voordat ze in de html komen.
+- Altijd "Ricetta" in de kopbalk (behalve in de kookstand en bij een geopende deellink).
+
+## Werkwijze
+- Werk op een eigen branch en open een pull request. Nooit rechtstreeks naar main: main gaat vanzelf live.
+- Grote of riskante wijziging: eerst de subagent ontwerper, daarna akkoord van Coen op het plan.
+- Elke wijziging: subagent tester (in energie-log: energietester), daarna subagent controleur. Los alles op wat MOET en laat het opnieuw controleren. Na twee rondes nog niet goed: stop en leg het uit.
+- Alleen tekst of een kleur aangepast: testen is genoeg, de controleur mag je overslaan. Dit geldt niet voor energie-log.
+- Samenvoegen met main alleen als Coen in dit gesprek zegt dat het live mag, en alleen als de tests op GitHub groen zijn (als de repo die heeft).
+- Coen programmeert niet. Schrijf aan hem in eenvoudig Nederlands: wat er verandert, wat hij kan proberen en wat hij nog zelf moet doen.

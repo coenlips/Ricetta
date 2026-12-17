@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.73.0 · 16 december 2026';
+const APP_VERSION = '1.73.1 · 17 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -177,6 +177,9 @@ function ingredientLinks(ingrLines, parts) {
 const PLACEHOLDERS = 8;
 const hashStr = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const placeholder = key => `images/placeholders/p${hashStr(key) % PLACEHOLDERS + 1}.svg`;
+// Zoeken: hoofdletters en accenten tellen niet mee ("ragu" vindt "Ragú" en andersom, "boeuf" vindt "bœuf")
+const searchKey = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/ß/g, 'ss');
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function linkIngredientHtml(html, link) {
   const re = new RegExp(escRe(esc(link.phrase)), 'i');
@@ -1055,7 +1058,7 @@ function foldFilters(head, open, { clip = false, also = [] } = {}) {
 }
 
 function renderCards() {
-  const q = state.query.trim().toLowerCase();
+  const q = searchKey(state.query.trim());
   const dot = $('#filterToggle .filter-dot');
   if (dot) dot.hidden = !(q || state.filter !== 'all' || state.course);
   const found = state.recipes.filter(r => {
@@ -1066,7 +1069,7 @@ function renderCards() {
     if (state.course && !coursesOf(r).includes(state.course)) return false;
     if (!q) return true;
     const dietWords = dietOf(r) === 'vegan' ? 'vegan veganistisch plantaardig vegetarisch vega veggie vegetarian plant-based' : dietOf(r) ? 'vegetarisch vega veggie vegetarian' : '';
-    return [r.title, ...coursesOf(r), ...catsOf(r), r.ingredients, (r.tags || []).join(' '), dietWords].join(' ').toLowerCase().includes(q);
+    return searchKey([r.title, ...coursesOf(r), ...catsOf(r), r.ingredients, (r.tags || []).join(' '), dietWords].join(' ')).includes(q);
   });
   const sort = getSort();
   const list = sortRecipes(found, sort);
@@ -2403,8 +2406,8 @@ async function renderEdit(id) {
       <ul class="pick" id="pickList"></ul>`, tt('Recept koppelen'));
     s.el.querySelector('.sheet').classList.add('tall');
     const drawPick = () => {
-      const q = s.$('#linkSearch').value.trim().toLowerCase();
-      const list = others.filter(x => !q || x.title.toLowerCase().includes(q));
+      const q = searchKey(s.$('#linkSearch').value.trim());
+      const list = others.filter(x => !q || searchKey(x.title).includes(q));
       s.$('#pickList').innerHTML = list.length ? list.map(x => {
         const cur = links.find(l => l.id === x.id)?.kind;
         return `<li><img src="${x.photo || placeholder(x.id)}" alt="" loading="lazy"><b>${esc(x.title)}</b>
@@ -4799,8 +4802,8 @@ function openStarterPicker(onDone) {
   const inBook = r => lang === 'en' ? r.starter === 'en' : !!r.starter && r.starter !== 'en';
   const draw = () => {
     s.el.querySelectorAll('[data-splang]').forEach(b => { b.classList.toggle('on', b.dataset.splang === lang); b.setAttribute('aria-checked', b.dataset.splang === lang); });
-    const q = s.$('#spQ').value.trim().toLowerCase();
-    const list = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q)).sort((a, b) => (inBook(b) - inBook(a)) || a.title.localeCompare(b.title, I18N.locale));
+    const q = searchKey(s.$('#spQ').value.trim());
+    const list = state.recipes.filter(r => !q || searchKey(r.title).includes(q)).sort((a, b) => (inBook(b) - inBook(a)) || a.title.localeCompare(b.title, I18N.locale));
     s.$('#spList').innerHTML = list.map(r => `<li><button type="button" class="mp-row${inBook(r) ? ' on' : ''}" data-sp="${esc(r.id)}" aria-pressed="${inBook(r)}"><img src="${esc(r.photo || placeholder(r.id))}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${inBook(r) ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`).join('') || tt('<li class="pick-none">Geen recepten gevonden.</li>');
     s.el.querySelectorAll('[data-sp]').forEach(bt => bt.onclick = async () => {
       const r = state.recipes.find(x => x.id === bt.dataset.sp); if (!r) return;
@@ -5206,7 +5209,7 @@ function showBook(ownerId, d, head, filtersOpen) {
     <ul class="cards book-cards" id="bookCards"></ul>
   </section>`;
   const draw = () => {
-    const q = f.q.trim().toLowerCase();
+    const q = searchKey(f.q.trim());
     const dot = $('#filterToggle .filter-dot');
     if (dot) dot.hidden = !(q || f.filter !== 'all' || f.course);
     const sort = getSort('book');
@@ -5215,7 +5218,7 @@ function showBook(ownerId, d, head, filtersOpen) {
       if (f.filter === 'diet:vegetarisch' && !dietOf(r)) return false;
       if (f.filter === 'diet:vegan' && dietOf(r) !== 'vegan') return false;
       if (f.filter !== 'all' && !f.filter.startsWith('diet:') && !rCats(r).includes(f.filter)) return false;
-      return !q || [r.title, r.ingredients, ...rCourses(r), ...rCats(r)].join(' ').toLowerCase().includes(q);
+      return !q || searchKey([r.title, r.ingredients, ...rCourses(r), ...rCats(r)].join(' ')).includes(q);
     }), sort, r => `${d.owner.id}/${r.id}`);
     const el = $('#bookCards');
     el.classList.toggle('mag', isWide());
@@ -5395,8 +5398,8 @@ async function bindShareSettings() {
       <ul class="pick rec-pick" id="recList"></ul>
       <button class="btn" id="recSave">${tt('Opslaan')}</button>`, tt('Welke recepten'));
     const drawList = () => {
-      const q = s.$('#recQ').value.trim().toLowerCase();
-      const list = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q));
+      const q = searchKey(s.$('#recQ').value.trim());
+      const list = state.recipes.filter(r => !q || searchKey(r.title).includes(q));
       s.$('#recList').innerHTML = list.map(r => `<li data-rid="${esc(r.id)}" class="${chosen.has(r.id) ? 'on' : ''}">
         <img src="${esc(r.photo || placeholder(r.id))}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick">${chosen.has(r.id) ? '✓' : ''}</span></li>`).join('');
       const all = state.recipes.every(r => chosen.has(r.id));

@@ -539,3 +539,52 @@ test('benodigdheden met @: eigen kopje onder de ingrediënten, niet op de boodsc
   expect(rows).not.toMatch(/vergiet|mandoline/i);
   noErrors(errors);
 });
+
+// Zoeken: hoofdletters en accenten tellen niet mee, beide kanten op
+test('zoeken: hoofdletters en accenten maken niet uit, ook in ingrediënten', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(async () => {
+    const base = (await DB.all()).find(r => r.title && !r.type);
+    await DB.put({ ...base, id: 'acc1', title: 'Ragú alla bolognese', ingredients: '500 g gehakt\n1 pot crème fraîche', tags: [] });
+    await DB.put({ ...base, id: 'acc2', title: 'Ragu', ingredients: '1 ui', tags: [] });
+    await DB.put({ ...base, id: 'acc3', title: 'Crème brûlée', ingredients: '4 dooiers', tags: [] });
+    await loadRecipes();
+  });
+  if (!(await page.isVisible('#q'))) { await page.click('#filterToggle'); await page.waitForTimeout(500); }
+  const zoek = async q => {
+    await page.fill('#q', q); await page.waitForTimeout(400);
+    return page.$$eval('#cards li', ls => ls.map(l => l.textContent.replace(/\s+/g, ' ').trim()));
+  };
+  const heeft = (lijst, tekst) => lijst.some(t => t.includes(tekst));
+  for (const q of ['ragu', 'RAGU']) {
+    const r = await zoek(q);
+    expect(heeft(r, 'Ragú alla bolognese'), q).toBe(true);
+    expect(heeft(r, 'Ragu') && r.length >= 2, q + ' vindt ook "Ragu"').toBe(true);
+  }
+  const r2 = await zoek('ragú');
+  expect(r2.some(t => /^Ragu(?!\S)/.test(t) || t.startsWith('Ragu ')), 'ragú vindt "Ragu"').toBe(true);
+  const r3 = await zoek('creme fraiche');
+  expect(heeft(r3, 'Ragú alla bolognese'), 'ingrediënt zonder accent').toBe(true);
+  expect(heeft(r3, 'Crème brûlée')).toBe(false);
+  expect(heeft(await zoek('creme brulee'), 'Crème brûlée')).toBe(true);
+  expect(await zoek('zzzgeenresultaat')).toEqual(['Geen recepten gevonden.']);
+  noErrors(errors);
+});
+
+test('menu: recept kiezen zoekt zonder accenten', async ({ page }) => {
+  const errors = await openApp(page, { menu: true });
+  await page.evaluate(async () => {
+    const base = (await DB.all()).find(r => r.title && !r.type);
+    await DB.put({ ...base, id: 'acc1', title: 'Bœuf bourguignon', ingredients: '1 kg rundvlees', tags: [] });
+    await loadRecipes();
+    location.hash = '#/menu/__menu-t/bewerk';
+  });
+  await page.waitForTimeout(800);
+  await page.locator('[data-add]').first().click();
+  await page.waitForSelector('#mpSearch');
+  await page.fill('#mpSearch', 'BOEUF'); await page.waitForTimeout(300);
+  const rows = await page.$$eval('#mpList li', ls => ls.map(l => l.textContent));
+  expect(rows.length).toBe(1);
+  expect(rows[0]).toContain('Bœuf bourguignon');
+  noErrors(errors);
+});

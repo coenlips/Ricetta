@@ -715,8 +715,8 @@ ${blocks.join('\n\n---\n\n')}
     let dragId = null, dragFrom = null;
     function drawPanel() {
       const list = view.querySelector('#meList'); if (!list) return;
-      const q = (view.querySelector('#meQ')?.value || '').trim().toLowerCase();
-      const rs = state.recipes.filter(x => !q || x.title.toLowerCase().includes(q)).sort((a, b) => a.title.localeCompare(b.title, 'nl'));
+      const q = searchKey((view.querySelector('#meQ')?.value || '').trim());
+      const rs = state.recipes.filter(x => !q || searchKey(x.title).includes(q)).sort((a, b) => a.title.localeCompare(b.title, 'nl'));
       list.innerHTML = rs.length ? rs.map(x => {
         const inMenu = m.dishes.some(d => d.id === x.id);
         return `<li class="me-item${inMenu ? ' in' : ''}" draggable="true" data-drag="${esc(x.id)}" title="${tt('Sleep naar een gang')}">
@@ -764,8 +764,8 @@ ${blocks.join('\n\n---\n\n')}
         <ul class="pick mp-pick" id="mpList"></ul>`, tt('Recept kiezen: {c}', { c: tt(course) }));
       s.el.querySelector('.sheet').classList.add('tall');   // vaste hoogte: blijft boven het toetsenbord, ook met weinig resultaten
       const drawPick = () => {
-        const q = s.$('#mpSearch').value.trim().toLowerCase();
-        const list = state.recipes.filter(x => !q || x.title.toLowerCase().includes(q))
+        const q = searchKey(s.$('#mpSearch').value.trim());
+        const list = state.recipes.filter(x => !q || searchKey(x.title).includes(q))
           .sort((a, b) => ((b.courses || []).includes(course) - (a.courses || []).includes(course)) || a.title.localeCompare(b.title, 'nl'));
         s.$('#mpList').innerHTML = list.length ? list.map(x => {
           const on = m.dishes.some(d => d.id === x.id && d.course === course);

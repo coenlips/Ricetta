@@ -20,9 +20,16 @@ const Menus = (() => {
   }
   const fmtDate = (s, long = true) => s ? new Date(s + 'T12:00').toLocaleDateString(I18N.locale, long ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' }) : '';
   const all = async () => (await DB.all()).filter(r => String(r.id).startsWith('__menu-') && !r.deleted);
-  const dishesOf = m => (m.dishes || []).map(d => ({ ...d, r: recipeById(d.id) })).filter(d => d.r);
+  // Een gerecht in een menu is een recept ({ id, course }) of alleen een afbeelding met een naam, zonder recept
+  // ({ item, course, title, photo }), bijvoorbeeld een kaasplank of gekocht ijs. Dat komt in het menu en op de menukaart,
+  // maar niet in de boodschappen, de kookplanning of de pdf met recepten.
+  const okPhoto = v => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : '';
+  const entriesOf = m => (m.dishes || []).map(d => d && d.item
+    ? (String(d.title || '').trim() ? { ...d, r: { id: String(d.item), title: String(d.title).trim(), photo: okPhoto(d.photo), item: true } } : null)
+    : d && { ...d, r: recipeById(d.id) }).filter(d => d && d.r);
+  const dishesOf = m => entriesOf(m).filter(d => !d.r.item);   // alleen de recepten
   const coursesOfMenu = m => {
-    const used = [...new Set((m.dishes || []).filter(d => recipeById(d.id)).map(d => d.course))];
+    const used = [...new Set(entriesOf(m).map(d => d.course))];
     const base = (m.courses && m.courses.length ? m.courses : KINDS[m.kind || 'anders'].courses);
     const order = courseList();
     return [...new Set([...base, ...used])].sort((x, y) => (order.indexOf(x) + 1 || 99) - (order.indexOf(y) + 1 || 99));
@@ -31,7 +38,7 @@ const Menus = (() => {
   const dishOrder = m => { const ds = dishesOf(m); return coursesOfMenu(m).flatMap(c => ds.filter(d => d.course === c).map(d => ({ id: d.r.id, course: c }))); };
   const save = async m => { m.updatedAt = Date.now(); await DB.put(m); };
   const coverImgs = (m, n = 4) => {
-    const imgs = dishesOf(m).map(d => d.r.photo || placeholder(d.r.id)).slice(0, n);
+    const imgs = entriesOf(m).map(d => d.r.photo || placeholder(d.r.id)).slice(0, n);
     for (let i = 0; imgs.length < n; i++) imgs.push(`images/placeholders/p${(hashStr(m.id) + i) % 8 + 1}.svg`);
     return imgs;
   };
@@ -60,7 +67,7 @@ const Menus = (() => {
       body.innerHTML = `<div class="sheet-head"><h3>${tt('Toevoegen aan menu')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
         <p class="tm-sub">${esc(r.title)}</p>
         ${menus.length ? `<ul class="tm-list">${menus.map(m => {
-          const n = dishesOf(m).length, inIt = (m.dishes || []).some(d => d.id === r.id);
+          const n = entriesOf(m).length, inIt = (m.dishes || []).some(d => !d.item && d.id === r.id);
           return `<li><button type="button" class="tm-row${m.date && m.date < today() ? ' past' : ''}" data-m="${esc(m.id)}"><span class="tm-covers">${coverImgs(m).map(x => `<img src="${esc(x)}" alt="" loading="lazy">`).join('')}</span>
             <span class="tm-tx"><small>${esc([KINDS[m.kind]?.label, short(m.date)].filter(Boolean).join(' · '))}</small><b>${esc(m.title || tt('Menu'))}</b><span>${tn(m.persons, '{n} persoon', '{n} personen')} · ${n ? `${tn(n, '{n} gerecht', '{n} gerechten')}` : tt('nog leeg')}</span></span>
             ${inIt ? '<span class="tm-in">✓ staat erin</span>' : ''}<span class="tm-chev">${NEXT}</span></button></li>`;
@@ -80,7 +87,7 @@ const Menus = (() => {
       let extra = false, pick = (r.courses || []).find(c => courses.includes(c)) || courses[0];
       const draw = () => {
         const shown = extra ? [...courses, ...courseList().filter(c => !courses.includes(c))] : courses;
-        const already = (m.dishes || []).some(d => d.id === r.id && d.course === pick);
+        const already = (m.dishes || []).some(d => !d.item && d.id === r.id && d.course === pick);
         body.innerHTML = `<div class="sheet-head"><h3>${esc(m.title || tt('Menu'))}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
           ${menus.length > 1 ? tt('<button type="button" class="tm-back" id="tmBack">‹ Ander menu</button>') : ''}
           <p class="tm-q">${tt('In welke gang?')}</p>
@@ -152,7 +159,7 @@ const Menus = (() => {
       return `<span class="mm-dt" aria-hidden="true"><i>${esc(d.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', ''))}</i><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString(I18N.locale, { weekday: 'long' }))}</small></span>`;
     };
     // Ruim: grote foto's, kalenderblaadje met de datum en onderin hoeveel dagen het nog is
-    const bigItem = x => { const n = dishesOf(x).length, d = x.date && new Date(x.date + 'T12:00');
+    const bigItem = x => { const n = entriesOf(x).length, d = x.date && new Date(x.date + 'T12:00');
       const kind = x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}`.trim() : '';
       const tag = [kind, d ? d.toLocaleDateString(I18N.locale, { weekday: 'long' }) : tt('Nog geen datum')].filter(Boolean).join(' · ');
       const cd = x.date ? until(x.date) : '';
@@ -162,7 +169,7 @@ const Menus = (() => {
         <div class="mm-bd"><span class="mm-tag">${esc(tag)}</span><b>${esc(x.title || tt('Menu'))}</b></div>
         <div class="mm-ft"><span>${ICONS.people} ${esc(x.persons || 0)}</span><span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>${cd ? `<span class="mm-cd">${esc(cd)}</span>` : ''}</div></a>`; };
     const item = x => { if (big) return bigItem(x);
-      const ds = dishesOf(x), n = ds.length, on = x.id === selId;
+      const ds = entriesOf(x), n = ds.length, on = x.id === selId;
       const kind = x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}`.trim() : '';
       const info = [x.date ? kind : (kind ? `${KINDS[x.kind]?.label}` : ''), x.date ? '' : tt('Nog geen datum'), tn(x.persons, '{n} persoon', '{n} personen'), x.date ? until(x.date) : ''].filter(Boolean).join(' · ');
       const dots = ds.slice(0, 5).map(d => `<img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy">`).join('');
@@ -207,23 +214,24 @@ const Menus = (() => {
     else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${one && !m ? viewBtn() : ''}${accBtnHtml()}` });
     const side = stripHtml(menus, m && m.id, one && !m && bigView());
     let main = `<div class="mm-main"><p class="mm-intro">${tt('Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.')}</p></div>`;
-    let dishes = [], courses = [], acts_html = '';
+    let dishes = [], entries = [], courses = [], acts_html = '';
     if (m) {
-      dishes = dishesOf(m);
-      courses = coursesOfMenu(m).filter(c => dishes.some(d => d.course === c));
+      dishes = dishesOf(m); entries = entriesOf(m);   // dishes: alleen recepten; entries: ook de afbeeldingen met een naam
+      courses = coursesOfMenu(m).filter(c => entries.some(d => d.course === c));
       const timeOf = r => formatTime((+r.prepTime || 0) + (+r.cookTime || 0));
       const kick = [m.kind && m.kind !== 'anders' ? `${KINDS[m.kind]?.emoji || ''} ${KINDS[m.kind]?.label || ''}` : '', fmtDate(m.date)].filter(s => s.trim()).join(' · ');
       // iconen: op de iPhone in de regel van '‹ Menu's' (meer ruimte voor de titel), anders naast de titel
       acts_html = `
             <button class="icon-btn" id="mkShop" aria-label="${tt('Boodschappen op de lijst zetten')}" title="${tt('Boodschappen op de lijst')}"${dishes.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
-            <button class="icon-btn" id="mkPdf" aria-label="${tt('Menu als pdf')}" title="${tt('Menu als pdf (menukaart, met of zonder recepten)')}"${dishes.length ? '' : ' disabled'}>${ICONS.share}</button>
+            <button class="icon-btn" id="mkPdf" aria-label="${tt('Menu als pdf')}" title="${tt('Menu als pdf (menukaart, met of zonder recepten)')}"${entries.length ? '' : ' disabled'}>${ICONS.share}</button>
             <button class="icon-btn" id="mkPlan" aria-label="${tt('Kookplanning met AI')}" title="${tt('Kookplanning met je eigen AI')}"${dishes.length ? '' : ' disabled'}>${PLAN_ICON}</button>
             ${one ? '' : `<button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`}`;
       main = `<div class="mm-main">
         <div class="mm-head"><div class="mm-ht">${kick ? `<div class="mm-kick">${esc(kick)}</div>` : ''}<h1>${esc(m.title || tt('Menu'))}</h1>
-          <p>${[`${tn(m.persons, '{n} persoon', '{n} personen')}`, `${tn(dishes.length, '{n} gerecht', '{n} gerechten')}`, courses.length ? `${tn(courses.length, '{n} gang', '{n} gangen')}` : ''].filter(Boolean).join(' · ')}</p></div>
+          <p>${[`${tn(m.persons, '{n} persoon', '{n} personen')}`, `${tn(entries.length, '{n} gerecht', '{n} gerechten')}`, courses.length ? `${tn(courses.length, '{n} gang', '{n} gangen')}` : ''].filter(Boolean).join(' · ')}</p></div>
           ${one ? '' : `<div class="mm-acts">${acts_html}</div>`}</div>
-        ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(tt(c))}</h3><div class="mm-grid">${dishes.filter(d => d.course === c).map(d => `
+        ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(tt(c))}</h3><div class="mm-grid">${entries.filter(d => d.course === c).map(d => d.r.item ? `
+          <div class="mm-dish mm-free"><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy"></div><b>${esc(d.r.title)}</b></div>` : `
           <a class="mm-dish" href="#/r/${encodeURIComponent(d.r.id)}" data-course="${esc(c)}"><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy"></div>
             <b>${esc(d.r.title)}</b>${timeOf(d.r) ? `<small>${timeOf(d.r)}</small>` : ''}</a>`).join('')}</div></section>`).join('')
           : `<div class="mm-empty"><p>${tt('Nog geen gerechten in dit menu.')}</p><button class="btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk">${ICONS.edit} ${tt('Gerechten kiezen')}</button></div>`}
@@ -237,12 +245,12 @@ const Menus = (() => {
     else if (one) view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${m ? `<span class="crumb-acts">${acts_html}</span>` : ''}</div>${main}</div>`;
     else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view); }
     if (m) {
-      view.querySelectorAll('.mm-dish').forEach(el => el.addEventListener('click', () => {
+      view.querySelectorAll('a.mm-dish').forEach(el => el.addEventListener('click', () => {
         state.fromMenu = m.id; state.fromMenuTitle = m.title || tt('Menu'); state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
       }));
       $('#mkShop').onclick = () => openShop(m, dishes);
-      $('#mkPdf').onclick = () => openPdf(m, dishes, courses);
-      $('#mkPlan').onclick = () => openPlan(m, dishes, courses);
+      $('#mkPdf').onclick = () => openPdf(m, entries, courses);
+      $('#mkPlan').onclick = () => openPlan(m, dishes, courses.filter(c => dishes.some(d => d.course === c)));
     }
   }
 
@@ -534,14 +542,15 @@ ${blocks.join('\n\n---\n\n')}
     };
   }
 
-  async function openPdf(m, dishes, courses) {
+  async function openPdf(m, dishes, courses) {   // dishes: recepten en afbeeldingen met een naam
+    const nRec = dishes.filter(d => !d.r.item).length;
     const s = openAccSheet(`
       <div class="sheet-head"><h3>${tt('Menu als pdf')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
       <div id="pdfBody">
         <p class="acc-sheet-text">${tt('Wat wil je in de pdf?')}</p>
-        <button class="btn" id="pdfBook">${ICONS.pdf} ${tt('Menukaart met alle recepten')}</button>
-        <button class="btn ghost" id="pdfCard">${ICONS.pdf} ${tt('Alleen de menukaart')}</button>
-        <p class="small-note">${tn(m.persons, 'De recepten staan erin voor {n} persoon, zoals in het menu.', 'De recepten staan erin voor {n} personen, zoals in het menu.')}</p>
+        ${nRec ? `<button class="btn" id="pdfBook">${ICONS.pdf} ${tt('Menukaart met alle recepten')}</button>` : ''}
+        <button class="btn${nRec ? ' ghost' : ''}" id="pdfCard">${ICONS.pdf} ${tt('Alleen de menukaart')}</button>
+        ${nRec ? `<p class="small-note">${tn(m.persons, 'De recepten staan erin voor {n} persoon, zoals in het menu.', 'De recepten staan erin voor {n} personen, zoals in het menu.')}</p>` : ''}
       </div>`, tt('Menu als pdf'));
     const groups = () => courses.map(c => ({ course: c, dishes: dishes.filter(d => d.course === c).map(d => ({ ...d.r, _ph: placeholder(d.r.id) })) }));
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
@@ -560,7 +569,7 @@ ${blocks.join('\n\n---\n\n')}
       s.$('#pdfBody').innerHTML = loaderHtml(tt('Menukaart maken…'));
       try { ready(await RecipePdf.menu({ ...m, dateText: fmtDate(m.date) }, groups()), `menu-${slug}.pdf`, tt('De menukaart van <strong>{t}</strong> is klaar. Print hem voor op tafel of stuur hem naar je gasten.', { t: esc(m.title) })); } catch (err) { fail(err); }
     };
-    s.$('#pdfBook').onclick = async () => {
+    if (s.$('#pdfBook')) s.$('#pdfBook').onclick = async () => {
       s.$('#pdfBody').innerHTML = `<div id="pdfWait">${loaderHtml(tt('Pdf maken…'))}</div>`;
       try {
         // Ingrediënten omgerekend naar het aantal personen van het menu (het recept zelf blijft zoals het is)
@@ -569,7 +578,7 @@ ${blocks.join('\n\n---\n\n')}
           if (f === 1) return r;
           const ing = String(r.ingredients || '').split('\n').map(l => { if (/^\s*#/.test(l) || !l.trim()) return l; tmp.innerHTML = scaleLine(l.trim(), f); return tmp.textContent; }).join('\n');
           return { ...r, servings: +m.persons, ingredients: ing }; };
-        const list = courses.flatMap(c => dishes.filter(d => d.course === c).map(d => d.r));
+        const list = courses.flatMap(c => dishes.filter(d => d.course === c && !d.r.item).map(d => d.r));
         // Per recept een deellink voor de QR-code (ingelogd); anders verwijst de code naar Ricetta zelf
         const urls = {};
         if (loggedIn()) await Promise.all(list.map(async r => { try { const { token } = await Sync.call('link_create', { recipe: r }); urls[r.id] = `${APP_URL()}#/deel/${token}`; } catch { /* dan de app zelf */ } }));
@@ -653,7 +662,7 @@ ${blocks.join('\n\n---\n\n')}
     const persist = () => { clearTimeout(timer); timer = setTimeout(() => save(m), 300); };
     const draw = () => { drawForm(); if (wide) drawPanel(); };
     const drawForm = () => {
-      const courses = coursesOfMenu(m), dishes = dishesOf(m);
+      const courses = coursesOfMenu(m), dishes = entriesOf(m);   // ook de afbeeldingen met een naam
       const extra = courseList().filter(c => !courses.includes(c));
       const box = wide ? view.querySelector('#mmEdit') : view;
       if (wide) {
@@ -667,8 +676,9 @@ ${blocks.join('\n\n---\n\n')}
           </div>
         </div>
         ${courses.map(c => `<section class="mm-course" data-drop="${esc(c)}"><h3>${esc(c)}</h3><div class="mm-grid">
-          ${dishes.filter(d => d.course === c).map(d => `<div class="mm-dish mm-edish" draggable="true" data-drag="${esc(d.r.id)}" data-from="${esc(c)}"><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><button type="button" class="mm-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen" title="${tt('Weghalen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><b>${esc(d.r.title)}</b></div>`).join('')}
+          ${dishes.filter(d => d.course === c).map(d => `<div class="mm-dish mm-edish${d.r.item ? ' mm-free' : ''}" draggable="true" data-drag="${esc(d.r.id)}" data-from="${esc(c)}"${d.r.item ? ` data-edititem="${esc(d.r.id)}" role="button" tabindex="0" title="${tt('Afbeelding of naam wijzigen')}"` : ''}><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><button type="button" class="mm-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen" title="${tt('Weghalen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><b>${esc(d.r.title)}</b></div>`).join('')}
           ${dishes.some(d => d.course === c) ? '' : `<div class="mm-dish mm-dropzone" aria-hidden="true"><div class="ph">${POT_PLUS}<span>${tt('Sleep hier een gerecht naartoe')}</span></div></div>`}
+          <button type="button" class="mm-dish mm-additem" data-additem="${esc(c)}"><span class="ph">${ICONS.camera}<span>${tt('Afbeelding met naam')}</span></span></button>
         </div></section>`).join('')}
         ${extra.length ? `<div class="ms-more"><span>${tt('Gang toevoegen:')}</span>${extra.map(c => `<button type="button" class="chip" data-gang="${esc(c)}" data-drop="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : ''}
         <button type="button" class="ed-del" id="msDel">${tt('Menu verwijderen')}</button>
@@ -685,8 +695,11 @@ ${blocks.join('\n\n---\n\n')}
           </div>
         </div>
         ${courses.map(c => `<h3>${esc(tt(c))}</h3>
-          ${dishes.filter(d => d.course === c).map(d => `<div class="ms-row"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><b>${esc(d.r.title)}</b><button type="button" class="ms-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen">×</button></div>`).join('')}
-          <button type="button" class="ms-add" data-add="${esc(c)}">+ ${tt('Recept toevoegen')}</button>`).join('')}
+          ${dishes.filter(d => d.course === c).map(d => `<div class="ms-row">${d.r.item
+            ? `<button type="button" class="ms-free" data-edititem="${esc(d.r.id)}" aria-label="${esc(d.r.title)}: ${tt('afbeelding of naam wijzigen')}"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><b>${esc(d.r.title)}</b><small>${tt('Zonder recept')}</small></button>`
+            : `<img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><b>${esc(d.r.title)}</b>`}<button type="button" class="ms-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen">×</button></div>`).join('')}
+          <button type="button" class="ms-add" data-add="${esc(c)}">+ ${tt('Recept toevoegen')}</button>
+          <button type="button" class="ms-add ms-additem" data-additem="${esc(c)}">+ ${tt('Afbeelding met naam')}</button>`).join('')}
         ${extra.length ? `<div class="ms-more"><span>${tt('Gang toevoegen:')}</span>${extra.map(c => `<button type="button" class="chip" data-gang="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : ''}
         <button type="button" class="ed-del" id="msDel">${tt('Menu verwijderen')}</button>
       </section>`;
@@ -695,7 +708,13 @@ ${blocks.join('\n\n---\n\n')}
       $('#msMin').onclick = () => { if (m.persons > 1) { m.persons--; $('#msPers').textContent = m.persons; persist(); } };
       $('#msPlus').onclick = () => { m.persons++; $('#msPers').textContent = m.persons; persist(); };
       view.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { m.kind = b.dataset.kind; persist(); draw(); });
-      view.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { m.dishes = m.dishes.filter(d => !(d.id === b.dataset.rm && d.course === b.dataset.course)); persist(); draw(); });
+      view.querySelectorAll('[data-rm]').forEach(b => b.onclick = e => { e.stopPropagation(); m.dishes = m.dishes.filter(d => !((d.item ? d.item === b.dataset.rm : d.id === b.dataset.rm) && d.course === b.dataset.course)); persist(); draw(); });
+      view.querySelectorAll('[data-additem]').forEach(b => b.onclick = () => itemSheet(b.dataset.additem));
+      view.querySelectorAll('[data-edititem]').forEach(b => {
+        const open = () => { const it = m.dishes.find(d => d.item === b.dataset.edititem); if (it) itemSheet(it.course, it); };
+        b.onclick = open;
+        if (b.tagName !== 'BUTTON') b.onkeydown = e => { if (e.target !== b) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+      });
       view.querySelectorAll('[data-gang]').forEach(b => b.onclick = () => { m.courses = [...coursesOfMenu(m), b.dataset.gang]; persist(); draw(); });
       view.querySelectorAll('[data-add]').forEach(b => b.onclick = () => pick(b.dataset.add));
       $('#msDel').onclick = async () => {
@@ -718,7 +737,7 @@ ${blocks.join('\n\n---\n\n')}
       const q = searchKey((view.querySelector('#meQ')?.value || '').trim());
       const rs = state.recipes.filter(x => !q || searchKey(x.title).includes(q)).sort((a, b) => a.title.localeCompare(b.title, 'nl'));
       list.innerHTML = rs.length ? rs.map(x => {
-        const inMenu = m.dishes.some(d => d.id === x.id);
+        const inMenu = m.dishes.some(d => !d.item && d.id === x.id);
         return `<li class="me-item${inMenu ? ' in' : ''}" draggable="true" data-drag="${esc(x.id)}" title="${tt('Sleep naar een gang')}">
           <img src="${esc(x.photo || placeholder(x.id))}" alt="" loading="lazy" draggable="false"><span><b>${esc(x.title)}</b>${(x.courses || []).length ? `<small>${esc(x.courses.join(', '))}</small>` : ''}</span>
           ${inMenu ? tt('<i class="me-in" aria-label="Staat in het menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>') : ''}</li>`;
@@ -747,8 +766,10 @@ ${blocks.join('\n\n---\n\n')}
           const course = t.dataset.drop, id = dragId, from = dragFrom;
           if (!id) return;
           if (!coursesOfMenu(m).includes(course)) m.courses = [...coursesOfMenu(m), course];
-          if (from) m.dishes = m.dishes.filter(d => !(d.id === id && d.course === from));
-          if (!m.dishes.some(d => d.id === id && d.course === course)) m.dishes.push({ id, course });
+          const it = from && m.dishes.find(d => d.item === id && d.course === from);
+          if (it) { it.course = course; dragId = dragFrom = null; persist(); draw(); drawPanel(); return; }   // afbeelding met naam naar een andere gang
+          if (from) m.dishes = m.dishes.filter(d => !(!d.item && d.id === id && d.course === from));
+          if (!m.dishes.some(d => !d.item && d.id === id && d.course === course)) m.dishes.push({ id, course });
           const r = recipeById(id);
           if (!from && r) toast(tt('{t} bij {c} gezet', { t: r.title, c: tt(course).toLowerCase() }));
           dragId = dragFrom = null;
@@ -768,11 +789,11 @@ ${blocks.join('\n\n---\n\n')}
         const list = state.recipes.filter(x => !q || searchKey(x.title).includes(q))
           .sort((a, b) => ((b.courses || []).includes(course) - (a.courses || []).includes(course)) || a.title.localeCompare(b.title, 'nl'));
         s.$('#mpList').innerHTML = list.length ? list.map(x => {
-          const on = m.dishes.some(d => d.id === x.id && d.course === course);
+          const on = m.dishes.some(d => !d.item && d.id === x.id && d.course === course);
           return `<li><button type="button" class="mp-row${on ? ' on' : ''}" data-mp="${esc(x.id)}" aria-pressed="${on}"><img src="${esc(x.photo || placeholder(x.id))}" alt="" loading="lazy"><b>${esc(x.title)}</b><span class="tick" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`;
         }).join('') : tt('<li class="pick-none">Geen recepten gevonden.</li>');
         s.el.querySelectorAll('[data-mp]').forEach(b => b.onclick = () => {
-          const id = b.dataset.mp, i = m.dishes.findIndex(d => d.id === id && d.course === course);
+          const id = b.dataset.mp, i = m.dishes.findIndex(d => !d.item && d.id === id && d.course === course);
           if (i >= 0) m.dishes.splice(i, 1); else m.dishes.push({ id, course });
           persist(); drawPick(); draw();
         });
@@ -783,6 +804,38 @@ ${blocks.join('\n\n---\n\n')}
       // Alleen op de computer meteen in het zoekveld; op de telefoon niet, anders schuift het toetsenbord
       // (met de iOS-balk ˄ ˅ ✓) over de lijst. Eerst bladeren en aantikken, zoeken pas als je op het veld tikt.
       if (matchMedia('(hover: hover) and (pointer: fine)').matches) s.$('#mpSearch').focus({ preventScroll: true });
+    };
+    // Afbeelding met een naam (zonder recept) toevoegen aan een gang, of wijzigen
+    const itemSheet = (course, it = null) => {
+      let photo = it ? okPhoto(it.photo) : '';
+      const s = openAccSheet(`
+        <div class="sheet-head"><h3>${it ? tt('Afbeelding met naam') : esc(tt(course))}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+        <p class="acc-sheet-text">${tt('Voor iets zonder recept, zoals een kaasplank of gekocht ijs. Het staat in het menu en op de menukaart.')}</p>
+        <label class="mi-photo" id="miPick"><input type="file" accept="image/*" id="miFile" hidden><span class="mi-img" id="miPrev"></span></label>
+        <button type="button" class="text-btn mi-rmphoto" id="miNoPhoto">${tt('Foto weghalen')}</button>
+        <input type="text" id="miName" class="mi-name" maxlength="80" value="${esc(it ? it.title : '')}" placeholder="${tt('Naam, bijvoorbeeld Kaasplank')}" aria-label="${tt('Naam')}" enterkeyhint="done" autocomplete="off">
+        <button type="button" class="btn" id="miSave">${it ? tt('Bewaar') : tt('Toevoegen aan {c}', { c: esc(tt(course)) })}</button>`, tt('Afbeelding met naam'));
+      const drawPhoto = () => {
+        s.$('#miPrev').innerHTML = photo ? `<img src="${esc(photo)}" alt="">` : `<span class="photo-empty">${ICONS.camera}<span>${tt('Foto toevoegen')}</span></span>`;
+        s.$('#miNoPhoto').hidden = !photo;
+      };
+      const check = () => { s.$('#miSave').disabled = !s.$('#miName').value.trim(); };
+      drawPhoto(); check();
+      s.$('#miFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await resizeImage(f, 600); drawPhoto(); } catch (err) { toast(err.message); } };
+      s.$('#miNoPhoto').onclick = () => { photo = ''; s.$('#miFile').value = ''; drawPhoto(); };
+      s.$('#miName').oninput = check;
+      s.$('#miName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); s.$('#miSave').click(); } };
+      s.$('#miSave').onclick = () => {
+        const title = s.$('#miName').value.trim().slice(0, 80);
+        if (!title) return;
+        if (it) Object.assign(it, { title, photo });
+        else {
+          m.dishes = [...(m.dishes || []), { item: `item-${uid()}`, course, title, photo }];
+          if (!coursesOfMenu(m).includes(course)) m.courses = [...coursesOfMenu(m), course];
+        }
+        persist(); s.close(); draw();
+        if (!it) toast(tt('{t} bij {c} gezet', { t: title, c: tt(course).toLowerCase() }));
+      };
     };
     draw();
     if (wide) { view.querySelector('#meQ').oninput = drawPanel; setTimeout(() => dragHint(view), 500); }

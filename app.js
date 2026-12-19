@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.73.2 · 19 december 2026';
+const APP_VERSION = '1.74.0 · 19 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -512,7 +512,7 @@ async function loadRecipes() {
     const isEmpty = v => v == null || String(v).trim() === '';
     for (const x of await DB.all()) {
       let changed = false;
-      if (Array.isArray(x.dishes)) x.dishes = x.dishes.map(d => d && isEmpty(d.id) ? (changed = true, { ...d, id: newId }) : d);
+      if (Array.isArray(x.dishes)) x.dishes = x.dishes.map(d => d && !d.item && isEmpty(d.id) ? (changed = true, { ...d, id: newId }) : d);
       if (Array.isArray(x.links)) x.links = x.links.map(l => l && isEmpty(l.id) ? (changed = true, { ...l, id: newId }) : l);
       if (changed) await DB.put(x);
     }
@@ -3335,6 +3335,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.74.0', date: '19 december 2026', sections: [{ items: [
+    'Nieuw: in een menu kun je nu ook iets zonder recept zetten, zoals een kaasplank of gekocht ijs. Kies bij een gang <b>Afbeelding met naam</b>, kies een foto en typ een naam. Het staat in het menu en op de menukaart.',
+  ] }] },
   { v: '1.73.0', date: '16 december 2026', sections: [{ items: [
     'Nieuw: benodigdheden. Zet <code>@</code> voor een regel bij de ingrediënten (<code>@ vergiet</code>) of voor een woord in de bereiding (<code>@mandoline</code>). Ze komen onder een eigen kopje onder de ingrediënten en niet op je boodschappenlijst.',
   ] }] },

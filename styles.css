@@ -3638,3 +3638,24 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
   .shop-field.has-text input { padding-right: 44px; }
 }
 
+
+/* Menu: afbeelding met een naam, zonder recept (bijv. een kaasplank) */
+.ms-additem { margin-top: 8px; border-color: var(--line); color: var(--muted); }
+.ms-free { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; color: inherit; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.ms-free img { width: 44px; height: 44px; object-fit: cover; flex: none; }
+.ms-free b { overflow-wrap: anywhere; }
+.ms-free small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.mm-additem { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: center; }
+.mm-additem .ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: none; border: 1.5px dashed var(--line); color: var(--muted); font: 500 12px var(--font-label); letter-spacing: .1em; text-transform: uppercase; padding: 0 14px; box-sizing: border-box; }
+.mm-additem .ph svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.7; opacity: .7; }
+@media (hover: hover) {
+  .mm-additem:hover .ph { border-color: var(--accent); color: var(--accent); }
+  .mm-free:not(.mm-edish):hover .ph img { transform: none; }
+  .mm-free:not(.mm-edish):hover b { color: inherit; }
+}
+.mm-edish.mm-free { cursor: pointer; }
+.mi-photo { display: block; height: 200px; margin: 6px 0 4px; border: 1.5px dashed var(--line); overflow: hidden; cursor: pointer; }
+.mi-img, .mi-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mi-rmphoto { font-size: 14px; }
+.mi-rmphoto[hidden] { display: none; }
+.mi-name { display: block; width: 100%; box-sizing: border-box; margin: 10px 0 14px; padding: 12px; font-family: inherit; font-size: 17px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 3px; }

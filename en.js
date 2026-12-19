@@ -1,6 +1,14 @@
 'use strict';
 // Engelse teksten. Sleutel = de Nederlandse tekst uit de code (zie i18n.js). Variabelen: {naam}.
 const I18N_EN = {
+"Afbeelding met naam": "Image with a name",
+"Afbeelding of naam wijzigen": "Change image or name",
+"afbeelding of naam wijzigen": "change image or name",
+"Zonder recept": "No recipe",
+"Voor iets zonder recept, zoals een kaasplank of gekocht ijs. Het staat in het menu en op de menukaart.": "For something without a recipe, like a cheese board or shop-bought ice cream. It shows in the menu and on the menu card.",
+"Naam, bijvoorbeeld Kaasplank": "Name, for example Cheese board",
+"Nieuw: in een menu kun je nu ook iets zonder recept zetten, zoals een kaasplank of gekocht ijs. Kies bij een gang <b>Afbeelding met naam</b>, kies een foto en typ een naam. Het staat in het menu en op de menukaart.": "New: you can now add something without a recipe to a menu, like a cheese board or shop-bought ice cream. Choose <b>Image with a name</b> in a course, pick a photo and type a name. It shows in the menu and on the menu card.",
+"Foto weghalen": "Remove photo",
 "Onderdeel": "Component",
 "Lekker met": "Goes well with",
 "Open het recept {t}": "Open the recipe {t}",

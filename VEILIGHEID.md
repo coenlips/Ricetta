@@ -34,7 +34,7 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 - Alle databasevragen met `prepare()` (geen SQL-injectie).
 - Elke gebruiker ziet alleen de eigen recepten. Gedeelde Ricette alleen met toestemming (`can_view`).
 - CORS alleen voor de eigen app (en de Paklijst voor het postvak).
-- Foto's alleen als echte jpg, png of webp (`real_image`).
+- Foto's alleen als echte jpg, png of webp (`real_image`). Uitzondering: de foto bij een afbeelding met naam in een menu controleert alleen de app (`okPhoto` in menus.js, alleen data:jpeg/png/webp) en wordt altijd ge-escaped; alleen de eigenaar ziet zijn menu's.
 - Recepten van websites ophalen: alleen openbare adressen, elke doorverwijzing opnieuw gecontroleerd.
 - `config.php` (met het databasewachtwoord) staat niet in git.
 

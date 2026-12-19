@@ -713,7 +713,7 @@ ${blocks.join('\n\n---\n\n')}
       view.querySelectorAll('[data-edititem]').forEach(b => {
         const open = () => { const it = m.dishes.find(d => d.item === b.dataset.edititem); if (it) itemSheet(it.course, it); };
         b.onclick = open;
-        if (b.tagName !== 'BUTTON') b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+        if (b.tagName !== 'BUTTON') b.onkeydown = e => { if (e.target !== b) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
       });
       view.querySelectorAll('[data-gang]').forEach(b => b.onclick = () => { m.courses = [...coursesOfMenu(m), b.dataset.gang]; persist(); draw(); });
       view.querySelectorAll('[data-add]').forEach(b => b.onclick = () => pick(b.dataset.add));
@@ -821,7 +821,7 @@ ${blocks.join('\n\n---\n\n')}
       };
       const check = () => { s.$('#miSave').disabled = !s.$('#miName').value.trim(); };
       drawPhoto(); check();
-      s.$('#miFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await resizeImage(f, 800); drawPhoto(); } catch (err) { toast(err.message); } };
+      s.$('#miFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await resizeImage(f, 600); drawPhoto(); } catch (err) { toast(err.message); } };
       s.$('#miNoPhoto').onclick = () => { photo = ''; s.$('#miFile').value = ''; drawPhoto(); };
       s.$('#miName').oninput = check;
       s.$('#miName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); s.$('#miSave').click(); } };

@@ -159,7 +159,7 @@ test('menukaart-pdf: items staan op de kaart; zonder recepten geen knop voor de 
   await page.evaluate(() => { location.hash = '#/menus'; }); await page.waitForTimeout(300);
   await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkPdf');
   expect(await page.isDisabled('#mkPdf'), 'pdf-knop moet aan staan met alleen een item').toBe(false);
-  expect(await page.isDisabled('#mkShop'), 'boodschappen kan niet zonder recepten').toBe(true);
+  expect(await page.isDisabled('#mkShop'), 'boodschappen kan ook met alleen een item').toBe(false);
   expect(await page.isDisabled('#mkPlan'), 'kookplanning kan niet zonder recepten').toBe(true);
   await page.click('#mkPdf'); await page.waitForSelector('#pdfCard');
   expect(await page.locator('#pdfBook').count()).toBe(0);
@@ -167,23 +167,107 @@ test('menukaart-pdf: items staan op de kaart; zonder recepten geen knop voor de 
   noErrors(errors);
 });
 
-test('menu met item: boodschappen en kookplanning negeren het item', async ({ page, context }) => {
+const setItems = (page, extra) => page.evaluate(async extra => {
+  const m = await DB.get('__menu-t'); m.dishes = m.dishes.slice(0, 2).concat(extra); await DB.put(m);
+}, extra);
+const KAAS = { item: 'item-a', course: 'Hoofdgerecht', title: 'Kaasplank', photo: '' };
+const listItems = page => page.evaluate(async () => { const l = await DB.get(Shopping.ID); return { items: l.items, sources: l.sources || [] }; });
+
+test('menu met item: kookplanning negeert het item, boodschappen krijgen het als één regel', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const errors = await openApp(page, { recipes: 3, menu: true });
-  await page.evaluate(async () => { const m = await DB.get('__menu-t'); m.dishes = m.dishes.slice(0, 2); m.dishes.push({ item: 'item-a', course: 'Hoofdgerecht', title: 'Kaasplank', photo: '' }); await DB.put(m); });
+  let dialogs = 0; page.on('dialog', d => { dialogs++; d.dismiss(); });
+  await setItems(page, [KAAS]);
   await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkShop');
-  await page.click('#mkShop'); await page.waitForTimeout(600);
+  expect(await page.isDisabled('#mkShop')).toBe(false);
+  await page.click('#mkShop'); await page.waitForSelector('#shopPick');
   expect(await page.$('.open-error')).toBeNull();
-  expect(await page.locator('.sheet, [role=dialog], .acc-sheet').count()).toBeGreaterThan(0);
-  await expect(page.locator('body')).not.toContainText('Kaasplank', { useInnerText: true }).catch(() => {});
-  await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('[data-close]').forEach(b => b.click()));
-  await page.waitForTimeout(300);
+  // één regel met de naam, aangevinkt, zonder porties-stepper, met 'Zonder recept'
+  const grp = page.locator('.shop-group', { hasText: 'Zonder recept' });
+  await expect(grp).toHaveCount(1);
+  await expect(grp.locator('.shop-row')).toHaveCount(1);
+  await expect(grp.locator('.shop-row')).toHaveText(/Kaasplank/);
+  expect(await grp.locator('.shop-row').getAttribute('aria-checked')).toBe('true');
+  expect(await grp.locator('.shop-stepper').count()).toBe(0);
+  await shot(page, 'iphone-boodschappen-venster');
+  await page.click('#shopAdd'); await page.waitForTimeout(500);
+  const l = await listItems(page);
+  const k = l.items.filter(i => /kaasplank/i.test(i.name));
+  expect(k).toHaveLength(1);
+  expect(k[0].from).toEqual(['Kaasplank']);
+  const src = l.sources.find(s => s.title === 'Kaasplank');
+  expect(src).toMatchObject({ menuId: '__menu-t', course: 'Hoofdgerecht', menuTitle: 'Testmenu' });
+  expect(src.recipeId).toBeUndefined();
+  // kookplanning negeert het item nog steeds
+  await page.evaluate(() => { location.hash = '#/menus'; }); await page.waitForTimeout(300);
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkPlan');
   await page.click('#mkPlan'); await page.waitForSelector('#planBody');
   await page.click('#planCopy'); await page.waitForTimeout(300);
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toContain('Recept 00');
   expect(text).not.toContain('Kaasplank');
+  // op de boodschappenlijst
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForTimeout(600);
+  await expect(page.locator('#view')).toContainText('Kaasplank');
+  await shot(page, 'iphone-boodschappenlijst');
+  expect(dialogs).toBe(0);
   noErrors(errors);
+});
+
+test('menu met item: uitvinken voegt niets toe; alleen een item; twee keer toevoegen; html in de naam', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 3, menu: true });
+  let dialogs = 0; page.on('dialog', d => { dialogs++; d.dismiss(); });
+  // uitvinken
+  await setItems(page, [KAAS]);
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkShop');
+  await page.click('#mkShop'); await page.waitForSelector('#shopPick');
+  await page.click('.shop-group:has-text("Zonder recept") .shop-row');
+  expect(await page.locator('.shop-group:has-text("Zonder recept") .shop-row').getAttribute('aria-checked')).toBe('false');
+  await page.click('#shopAdd'); await page.waitForTimeout(500);
+  let l = await listItems(page);
+  expect(l.items.filter(i => /kaasplank/i.test(i.name))).toHaveLength(0);
+  expect(l.sources.find(s => s.title === 'Kaasplank')).toBeUndefined();
+
+  // alleen een item in het menu
+  await page.evaluate(async () => { const m = await DB.get('__menu-t'); m.dishes = [{ item: 'item-a', course: 'Hoofdgerecht', title: 'Kaasplank', photo: '' }]; await DB.put(m); });
+  await page.evaluate(() => { location.hash = '#/menus'; }); await page.waitForTimeout(300);
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkShop');
+  expect(await page.isDisabled('#mkShop')).toBe(false);
+  expect(await page.isDisabled('#mkPlan')).toBe(true);
+  // twee keer toevoegen: samengevoegd, niet dubbel
+  for (let i = 0; i < 2; i++) {
+    await page.click('#mkShop'); await page.waitForSelector('#shopPick');
+    await page.click('#shopAdd'); await page.waitForTimeout(500);
+  }
+  l = await listItems(page);
+  expect(l.items.filter(i => /kaasplank/i.test(i.name)), 'twee keer toevoegen mag niet dubbel op de lijst komen').toHaveLength(1);
+  expect(l.sources.filter(s => s.title === 'Kaasplank')).toHaveLength(1);
+
+  // html in de naam: tekst, geen element, geen melding
+  await page.evaluate(async () => { const m = await DB.get('__menu-t'); m.dishes = [{ item: 'item-b', course: 'Hoofdgerecht', title: '<img src=x onerror=alert(1)>', photo: '' }]; await DB.put(m); });
+  await page.evaluate(() => { location.hash = '#/menus'; }); await page.waitForTimeout(300);
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkShop');
+  await page.click('#mkShop'); await page.waitForSelector('#shopPick');
+  expect(await page.locator('#view img[src="x"], .shop-pick img[src="x"]').count()).toBe(0);
+  await expect(page.locator('.shop-group:has-text("Zonder recept") .shop-name')).toHaveText('<img src=x onerror=alert(1)>');
+  await page.click('#shopAdd'); await page.waitForTimeout(500);
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForTimeout(600);
+  expect(await page.locator('#view img[src="x"]').count()).toBe(0);
+  expect(dialogs).toBe(0);
+  noErrors(errors);
+});
+
+test.describe('Engels (boodschappen)', () => {
+  test.use({ locale: 'en-GB' });
+  test('menu met item: boodschappenvenster is vertaald', async ({ page }) => {
+    const errors = await openApp(page, { recipes: 3, menu: true });
+    await setItems(page, [KAAS]);
+    await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkShop');
+    await page.click('#mkShop'); await page.waitForSelector('#shopPick');
+    await expect(page.locator('.shop-group').filter({ hasText: 'Kaasplank' })).toContainText('No recipe');
+    expect(await page.locator('#shopPick').innerText()).not.toContain('Zonder recept');
+    noErrors(errors);
+  });
 });
 
 test('een oud menu met een item blijft een item na het opstarten (reparatie van lege id)', async ({ page }) => {
@@ -213,6 +297,25 @@ test.describe('Engels', () => {
 
 test.describe('iPad liggend', () => {
   test.use({ viewport: { width: 1194, height: 834 } });
+  test('boodschappen: item staat in de kolom Gerechten onder menu en gang, zonder receptlink', async ({ page }) => {
+    const errors = await openApp(page, { recipes: 3, menu: true });
+    await page.evaluate(async () => { const m = await DB.get('__menu-t'); m.courses = ['Voorgerecht', 'Hoofdgerecht']; m.dishes = m.dishes.slice(0, 1); m.dishes.push({ item: 'item-a', course: 'Voorgerecht', title: 'Kaasplank', photo: '' }); await DB.put(m); });
+    await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkShop');
+    await page.click('#mkShop'); await page.waitForSelector('#shopPick');
+    await page.click('#shopAdd'); await page.waitForTimeout(500);
+    await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('.dishes');
+    const d = page.locator('.dish[data-dish="Kaasplank"]');
+    await expect(d).toHaveCount(1);
+    expect(await d.locator('a.dish-open').count()).toBe(0);
+    const blk = page.locator('.dish-blk', { hasText: 'Testmenu' });
+    await expect(blk.locator('.gang').first()).toContainText('Voorgerecht');
+    // staat onder de gang Voorgerecht, niet onder Hoofdgerecht
+    expect(await blk.evaluate(b => { const g = [...b.children]; const i = g.findIndex(e => e.classList.contains('gang') && /Voorgerecht/.test(e.textContent)); return g[i + 1].dataset.dish; })).toBe('Kaasplank');
+    await expect(page.locator('li.shop-item', { hasText: 'Kaasplank' })).toHaveCount(1);
+    await d.click(); await page.waitForTimeout(300);
+    await shot(page, 'ipad-boodschappenlijst');
+    noErrors(errors);
+  });
   test('menu aanpassen: tegel toevoegen, aantikken, naar andere gang slepen', async ({ page }) => {
     const errors = await openApp(page, { recipes: 3, menu: true });
     await page.evaluate(async () => { const m = await DB.get('__menu-t'); m.courses = ['Voorgerecht', 'Hoofdgerecht', 'Toetje']; m.dishes = m.dishes.slice(0, 2); await DB.put(m); });

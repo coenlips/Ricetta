@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.73.1 · 17 december 2026';
+const APP_VERSION = '1.73.2 · 19 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -189,7 +189,7 @@ function linkIngredientHtml(html, link) {
 }
 function linkCard(x) {
   return `<a class="link-card" href="#/r/${esc(x.id)}" data-link="${esc(x.id)}">${x.photo
-    ? `<img src="${x.photo}" alt="" loading="lazy">` : `<img src="${placeholder(x.id)}" alt="" loading="lazy">`}<b>${esc(x.title)}</b></a>`;
+    ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : `<img src="${placeholder(x.id)}" alt="" loading="lazy">`}<b>${esc(x.title)}</b></a>`;
 }
 function relatedHtml(r) {
   const { parts, usedIn, withs } = relatedOf(r);
@@ -2410,7 +2410,7 @@ async function renderEdit(id) {
       const list = others.filter(x => !q || searchKey(x.title).includes(q));
       s.$('#pickList').innerHTML = list.length ? list.map(x => {
         const cur = links.find(l => l.id === x.id)?.kind;
-        return `<li><img src="${x.photo || placeholder(x.id)}" alt="" loading="lazy"><b>${esc(x.title)}</b>
+        return `<li><img src="${esc(x.photo || placeholder(x.id))}" alt="" loading="lazy"><b>${esc(x.title)}</b>
           <span class="seg">${Object.entries(LINK_KINDS).map(([k, label]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-pick="${esc(x.id)}" data-kind="${k}" aria-pressed="${cur === k}">${label}</button>`).join('')}</span></li>`;
       }).join('') : `<li class="pick-none">${tt('Geen recepten gevonden.')}</li>`;
       s.el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
@@ -4581,7 +4581,7 @@ function menuRailHtml(r) {
   const list = menuList(r); if (!list) return '';
   return `<div class="mr-bar"><a class="mr-menu" href="#/menu/${encodeURIComponent(state.fromMenu)}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || tt('Menu'))}</b></a><div class="mr-rail" id="mrRail" aria-label="${tt('Recepten van {t}', { t: esc(state.fromMenuTitle || tt('het menu')) })}">${list.map((d, i) => { const x = recipeById(d.id);
     return `<button type="button" class="mr-card${d.id === r.id ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(d.course)}"${d.id === r.id ? ' aria-current="true"' : ''}>
-      <img src="${x.photo || placeholder(x.id)}" alt=""><span><small>${esc(tt(d.course))} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
+      <img src="${esc(x.photo || placeholder(x.id))}" alt=""><span><small>${esc(tt(d.course))} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
 }
 // Smalle schermen (iPhone, iPad staand): de strook staat bóven de knoppen Ingrediënten/Bereiding van de kookstand,
 // daarom verhuist hij naar vlak onder de kopbalk. Breder: blijft in de pagina (rechterkolom of boven beide kolommen).
@@ -4759,7 +4759,7 @@ function viewStarter(d) {
   s.el.querySelector('.sheet').classList.add('tall');
   const draw = () => {
     s.$('#stList').innerHTML = d.recipes.map(r => { const on = chosen.has(r.id);
-      return `<li><button type="button" class="mp-row${on ? ' on' : ''}" data-st="${esc(r.id)}" aria-pressed="${on}"><img src="${r.thumbS || placeholder(r.id)}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`; }).join('');
+      return `<li><button type="button" class="mp-row${on ? ' on' : ''}" data-st="${esc(r.id)}" aria-pressed="${on}"><img src="${esc(r.thumbS || placeholder(r.id))}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`; }).join('');
     s.$('#stAdd').textContent = chosen.size ? tn(chosen.size, '{n} recept toevoegen', '{n} recepten toevoegen') : tt('Niets gekozen');
     s.$('#stAdd').disabled = !chosen.size;
     s.el.querySelectorAll('[data-st]').forEach(bt => bt.onclick = () => { const id = bt.dataset.st; chosen.has(id) ? chosen.delete(id) : chosen.add(id); draw(); });

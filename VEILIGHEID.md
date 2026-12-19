@@ -1,6 +1,6 @@
 # Veiligheid en onderhoud van Ricetta
 
-Laatste controle: 12 december 2026 (PHP-versie en wat er online komt). Onderdelen van anderen: 11 december 2026 (app 1.64.2, alle onderdelen bijgewerkt).
+Laatste controle: 19 december 2026 (app 1.73.2).
 
 ## Gebruikte onderdelen van anderen
 
@@ -12,16 +12,18 @@ Laatste controle: 12 december 2026 (PHP-versie en wat er online komt). Onderdele
 | zxing-wasm | 3.1.9 | 3.1.9 | `vendor/zxing/` | MIT | Barcodes scannen (klantkaarten) |
 | QR Code Generator (Kazuhiko Arase, `qrcode-generator`) | 2.0.4 | 2.0.4 | `vendor/qrcode.js` | MIT | QR-code op de pdf |
 | NEVO-tabel van het RIVM (voedingswaarden) | 2025/9.0 | 2025/9.0 | `data/nevo.json` (gemaakt met `tools/nevo2json.py`) | CC BY 4.0, bron vermelden | Voedingswaarde per portie. Komt ongeveer één keer per jaar uit; nieuwe versie downloaden bij het RIVM en omzetten |
-| @playwright/test | 1.66.0 | 1.66.0 | `tests/` | Apache-2.0 | Alleen voor de automatische tests, niet in de app |
+| @playwright/test | 1.66.0 | 1.66.1 | `tests/` | Apache-2.0 | Alleen voor de automatische tests, niet in de app |
 
-`npm audit` op deze versies: geen bekende kwetsbaarheden (11 december 2026).
+`npm audit` op deze versies: geen bekende kwetsbaarheden (19 december 2026).
 
 De server (`server/api.php`, `server/cron.php`) is gewone PHP zonder onderdelen van anderen. Wel belangrijk:
 
 - **PHP-versie bij Webreus:** 8.6 (gecontroleerd op 12 december 2026). Kijk elke maand of die nog beveiligingsupdates krijgt.
 - **MySQL/MariaDB** wordt door Webreus bijgehouden.
 
-Alle onderdelen staan op de eigen site. De app laadt niets van een CDN of een andere site.
+Alle onderdelen staan op de eigen site. De app laadt geen scripts, lettertypes of opmaak van een CDN of een andere site.
+
+**Eén uitzondering voor gegevens: Open Food Facts** (sinds 13 december 2026). Scan je een product bij Boodschappen, dan vraagt de app de naam, de productinformatie en het plaatje op bij `world.openfoodfacts.org` en `images.openfoodfacts.org`. Alleen de streepjescode gaat daarheen; Open Food Facts ziet wel het IP-adres. Alles wat terugkomt, wordt ge-escaped. Gegevens ophalen mag volgens de Content-Security-Policy alleen bij de eigen site, de eigen server en deze twee adressen (plaatjes tonen mag van elk https-adres). Dit staat ook in de privacyverklaring.
 
 Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app en de pagina `over/` nodig hebben (zie `.github/workflows/pages.yml`). `server/`, `tests/`, `tools/`, `README.md` en `VEILIGHEID.md` staan niet op ricetta-app.nl.
 
@@ -35,6 +37,11 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 - Foto's alleen als echte jpg, png of webp (`real_image`).
 - Recepten van websites ophalen: alleen openbare adressen, elke doorverwijzing opnieuw gecontroleerd.
 - `config.php` (met het databasewachtwoord) staat niet in git.
+
+## Verbeterd op 19 december 2026 (1.73.2)
+
+1. **De laatste ruwe gegevens worden ge-escaped:** de emoji van een boodschappenlijstje en van een menu, foto-adressen in menu's en lijstjes, en het aantal porties of personen. Met een aangepast back-upbestand (of bij de porties: een toegestuurd recept) had daar html in kunnen staan. Scripts werden al tegengehouden, maar neptekst of een neplink niet.
+2. **Content-Security-Policy op de Over-pagina's** (`over/` en `over/en/`). Die staan op hetzelfde adres als de app, maar hadden deze bescherming nog niet. Het script staat nu in `over/over.js` en er is geen inline `onclick` meer.
 
 ## Verbeterd op 12 december 2026
 

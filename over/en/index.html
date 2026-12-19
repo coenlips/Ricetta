@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ricetta – free recipe app for recipes, menus and shopping</title>
   <meta name="description" content="Ricetta is a free recipe app without ads. Save recipes from any website, cook with cooking mode and timers, put together menus and keep a smart shopping list.">
@@ -36,16 +37,7 @@
   <link rel="alternate" hreflang="nl" href="https://ricetta-app.nl/over/">
   <link rel="alternate" hreflang="en" href="https://ricetta-app.nl/over/en/">
   <link rel="alternate" hreflang="x-default" href="https://ricetta-app.nl/over/en/">
-  <script>
-    // Zelfde taalkeuze als de app: gekozen taal, anders de taal van de browser (Nederlands of Engels)
-    (function () {
-      if (/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)) return;   // zoekmachines: elke taal op zijn eigen adres
-      var l = null; try { l = localStorage.getItem('ricetta-lang'); } catch (e) {}
-      if (!l) l = (navigator.languages || [navigator.language || '']).some(function (x) { return /^nl\b/i.test(x); }) ? 'nl' : 'en';
-      if (l !== 'en' && /^(nl|en)$/.test(l)) location.replace('../' + location.search + location.hash);
-    })();
-    function setLang(l) { try { localStorage.setItem('ricetta-lang', l); } catch (e) {} }
-  </script>
+  <script src="../over.js"></script>
   <style>
     @font-face { font-family: 'Bebas Neue'; font-weight: 400; font-display: swap; src: url(../../fonts/bebas-neue-400.woff2) format('woff2'); }
     @font-face { font-family: 'Oswald'; font-weight: 500; font-display: swap; src: url(../../fonts/oswald-500.woff2) format('woff2'); }
@@ -147,7 +139,7 @@
     <div class="stripe" aria-hidden="true"></div>
     <div class="wrap">
       <a class="logo" href="./" aria-label="Ricetta"><img src="../../images/fork.png" alt="">Ricetta</a>
-      <span class="top-r"><a class="lang" href="../" hreflang="nl" lang="nl" onclick="setLang('nl')">Nederlands</a><a class="btn" id="openApp" href="/">Open <span>the app</span></a><button type="button" class="back" id="backApp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button></span>
+      <span class="top-r"><a class="lang" href="../" hreflang="nl" lang="nl">Nederlands</a><a class="btn" id="openApp" href="/">Open <span>the app</span></a><button type="button" class="back" id="backApp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button></span>
     </div>
   </header>
 
@@ -269,16 +261,5 @@
   <footer>
     <div class="wrap"><span>© 2026 Coen Lips · Ricetta · all rights reserved</span><a href="/">ricetta-app.nl</a></div>
   </footer>
-  <script>
-    (function () {
-      var fromApp = /[?&]app=1\b/.test(location.search);
-      try { var r = document.referrer && new URL(document.referrer); if (r && r.origin === location.origin && !/^\/over\//.test(r.pathname)) fromApp = true; } catch (e) {}
-      try { if (fromApp) sessionStorage.setItem('ricetta-over-app', '1'); else fromApp = sessionStorage.getItem('ricetta-over-app') === '1'; } catch (e) {}
-      if (!fromApp) return;
-      var b = document.getElementById('backApp'), o = document.getElementById('openApp');
-      b.hidden = false; o.hidden = true;
-      b.onclick = function () { var r = null; try { r = new URL(document.referrer); } catch (e) {} if (history.length > 1 && r && r.origin === location.origin && !/^\/over\//.test(r.pathname)) history.back(); else location.href = '/'; };
-    })();
-  </script>
 </body>
 </html>

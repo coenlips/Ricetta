@@ -87,7 +87,7 @@ const Shopping = (() => {
   function pickerHtml() {
     const ls = listsInfo();
     if (ls.length < 2) return '';
-    return `<div class="shop-target"><span>${tt('Op lijstje')}</span><div class="chips">${ls.map(l => `<button type="button" class="chip list-chip${l.def ? ' on' : ''}" style="--lc:${l.color}" data-target="${esc(l.id)}" aria-pressed="${l.def}">${l.emoji ? `<span class="lc-emo">${l.emoji}</span>` : ''}${esc(l.name)}</button>`).join('')}</div></div>`;
+    return `<div class="shop-target"><span>${tt('Op lijstje')}</span><div class="chips">${ls.map(l => `<button type="button" class="chip list-chip${l.def ? ' on' : ''}" style="--lc:${l.color}" data-target="${esc(l.id)}" aria-pressed="${l.def}">${l.emoji ? `<span class="lc-emo">${esc(l.emoji)}</span>` : ''}${esc(l.name)}</button>`).join('')}</div></div>`;
   }
   function bindPicker(root) {
     let target = ID;
@@ -611,7 +611,7 @@ const Shopping = (() => {
     const dim = document.createElement('div'); dim.className = 'sort-dim';
     const pop = document.createElement('div'); pop.className = 'sort-pop lists-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', tt('Naar ander lijstje'));
     const close = () => { pop.remove(); dim.remove(); removeEventListener('hashchange', close); };
-    pop.innerHTML = `<h4>${tt('Verplaatsen naar')}</h4>${listsInfo().filter(l => l.id !== list.id).map(l => `<button type="button" role="menuitem" data-to="${esc(l.id)}" style="--lc:${l.color}"><span class="ic lc-ic">${l.emoji || LISTS_ICON}</span>
+    pop.innerHTML = `<h4>${tt('Verplaatsen naar')}</h4>${listsInfo().filter(l => l.id !== list.id).map(l => `<button type="button" role="menuitem" data-to="${esc(l.id)}" style="--lc:${l.color}"><span class="ic lc-ic">${l.emoji ? esc(l.emoji) : LISTS_ICON}</span>
       <span class="t"><b>${esc(l.name)}</b><small>${l.open ? tn(l.open, '{n} te halen', '{n} te halen') : tt('leeg')}</small></span></button>`).join('')}`;
     dim.onclick = close;
     pop.querySelectorAll('[data-to]').forEach(b => b.onclick = async () => {
@@ -1109,7 +1109,7 @@ const Shopping = (() => {
       const order = [...new Set([...(s.courses || []), ...dishes.map(d => d.course || '')])];
       const meta = [shortDate(s.menuDate), s.persons ? `${tn(s.persons, '{n} persoon', '{n} personen')}` : ''].filter(Boolean).join(' · ');
       return `<section class="dish-blk">
-        <header><b>${s.menuEmoji ? `${s.menuEmoji} ` : ''}${esc(s.menuTitle || tt('Menu'))}</b>${meta ? `<span>${esc(meta)}</span>` : ''}</header>
+        <header><b>${s.menuEmoji ? `${esc(s.menuEmoji)} ` : ''}${esc(s.menuTitle || tt('Menu'))}</b>${meta ? `<span>${esc(meta)}</span>` : ''}</header>
         ${order.map(c => { const ds = dishes.filter(d => (d.course || '') === c); return ds.length ? `${c ? `<p class="gang">${esc(tt(c))}</p>` : ''}${ds.map(dish).join('')}` : ''; }).join('')}
       </section>`;
     };
@@ -1324,7 +1324,7 @@ const Shopping = (() => {
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${ScrollFold.hidden('cardToggle') ? ' scroll-away' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
-          <div class="shop-title-row"><h2 class="page-title shop-list-title">${emojiOf_(list) ? `<span class="lt-emo" aria-hidden="true">${emojiOf_(list)}</span>` : ''}<span id="shopName">${esc(nameOf(list))}</span></h2><button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button><button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button>${lists.length > 1 ? `<button type="button" class="icon-btn shop-share shop-swap${moving ? ' on' : ''}" id="shopMove" aria-pressed="${moving}" aria-label="${tt('Verplaatsen naar ander lijstje')}" title="${tt('Verplaatsen naar ander lijstje')}">${SWAP}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
+          <div class="shop-title-row"><h2 class="page-title shop-list-title">${emojiOf_(list) ? `<span class="lt-emo" aria-hidden="true">${esc(emojiOf_(list))}</span>` : ''}<span id="shopName">${esc(nameOf(list))}</span></h2><button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button><button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button>${lists.length > 1 ? `<button type="button" class="icon-btn shop-share shop-swap${moving ? ' on' : ''}" id="shopMove" aria-pressed="${moving}" aria-label="${tt('Verplaatsen naar ander lijstje')}" title="${tt('Verplaatsen naar ander lijstje')}">${SWAP}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
           ${lists.length > 1 ? `<div class="shop-dots" aria-hidden="true">${lists.map(l => `<i style="--c:${listColor(l)}"${l.id === list.id ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="${listening ? tt('Zeg wat je nodig hebt…') : tt('Wat heb je nodig?')}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="${tt('Veld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="field-scan" id="shopScan" aria-label="${tt('Product scannen')}" title="${tt('Product scannen')}">${SCAN}</button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button><button class="btn small shop-go" aria-label="${tt('Toevoegen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(0 -1.6)"><path d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10"/><path d="M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 13.5v3.5M12 13.5v3.5M15 13.5v3.5"/></g></svg></button></span>
@@ -1508,7 +1508,7 @@ const Shopping = (() => {
     };
     function draw() {
       const ls = listsInfo(), cur = list.id;
-      pop.innerHTML = `<h4>${tt('Boodschappenlijstjes')}</h4>${ls.map(l => `<button type="button" role="menuitemradio" aria-checked="${l.id === cur}" data-list="${esc(l.id)}" class="${l.id === cur ? 'on' : ''}" style="--lc:${l.color}"><span class="ic lc-ic">${l.emoji || LISTS_ICON}</span>
+      pop.innerHTML = `<h4>${tt('Boodschappenlijstjes')}</h4>${ls.map(l => `<button type="button" role="menuitemradio" aria-checked="${l.id === cur}" data-list="${esc(l.id)}" class="${l.id === cur ? 'on' : ''}" style="--lc:${l.color}"><span class="ic lc-ic">${l.emoji ? esc(l.emoji) : LISTS_ICON}</span>
           <span class="t"><b>${esc(l.name)}${l.def ? `<i class="lc-star" aria-label="${tt('standaard')}">${STAR}</i>` : ''}</b><small>${[l.def ? tt('standaard') : '', l.open ? tn(l.open, '{n} te halen', '{n} te halen') : tt('leeg')].filter(Boolean).join(' · ')}</small></span>${l.id === cur ? tick : ''}</button>`).join('')}
         <div class="lists-acts">
           <button type="button" class="lists-act" data-act="new">+ ${tt('Nieuw lijstje')}</button>

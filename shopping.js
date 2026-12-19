@@ -263,9 +263,10 @@ const Shopping = (() => {
     return words.join(' ');
   }
 
-  function addOne(line, factor = 1, from = '') {
-    if (isHeading(line)) return;
-    const p = parse(line);
+  // raw: de tekst is een naam zoals hij is (bijv. een gerecht zonder recept uit een menu), geen ingrediëntregel
+  function addOne(line, factor = 1, from = '', raw = false) {
+    if (!raw && isHeading(line)) return;
+    const p = raw ? { qty: null, unit: '', name: String(line || '').trim() } : parse(line);
     if (!p.name) return;
     // Staat het in het enkelvoud (1 sjalot, 1 stukje gember)? Dan meervoud zodra het er meer worden.
     const sing = p.qty != null && p.qty <= 1 && !p.unit;
@@ -289,9 +290,9 @@ const Shopping = (() => {
 
   // meta: bij welk recept (en eventueel welk menu en welke gang) deze boodschappen horen.
   // Wordt per receptnaam bewaard in list.sources, voor de kolom Gerechten op laptop en iPad.
-  async function addFromRecipe(lines, factor, title, meta, listId = ID) {
+  async function addFromRecipe(lines, factor, title, meta, listId = ID, raw = false) {
     await withList(listId, () => {
-      lines.forEach(l => addOne(l, factor, title));
+      lines.forEach(l => addOne(l, factor, title, raw));
       if (meta && title) {
         list.sources = (list.sources || []).filter(s => s.title !== title);
         list.sources.push({ title, ...meta });

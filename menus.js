@@ -223,7 +223,7 @@ const Menus = (() => {
       // iconen: op de iPhone in de regel van '‹ Menu's' (meer ruimte voor de titel), anders naast de titel
       acts_html = `
             <button class="icon-btn" id="mkShop" aria-label="${tt('Boodschappen op de lijst zetten')}" title="${tt('Boodschappen op de lijst')}"${entries.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
-            <button class="icon-btn" id="mkPdf" aria-label="${tt('Menu als pdf')}" title="${tt('Menu als pdf (menukaart, met of zonder recepten)')}"${entries.length ? '' : ' disabled'}>${ICONS.share}</button>
+            <button class="icon-btn" id="mkPdf" aria-label="${tt('Menu delen')}" title="${tt('Menukaart delen als pdf of afbeelding')}"${entries.length ? '' : ' disabled'}>${ICONS.share}</button>
             <button class="icon-btn" id="mkPlan" aria-label="${tt('Kookplanning met AI')}" title="${tt('Kookplanning met je eigen AI')}"${dishes.length ? '' : ' disabled'}>${PLAN_ICON}</button>
             ${one ? '' : `<button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`}`;
       main = `<div class="mm-main">
@@ -537,7 +537,7 @@ ${blocks.join('\n\n---\n\n')}
         const ls = pick.filter(x => x.gr === gr);
         if (ls.length) await Shopping.addFromRecipe(ls.map(x => x.line), gr.serv / gr.base, gr.title, {
           ...(gr.item ? {} : { recipeId: gr.src.id, servings: gr.serv }), sub: gr.sub || '', course: gr.course || '', courses: coursesOfMenu(m),
-          menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons }, target());
+          menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons }, target(), !!gr.item);
       }
       await rememberPantry(rows.filter(x => !x.gr.item).map(x => ({ line: x.line, buy: x.buy })));
       s.close(); Shopping.updateBadge();
@@ -548,26 +548,32 @@ ${blocks.join('\n\n---\n\n')}
   async function openPdf(m, dishes, courses) {   // dishes: recepten en afbeeldingen met een naam
     const nRec = dishes.filter(d => !d.r.item).length;
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>${tt('Menu als pdf')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
+      <div class="sheet-head"><h3>${tt('Menu delen')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
       <div id="pdfBody">
-        <p class="acc-sheet-text">${tt('Wat wil je in de pdf?')}</p>
+        <p class="acc-sheet-text">${tt('Wat wil je delen?')}</p>
         ${nRec ? `<button class="btn" id="pdfBook">${ICONS.pdf} ${tt('Menukaart met alle recepten')}</button>` : ''}
         <button class="btn${nRec ? ' ghost' : ''}" id="pdfCard">${ICONS.pdf} ${tt('Alleen de menukaart')}</button>
+        <button class="btn ghost" id="pdfImg">${ICONS.camera} ${tt('Menukaart als afbeelding')}</button>
         ${nRec ? `<p class="small-note">${tn(m.persons, 'De recepten staan erin voor {n} persoon, zoals in het menu.', 'De recepten staan erin voor {n} personen, zoals in het menu.')}</p>` : ''}
-      </div>`, tt('Menu als pdf'));
+      </div>`, tt('Menu delen'));
     const groups = () => courses.map(c => ({ course: c, dishes: dishes.filter(d => d.course === c).map(d => ({ ...d.r, _ph: placeholder(d.r.id) })) }));
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
-    const ready = (blob, name, text) => {
-      const file = new File([blob], name, { type: 'application/pdf' }), href = URL.createObjectURL(blob);
+    const ready = (blob, name, text, img = false) => {
+      const file = new File([blob], name, { type: img ? 'image/jpeg' : 'application/pdf' }), href = URL.createObjectURL(blob);
       if (!s.el.isConnected) return;
       s.$('#pdfBody').innerHTML = `
         <p class="acc-sheet-text">${text}</p>
         ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} ${tt('Delen…')}</button>` : ''}
-        <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${ICONS.pdf} ${tt('Pdf bekijken of bewaren')}</a>`;
+        ${img ? `<img class="mk-img" src="${href}" alt="${tt('Menukaart')}">` : ''}
+        <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${img ? `${ICONS.camera} ${tt('Afbeelding bekijken of bewaren')}` : `${ICONS.pdf} ${tt('Pdf bekijken of bewaren')}`}</a>`;
       const send = s.$('#pdfSend');
       if (send) send.onclick = async () => { try { await navigator.share({ files: [file], title: m.title }); s.close(); } catch { /* geannuleerd */ } };
     };
     const fail = err => { if (s.el.isConnected) s.$('#pdfBody').innerHTML = `<p class="sync-msg">${esc(err.message)}</p>`; };
+    s.$('#pdfImg').onclick = async () => {
+      s.$('#pdfBody').innerHTML = loaderHtml(tt('Menukaart maken…'));
+      try { ready(await RecipePdf.menuImage({ ...m, dateText: fmtDate(m.date) }, groups()), `menukaart-${slug}.jpg`, tt('De menukaart van <strong>{t}</strong> is klaar als afbeelding. Deel hem met je gasten, bijvoorbeeld in WhatsApp.', { t: esc(m.title) }), true); } catch (err) { fail(err); }
+    };
     s.$('#pdfCard').onclick = async () => {
       s.$('#pdfBody').innerHTML = loaderHtml(tt('Menukaart maken…'));
       try { ready(await RecipePdf.menu({ ...m, dateText: fmtDate(m.date) }, groups()), `menu-${slug}.pdf`, tt('De menukaart van <strong>{t}</strong> is klaar. Print hem voor op tafel of stuur hem naar je gasten.', { t: esc(m.title) })); } catch (err) { fail(err); }

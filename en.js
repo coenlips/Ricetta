@@ -1,6 +1,15 @@
 'use strict';
 // Engelse teksten. Sleutel = de Nederlandse tekst uit de code (zie i18n.js). Variabelen: {naam}.
 const I18N_EN = {
+"Menu delen": "Share menu",
+"Wat wil je delen?": "What do you want to share?",
+"Menukaart als afbeelding": "Menu card as image",
+"Menukaart": "Menu card",
+"Afbeelding bekijken of bewaren": "View or save image",
+"Menukaart delen als pdf of afbeelding": "Share the menu card as PDF or image",
+"De afbeelding maken lukte niet.": "Making the image didn't work.",
+"De menukaart van <strong>{t}</strong> is klaar als afbeelding. Deel hem met je gasten, bijvoorbeeld in WhatsApp.": "The menu card for <strong>{t}</strong> is ready as an image. Share it with your guests, for example on WhatsApp.",
+"Nieuw: deel de menukaart van een menu als afbeelding, bijvoorbeeld in WhatsApp. Tik in een menu op de deelknop en kies <b>Menukaart als afbeelding</b>. Een afbeelding met naam komt nu ook als één boodschap op je lijst.": "New: share a menu's menu card as an image, for example on WhatsApp. Tap the share button in a menu and choose <b>Menu card as image</b>. An image with a name now also goes on your list as one item.",
 "Afbeelding met naam": "Image with a name",
 "Afbeelding of naam wijzigen": "Change image or name",
 "afbeelding of naam wijzigen": "change image or name",

@@ -349,6 +349,11 @@ const RecipePdf = (() => {
     return cv;
   }
   async function menu(m, groups) { return toPdf([await menuCanvas(m, groups)], [], '', m.title || tt('Menu')); }
+  // Menukaart als afbeelding (jpg), om te delen in bijvoorbeeld WhatsApp
+  async function menuImage(m, groups) {
+    const cv = await menuCanvas(m, groups);
+    return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error(tt('De afbeelding maken lukte niet.'))), 'image/jpeg', 0.9));
+  }
   // Menukaart met daarachter alle volledige recepten, in één pdf
   async function book(m, groups, recipes, { from, urlOf, placeholderOf, onStep }) {
     const pages = [await menuCanvas(m, groups)], links = [];
@@ -362,5 +367,5 @@ const RecipePdf = (() => {
     return toPdf(pages, links, '', m.title || tt('Menu'));
   }
 
-  return { make, render, menu, book };
+  return { make, render, menu, menuImage, book };
 })();

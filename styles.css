@@ -3659,3 +3659,4 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 .mi-rmphoto { font-size: 14px; }
 .mi-rmphoto[hidden] { display: none; }
 .mi-name { display: block; width: 100%; box-sizing: border-box; margin: 10px 0 14px; padding: 12px; font-family: inherit; font-size: 17px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 3px; }
+.mk-img { display: block; width: 100%; max-height: 50vh; object-fit: contain; margin: 4px 0 6px; box-shadow: 0 4px 14px -6px rgb(0 0 0 / .3); }

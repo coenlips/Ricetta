@@ -39,7 +39,8 @@ const I18N = (() => {
     return fill(s, v);
   }
   // Meervoud: tn(n, '{n} recept', '{n} recepten')
-  const tn = (n, one, many, v = {}) => tt(n === 1 ? one : many, { n, ...v });
+  // n hoort een getal te zijn; staat er (bijv. uit een back-up of gedeeld recept) tekst in, dan mag dat nooit html worden
+  const tn = (n, one, many, v = {}) => tt(n === 1 ? one : many, { n: n == null || typeof n === 'number' ? n : String(n).replace(/[<>&"']/g, ''), ...v });
   // '6 december 2026' → '6 December 2026'
   const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
   const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

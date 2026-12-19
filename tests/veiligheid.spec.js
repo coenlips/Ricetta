@@ -14,6 +14,45 @@ test('emoji van een boodschappenlijstje wordt als tekst getoond, niet als html',
   expect(await page.locator('img.kwaad').count()).toBe(0);
 });
 
+test('emoji in de lijstjeskiezer en het lijstjesmenu ook als tekst', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  const html = await page.evaluate(async () => {
+    const x = '<img class="kwaad" src="x">';
+    await DB.put({ id: Shopping.ID, name: 'Een', items: [{ id: 'a', name: 'melk', from: [], checked: false }], emoji: x });
+    await DB.put({ id: Shopping.ID + '-b', type: 'shoplist', name: 'Twee', items: [], emoji: x, createdAt: 1 });
+    location.hash = '#/boodschappen';
+    await new Promise(r => setTimeout(r, 600));
+    document.querySelector('#shopName').closest('h2').click();
+    document.querySelector('#shopLists, [aria-haspopup="menu"]')?.click();
+    await new Promise(r => setTimeout(r, 300));
+    return document.querySelectorAll('.lc-ic').length;
+  });
+  expect(html).toBeGreaterThan(0);   // het menu met lijstjes staat open
+  expect(await page.locator('img.kwaad').count()).toBe(0);
+});
+
+test('foto-adres, personen en porties uit een aangepaste back-up worden nooit html', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  const out = await page.evaluate(async () => {
+    const x = '"><img class="kwaad" src="x">';
+    await DB.putMany([
+      { id: 'k1', title: 'Kwaad', ingredients: '1 ei', steps: 'Kook', photo: x, servings: x, createdAt: 1 },
+      { id: '__menu-k', type: 'menu', kind: 'anders', title: 'Kwaad menu', persons: x, courses: ['Hoofdgerecht'], dishes: [{ id: 'k1', course: 'Hoofdgerecht' }], createdAt: 1 },
+    ]);
+    await loadRecipes();
+    const seen = [];
+    for (const h of ['#/menus', '#/menu/__menu-k', '#/r/k1', '#/']) {
+      location.hash = h; await new Promise(r => setTimeout(r, 500));
+      seen.push([h, document.querySelectorAll('img.kwaad').length, document.querySelector('#view').textContent.includes('Kwaad')]);
+    }
+    openPeek(state.recipes.find(r => r.id === 'k1'), 'k1');
+    await new Promise(r => setTimeout(r, 300));
+    seen.push(['peek', document.querySelectorAll('img.kwaad').length, !!document.querySelector('.peek')]);
+    return seen;
+  });
+  for (const [waar, kwaad, getoond] of out) { expect(kwaad, waar).toBe(0); expect(getoond, waar).toBe(true); }
+});
+
 for (const [lang, url, locale, other] of [['nl', '/over/', 'nl-NL', 'en'], ['en', '/over/en/', 'en-GB', 'nl']]) {
   test.describe(`Over-pagina ${lang}`, () => {
     test.use({ locale });

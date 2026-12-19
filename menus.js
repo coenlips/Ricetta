@@ -224,7 +224,7 @@ const Menus = (() => {
           <p>${[`${tn(m.persons, '{n} persoon', '{n} personen')}`, `${tn(dishes.length, '{n} gerecht', '{n} gerechten')}`, courses.length ? `${tn(courses.length, '{n} gang', '{n} gangen')}` : ''].filter(Boolean).join(' · ')}</p></div>
           ${one ? '' : `<div class="mm-acts">${acts_html}</div>`}</div>
         ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(tt(c))}</h3><div class="mm-grid">${dishes.filter(d => d.course === c).map(d => `
-          <a class="mm-dish" href="#/r/${encodeURIComponent(d.r.id)}" data-course="${esc(c)}"><div class="ph"><img src="${d.r.photo || placeholder(d.r.id)}" alt="" loading="lazy"></div>
+          <a class="mm-dish" href="#/r/${encodeURIComponent(d.r.id)}" data-course="${esc(c)}"><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy"></div>
             <b>${esc(d.r.title)}</b>${timeOf(d.r) ? `<small>${timeOf(d.r)}</small>` : ''}</a>`).join('')}</div></section>`).join('')
           : `<div class="mm-empty"><p>${tt('Nog geen gerechten in dit menu.')}</p><button class="btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk">${ICONS.edit} ${tt('Gerechten kiezen')}</button></div>`}
       </div>`;
@@ -459,7 +459,7 @@ ${blocks.join('\n\n---\n\n')}
         <p class="mk-sub">${[fmtDate(m.date), `${tn(m.persons, '{n} persoon', '{n} personen')}`].filter(Boolean).map(t => `<span class="nowrap">${esc(t)}</span>`).join(' · ')}</p>
         <div class="mk-orn" aria-hidden="true">✦ ✦ ✦</div>
         ${courses.length ? courses.map(c => `<div class="mk-course"><h4>${esc(tt(c))}</h4>${dishes.filter(d => d.course === c).map(d => `
-          <a class="mk-dish" href="#/r/${encodeURIComponent(d.r.id)}"><img src="${d.r.photo || placeholder(d.r.id)}" alt=""><span><b>${esc(d.r.title)}</b>${timeOf(d.r) ? `<small>${timeOf(d.r)}</small>` : ''}</span></a>`).join('')}</div>`).join('')
+          <a class="mk-dish" href="#/r/${encodeURIComponent(d.r.id)}"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><span><b>${esc(d.r.title)}</b>${timeOf(d.r) ? `<small>${timeOf(d.r)}</small>` : ''}</span></a>`).join('')}</div>`).join('')
           : tt('<p class="mk-none">Nog geen gerechten. Tik op <b>Menu aanpassen</b> om recepten toe te voegen.</p>')}
         <div class="mk-orn" aria-hidden="true">✦ ✦ ✦</div>
       </div></div>
@@ -663,11 +663,11 @@ ${blocks.join('\n\n---\n\n')}
           <div class="chips ms-kinds">${Object.entries(KINDS).map(([k, d]) => `<button type="button" class="chip${m.kind === k ? ' on' : ''}" data-kind="${k}">${d.emoji ? d.emoji + ' ' : ''}${d.label}</button>`).join('')}</div>
           <div class="ms-stat">
             <label><span>${tt('Datum')}</span><input type="date" id="msDate" value="${esc(m.date || '')}"></label>
-            <label><span>${tt('Personen')}</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="${tt('Minder personen')}">−</button><b id="msPers">${m.persons}</b><button type="button" id="msPlus" aria-label="${tt('Meer personen')}">+</button></span></label>
+            <label><span>${tt('Personen')}</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="${tt('Minder personen')}">−</button><b id="msPers">${esc(m.persons)}</b><button type="button" id="msPlus" aria-label="${tt('Meer personen')}">+</button></span></label>
           </div>
         </div>
         ${courses.map(c => `<section class="mm-course" data-drop="${esc(c)}"><h3>${esc(c)}</h3><div class="mm-grid">
-          ${dishes.filter(d => d.course === c).map(d => `<div class="mm-dish mm-edish" draggable="true" data-drag="${esc(d.r.id)}" data-from="${esc(c)}"><div class="ph"><img src="${d.r.photo || placeholder(d.r.id)}" alt=""><button type="button" class="mm-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen" title="${tt('Weghalen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><b>${esc(d.r.title)}</b></div>`).join('')}
+          ${dishes.filter(d => d.course === c).map(d => `<div class="mm-dish mm-edish" draggable="true" data-drag="${esc(d.r.id)}" data-from="${esc(c)}"><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><button type="button" class="mm-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen" title="${tt('Weghalen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><b>${esc(d.r.title)}</b></div>`).join('')}
           ${dishes.some(d => d.course === c) ? '' : `<div class="mm-dish mm-dropzone" aria-hidden="true"><div class="ph">${POT_PLUS}<span>${tt('Sleep hier een gerecht naartoe')}</span></div></div>`}
         </div></section>`).join('')}
         ${extra.length ? `<div class="ms-more"><span>${tt('Gang toevoegen:')}</span>${extra.map(c => `<button type="button" class="chip" data-gang="${esc(c)}" data-drop="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : ''}
@@ -681,11 +681,11 @@ ${blocks.join('\n\n---\n\n')}
           <div class="chips ms-kinds">${Object.entries(KINDS).map(([k, d]) => `<button type="button" class="chip${m.kind === k ? ' on' : ''}" data-kind="${k}">${d.emoji ? d.emoji + ' ' : ''}${d.label}</button>`).join('')}</div>
           <div class="ms-stat">
             <label><span>${tt('Datum')}</span><input type="date" id="msDate" value="${esc(m.date || '')}"></label>
-            <label><span>${tt('Personen')}</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="${tt('Minder personen')}">−</button><b id="msPers">${m.persons}</b><button type="button" id="msPlus" aria-label="${tt('Meer personen')}">+</button></span></label>
+            <label><span>${tt('Personen')}</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="${tt('Minder personen')}">−</button><b id="msPers">${esc(m.persons)}</b><button type="button" id="msPlus" aria-label="${tt('Meer personen')}">+</button></span></label>
           </div>
         </div>
         ${courses.map(c => `<h3>${esc(tt(c))}</h3>
-          ${dishes.filter(d => d.course === c).map(d => `<div class="ms-row"><img src="${d.r.photo || placeholder(d.r.id)}" alt=""><b>${esc(d.r.title)}</b><button type="button" class="ms-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen">×</button></div>`).join('')}
+          ${dishes.filter(d => d.course === c).map(d => `<div class="ms-row"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><b>${esc(d.r.title)}</b><button type="button" class="ms-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen">×</button></div>`).join('')}
           <button type="button" class="ms-add" data-add="${esc(c)}">+ ${tt('Recept toevoegen')}</button>`).join('')}
         ${extra.length ? `<div class="ms-more"><span>${tt('Gang toevoegen:')}</span>${extra.map(c => `<button type="button" class="chip" data-gang="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : ''}
         <button type="button" class="ed-del" id="msDel">${tt('Menu verwijderen')}</button>
@@ -720,7 +720,7 @@ ${blocks.join('\n\n---\n\n')}
       list.innerHTML = rs.length ? rs.map(x => {
         const inMenu = m.dishes.some(d => d.id === x.id);
         return `<li class="me-item${inMenu ? ' in' : ''}" draggable="true" data-drag="${esc(x.id)}" title="${tt('Sleep naar een gang')}">
-          <img src="${x.photo || placeholder(x.id)}" alt="" loading="lazy" draggable="false"><span><b>${esc(x.title)}</b>${(x.courses || []).length ? `<small>${esc(x.courses.join(', '))}</small>` : ''}</span>
+          <img src="${esc(x.photo || placeholder(x.id))}" alt="" loading="lazy" draggable="false"><span><b>${esc(x.title)}</b>${(x.courses || []).length ? `<small>${esc(x.courses.join(', '))}</small>` : ''}</span>
           ${inMenu ? tt('<i class="me-in" aria-label="Staat in het menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>') : ''}</li>`;
       }).join('') : tt('<li class="pick-none">Geen recepten gevonden.</li>');
     }
@@ -769,7 +769,7 @@ ${blocks.join('\n\n---\n\n')}
           .sort((a, b) => ((b.courses || []).includes(course) - (a.courses || []).includes(course)) || a.title.localeCompare(b.title, 'nl'));
         s.$('#mpList').innerHTML = list.length ? list.map(x => {
           const on = m.dishes.some(d => d.id === x.id && d.course === course);
-          return `<li><button type="button" class="mp-row${on ? ' on' : ''}" data-mp="${esc(x.id)}" aria-pressed="${on}"><img src="${x.photo || placeholder(x.id)}" alt="" loading="lazy"><b>${esc(x.title)}</b><span class="tick" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`;
+          return `<li><button type="button" class="mp-row${on ? ' on' : ''}" data-mp="${esc(x.id)}" aria-pressed="${on}"><img src="${esc(x.photo || placeholder(x.id))}" alt="" loading="lazy"><b>${esc(x.title)}</b><span class="tick" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`;
         }).join('') : tt('<li class="pick-none">Geen recepten gevonden.</li>');
         s.el.querySelectorAll('[data-mp]').forEach(b => b.onclick = () => {
           const id = b.dataset.mp, i = m.dishes.findIndex(d => d.id === id && d.course === course);

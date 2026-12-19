@@ -1109,7 +1109,7 @@ const Shopping = (() => {
       const order = [...new Set([...(s.courses || []), ...dishes.map(d => d.course || '')])];
       const meta = [shortDate(s.menuDate), s.persons ? `${tn(s.persons, '{n} persoon', '{n} personen')}` : ''].filter(Boolean).join(' · ');
       return `<section class="dish-blk">
-        <header><b>${s.menuEmoji ? `${s.menuEmoji} ` : ''}${esc(s.menuTitle || tt('Menu'))}</b>${meta ? `<span>${esc(meta)}</span>` : ''}</header>
+        <header><b>${s.menuEmoji ? `${esc(s.menuEmoji)} ` : ''}${esc(s.menuTitle || tt('Menu'))}</b>${meta ? `<span>${esc(meta)}</span>` : ''}</header>
         ${order.map(c => { const ds = dishes.filter(d => (d.course || '') === c); return ds.length ? `${c ? `<p class="gang">${esc(tt(c))}</p>` : ''}${ds.map(dish).join('')}` : ''; }).join('')}
       </section>`;
     };

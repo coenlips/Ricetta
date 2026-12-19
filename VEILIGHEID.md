@@ -23,7 +23,7 @@ De server (`server/api.php`, `server/cron.php`) is gewone PHP zonder onderdelen 
 
 Alle onderdelen staan op de eigen site. De app laadt geen scripts, lettertypes of opmaak van een CDN of een andere site.
 
-**Eén uitzondering voor gegevens: Open Food Facts** (sinds 13 december 2026). Scan je een product bij Boodschappen, dan vraagt de app de naam, de productinformatie en het plaatje op bij `world.openfoodfacts.org` en `images.openfoodfacts.org`. Alleen de streepjescode gaat daarheen; Open Food Facts ziet wel het IP-adres. Alles wat terugkomt, wordt ge-escaped, en de Content-Security-Policy staat alleen deze twee adressen toe. Dit staat ook in de privacyverklaring.
+**Eén uitzondering voor gegevens: Open Food Facts** (sinds 13 december 2026). Scan je een product bij Boodschappen, dan vraagt de app de naam, de productinformatie en het plaatje op bij `world.openfoodfacts.org` en `images.openfoodfacts.org`. Alleen de streepjescode gaat daarheen; Open Food Facts ziet wel het IP-adres. Alles wat terugkomt, wordt ge-escaped. Gegevens ophalen mag volgens de Content-Security-Policy alleen bij de eigen site, de eigen server en deze twee adressen (plaatjes tonen mag van elk https-adres). Dit staat ook in de privacyverklaring.
 
 Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app en de pagina `over/` nodig hebben (zie `.github/workflows/pages.yml`). `server/`, `tests/`, `tools/`, `README.md` en `VEILIGHEID.md` staan niet op ricetta-app.nl.
 
@@ -40,7 +40,7 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 
 ## Verbeterd op 19 december 2026 (1.73.2)
 
-1. **Emoji van een boodschappenlijstje wordt ge-escaped.** De app zette dat teken rechtstreeks in de pagina. Je kiest het uit een vaste rij, maar via een aangepast back-upbestand had er html in kunnen staan.
+1. **De laatste ruwe gegevens worden ge-escaped:** de emoji van een boodschappenlijstje en van een menu, foto-adressen in menu's en lijstjes, en het aantal porties of personen. Met een aangepast back-upbestand (of bij de porties: een toegestuurd recept) had daar html in kunnen staan. Scripts werden al tegengehouden, maar neptekst of een neplink niet.
 2. **Content-Security-Policy op de Over-pagina's** (`over/` en `over/en/`). Die staan op hetzelfde adres als de app, maar hadden deze bescherming nog niet. Het script staat nu in `over/over.js` en er is geen inline `onclick` meer.
 
 ## Verbeterd op 12 december 2026

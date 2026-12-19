@@ -222,7 +222,7 @@ const Menus = (() => {
       const kick = [m.kind && m.kind !== 'anders' ? `${KINDS[m.kind]?.emoji || ''} ${KINDS[m.kind]?.label || ''}` : '', fmtDate(m.date)].filter(s => s.trim()).join(' · ');
       // iconen: op de iPhone in de regel van '‹ Menu's' (meer ruimte voor de titel), anders naast de titel
       acts_html = `
-            <button class="icon-btn" id="mkShop" aria-label="${tt('Boodschappen op de lijst zetten')}" title="${tt('Boodschappen op de lijst')}"${dishes.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
+            <button class="icon-btn" id="mkShop" aria-label="${tt('Boodschappen op de lijst zetten')}" title="${tt('Boodschappen op de lijst')}"${entries.length ? '' : ' disabled'}>${ICONS.basketPlus}</button>
             <button class="icon-btn" id="mkPdf" aria-label="${tt('Menu als pdf')}" title="${tt('Menu als pdf (menukaart, met of zonder recepten)')}"${entries.length ? '' : ' disabled'}>${ICONS.share}</button>
             <button class="icon-btn" id="mkPlan" aria-label="${tt('Kookplanning met AI')}" title="${tt('Kookplanning met je eigen AI')}"${dishes.length ? '' : ' disabled'}>${PLAN_ICON}</button>
             ${one ? '' : `<button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`}`;
@@ -248,7 +248,7 @@ const Menus = (() => {
       view.querySelectorAll('a.mm-dish').forEach(el => el.addEventListener('click', () => {
         state.fromMenu = m.id; state.fromMenuTitle = m.title || tt('Menu'); state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
       }));
-      $('#mkShop').onclick = () => openShop(m, dishes);
+      $('#mkShop').onclick = () => openShop(m, entries);
       $('#mkPdf').onclick = () => openPdf(m, entries, courses);
       $('#mkPlan').onclick = () => openPlan(m, dishes, courses.filter(c => dishes.some(d => d.course === c)));
     }
@@ -485,17 +485,20 @@ ${blocks.join('\n\n---\n\n')}
   // Boodschappen voor het hele menu: per gerecht omgerekend naar het aantal personen; wat meestal in huis is staat uit
   // Boodschappen voor het hele menu. Elk gerecht en elk gekoppeld onderdeel (bijv. oubliehoorntjes) is een groep
   // met een eigen portiekiezer; alles begint op het aantal personen van het menu.
-  function openShop(m, dishes) {
+  function openShop(m, dishes) {   // dishes: recepten en afbeeldingen met een naam
     const groups = [];
     dishes.forEach(({ r, course }) => {
+      // Afbeelding met een naam: één boodschap met die naam, zonder porties
+      if (r.item) { groups.push({ g: r.id, src: null, item: true, title: r.title, course, skip: new Set() }); return; }
       const parts = relatedOf(r).parts.filter(Boolean);
       const linked = ingredientLinks(ingrNoTools(r.ingredients), parts);
       groups.push({ g: r.id, src: r, title: r.title, course, skip: new Set(linked.keys()) });
       parts.forEach(p => groups.push({ g: r.id + '>' + p.id, src: p, title: p.title, course, sub: tt('onderdeel van {t}', { t: r.title }), skip: new Set() }));
     });
-    groups.forEach(gr => { gr.base = Math.max(1, +gr.src.servings || 1); gr.serv = Math.max(1, +m.persons || 4); });
+    groups.forEach(gr => { gr.base = gr.item ? 1 : Math.max(1, +gr.src.servings || 1); gr.serv = gr.item ? 1 : Math.max(1, +m.persons || 4); });
     const rows = [];
-    groups.forEach(gr => ingrNoTools(gr.src.ingredients).forEach((l, i) => {
+    groups.filter(gr => gr.item).forEach(gr => rows.push({ key: gr.g + ':0', gr, line: gr.title, buy: true, home: false }));
+    groups.filter(gr => !gr.item).forEach(gr => ingrNoTools(gr.src.ingredients).forEach((l, i) => {
       if (l.startsWith('#') || gr.skip.has(i) || Shopping.isHeading(l)) return;
       const home = inPantry(l);
       rows.push({ key: gr.g + ':' + i, gr, line: l, buy: !home, home });
@@ -513,8 +516,8 @@ ${blocks.join('\n\n---\n\n')}
         const rs = rows.filter(x => x.gr === gr);
         if (!rs.length) return '';
         return `<div class="shop-group">
-          <div class="shop-head mx-shop-head"><span class="mx-shop-title"><b>${esc(gr.title)}</b>${gr.sub ? `<small>${esc(gr.sub)}</small>` : ''}</span>
-            <span class="stepper shop-stepper" aria-label="${tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${tt('Meer porties')}">+</button></span></div>
+          <div class="shop-head mx-shop-head"><span class="mx-shop-title"><b>${esc(gr.title)}</b>${gr.sub ? `<small>${esc(gr.sub)}</small>` : ''}${gr.item ? `<small>${tt('Zonder recept')}</small>` : ''}</span>
+            ${gr.item ? '' : `<span class="stepper shop-stepper" aria-label="${tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${tt('Meer porties')}">+</button></span>`}</div>
           ${rs.map(x => `<button type="button" class="shop-row${x.buy ? ' on' : ''}" data-k="${esc(x.key)}" role="checkbox" aria-checked="${x.buy}">
             <span class="tick" aria-hidden="true">${x.buy ? '✓' : ''}</span><span class="shop-text"><span class="shop-name">${esc(textOf(x))}</span>${x.home && !x.buy ? '<small>meestal in huis</small>' : ''}</span></button>`).join('')}
         </div>`;
@@ -533,10 +536,10 @@ ${blocks.join('\n\n---\n\n')}
       for (const gr of groups) {
         const ls = pick.filter(x => x.gr === gr);
         if (ls.length) await Shopping.addFromRecipe(ls.map(x => x.line), gr.serv / gr.base, gr.title, {
-          recipeId: gr.src.id, servings: gr.serv, sub: gr.sub || '', course: gr.course || '', courses: coursesOfMenu(m),
+          ...(gr.item ? {} : { recipeId: gr.src.id, servings: gr.serv }), sub: gr.sub || '', course: gr.course || '', courses: coursesOfMenu(m),
           menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons }, target());
       }
-      await rememberPantry(rows.map(x => ({ line: x.line, buy: x.buy })));
+      await rememberPantry(rows.filter(x => !x.gr.item).map(x => ({ line: x.line, buy: x.buy })));
       s.close(); Shopping.updateBadge();
       toast(tn(pick.length, '{n} item op de lijst', '{n} items op de lijst'));
     };

@@ -40,7 +40,7 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 
 ## Verbeterd op 19 december 2026 (1.73.2)
 
-1. **De laatste ruwe gegevens worden ge-escaped:** de emoji van een boodschappenlijstje en van een menu, foto-adressen in menu's en lijstjes, en het aantal porties of personen. Met een aangepast back-upbestand (of bij de porties: een toegestuurd recept) had daar html in kunnen staan. Scripts werden al tegengehouden, maar neptekst of een neplink niet.
+1. **Meer gegevens worden ge-escaped** (op één plek na, zie hieronder)**:** de emoji van een boodschappenlijstje en van een menu, foto-adressen in menu's en lijstjes, en het aantal porties of personen. Met een aangepast back-upbestand (of bij de porties: een toegestuurd recept) had daar html in kunnen staan. Scripts werden al tegengehouden, maar neptekst of een neplink niet.
 2. **Content-Security-Policy op de Over-pagina's** (`over/` en `over/en/`). Die staan op hetzelfde adres als de app, maar hadden deze bescherming nog niet. Het script staat nu in `over/over.js` en er is geen inline `onclick` meer.
 
 ## Verbeterd op 12 december 2026
@@ -59,6 +59,7 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 
 ## Kleine punten om te onthouden
 
+- **Nog open (19 december 2026):** in het venster Boodschappen bij een menu (`menus.js`, `gr.serv = m.persons`) wordt het aantal personen nog niet opgeschoond. Via een aangepast back-upbestand kan daar neptekst verschijnen. Scripts worden tegengehouden. Oplossing: er een getal van maken.
 - `verify_poll` en `signup` laten zien of een e-mailadres al een account heeft. Dat is gebruikelijk en lastig te vermijden.
 - De oude actie `request_account` maakt nog zonder bevestiging een account. Hij is beperkt tot 3 per uur per IP. Weghalen kan zodra niemand meer een heel oude versie van de app gebruikt.
 

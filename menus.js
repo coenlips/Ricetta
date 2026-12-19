@@ -485,7 +485,7 @@ ${blocks.join('\n\n---\n\n')}
       groups.push({ g: r.id, src: r, title: r.title, course, skip: new Set(linked.keys()) });
       parts.forEach(p => groups.push({ g: r.id + '>' + p.id, src: p, title: p.title, course, sub: tt('onderdeel van {t}', { t: r.title }), skip: new Set() }));
     });
-    groups.forEach(gr => { gr.base = Math.max(1, +gr.src.servings || 1); gr.serv = m.persons; });
+    groups.forEach(gr => { gr.base = Math.max(1, +gr.src.servings || 1); gr.serv = Math.max(1, +m.persons || 4); });
     const rows = [];
     groups.forEach(gr => ingrNoTools(gr.src.ingredients).forEach((l, i) => {
       if (l.startsWith('#') || gr.skip.has(i) || Shopping.isHeading(l)) return;

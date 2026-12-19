@@ -27,6 +27,7 @@ test('emoji in de lijstjeskiezer en het lijstjesmenu ook als tekst', async ({ pa
     await new Promise(r => setTimeout(r, 300));
     return document.querySelectorAll('.lc-ic').length;
   });
+  expect(await page.evaluate(() => Shopping.pickerHtml())).not.toContain('<img class="kwaad"');   // kiezer bij het toevoegen
   expect(html).toBeGreaterThan(0);   // het menu met lijstjes staat open
   expect(await page.locator('img.kwaad').count()).toBe(0);
 });
@@ -48,8 +49,16 @@ test('foto-adres, personen en porties uit een aangepaste back-up worden nooit ht
     openPeek(state.recipes.find(r => r.id === 'k1'), 'k1');
     await new Promise(r => setTimeout(r, 300));
     seen.push(['peek', document.querySelectorAll('img.kwaad').length, !!document.querySelector('.peek')]);
+    document.querySelector('.peek').closest('.sheet').querySelector('[data-close]').click();
+    location.hash = '#/menu/__menu-k'; await new Promise(r => setTimeout(r, 600));
     return seen;
   });
+  // Boodschappen bij het menu: de teller is een gewoon getal en rekent door
+  await page.click('#mkShop');
+  await expect(page.locator('.shop-stepper').first()).toHaveText(/^−\s*4\s*\+$/);
+  await page.locator('[data-plus]').first().click();
+  await expect(page.locator('.shop-stepper').first()).toHaveText(/^−\s*5\s*\+$/);
+  expect(await page.locator('img.kwaad').count()).toBe(0);
   for (const [waar, kwaad, getoond] of out) { expect(kwaad, waar).toBe(0); expect(getoond, waar).toBe(true); }
 });
 

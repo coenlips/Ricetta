@@ -342,3 +342,161 @@ test.describe('iPad liggend', () => {
     noErrors(errors);
   });
 });
+
+// ---- Ronde 3: naam precies zo op de lijst, en de menukaart als afbeelding ----
+
+test('menu met item: de naam komt precies zo op de lijst ("3 kazen", "Kaas:", "# Kaas" apart)', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 3, menu: true });
+  const namen = ['3 kazen', 'Kaas:', '2 kg Brood'];   // '# Kaas' naast 'Kaas:' wordt bewust samengevoegd (zelfde sleutel); apart getest hieronder
+  await setItems(page, namen.map((t, i) => ({ item: 'item-' + i, course: 'Hoofdgerecht', title: t, photo: '' })));
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkShop');
+  await page.click('#mkShop'); await page.waitForSelector('#shopPick');
+  const grp = page.locator('.shop-group:has-text("Zonder recept")');
+  await expect(grp).toHaveCount(3);
+  for (const g of await grp.all()) expect(await g.locator('.shop-row').getAttribute('aria-checked'), 'alles staat aangevinkt').toBe('true');
+  await page.click('#shopAdd'); await page.waitForTimeout(600);
+  const l = await listItems(page);
+  for (const n of namen) {
+    const hit = l.items.filter(i => (i.from || []).includes(n));
+    expect(hit, `"${n}" moet als één regel op de lijst staan`).toHaveLength(1);
+    expect(hit[0].name, `naam van "${n}"`).toBe(n);
+    expect(hit[0].qty == null || hit[0].qty === '', `"${n}" mag geen hoeveelheid krijgen`).toBe(true);
+  }
+  expect(l.items.filter(i => namen.some(n => (i.from || []).includes(n)))).toHaveLength(3);
+  // '# Kaas' alleen: niet stil weggelaten als kopje
+  await setItems(page, [{ item: 'item-h', course: 'Hoofdgerecht', title: '# Kaasbord', photo: '' }]);
+  await page.evaluate(() => { location.hash = '#/menus'; }); await page.waitForTimeout(300);
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkShop');
+  await page.click('#mkShop'); await page.waitForSelector('#shopPick');
+  await page.click('#shopAdd'); await page.waitForTimeout(600);
+  const h = (await listItems(page)).items.filter(i => (i.from || []).includes('# Kaasbord'));
+  expect(h, '"# Kaasbord" mag niet weggelaten worden').toHaveLength(1);
+  expect(h[0].name).toBe('# Kaasbord');
+  noErrors(errors);
+});
+
+// Vangt de blobs en de share-aanroep op
+const catchShare = page => page.addInitScript(() => {
+  window.__shared = [];
+  navigator.canShare = d => !!(d && d.files && d.files.length);
+  navigator.share = async d => { window.__shared.push({ n: d.files[0].name, t: d.files[0].type, s: d.files[0].size }); };
+});
+const jpegCheck = page => page.evaluate(async () => {
+  const b = window.__blobs.filter(x => x.type === 'image/jpeg').at(-1);
+  if (!b) return null;
+  const u = new Uint8Array(await b.arrayBuffer());
+  const bmp = await createImageBitmap(b);
+  return { size: b.size, soi: [u[0], u[1], u[2]], eoi: [u[u.length - 2], u[u.length - 1]], w: bmp.width, h: bmp.height };
+});
+
+test('menukaart als afbeelding: echte jpeg, voorbeeld, downloadlink .jpg, delen, pdf-knoppen werken nog', async ({ page }) => {
+  test.setTimeout(120_000);
+  await catchCards(page); await catchShare(page);
+  const errors = await openApp(page, { recipes: 3, menu: true });
+  let dialogs = 0; page.on('dialog', d => { dialogs++; d.dismiss(); });
+  await setItems(page, [KAAS]);
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkPdf');
+  await page.click('#mkPdf'); await page.waitForSelector('#pdfImg');
+  await expect(page.locator('.sheet-head h3, [role=dialog] h3').filter({ hasText: 'Menu delen' })).toHaveCount(1);
+  await expect(page.locator('#pdfBody')).toContainText('Wat wil je delen?');
+  expect(await page.locator('#pdfBook').count()).toBe(1);
+  expect(await page.locator('#pdfCard').count()).toBe(1);
+  await shot(page, 'iphone-deelvenster');
+  await page.click('#pdfImg'); await page.waitForSelector('img.mk-img', { timeout: 20000 });
+  // voorbeeld echt geladen
+  await page.waitForFunction(() => { const i = document.querySelector('img.mk-img'); return i && i.complete && i.naturalWidth > 0; });
+  const box = await page.locator('img.mk-img').boundingBox();
+  expect(box.width).toBeGreaterThan(100); expect(box.height).toBeGreaterThan(100);
+  const vp = page.viewportSize(); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 1);
+  // geldige jpeg
+  const j = await jpegCheck(page);
+  expect(j, 'er is een image/jpeg-blob gemaakt').not.toBeNull();
+  expect(j.soi).toEqual([0xFF, 0xD8, 0xFF]); expect(j.eoi).toEqual([0xFF, 0xD9]);
+  expect(j.size).toBeGreaterThan(10_000); expect(j.w).toBeGreaterThan(500); expect(j.h).toBeGreaterThan(500);
+  // downloadlink
+  const a = page.locator('#pdfOpen');
+  expect(await a.getAttribute('href')).toMatch(/^blob:/);
+  expect(await a.getAttribute('download')).toMatch(/^menukaart-.+\.jpg$/);
+  await expect(a).toContainText('Afbeelding bekijken of bewaren');
+  await expect(page.locator('#pdfBody')).toContainText('klaar als afbeelding');
+  await page.waitForTimeout(400); await shot(page, 'iphone-afbeelding-resultaat');
+  // delen met bestand
+  await page.click('#pdfSend'); await page.waitForTimeout(400);
+  const sh = await page.evaluate(() => window.__shared);
+  expect(sh).toHaveLength(1); expect(sh[0]).toMatchObject({ t: 'image/jpeg' }); expect(sh[0].n).toMatch(/\.jpg$/); expect(sh[0].s).toBeGreaterThan(10_000);
+  if (SHOTS) require('fs').writeFileSync(path.join(SHOTS, 'menukaart-afbeelding.jpg'), Buffer.from((await page.evaluate(() => window.__cards.at(-1))).split(',')[1], 'base64'));
+  await page.waitForTimeout(400);
+
+  // de pdf-knoppen werken nog en geven een pdf, geen jpg
+  await page.evaluate(() => document.querySelectorAll('[data-close]').forEach(b => b.click())); await page.waitForTimeout(400);
+  await page.click('#mkPdf'); await page.waitForSelector('#pdfCard');
+  await page.click('#pdfCard'); await page.waitForSelector('#pdfOpen', { timeout: 20000 });
+  expect(await page.locator('img.mk-img').count()).toBe(0);
+  expect(await page.getAttribute('#pdfOpen', 'download')).toMatch(/^menu-.+\.pdf$/);
+  expect(await page.evaluate(async () => (await window.__blobs.filter(b => b.type === 'application/pdf').at(-1).slice(0, 5).text()))).toBe('%PDF-');
+  await page.evaluate(() => document.querySelectorAll('[data-close]').forEach(b => b.click())); await page.waitForTimeout(400);
+  await page.click('#mkPdf'); await page.waitForSelector('#pdfBook');
+  await page.click('#pdfBook'); await page.waitForSelector('#pdfOpen', { timeout: 60000 });
+  expect(await page.getAttribute('#pdfOpen', 'download')).toMatch(/\.pdf$/);
+  expect(dialogs).toBe(0);
+  noErrors(errors);
+});
+
+test('menukaart als afbeelding: menu met alleen afbeeldingen met naam, ook zonder foto en met html', async ({ page }) => {
+  test.setTimeout(90_000);
+  await catchCards(page);
+  const errors = await openApp(page, { recipes: 2, menu: true });
+  await page.evaluate(async () => { const m = await DB.get('__menu-t'); m.dishes = [
+    { item: 'a', course: 'Hoofdgerecht', title: 'Kaasplank', photo: '' },
+    { item: 'b', course: 'Hoofdgerecht', title: '<img src=x onerror=alert(1)> ' + 'lang '.repeat(30), photo: '' }]; await DB.put(m); });
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkPdf');
+  await page.click('#mkPdf'); await page.waitForSelector('#pdfImg');
+  expect(await page.locator('#pdfBook').count()).toBe(0);
+  await page.click('#pdfImg'); await page.waitForSelector('img.mk-img', { timeout: 20000 });
+  const j = await jpegCheck(page);
+  expect(j.soi).toEqual([0xFF, 0xD8, 0xFF]); expect(j.eoi).toEqual([0xFF, 0xD9]);
+  expect(await page.locator('#view img[src="x"], img[src="x"]').count()).toBe(0);
+  noErrors(errors);
+});
+
+test.describe('Engels (menukaart als afbeelding)', () => {
+  test.use({ locale: 'en-GB' });
+  test('deelvenster en resultaat zijn vertaald', async ({ page }) => {
+    test.setTimeout(90_000);
+    await catchCards(page);
+    const errors = await openApp(page, { recipes: 3, menu: true });
+    await setItems(page, [KAAS]);
+    await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkPdf');
+    expect(await page.getAttribute('#mkPdf', 'aria-label')).toBe('Share menu');
+    await page.click('#mkPdf'); await page.waitForSelector('#pdfImg');
+    const t1 = await page.locator('#pdfBody').innerText();
+    expect(t1).toContain('What do you want to share?'); expect(t1.toLowerCase()).toContain('menu card as image');
+    expect(t1).not.toMatch(/Wat wil je|Menukaart als/i);
+    await page.click('#pdfImg'); await page.waitForSelector('img.mk-img', { timeout: 20000 });
+    const t2 = await page.locator('#pdfBody').innerText();
+    expect(t2.toLowerCase()).toContain('view or save image'); expect(t2).toContain('ready as an image');
+    expect(t2).not.toMatch(/klaar|bekijken of bewaren/i);
+    expect(await page.getAttribute('img.mk-img', 'alt')).toBe('Menu card');
+    noErrors(errors);
+  });
+});
+
+test.describe('iPad liggend (menukaart als afbeelding)', () => {
+  test.use({ viewport: { width: 1194, height: 834 } });
+  test('deelvenster en voorbeeld passen in beeld', async ({ page }) => {
+    test.setTimeout(90_000);
+    await catchCards(page);
+    const errors = await openApp(page, { recipes: 3, menu: true });
+    await setItems(page, [KAAS]);
+    await page.evaluate(() => { location.hash = '#/menu/__menu-t'; }); await page.waitForSelector('#mkPdf');
+    await page.click('#mkPdf'); await page.waitForSelector('#pdfImg');
+    await shot(page, 'ipad-deelvenster');
+    await page.click('#pdfImg'); await page.waitForSelector('img.mk-img', { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelector('img.mk-img').naturalWidth > 0);
+    const b = await page.locator('img.mk-img').boundingBox(), a = await page.locator('#pdfOpen').boundingBox();
+    expect(b.y).toBeGreaterThanOrEqual(0); expect(a.y + a.height).toBeLessThanOrEqual(834);
+    expect(b.y + b.height).toBeLessThanOrEqual(a.y + 1);   // voorbeeld overlapt de knop niet
+    await shot(page, 'ipad-afbeelding-resultaat');
+    noErrors(errors);
+  });
+});

@@ -111,7 +111,7 @@ test('slepen: zonder getal telt als 1; afgevinkte boodschappen doen niet mee', a
   noErrors(s.errors);
 });
 
-test('slepen: korte tik vinkt nog af, scrollen start geen slepen, plusknop en prullenbak werken', async ({ page }) => {
+test('slepen: korte tik vinkt nog af, scrollen start geen slepen, aantal en vegen werken', async ({ page }) => {
   const s = await setup(page, [{ name: 'appel' }, { name: 'melk' }, { name: 'kaas' }]);
   // korte tik
   let a = await s.box(0);
@@ -124,16 +124,24 @@ test('slepen: korte tik vinkt nog af, scrollen start geen slepen, plusknop en pr
   expect(await page.locator('.shop-ghost').count()).toBe(0);
   await s.touch('touchEnd'); await page.waitForTimeout(300);
   const before = (await s.rows()).map(r => r.name);
-  // plus (ook lang aanhouden) start geen slepen
-  const plus = await page.evaluate(() => { const r = document.querySelector('.shop-item:not(.done) [data-q="1"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  // het aantal (ook lang aanhouden) start geen slepen
+  const plus = await page.evaluate(() => { const r = document.querySelector('.shop-item:not(.done) .shop-qty b').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   await s.touch('touchStart', plus.x, plus.y); await page.waitForTimeout(700);
   expect(await page.locator('.shop-ghost').count()).toBe(0);
   await s.touch('touchEnd'); await page.waitForTimeout(300);
-  const amount0 = Number((await s.rows())[0].amount);   // vasthouden op de plusknop mag zelf meetellen; slepen start het niet
-  await page.locator('.shop-item:not(.done) [data-q="1"]').first().tap();
+  const amount0 = Number((await s.rows())[0].amount);   // vasthouden op het aantal mag zelf meetellen; slepen start het niet
+  // plus en min zijn pas na een tik op het aantal te zien; dan werkt de plusknop
+  await page.locator('.shop-item:not(.done) .shop-qty b').first().tap();
   await page.waitForTimeout(400);
   expect(Number((await s.rows())[0].amount)).toBe(amount0 + 1);
-  await page.locator('.shop-item:not(.done) .shop-del').first().tap(); await page.waitForTimeout(400);
+  await page.locator('.shop-item:not(.done) [data-q="1"]').first().tap();
+  await page.waitForTimeout(400);
+  expect(Number((await s.rows())[0].amount)).toBe(amount0 + 2);
+  // verwijderen: ver naar links vegen (geen prullenbakje meer)
+  const d = await s.box(0);
+  await s.touch('touchStart', d.x + 100, d.y);
+  for (let k = 1; k <= 8; k++) { await s.touch('touchMove', d.x + 100 - 40 * k, d.y); await page.waitForTimeout(25); }
+  await s.touch('touchEnd'); await page.waitForTimeout(700);
   expect((await s.rows()).filter(r => !r.done).map(r => r.name)).toEqual(before.filter(n => n !== 'appel').slice(1));
   noErrors(s.errors);
 });

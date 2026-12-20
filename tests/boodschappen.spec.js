@@ -538,18 +538,22 @@ test('aantallen aanpassen met plus en min', async ({ page }) => {
   const row = t => page.locator('.shop-item', { hasText: t });
   const qty = t => row(t).locator('.shop-qty b');
   await expect(qty('gehakt')).toHaveText('400 g');
-  await row('gehakt').locator('[data-q="1"]').click(); await expect(qty('gehakt')).toHaveText('450 g');
+  // Plus en min zijn verborgen; een tik op het aantal doet er één stap bij (zelfde stap als plus) en laat ze zien
+  await expect(row('gehakt').locator('[data-q="1"]')).toBeHidden();
+  await qty('gehakt').click(); await expect(qty('gehakt')).toHaveText('450 g');
+  await expect(row('gehakt').locator('[data-q="1"]')).toBeVisible();
   await row('gehakt').locator('[data-q="1"]').click(); await expect(qty('gehakt')).toHaveText('500 g');
   await row('gehakt').locator('[data-q="1"]').click(); await expect(qty('gehakt')).toHaveText('600 g');
   await row('gehakt').locator('[data-q="-1"]').click(); await expect(qty('gehakt')).toHaveText('500 g');
-  // Eén ei: min kan niet; plus maakt er 2 eieren van
+  // Eén ei: min kan niet; een tik op het aantal maakt er 2 eieren van
   await expect(row('ei').locator('[data-q="-1"]')).toBeDisabled();
-  await row('ei').locator('[data-q="1"]').click();
+  await qty('ei').click();
   await expect(qty('eieren')).toHaveText('2');
   await expect(row('eieren').locator('[data-q="-1"]')).toBeEnabled();
   // Zonder aantal: telt als 1
   await expect(qty('basilicum')).toHaveText('1');
-  await row('basilicum').locator('[data-q="1"]').click(); await expect(qty('basilicum')).toHaveText('2');
+  await qty('basilicum').click(); await expect(qty('basilicum')).toHaveText('2');
+  await row('basilicum').locator('[data-q="1"]').click(); await expect(qty('basilicum')).toHaveText('3');
   // Tikken op plus of min vinkt niets af
   await expect(page.locator('.shop-item.done')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/plus-min.png' });

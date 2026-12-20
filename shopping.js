@@ -1197,6 +1197,7 @@ const Shopping = (() => {
   }
 
   let moveTimer = null;
+  let dragOn = false;   // tijdens het slepen van een boodschap: niet vegen naar een ander lijstje en niet omlaag trekken
   // Tijdens het boodschappen doen: na het afstrepen verdwijnt het invoerveld (meer ruimte voor de lijst);
   // omlaag trekken of terug naar boven scrollen haalt het weer tevoorschijn.
   let addHidden = false, hiddenAt = 0;
@@ -1232,7 +1233,7 @@ const Shopping = (() => {
     // Niet als je in een venster of menu trekt (bijvoorbeeld de productinformatie naar beneden wegtrekken)
     document.addEventListener('touchstart', e => { if (here() && !e.target.closest('.sheet-backdrop, .sort-pop, .sort-dim') && !document.querySelector('.sheet-backdrop')) { startY = e.touches[0].clientY; startTop = y(); } else startY = null; }, { passive: true });
     document.addEventListener('touchmove', e => {
-      if (startY === null || startTop > 0 || e.touches[0].clientY - startY < 40) return;
+      if (startY === null || startTop > 0 || dragOn || e.touches[0].clientY - startY < 40) return;
       startY = null;   // bovenaan omlaag trekken: klantkaarten open, en nog een keer trekken: weer dicht
       if (addHidden) showAdd(true);
       if (!cards().length) return;
@@ -1305,6 +1306,152 @@ const Shopping = (() => {
       if (run) requestAnimationFrame(hold);
     });
   }
+  /* ---------- Slepen: even blijven drukken op een boodschap ---------- */
+  // Tussen twee andere loslaten: hij komt op die plek te staan. Op een andere boodschap loslaten: samen één boodschap,
+  // met de naam van die andere; de hoeveelheden worden opgeteld en de recepten samengevoegd.
+  const HOLD_MS = 450;
+  const aisleIn = i => (i.aisle && aisleOrder().includes(i.aisle) ? i.aisle : aisleOf(i.name));
+  // Telt src op bij t. Geeft false als de eenheden niet samen gaan (200 g en 2 stuks): dan blijft de hoeveelheid van t staan.
+  function mergeInto(t, src) {
+    let added = false;
+    if (sameUnit(t.unit, src.unit)) {
+      // Zonder getal staat er 1 op de lijst (en zo telt plus en min ook)
+      t.qty = Math.round(((t.qty == null ? 1 : t.qty) + (src.qty == null ? 1 : src.qty)) * 1000) / 1000;
+      added = true;
+    }
+    if (t.qty > 1 && t.sing && !t.unit) { t.name = pluralName(t.name); t.sing = false; }
+    t.from = [...new Set([...(t.from || []), ...(src.from || [])])];
+    if (src.refs) t.refs = [...new Set([...(t.refs || []), ...src.refs])];   // koppeling met de Paklijst blijft werken
+    return added;
+  }
+  function bindDrag(view, redraw) {
+    if (moving) return;
+    const scroller = () => { const l = view.querySelector('.shop-split:has(.dishes) > .shop-left'); return l && getComputedStyle(l).overflowY === 'auto' ? l : null; };
+    view.querySelectorAll('.shop-item:not(.done)').forEach(li => {
+      let timer = null, active = false, moved = false, behind = false, x0 = 0, y0 = 0, lastY = 0, ghost = null, line = null, drop = null, raf = 0;
+      const others = () => [...view.querySelectorAll('.shop-item:not(.done)')].filter(x => x !== li);
+      const clear = () => { view.querySelectorAll('.drop-merge').forEach(x => x.classList.remove('drop-merge')); if (line) line.hidden = true; };
+      // Waar komt hij terecht? Midden op een boodschap: samenvoegen; anders ertussen.
+      const target = y => {
+        const els = others(), own = li.getBoundingClientRect();
+        if (!els.length || (y >= own.top && y <= own.bottom)) return null;   // boven zijn eigen plek: er verandert niets
+        for (const el of els) {
+          const r = el.getBoundingClientRect();
+          if (y >= r.top && y <= r.bottom) {
+            const rel = (y - r.top) / r.height;
+            if (rel > 0.25 && rel < 0.75) return { merge: el };
+            return rel <= 0.25 ? { before: el } : { after: el };
+          }
+        }
+        const below = els.find(el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 > y; });
+        return below ? { before: below } : { after: els[els.length - 1] };
+      };
+      const show = () => {
+        clear();
+        drop = target(lastY);
+        if (!drop) return;
+        if (drop.merge) { drop.merge.classList.add('drop-merge'); return; }
+        const el = drop.before || drop.after, r = el.getBoundingClientRect();
+        // Naast zichzelf neerzetten (in dezelfde afdeling) verandert niets: geen streep
+        const all = [...view.querySelectorAll('.shop-item:not(.done)')], k = all.indexOf(li);
+        const sameGroup = el.closest('.shop-list') === li.closest('.shop-list');
+        if (sameGroup && all[drop.before ? k + 1 : k - 1] === el) { drop = null; return; }
+        line.hidden = false;
+        line.style.top = Math.round(drop.before ? r.top - 1 : r.bottom - 1) + 'px';
+        line.style.left = Math.round(r.left) + 'px'; line.style.width = Math.round(r.width) + 'px';
+      };
+      const move = () => { if (ghost) ghost.style.transform = `translateY(${lastY - y0}px)`; show(); };
+      // Bij de boven- of onderkant van het scherm schuift de lijst vanzelf mee
+      const autoScroll = () => {
+        if (!active) return;
+        if (!moved && Math.abs(lastY - y0) > 12) moved = true;   // pas meeschuiven als je echt beweegt, niet al bij vasthouden
+        if (!moved) { raf = requestAnimationFrame(autoScroll); return; }
+        // Onderaan: net boven het invoerveld of de tabbalk (wat het hoogst staat)
+        const s = scroller(), r = s ? s.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+        const cover = ['.tabbar', '.shop-fix .shop-add'].map(q => document.querySelector(q)?.getBoundingClientRect().top).filter(t => t > innerHeight / 2);
+        const upEdge = r.top + (s ? 50 : 120), downEdge = Math.min(r.bottom, ...cover) - 50;
+        const v = lastY < upEdge ? -Math.min(14, (upEdge - lastY) / 4 + 2) : lastY > downEdge ? Math.min(14, (lastY - downEdge) / 4 + 2) : 0;
+        if (v) { if (s) s.scrollTop += v; else scrollBy(0, v); show(); }
+        raf = requestAnimationFrame(autoScroll);
+      };
+      const begin = () => {
+        timer = null;
+        if (!li.isConnected || li.classList.contains('done')) return;   // net afgevinkt: niet slepen
+        behind = !!moveTimer; clearTimeout(moveTimer); moveTimer = null;   // niet opnieuw opbouwen tijdens het slepen; na het loslaten wel
+        moved = false;
+        active = true; dragOn = true;
+        const r = li.getBoundingClientRect();
+        ghost = li.cloneNode(true);
+        ghost.classList.add('shop-ghost'); ghost.removeAttribute('data-id'); ghost.setAttribute('aria-hidden', 'true');
+        Object.assign(ghost.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px' });
+        line = document.createElement('div'); line.className = 'shop-drop-line'; line.hidden = true;
+        document.body.append(ghost, line);
+        li.classList.add('drag-src');
+        document.body.classList.add('shop-dragging');
+        navigator.vibrate?.(10);
+        lastY = y0; move();
+        raf = requestAnimationFrame(autoScroll);
+      };
+      const end = async (ok) => {
+        clearTimeout(timer); timer = null;
+        if (!active) return;
+        active = false; cancelAnimationFrame(raf);
+        setTimeout(() => { dragOn = false; }, 0);   // pas na het vegen-luisteren van deze aanraking
+        ghost?.remove(); line?.remove(); ghost = line = null;
+        clear(); li.classList.remove('drag-src'); document.body.classList.remove('shop-dragging');
+        const d = drop; drop = null;
+        if (!ok || !d) { if (behind) redraw(); return; }
+        const src = list.items.find(i => i.id === li.dataset.id);
+        const ref = list.items.find(i => i.id === (d.merge || d.before || d.after).dataset.id);
+        if (!src || !ref || src === ref) return;
+        if (d.merge) {
+          const before = amount(ref) || '1', srcAmt = amount(src) || '1';
+          // Voor Ongedaan maken: beide boodschappen zoals ze waren, en waar de gesleepte stond
+          const listId = list.id, oldRef = JSON.parse(JSON.stringify(ref)), oldSrc = JSON.parse(JSON.stringify(src)), at = list.items.indexOf(src);
+          const added = mergeInto(ref, src);
+          list.items = list.items.filter(i => i !== src);
+          await save(); redraw();
+          const undo = async () => {
+            await withList(listId, () => {
+              const k = list.items.findIndex(i => i.id === oldRef.id);
+              if (k >= 0) list.items[k] = oldRef; else list.items.push(oldRef);
+              if (!list.items.some(i => i.id === oldSrc.id)) list.items.splice(Math.min(at, list.items.length), 0, oldSrc);
+            });
+            if (location.hash === '#/boodschappen' && view.isConnected) { await load(); redraw(); }
+          };
+          toast(added ? tt('Samengevoegd: {t}', { t: label(ref) || ref.name })
+            : tt('Samengevoegd met {t}. {a} en {b} zijn niet op te tellen, dus {b} blijft staan.', { t: ref.name, a: srcAmt, b: before }),
+            { label: tt('Ongedaan maken'), fn: undo });
+          return;
+        }
+        // Supermarktroute aan: tussen boodschappen van een andere afdeling neergezet? Dan hoort hij voortaan bij die afdeling.
+        if (routeOn() && aisleIn(ref) !== aisleIn(src)) src.aisle = aisleIn(ref);
+        list.items = list.items.filter(i => i !== src);
+        const at = list.items.indexOf(ref) + (d.after ? 1 : 0);
+        list.items.splice(at, 0, src);
+        await save(); redraw();
+      };
+      li.addEventListener('touchstart', e => {
+        if (e.touches.length > 1 || e.target.closest('button, .shop-qty, [data-move]')) { clearTimeout(timer); timer = null; return; }
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+        clearTimeout(timer); timer = setTimeout(begin, HOLD_MS);
+      }, { passive: true });
+      li.addEventListener('touchmove', e => {
+        const t = e.touches[0];
+        if (!active) {
+          // Bewegen voordat het slepen begint: dan is het gewoon scrollen
+          if (timer && Math.hypot(t.clientX - x0, t.clientY - y0) > 10) { clearTimeout(timer); timer = null; }
+          return;
+        }
+        e.preventDefault();   // niet scrollen tijdens het slepen
+        lastY = t.clientY; move();
+      }, { passive: false });
+      li.addEventListener('touchend', e => { if (active) e.preventDefault(); end(true); }, { passive: false });   // geen tik (afvinken) na het slepen
+      li.addEventListener('touchcancel', () => end(false));
+      li.addEventListener('contextmenu', e => { if (active || timer) e.preventDefault(); });
+    });
+  }
+
   async function render(view) {
     clearTimeout(moveTimer);
     await load();
@@ -1343,7 +1490,7 @@ const Shopping = (() => {
           </div>${dishesHtml()}</div>
         </section>`;
 
-      storeImgs(() => { if (location.hash === '#/boodschappen') draw(); });
+      storeImgs(() => { if (location.hash === '#/boodschappen' && !dragOn) draw(); });
       // Staan de klantkaarten vast bovenin, dan komt de kop met het invoerveld eronder te staan in plaats van eroverheen
       const lw = view.querySelector('#loyalWrap');
       if (lw && window.ResizeObserver) new ResizeObserver(() => view.style.setProperty('--lw-h', lw.getBoundingClientRect().height + 'px')).observe(lw);
@@ -1435,6 +1582,7 @@ const Shopping = (() => {
       });
       const on = (sel, fn) => { const el = view.querySelector(sel); if (el) el.onclick = fn; };
       on('#shopMove', () => { moving = !moving; draw(); if (moving) toast(tt('Tik links naast een boodschap om hem naar een ander lijstje te verplaatsen')); });
+      bindDrag(view, draw);
       bindRail(view, draw);
       bindDishes(view, draw);
       // Knopje om de klantkaarten in en uit te klappen, in de menubalk (voor het tandwiel)
@@ -1550,6 +1698,7 @@ const Shopping = (() => {
     }, { passive: true });
     document.addEventListener('touchend', async e => {
       if (x0 === null) return;
+      if (dragOn) { x0 = null; return; }   // dat was slepen, geen vegen
       const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
       x0 = null;
       if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - t0 > 800) return;

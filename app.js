@@ -377,12 +377,20 @@ document.addEventListener('error', e => {
 }, true);
 document.addEventListener('focusin', e => { if (e.target.id === 'shareKeyField') e.target.select(); });
 
-function toast(msg) {
+// action: { label, fn } geeft een knop in de melding (bijvoorbeeld Ongedaan maken); de melding blijft dan wat langer staan
+function toast(msg, action) {
   const t = $('#toast');
   t.textContent = msg;
+  t.classList.toggle('has-act', !!action);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-act'; b.textContent = action.label;
+    b.onclick = () => { t.classList.remove('show'); clearTimeout(toast._t); action.fn(); };
+    t.append(' ', b);
+  }
   t.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+  toast._t = setTimeout(() => t.classList.remove('show'), action ? 6000 : 2200);
 }
 
 const lines = text => String(text || '').split('\n').map(l => l.trim()).filter(Boolean);
@@ -3336,7 +3344,7 @@ function renderSetPassword() {
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
   { v: '1.76.0', date: '20 december 2026', sections: [{ items: [
-    'Nieuw: zet je boodschappen in je eigen volgorde. Blijf even op een boodschap drukken en sleep hem naar een andere plek. Laat je hem los op een andere boodschap, dan worden ze samen één boodschap en tellen de hoeveelheden op.',
+    'Nieuw: zet je boodschappen in je eigen volgorde. Blijf even op een boodschap drukken en sleep hem naar een andere plek. Laat je hem los op een andere boodschap, dan worden ze samen één boodschap en tellen de hoeveelheden op. Per ongeluk? Tik in de melding op <b>Ongedaan maken</b>.',
   ] }] },
   { v: '1.75.0', date: '19 december 2026', sections: [{ items: [
     'Nieuw: deel de menukaart van een menu als afbeelding, bijvoorbeeld in WhatsApp. Tik in een menu op de deelknop en kies <b>Menukaart als afbeelding</b>. Een afbeelding met naam komt nu ook als één boodschap op je lijst.',

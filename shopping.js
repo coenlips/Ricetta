@@ -1406,11 +1406,22 @@ const Shopping = (() => {
         if (!src || !ref || src === ref) return;
         if (d.merge) {
           const before = amount(ref) || '1', srcAmt = amount(src) || '1';
+          // Voor Ongedaan maken: beide boodschappen zoals ze waren, en waar de gesleepte stond
+          const listId = list.id, oldRef = JSON.parse(JSON.stringify(ref)), oldSrc = JSON.parse(JSON.stringify(src)), at = list.items.indexOf(src);
           const added = mergeInto(ref, src);
           list.items = list.items.filter(i => i !== src);
           await save(); redraw();
+          const undo = async () => {
+            await withList(listId, () => {
+              const k = list.items.findIndex(i => i.id === oldRef.id);
+              if (k >= 0) list.items[k] = oldRef; else list.items.push(oldRef);
+              if (!list.items.some(i => i.id === oldSrc.id)) list.items.splice(Math.min(at, list.items.length), 0, oldSrc);
+            });
+            if (location.hash === '#/boodschappen' && view.isConnected) { await load(); redraw(); }
+          };
           toast(added ? tt('Samengevoegd: {t}', { t: label(ref) || ref.name })
-            : tt('Samengevoegd met {t}. {a} en {b} zijn niet op te tellen, dus {b} blijft staan.', { t: ref.name, a: srcAmt, b: before }));
+            : tt('Samengevoegd met {t}. {a} en {b} zijn niet op te tellen, dus {b} blijft staan.', { t: ref.name, a: srcAmt, b: before }),
+            { label: tt('Ongedaan maken'), fn: undo });
           return;
         }
         // Supermarktroute aan: tussen boodschappen van een andere afdeling neergezet? Dan hoort hij voortaan bij die afdeling.

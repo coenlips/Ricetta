@@ -3,7 +3,8 @@
 const I18N_EN = {
 "Samengevoegd: {t}": "Merged: {t}",
 "Samengevoegd met {t}. {a} en {b} zijn niet op te tellen, dus {b} blijft staan.": "Merged with {t}. {a} and {b} can't be added up, so {b} stays.",
-"Nieuw: zet je boodschappen in je eigen volgorde. Blijf even op een boodschap drukken en sleep hem naar een andere plek. Laat je hem los op een andere boodschap, dan worden ze samen één boodschap en tellen de hoeveelheden op.": "New: put your shopping in your own order. Press and hold an item for a moment and drag it to another spot. Drop it on another item and they become one item, with the amounts added up.",
+"Nieuw: zet je boodschappen in je eigen volgorde. Blijf even op een boodschap drukken en sleep hem naar een andere plek. Laat je hem los op een andere boodschap, dan worden ze samen één boodschap en tellen de hoeveelheden op. Per ongeluk? Tik in de melding op <b>Ongedaan maken</b>.": "New: put your shopping in your own order. Press and hold an item for a moment and drag it to another spot. Drop it on another item and they become one item, with the amounts added up. By accident? Tap <b>Undo</b> in the message.",
+"Ongedaan maken": "Undo",
 "Menu delen": "Share menu",
 "Wat wil je delen?": "What do you want to share?",
 "Menukaart als afbeelding": "Menu card as image",

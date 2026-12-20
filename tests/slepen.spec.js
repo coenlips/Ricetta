@@ -218,3 +218,122 @@ test('slepen in een lange lijst: onderste zichtbare boodschap vasthouden en losl
   expect(await db()).toEqual(dbBefore);
   noErrors(s.errors);
 });
+
+// ---------- Ongedaan maken na samenvoegen ----------
+const dbItems = (page, id) => page.evaluate(async id => (await DB.get(id || Shopping.ID)).items.map(i => ({ id: i.id, name: i.name, qty: i.qty, unit: i.unit, from: i.from, checked: i.checked })), id);
+const undoBtn = page => page.locator('.toast.show .toast-act');
+
+test('ongedaan maken: na samenvoegen komt alles terug (naam, hoeveelheid, recepten, volgorde), ook na herladen', async ({ page }) => {
+  const s = await setup(page, [{ name: 'appel' }, { name: 'ui', qty: 1, sing: true, from: ['Soep'] }, { name: 'melk', qty: 1, unit: 'l' }, { name: 'uien', qty: 2, from: ['Pasta', 'Soep'] }, { name: 'brood' }]);
+  const before = await dbItems(page);
+  const release = await s.grab(3, 1); await release();   // uien op ui
+  expect((await s.rows()).length).toBe(4);
+  await expect(undoBtn(page)).toHaveText('Ongedaan maken');
+  await undoBtn(page).tap(); await page.waitForTimeout(500);
+  expect(await dbItems(page)).toEqual(before);
+  const rows = await s.rows();
+  expect(rows.map(r => r.name)).toEqual(['appel', 'ui', 'melk', 'uien', 'brood']);
+  expect(rows[1].small).toContain('Soep'); expect(rows[1].small).not.toContain('Pasta');
+  expect(rows[3].amount).toBe('2'); expect(rows[3].small).toContain('Pasta');
+  await expect(page.locator('.toast.show')).toHaveCount(0);   // melding is weg na tikken
+  await page.reload(); await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd'); await page.waitForTimeout(500);
+  expect((await s.rows()).map(r => r.name)).toEqual(['appel', 'ui', 'melk', 'uien', 'brood']);
+  expect(await dbItems(page)).toEqual(before);
+  noErrors(s.errors);
+});
+
+test('ongedaan maken: ook bij verschillende eenheden (niet opgeteld) komen beide terug', async ({ page }) => {
+  const s = await setup(page, [{ name: 'bloem', qty: 200, unit: 'g', from: ['Cake'] }, { name: 'eieren', qty: 2, unit: 'stuks' }, { name: 'melk' }]);
+  const before = await dbItems(page);
+  const release = await s.grab(0, 1); await release();
+  await expect(page.locator('.toast.show')).toContainText('niet op te tellen');
+  await undoBtn(page).tap(); await page.waitForTimeout(500);
+  expect(await dbItems(page)).toEqual(before);
+  expect((await s.rows()).map(r => r.name)).toEqual(['bloem', 'eieren', 'melk']);
+  noErrors(s.errors);
+});
+
+test('ongedaan maken: gesleepte onderaan, bovenaan en afgevinkte items blijven op hun plek', async ({ page }) => {
+  const s = await setup(page, [{ name: 'a' }, { name: 'ui', qty: 1 }, { name: 'b' }, { name: 'ui', qty: 3 }, { name: 'kaas', checked: true }]);
+  const before = await dbItems(page);
+  let release = await s.grab(3, 1); await release();
+  await undoBtn(page).tap(); await page.waitForTimeout(500);
+  expect(await dbItems(page)).toEqual(before);
+  release = await s.grab(1, 3); await release();   // andersom: bovenste op onderste
+  await undoBtn(page).tap(); await page.waitForTimeout(500);
+  expect(await dbItems(page)).toEqual(before);
+  noErrors(s.errors);
+});
+
+test('ongedaan maken: de melding blijft ruim 5 s staan, daarna weg; zonder tikken blijft het samengevoegd', async ({ page }) => {
+  const s = await setup(page, [{ name: 'ui', qty: 1 }, { name: 'ui', qty: 2 }]);
+  const release = await s.grab(1, 0); await release();
+  await page.waitForTimeout(4500);
+  await expect(page.locator('.toast.show')).toHaveCount(1);
+  await page.waitForTimeout(2200);
+  await expect(page.locator('.toast.show')).toHaveCount(0);
+  expect(await page.locator('.toast').evaluate(t => getComputedStyle(t).pointerEvents)).toBe('none');
+  expect((await s.rows()).length).toBe(1);
+  noErrors(s.errors);
+});
+
+test('gewone melding: geen knop, 2,2 s, niet klikbaar; en na een undo-melding blijft er geen knop of klikbaarheid hangen', async ({ page }) => {
+  const s = await setup(page, [{ name: 'ui', qty: 1 }, { name: 'ui', qty: 2 }, { name: 'melk' }]);
+  await page.evaluate(() => toast('Hallo'));
+  expect(await page.locator('.toast .toast-act').count()).toBe(0);
+  expect(await page.locator('.toast').evaluate(t => getComputedStyle(t).pointerEvents)).toBe('none');
+  await page.waitForTimeout(2600);
+  await expect(page.locator('.toast.show')).toHaveCount(0);
+  // undo-melding, dan meteen een gewone melding erover
+  const release = await s.grab(1, 0); await release();
+  await expect(undoBtn(page)).toHaveCount(1);
+  await page.evaluate(() => toast('Iets anders'));
+  await expect(page.locator('.toast')).toHaveText('Iets anders');
+  expect(await page.locator('.toast .toast-act').count()).toBe(0);
+  expect(await page.locator('.toast').evaluate(t => t.classList.contains('has-act') || getComputedStyle(t).pointerEvents !== 'none')).toBe(false);
+  await page.waitForTimeout(2600);   // gewone timer (2,2 s), niet de 6 s van de undo
+  await expect(page.locator('.toast.show')).toHaveCount(0);
+  expect((await s.rows()).length).toBe(2);   // en er is niets teruggedraaid
+  noErrors(s.errors);
+});
+
+test('ongedaan maken: eerst naar een ander lijstje wisselen en dan tikken zet het terug in het juiste lijstje', async ({ page }) => {
+  const s = await setup(page, [{ name: 'ui', qty: 1, from: ['Soep'] }, { name: 'ui', qty: 2 }, { name: 'melk' }], { second: true });
+  const first = await page.evaluate(() => Shopping.ID);
+  const before = await dbItems(page, first);
+  const release = await s.grab(1, 0); await release();
+  await expect(undoBtn(page)).toHaveCount(1);
+  const tweede = await page.evaluate(async () => { const l = (await DB.all()).find(x => x.type === 'shoplist' && x.id !== Shopping.ID); return l ? l.id : null; });
+  expect(tweede).toBeTruthy();
+  await page.evaluate(async id => { await Shopping.switchTo(id); }, tweede);
+  await undoBtn(page).tap(); await page.waitForTimeout(600);
+  expect(await dbItems(page, first)).toEqual(before);
+  expect(await dbItems(page, tweede)).toEqual([]);   // niets in het andere lijstje terechtgekomen
+  noErrors(s.errors);
+});
+
+test('ongedaan maken: knop leesbaar en goed te tikken in licht en donker (schermafbeeldingen)', async ({ page }) => {
+  const s = await setup(page, [{ name: 'ui', qty: 1, from: ['Soep'] }, { name: 'ui', qty: 2 }, { name: 'melk' }]);
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const release = await s.grab(1, 0); await release();
+    await expect(undoBtn(page)).toHaveCount(1);
+    await page.waitForTimeout(400);
+    const m = await page.evaluate(() => {
+      const b = document.querySelector('.toast-act'), t = document.querySelector('.toast');
+      const r = b.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      const c = el => getComputedStyle(el);
+      return { w: r.width, h: r.height, left: tr.left, right: tr.right, bottom: tr.bottom, vw: innerWidth, vh: innerHeight, color: c(b).color, bg: c(t).backgroundColor, fs: c(b).fontSize, ta: c(b).touchAction };
+    });
+    expect(m.h).toBeGreaterThanOrEqual(30);   // klein maar niet onbruikbaar; zie rapport voor 44 pt
+    expect(m.left).toBeGreaterThanOrEqual(0); expect(m.right).toBeLessThanOrEqual(m.vw); expect(m.bottom).toBeLessThanOrEqual(m.vh);
+    expect(m.color).not.toBe('rgba(0, 0, 0, 0)'); expect(m.color).not.toBe(m.bg);
+    expect(m.ta).toBe('manipulation');
+    const dir = process.env.SHOTS_DIR || '/tmp/shots-slepen';
+    require('fs').mkdirSync(dir, { recursive: true });
+    await page.screenshot({ path: `${dir}/undo-melding-${scheme}.png` });
+    await undoBtn(page).tap(); await page.waitForTimeout(500);
+    expect((await s.rows()).length).toBe(3);
+  }
+  noErrors(s.errors);
+});

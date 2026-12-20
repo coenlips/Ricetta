@@ -3484,6 +3484,17 @@ body.cook #nutri { display: none; }
 .shop-qty button:disabled { color: var(--line); cursor: default; }
 .shop-qty b { min-width: 22px; text-align: center; font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .shop-item:has(.shop-qty) .shop-del { margin-left: -10px; }
+/* Plus en min alleen na een tik op het aantal (verdwijnen na 3 seconden) */
+.shop-item:not(.qty-open) .shop-qty button { display: none; }
+.shop-item:not(.qty-open) .shop-qty { min-height: 32px; padding: 0 12px; cursor: pointer; }
+.shop-item:not(.qty-open) .shop-qty b { min-width: 14px; }
+/* Op iPhone en iPad verwijder je door naar links te vegen; met een muis blijft het prullenbakje */
+@media (hover: none), (pointer: coarse) { .shop-del { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); opacity: 0; } }   /* wel bereikbaar voor VoiceOver */
+.shop-list.swiping { overflow-x: clip; }
+.shop-item { position: relative; touch-action: pan-y pinch-zoom; }   /* opzij vegen doet de app zelf; geen inzoomen door dubbeltikken */
+.shop-swipe-del { position: absolute; top: 0; bottom: 0; left: 100%; width: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; background: #c62d1f; color: #fff; font: 600 12px -apple-system, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.shop-swipe-del svg { width: 20px; height: 20px; flex: none; stroke: #fff; stroke-width: 2; fill: none; }
+.shop-swipe-del.far { background: #a8231a; }
 
 /* Boodschappen: wisselstand (verplaatsen naar een ander lijstje) */
 .shop-swap.on { background: var(--accent-soft); }

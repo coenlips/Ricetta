@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.76.0 · 20 december 2026';
+const APP_VERSION = '1.77.0 · 20 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3343,6 +3343,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.77.0', date: '20 december 2026', sections: [{ items: [
+    'Nieuw: een rustigere boodschappenlijst. Tik op een aantal voor één meer; dan verschijnen ook plus en min. Verwijderen doe je nu door een boodschap naar links te vegen.',
+  ] }] },
   { v: '1.76.0', date: '20 december 2026', sections: [{ items: [
     'Nieuw: zet je boodschappen in je eigen volgorde. Blijf even op een boodschap drukken en sleep hem naar een andere plek. Laat je hem los op een andere boodschap, dan worden ze samen één boodschap en tellen de hoeveelheden op. Per ongeluk? Tik in de melding op <b>Ongedaan maken</b>.',
   ] }] },

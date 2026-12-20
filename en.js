@@ -1,6 +1,9 @@
 'use strict';
 // Engelse teksten. Sleutel = de Nederlandse tekst uit de code (zie i18n.js). Variabelen: {naam}.
 const I18N_EN = {
+"Tik voor één meer": "Tap for one more",
+"{a}, tik voor één meer": "{a}, tap for one more",
+"Nieuw: een rustigere boodschappenlijst. Tik op een aantal voor één meer; dan verschijnen ook plus en min. Verwijderen doe je nu door een boodschap naar links te vegen.": "New: a calmer shopping list. Tap an amount for one more; plus and minus then appear too. To delete an item, swipe it to the left.",
 "Samengevoegd: {t}": "Merged: {t}",
 "Samengevoegd met {t}. {a} en {b} zijn niet op te tellen, dus {b} blijft staan.": "Merged with {t}. {a} and {b} can't be added up, so {b} stays.",
 "Nieuw: zet je boodschappen in je eigen volgorde. Blijf even op een boodschap drukken en sleep hem naar een andere plek. Laat je hem los op een andere boodschap, dan worden ze samen één boodschap en tellen de hoeveelheden op. Per ongeluk? Tik in de melding op <b>Ongedaan maken</b>.": "New: put your shopping in your own order. Press and hold an item for a moment and drag it to another spot. Drop it on another item and they become one item, with the amounts added up. By accident? Tap <b>Undo</b> in the message.",

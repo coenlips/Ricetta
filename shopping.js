@@ -1324,6 +1324,104 @@ const Shopping = (() => {
     if (src.refs) t.refs = [...new Set([...(t.refs || []), ...src.refs])];   // koppeling met de Paklijst blijft werken
     return added;
   }
+  /* ---------- Aantal: plus en min alleen na een tik ---------- */
+  let qtyOpen = null, qtyTimer = null;
+  function showQty(id, view) {
+    qtyOpen = id;
+    clearTimeout(qtyTimer);
+    qtyTimer = setTimeout(() => { qtyOpen = null; view.querySelectorAll('.shop-item.qty-open').forEach(x => x.classList.remove('qty-open')); }, 3000);
+  }
+
+  /* ---------- Verwijderen: naar links vegen ---------- */
+  // Weghalen, met Ongedaan maken in de melding
+  async function removeItem(item, redraw) {
+    const listId = list.id, at = list.items.indexOf(item), copy = JSON.parse(JSON.stringify(item));
+    const srcs = JSON.parse(JSON.stringify((list.sources || []).filter(x => (item.from || []).includes(x.title))));   // gerechten (kolom op de iPad)
+    list.items = list.items.filter(i => i !== item);
+    clearTimeout(moveTimer);
+    await save(); redraw();
+    toast(tt('{t} verwijderd', { t: item.name }), { label: tt('Ongedaan maken'), fn: async () => {
+      await withList(listId, () => {
+        if (!list.items.some(i => i.id === copy.id)) list.items.splice(Math.min(at, list.items.length), 0, copy);
+        if (srcs.length) { list.sources = Array.isArray(list.sources) ? list.sources : []; srcs.forEach(x => { if (!list.sources.some(y => y.title === x.title)) list.sources.push(x); }); }
+      });
+      if (location.hash === '#/boodschappen') { await load(); redraw(); }
+    } });
+  }
+  // Veeg je een boodschap naar links, dan komt rechts een rood vlak met Verwijderen. Ver genoeg vegen en loslaten:
+  // weg. Een stukje: het rode vlak blijft staan om op te tikken; tik ergens anders en hij schuift terug.
+  const SWIPE_OPEN = 104;
+  function bindItemSwipe(view, redraw) {
+    const closeAll = except => view.querySelectorAll('.shop-item.swiped').forEach(x => { if (x !== except) shut(x); });
+    const shut = li => {
+      li.classList.remove('swiped'); li.style.transition = 'transform .2s ease-out'; li.style.transform = '';
+      const bg = li.querySelector('.shop-swipe-del');
+      if (bg) { bg.style.transition = 'width .2s ease-out'; bg.style.width = '0px'; }
+      setTimeout(() => {
+        if (li.style.transform) return;   // intussen weer opengeveegd
+        li.querySelector('.shop-swipe-del')?.remove();   // niets meer naast de lijst (anders kan de pagina opzij schuiven)
+        li.parentElement?.classList.remove('swiping');
+        if (li._behind) { li._behind = false; if (li.isConnected) li._redraw?.(); }   // uitgestelde nieuwe volgorde na afvinken
+      }, 220);
+    };
+    view.querySelectorAll('.shop-item').forEach(li => {
+      let x0 = 0, y0 = 0, base = 0, dx = 0, mode = null, bg = null, behind = false;   // mode: null (nog niet bekend), 'swipe' of 'scroll'
+      const item = () => list.items.find(i => i.id === li.dataset.id);
+      li.addEventListener('touchstart', e => {
+        if (e.touches.length > 1) { mode = 'scroll'; return; }
+        closeAll(li);
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = null;
+        base = li.classList.contains('swiped') ? -SWIPE_OPEN : 0;
+      }, { passive: true });
+      li.addEventListener('touchmove', e => {
+        if (mode === 'scroll' || dragOn && mode !== 'swipe') return;
+        const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+        if (!mode) {
+          if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+          // Alleen naar links (of terug als hij al openstaat), en duidelijk meer opzij dan omhoog
+          mode = Math.abs(mx) > Math.abs(my) * 1.3 && (mx < 0 || base) ? 'swipe' : 'scroll';
+          if (mode !== 'swipe') return;
+          dragOn = true;   // niet naar een ander lijstje vegen en niet slepen
+          behind = !!moveTimer; clearTimeout(moveTimer); moveTimer = null;   // niet opnieuw opbouwen tijdens het vegen
+          li.parentElement?.classList.add('swiping');
+          if (!bg || !bg.isConnected) { bg = document.createElement('button'); bg.type = 'button'; bg.className = 'shop-swipe-del'; bg.innerHTML = `${ICONS.trash}<span>${tt('Verwijderen')}</span>`; li.append(bg); }
+          li.style.transition = 'none';
+        }
+        e.preventDefault();
+        dx = Math.min(0, base + mx);
+        li.style.transform = `translateX(${dx}px)`;
+        bg.style.width = -dx + 'px';
+        bg.classList.toggle('far', -dx > li.offsetWidth * 0.45);
+      }, { passive: false });
+      const end = async e => {
+        if (mode !== 'swipe') {
+          // Tik op een boodschap waarvan het rode vlak openstaat (niet op het vlak zelf): alleen dichtschuiven
+          if (!mode && li.classList.contains('swiped') && !e?.target.closest?.('.shop-swipe-del')) { if (e?.cancelable) e.preventDefault(); shut(li); }
+          mode = null; return;
+        }
+        mode = null;
+        if (e?.cancelable) e.preventDefault();   // geen tik (afvinken) na het vegen
+        setTimeout(() => { dragOn = false; }, 0);
+        const w = li.offsetWidth;
+        li.style.transition = 'transform .2s ease-out';
+        if (-dx > w * 0.45 && e) {
+          li.style.transform = `translateX(${-w}px)`; bg.style.transition = 'width .2s ease-out'; bg.style.width = w + 'px';
+          setTimeout(() => { const it = item(); if (it) removeItem(it, redraw); }, 180);
+        } else if (-dx > 50) {
+          li.classList.add('swiped'); li.style.transform = `translateX(${-SWIPE_OPEN}px)`; bg.style.transition = 'width .2s ease-out'; bg.style.width = SWIPE_OPEN + 'px';
+        } else { shut(li); if (behind) redraw(); behind = false; }
+        if (behind) { li._behind = true; li._redraw = redraw; behind = false; }   // vlak blijft open: opnieuw opbouwen bij dichtschuiven
+      };
+      li.addEventListener('touchend', end, { passive: false });
+      li.addEventListener('touchcancel', () => end(null));
+    });
+    // Ergens anders tikken of scrollen: open rood vlak dicht
+    if (!bindItemSwipe.bound) {
+      bindItemSwipe.bound = true;
+      document.addEventListener('touchstart', e => { if (!e.target.closest('.shop-item.swiped')) document.querySelectorAll('.shop-item.swiped').forEach(shut); }, { passive: true });
+    }
+  }
+
   function bindDrag(view, redraw) {
     if (moving) return;
     const scroller = () => { const l = view.querySelector('.shop-split:has(.dishes) > .shop-left'); return l && getComputedStyle(l).overflowY === 'auto' ? l : null; };
@@ -1460,11 +1558,11 @@ const Shopping = (() => {
       const todo = list.items.filter(i => !i.checked);
       const done = list.items.filter(i => i.checked);
       const row = i => `
-        <li class="shop-item${i.checked ? ' done' : ''}" data-id="${esc(i.id)}">
+        <li class="shop-item${i.checked ? ' done' : ''}${i.id === qtyOpen && !i.checked ? ' qty-open' : ''}" data-id="${esc(i.id)}">
           ${moving && lists.length > 1 && !i.checked ? `<button type="button" class="shop-move" data-move aria-label="${tt('Naar ander lijstje')}" title="${tt('Naar ander lijstje')}">${SWAP}</button>` : '<span class="check"></span>'}
           ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>`}
           <span class="shop-text">${amount(i) && i.checked ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.size || i.from.length ? `<small>${[i.size ? esc(i.size) : '', i.from.length ? tt('voor {t}', { t: esc(i.from.join(', ')) }) : ''].filter(Boolean).join(' · ')}</small>` : ''}</span>
-          ${i.checked ? '' : `<span class="shop-qty"><button type="button" data-q="-1" aria-label="${tt('Minder')}"${canDown(i) ? '' : ' disabled'}>−</button><b>${esc(amount(i) || '1')}</b><button type="button" data-q="1" aria-label="${tt('Meer')}">+</button></span>`}
+          ${i.checked ? '' : `<span class="shop-qty" title="${tt('Tik voor één meer')}" role="button" tabindex="0" aria-label="${esc(tt('{a}, tik voor één meer', { a: amount(i) || '1' }))}"><button type="button" data-q="-1" aria-label="${tt('Minder')}"${canDown(i) ? '' : ' disabled'}>−</button><b>${esc(amount(i) || '1')}</b><button type="button" data-q="1" aria-label="${tt('Meer')}">+</button></span>`}
           <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;
       view.innerHTML = `
@@ -1556,19 +1654,20 @@ const Shopping = (() => {
         const item = list.items.find(i => i.id === li.dataset.id);
         li.onclick = async e => {
           if (e.target.closest('[data-move]')) { openMoveMenu(e.target.closest('[data-move]'), item, draw); return; }
+          if (e.target.closest('.shop-del, .shop-swipe-del')) { await removeItem(item, draw); return; }
           if (moving && !item.checked) return;   // in de wisselstand vink je niets af
+          // Aantal: plus en min zijn verborgen. Een tik op het aantal doet er één stap bij en laat plus en min zien;
+          // na 3 seconden niets doen gaan ze weer weg.
           const qb = e.target.closest('[data-q]');
           if (qb || e.target.closest('.shop-qty')) {
-            if (qb && !qb.disabled && bump(item, +qb.dataset.q)) { await save(); draw(); }
+            const open = li.classList.contains('qty-open');
+            const dir = qb && open ? +qb.dataset.q : 1;
+            if (qb && open && qb.disabled) { showQty(item.id, view); return; }
+            if (bump(item, dir)) { showQty(item.id, view); await save(); draw(); }
             return;
           }
           if (e.target.closest('.shop-img') && item.code) { openProduct(item); return; }
-          if (e.target.closest('.shop-del')) {
-            list.items = list.items.filter(i => i !== item);
-            clearTimeout(moveTimer);
-            await save(); draw();
-            return;
-          }
+          if (li.classList.contains('swiped')) return;   // tik naast de rode knop: alleen dichtschuiven (zie bindItemSwipe)
           // Eerst op zijn plek (door)strepen, zodat je ziet wat je hebt afgestreept;
           // pas na een korte pauze schuift alles naar de juiste plek. Elke tik geeft weer even uitstel.
           item.checked = !item.checked;
@@ -1583,6 +1682,7 @@ const Shopping = (() => {
       const on = (sel, fn) => { const el = view.querySelector(sel); if (el) el.onclick = fn; };
       on('#shopMove', () => { moving = !moving; draw(); if (moving) toast(tt('Tik links naast een boodschap om hem naar een ander lijstje te verplaatsen')); });
       bindDrag(view, draw);
+      bindItemSwipe(view, draw);
       bindRail(view, draw);
       bindDishes(view, draw);
       // Knopje om de klantkaarten in en uit te klappen, in de menubalk (voor het tandwiel)

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.75.0 · 19 december 2026';
+const APP_VERSION = '1.76.0 · 20 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3335,6 +3335,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.76.0', date: '20 december 2026', sections: [{ items: [
+    'Nieuw: zet je boodschappen in je eigen volgorde. Blijf even op een boodschap drukken en sleep hem naar een andere plek. Laat je hem los op een andere boodschap, dan worden ze samen één boodschap en tellen de hoeveelheden op.',
+  ] }] },
   { v: '1.75.0', date: '19 december 2026', sections: [{ items: [
     'Nieuw: deel de menukaart van een menu als afbeelding, bijvoorbeeld in WhatsApp. Tik in een menu op de deelknop en kies <b>Menukaart als afbeelding</b>. Een afbeelding met naam komt nu ook als één boodschap op je lijst.',
   ] }] },

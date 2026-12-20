@@ -584,7 +584,13 @@ details.fold > summary h3 { font: 500 17px var(--font-label); text-transform: up
 }
 .shop-add .btn.small { font-size: 24px; padding: 0 18px; }
 .shop-list { list-style: none; margin: 0; padding: 0; }
-.shop-item { display: flex; gap: 12px; align-items: flex-start; padding: 11px 0; border-bottom: 1px dashed var(--line); cursor: pointer; }
+.shop-item { display: flex; gap: 12px; align-items: flex-start; padding: 11px 0; border-bottom: 1px dashed var(--line); cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Slepen (even blijven drukken): de boodschap zweeft onder je vinger, op zijn oude plek een vage kopie */
+.shop-item.drag-src { opacity: .3; }
+.shop-ghost { position: fixed; z-index: 60; margin: 0; padding-left: 10px; padding-right: 10px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 10px 28px rgb(0 0 0 / .22); pointer-events: none; scale: 1.03; opacity: .96; }
+.shop-item.drop-merge { background: var(--accent-soft); box-shadow: -10px 0 0 var(--accent-soft), 10px 0 0 var(--accent-soft); }
+.shop-drop-line { position: fixed; z-index: 61; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+body.shop-dragging, body.shop-dragging * { -webkit-user-select: none; user-select: none; cursor: grabbing; }
 .shop-text { flex: 1; min-width: 0; }
 .shop-text { font-size: 18px; line-height: 1.3; color: var(--text); }
 .shop-text b { font-weight: 700; }

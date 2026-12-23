@@ -80,22 +80,13 @@ test('aantal: plus en min zijn verborgen, een tik toont ze en verandert niets, n
   await page.waitForTimeout(1200);
   await expect(gehakt).not.toHaveClass(/qty-open/);
   await expect(gehakt.locator('[data-q="1"]')).toBeHidden();
-  // Min uitgeschakeld (1 ei): tik op min verandert niets maar houdt de knoppen open
+  // Ei: plus maakt er twee van, min weer één
   const ei = s.item('ei');
-  await expect(ei.locator('[data-q="-1"]')).toBeDisabled();
   await ei.locator('.shop-qty b').tap(); await ei.locator('[data-q="1"]').tap(); await page.waitForTimeout(300);
   const eieren = s.item('eieren');
   await expect(eieren.locator('.shop-qty b')).toHaveText('2');
   await eieren.locator('[data-q="-1"]').tap(); await page.waitForTimeout(200);
-  await expect(eieren.locator('.shop-qty b')).toHaveText('1');
-  const eiRij = page.locator('.shop-item').nth(1);
-  await expect(eiRij.locator('.shop-qty b')).toHaveText('1');
-  await expect(eiRij.locator('[data-q="-1"]')).toBeDisabled();
-  await eiRij.locator('[data-q="-1"]').dispatchEvent('click');   // uitgeschakeld: niets, timer opnieuw
-  await page.waitForTimeout(200);
-  await expect(eiRij.locator('.shop-qty b')).toHaveText('1');
-  await page.waitForTimeout(3300);
-  await expect(eiRij).not.toHaveClass(/qty-open/);
+  await expect(page.locator('.shop-item').nth(1).locator('.shop-qty b')).toHaveText('1');
   // Zonder aantal telt als 1
   await s.item('melk').locator('.shop-qty b').tap(); await s.item('melk').locator('[data-q="1"]').tap(); await page.waitForTimeout(300);
   await expect(s.item('melk').locator('.shop-qty b')).toHaveText('2');
@@ -114,6 +105,30 @@ test('aantal: twee keer snel tikken op dezelfde plek verhoogt niets, daarna werk
     await s.item(naam).locator('[data-q="1"]').tap();
     await expect(page.locator('.shop-item.qty-open .shop-qty b')).toHaveText(na);
   }
+  noErrors(s.errors);
+});
+
+test('aantal: min bij de laatste haalt de boodschap weg, met Ongedaan maken; doortikken raakt de volgende niet', async ({ page }) => {
+  const s = await setup(page, [{ name: 'appel', qty: 3 }, { name: 'melk' }, { name: 'kaas', qty: 50, unit: 'g' }, { name: 'brood' }]);
+  const min = n => s.item(n).locator('[data-q="-1"]');
+  const open = async n => { await s.item(n).locator('.shop-qty b').tap(); await expect(s.item(n)).not.toHaveClass(/qty-new/); };
+  // Snel doortikken op dezelfde plek: 3, 2, 1, weg; de boodschap die eronder opschuift blijft zoals hij was
+  await open('appel');
+  const b = await min('appel').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  for (let k = 0; k < 5; k++) { await s.touch('touchStart', x, y); await s.touch('touchEnd'); await page.waitForTimeout(90); }
+  await page.waitForTimeout(600);
+  expect(await s.rows()).toEqual([{ name: 'melk', amount: '1', done: false }, { name: 'kaas', amount: '50 g', done: false }, { name: 'brood', amount: '1', done: false }]);
+  await page.locator('.toast-act').tap(); await page.waitForTimeout(400);
+  expect((await s.rows())[0]).toEqual({ name: 'appel', amount: '1', done: false });   // terug op zijn plek
+  // Zonder aantal (telt als 1) en bij de kleinste stap in grammen
+  await open('melk');
+  await expect(min('melk')).toHaveAttribute('aria-label', 'Verwijderen');
+  await min('melk').tap(); await page.waitForTimeout(700);
+  expect(await s.names()).toEqual(['appel', 'kaas', 'brood']);
+  await open('kaas'); await min('kaas').tap(); await page.waitForTimeout(700);
+  expect(await s.names()).toEqual(['appel', 'brood']);
+  // Ook bewaard
+  expect(await page.evaluate(async () => (await DB.get(Shopping.ID)).items.map(i => i.name))).toEqual(['appel', 'brood']);
   noErrors(s.errors);
 });
 

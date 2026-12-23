@@ -127,6 +127,13 @@ test('aantal: min bij de laatste haalt de boodschap weg, met Ongedaan maken; doo
   expect(await s.names()).toEqual(['appel', 'kaas', 'brood']);
   await open('kaas'); await min('kaas').tap(); await page.waitForTimeout(700);
   expect(await s.names()).toEqual(['appel', 'brood']);
+  // Halve hoeveelheid: 1½ el wordt eerst ½ el, dan pas weg
+  await page.evaluate(async () => { const l = await DB.get(Shopping.ID); l.items.push({ id: 'olie', name: 'olie', qty: 1.5, unit: 'el', checked: false, from: [] }); await DB.put(l); location.hash = '#/'; });
+  await page.waitForTimeout(300); await page.evaluate(() => { location.hash = '#/boodschappen'; }); await expect(s.item('olie')).toBeVisible();
+  await open('olie'); await min('olie').tap();
+  await expect(s.item('olie').locator('.shop-qty b')).toHaveText('½ el');
+  await min('olie').tap(); await page.waitForTimeout(700);
+  expect(await s.names()).toEqual(['appel', 'brood']);
   // Ook bewaard
   expect(await page.evaluate(async () => (await DB.get(Shopping.ID)).items.map(i => i.name))).toEqual(['appel', 'brood']);
   noErrors(s.errors);

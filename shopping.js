@@ -211,7 +211,7 @@ const Shopping = (() => {
     else if (dir < 0 && ['g', 'ml'].includes(i.unit)) q = Math.ceil(q / 100) * 100 - 100;
     else if (dir > 0 && ['g', 'ml'].includes(i.unit)) q = Math.floor(q / st) * st + st;
     else q = Math.round((q + dir * st) * 100) / 100;
-    if (q < st) return false;
+    if (q <= 0) return false;   // niets meer over (1½ el wordt eerst ½)
     i.qty = q;
     if (q > 1 && i.sing && !i.unit) { i.name = pluralName(i.name); i.sing = false; }
     return true;
@@ -1685,7 +1685,7 @@ const Shopping = (() => {
             const dir = +qb.dataset.q;
             if (dir > 0 && !TIK) navigator.vibrate?.(10);
             if (bump(item, dir)) { await save(); draw(); }
-            else if (dir < 0) { qtyOpen = null; goneUntil = Date.now() + 500; await removeItem(item, draw); }   // lager dan 1 (of de kleinste stap): van de lijst
+            else if (dir < 0) { qtyOpen = null; goneUntil = Date.now() + 500; await removeItem(item, draw); }   // niets meer over: van de lijst
             return;
           }
           if (e.target.closest('.shop-img') && item.code) { openProduct(item); return; }

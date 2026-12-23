@@ -1325,11 +1325,29 @@ const Shopping = (() => {
     return added;
   }
   /* ---------- Aantal: plus en min alleen na een tik ---------- */
-  let qtyOpen = null, qtyTimer = null;
+  let qtyOpen = null, qtyTimer = null, qtyNewUntil = 0;
   function showQty(id, view) {
     qtyOpen = id;
+    view.querySelectorAll('.shop-item').forEach(x => {
+      const open = x.dataset.id === id && !x.classList.contains('done');
+      // De plus verschijnt waar net het aantal stond: heel even niet aan te tikken, anders telt per ongeluk dubbel tikken mee
+      if (open && !x.classList.contains('qty-open')) { qtyNewUntil = Date.now() + 400; x.classList.add('qty-new'); setTimeout(() => x.classList.remove('qty-new'), 400); }
+      x.classList.toggle('qty-open', open);
+    });
     clearTimeout(qtyTimer);
     qtyTimer = setTimeout(() => { qtyOpen = null; view.querySelectorAll('.shop-item.qty-open').forEach(x => x.classList.remove('qty-open')); }, 3000);
+  }
+
+  // Voelbaar tikje bij ophogen. De iPhone kent navigator.vibrate niet, maar geeft zelf een tikje als je een
+  // schakelaar (input switch, vanaf iOS 17.4) met je vinger omzet. Daarom ligt over de plus een onzichtbaar label van zo'n
+  // schakelaar. Een klik vanuit code geeft sinds iOS 26.5 geen tikje meer; het moet de echte tik zijn.
+  const TIK = /iPhone/.test(navigator.userAgent);
+  function addTik() {
+    if (!TIK || document.querySelector('#qtyTik')) return;
+    document.body.insertAdjacentHTML('beforeend', '<input type="checkbox" switch id="qtyTik" class="qty-tik" tabindex="-1" aria-hidden="true">');
+    const sw = document.querySelector('#qtyTik');
+    sw.addEventListener('click', e => e.stopPropagation());   // hoort nergens anders bij
+    sw.addEventListener('focus', () => sw.blur());   // telt niet als typen
   }
 
   /* ---------- Verwijderen: naar links vegen ---------- */
@@ -1554,6 +1572,7 @@ const Shopping = (() => {
     clearTimeout(moveTimer);
     await load();
     if (location.hash !== '#/boodschappen') return;   // intussen naar een ander scherm gegaan
+    addTik();
     const draw = () => {
       const todo = list.items.filter(i => !i.checked);
       const done = list.items.filter(i => i.checked);
@@ -1562,7 +1581,7 @@ const Shopping = (() => {
           ${moving && lists.length > 1 && !i.checked ? `<button type="button" class="shop-move" data-move aria-label="${tt('Naar ander lijstje')}" title="${tt('Naar ander lijstje')}">${SWAP}</button>` : '<span class="check"></span>'}
           ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>`}
           <span class="shop-text">${amount(i) && i.checked ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.size || i.from.length ? `<small>${[i.size ? esc(i.size) : '', i.from.length ? tt('voor {t}', { t: esc(i.from.join(', ')) }) : ''].filter(Boolean).join(' · ')}</small>` : ''}</span>
-          ${i.checked ? '' : `<span class="shop-qty" title="${tt('Tik voor één meer')}" role="button" tabindex="0" aria-label="${esc(tt('{a}, tik voor één meer', { a: amount(i) || '1' }))}"><button type="button" data-q="-1" aria-label="${tt('Minder')}"${canDown(i) ? '' : ' disabled'}>−</button><b>${esc(amount(i) || '1')}</b><button type="button" data-q="1" aria-label="${tt('Meer')}">+</button></span>`}
+          ${i.checked ? '' : `<span class="shop-qty" title="${tt('Aantal aanpassen')}"><button type="button" data-q="-1" aria-label="${tt('Minder')}"${canDown(i) ? '' : ' disabled'}>−</button><b role="button" tabindex="0" aria-label="${esc(tt('{a}, aantal aanpassen', { a: amount(i) || '1' }))}">${esc(amount(i) || '1')}</b><button type="button" data-q="1" aria-label="${tt('Meer')}">+${TIK ? '<label for="qtyTik" aria-hidden="true"></label>' : ''}</button></span>`}
           <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;
       view.innerHTML = `
@@ -1656,14 +1675,15 @@ const Shopping = (() => {
           if (e.target.closest('[data-move]')) { openMoveMenu(e.target.closest('[data-move]'), item, draw); return; }
           if (e.target.closest('.shop-del, .shop-swipe-del')) { await removeItem(item, draw); return; }
           if (moving && !item.checked) return;   // in de wisselstand vink je niets af
-          // Aantal: plus en min zijn verborgen. Een tik op het aantal doet er één stap bij en laat plus en min zien;
+          // Aantal: plus en min zijn verborgen. Een tik op het aantal laat ze alleen zien en verandert niets;
           // na 3 seconden niets doen gaan ze weer weg.
           const qb = e.target.closest('[data-q]');
           if (qb || e.target.closest('.shop-qty')) {
-            const open = li.classList.contains('qty-open');
-            const dir = qb && open ? +qb.dataset.q : 1;
-            if (qb && open && qb.disabled) { showQty(item.id, view); return; }
-            if (bump(item, dir)) { showQty(item.id, view); await save(); draw(); }
+            showQty(item.id, view);
+            if (!qb || qb.disabled || Date.now() < qtyNewUntil) return;   // ook als de lijst net opnieuw is opgebouwd
+            const dir = +qb.dataset.q;
+            if (dir > 0 && !TIK) navigator.vibrate?.(10);
+            if (bump(item, dir)) { await save(); draw(); }
             return;
           }
           if (e.target.closest('.shop-img') && item.code) { openProduct(item); return; }

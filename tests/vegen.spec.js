@@ -39,7 +39,7 @@ async function setup(page, items, { second = false } = {}) {
   return { errors, touch, rows, names, box, swipe, tap, noHScroll, item, cdp };
 }
 
-test('aantal: plus en min zijn verborgen, een tik doet één stap en toont ze, na 3 seconden weer weg', async ({ page }) => {
+test('aantal: plus en min zijn verborgen, een tik toont ze en verandert niets, na 3 seconden weer weg', async ({ page }) => {
   const s = await setup(page, [{ name: 'gehakt', qty: 400, unit: 'g' }, { name: 'ei', qty: 1, sing: true }, { name: 'melk' }]);
   const gehakt = s.item('gehakt');
   await expect(gehakt).not.toHaveClass(/qty-open/);
@@ -49,18 +49,31 @@ test('aantal: plus en min zijn verborgen, een tik doet één stap en toont ze, n
   expect(b.width).toBeGreaterThan(20); expect(b.height).toBeGreaterThanOrEqual(30);   // het aantal is te raken
   await page.screenshot({ path: `${SHOTS}/aantal-ingeklapt.png` });
   await gehakt.locator('.shop-qty b').tap(); await page.waitForTimeout(300);
-  await expect(gehakt.locator('.shop-qty b')).toHaveText('450 g');
+  await expect(gehakt.locator('.shop-qty b')).toHaveText('400 g');
   await expect(gehakt).toHaveClass(/qty-open/);
   await expect(gehakt.locator('[data-q="1"]')).toBeVisible();
   await expect(gehakt.locator('[data-q="-1"]')).toBeVisible();
   expect((await s.rows()).filter(r => r.done).length).toBe(0);   // niet afgevinkt
   await page.screenshot({ path: `${SHOTS}/aantal-open.png` });
-  // Dubbel tikken op het getal: twee stappen, geen zoom, niet afgevinkt
-  await gehakt.locator('.shop-qty b').tap(); await gehakt.locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  // Voor VoiceOver zijn het aantal, plus en min drie losse knoppen
+  await expect(gehakt.getByRole('button', { name: '400 g, aantal aanpassen' })).toBeVisible();
+  await expect(gehakt.locator('[role=button] button')).toHaveCount(0);
+  // Nog eens op het getal tikken verandert ook niets
+  await gehakt.locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  await expect(gehakt.locator('.shop-qty b')).toHaveText('400 g');
+  // Ander aantal aantikken: alleen die rij staat open
+  await s.item('melk').locator('.shop-qty b').tap(); await page.waitForTimeout(200);
+  await expect(page.locator('.shop-item.qty-open')).toHaveCount(1);
+  await gehakt.locator('.shop-qty b').tap();
+  // Plus: elke tik precies één stap (ook met het label voor het tikje op de iPhone eroverheen)
+  for (const t of ['450 g', '500 g', '600 g']) { await gehakt.locator('[data-q="1"]').tap(); await expect(gehakt.locator('.shop-qty b')).toHaveText(t); }
   await expect(gehakt.locator('.shop-qty b')).toHaveText('600 g');
   // Timer loopt opnieuw bij elke tik: na 2 s plus tikken, na nog 2,2 s nog open
   await page.waitForTimeout(2000);
+  const tik = () => page.evaluate(() => document.querySelector('#qtyTik').checked);
+  expect(await tik()).toBe(true);   // drie keer plus: de schakelaar voor het tikje ging drie keer om
   await gehakt.locator('[data-q="-1"]').tap(); await page.waitForTimeout(200);
+  expect(await tik()).toBe(true);   // min geeft geen tikje
   await expect(gehakt.locator('.shop-qty b')).toHaveText('500 g');
   await page.waitForTimeout(2200);
   await expect(gehakt).toHaveClass(/qty-open/);
@@ -70,7 +83,7 @@ test('aantal: plus en min zijn verborgen, een tik doet één stap en toont ze, n
   // Min uitgeschakeld (1 ei): tik op min verandert niets maar houdt de knoppen open
   const ei = s.item('ei');
   await expect(ei.locator('[data-q="-1"]')).toBeDisabled();
-  await ei.locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  await ei.locator('.shop-qty b').tap(); await ei.locator('[data-q="1"]').tap(); await page.waitForTimeout(300);
   const eieren = s.item('eieren');
   await expect(eieren.locator('.shop-qty b')).toHaveText('2');
   await eieren.locator('[data-q="-1"]').tap(); await page.waitForTimeout(200);
@@ -84,9 +97,23 @@ test('aantal: plus en min zijn verborgen, een tik doet één stap en toont ze, n
   await page.waitForTimeout(3300);
   await expect(eiRij).not.toHaveClass(/qty-open/);
   // Zonder aantal telt als 1
-  await s.item('melk').locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  await s.item('melk').locator('.shop-qty b').tap(); await s.item('melk').locator('[data-q="1"]').tap(); await page.waitForTimeout(300);
   await expect(s.item('melk').locator('.shop-qty b')).toHaveText('2');
   expect(await s.noHScroll()).toBe(true);
+  noErrors(s.errors);
+});
+
+test('aantal: twee keer snel tikken op dezelfde plek verhoogt niets, daarna werkt plus', async ({ page }) => {
+  const s = await setup(page, [{ name: 'appel' }, { name: 'gehakt', qty: 400, unit: 'g' }]);
+  for (const [naam, voor, na] of [['appel', '1', '2'], ['gehakt', '400 g', '450 g']]) {
+    const b = await s.item(naam).locator('.shop-qty').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    for (let k = 0; k < 2; k++) { await s.touch('touchStart', x, y); await s.touch('touchEnd'); await page.waitForTimeout(80); }
+    await page.waitForTimeout(500);
+    await expect(s.item(naam)).toHaveClass(/qty-open/);
+    await expect(s.item(naam).locator('.shop-qty b')).toHaveText(voor);
+    await s.item(naam).locator('[data-q="1"]').tap();
+    await expect(page.locator('.shop-item.qty-open .shop-qty b')).toHaveText(na);
+  }
   noErrors(s.errors);
 });
 
@@ -296,7 +323,7 @@ test('vegen op iPad: aantal en rood vlak werken', async ({ browser }) => {
   const page = await ctx.newPage();
   const s = await setup(page, [{ name: 'appel' }, { name: 'melk' }, { name: 'kaas' }]);
   await expect(s.item('melk').locator('[data-q="1"]')).toBeHidden();
-  await s.item('melk').locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  await s.item('melk').locator('.shop-qty b').tap(); await s.item('melk').locator('[data-q="1"]').tap(); await page.waitForTimeout(300);
   await expect(s.item('melk').locator('.shop-qty b')).toHaveText('2');
   await expect(s.item('melk').locator('[data-q="1"]')).toBeVisible();
   await s.swipe('melk', -90);
@@ -343,3 +370,60 @@ test('vegen: na dichtschuiven geen rode strook en geen opzij schuivende pagina',
   expect(await s.names()).toEqual(['appel', 'melk', 'kaas']);
   noErrors(s.errors);
 });
+
+test('vanaf de plus vegen, scrollen of vasthouden hoogt niet op; elke tik op plus is één stap, ook zonder internet', async ({ page }) => {
+  const items = Array.from({ length: 30 }, (_, i) => ({ name: 'ding' + i, qty: 2 }));
+  const s = await setup(page, items);
+  const amount = async n => (await s.rows()).find(r => r.name === n)?.amount;
+  const openPlus = async n => {
+    await s.item(n).locator('.shop-qty b').tap();
+    await expect(s.item(n)).not.toHaveClass(/qty-new/);   // vlak na het openen is de plus nog even niet aan te tikken
+    const b = await s.item(n).locator('[data-q="1"]').boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const drag = async (p, dx, dy) => {
+    await s.touch('touchStart', p.x, p.y);
+    for (let k = 1; k <= 10; k++) { await s.touch('touchMove', p.x + dx * k / 10, p.y + dy * k / 10); await page.waitForTimeout(20); }
+    await s.touch('touchEnd'); await page.waitForTimeout(600);
+  };
+  await drag(await openPlus('ding1'), -40, 1);   // klein stukje naar links
+  expect(await amount('ding1')).toBe('2');
+  await drag(await openPlus('ding5'), 0, -200);   // scrollen
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50);
+  expect(await amount('ding5')).toBe('2');
+  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400);
+  const hold = await openPlus('ding2');
+  await s.touch('touchStart', hold.x, hold.y); await page.waitForTimeout(800);
+  await expect(page.locator('.shop-ghost')).toHaveCount(0);   // vasthouden op plus start geen slepen
+  await s.touch('touchEnd'); await page.waitForTimeout(300);
+  expect(await amount('ding2')).toBe('3');   // en is gewoon één stap
+  await page.context().setOffline(true);
+  const p = await openPlus('ding3');
+  for (let i = 0; i < 5; i++) await s.tap(p.x, p.y);
+  expect(await amount('ding3')).toBe('7');
+  await drag(await openPlus('ding4'), -300, 1);   // ver vegen vanaf de plus: verwijderen, niet ophogen
+  expect(await amount('ding4')).toBeUndefined();
+  await page.locator('.toast button').tap(); await page.waitForTimeout(400);
+  expect(await amount('ding4')).toBe('2');
+  noErrors(s.errors);
+});
+
+for (const [naam, apparaat, trilt] of [['Android', 'Pixel 7', [10]], ['iPad', 'iPad Pro 11', [10]], ['iPhone', 'iPhone 14', []]]) {
+  test(`tikje op ${naam}: alleen bij plus`, async ({ browser }) => {
+    const { defaultBrowserType, ...device } = devices[apparaat];
+    const ctx = await browser.newContext({ ...device, baseURL: 'http://localhost:8123', locale: 'nl-NL' });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { window.__tril = []; Object.defineProperty(navigator, 'vibrate', { value: ms => (window.__tril.push(ms), true) }); });
+    const s = await setup(page, [{ name: 'melk', qty: 2 }]);
+    const melk = s.item('melk'), tril = () => page.evaluate(() => window.__tril);
+    await melk.locator('.shop-qty b').tap();
+    expect(await tril()).toEqual([]);
+    await melk.locator('[data-q="-1"]').tap(); await page.waitForTimeout(200);
+    expect(await tril()).toEqual([]);
+    await melk.locator('[data-q="1"]').tap(); await page.waitForTimeout(200);
+    await expect(melk.locator('.shop-qty b')).toHaveText('2');
+    expect(await tril()).toEqual(trilt);   // de iPhone gebruikt de schakelaar in plaats van vibrate
+    await expect(page.locator('#qtyTik')).toHaveCount(naam === 'iPhone' ? 1 : 0);
+    await ctx.close();
+  });
+}

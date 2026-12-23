@@ -129,14 +129,14 @@ test('slepen: korte tik vinkt nog af, scrollen start geen slepen, aantal en vege
   await s.touch('touchStart', plus.x, plus.y); await page.waitForTimeout(700);
   expect(await page.locator('.shop-ghost').count()).toBe(0);
   await s.touch('touchEnd'); await page.waitForTimeout(300);
-  const amount0 = Number((await s.rows())[0].amount);   // vasthouden op het aantal mag zelf meetellen; slepen start het niet
+  const amount0 = Number((await s.rows())[0].amount);   // vasthouden op het aantal start geen slepen
   // plus en min zijn pas na een tik op het aantal te zien; dan werkt de plusknop
   await page.locator('.shop-item:not(.done) .shop-qty b').first().tap();
   await page.waitForTimeout(400);
-  expect(Number((await s.rows())[0].amount)).toBe(amount0 + 1);
+  expect(Number((await s.rows())[0].amount)).toBe(amount0);
   await page.locator('.shop-item:not(.done) [data-q="1"]').first().tap();
   await page.waitForTimeout(400);
-  expect(Number((await s.rows())[0].amount)).toBe(amount0 + 2);
+  expect(Number((await s.rows())[0].amount)).toBe(amount0 + 1);
   // verwijderen: ver naar links vegen (geen prullenbakje meer)
   const d = await s.box(0);
   await s.touch('touchStart', d.x + 100, d.y);

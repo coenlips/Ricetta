@@ -39,7 +39,7 @@ async function setup(page, items, { second = false } = {}) {
   return { errors, touch, rows, names, box, swipe, tap, noHScroll, item, cdp };
 }
 
-test('aantal: plus en min zijn verborgen, een tik doet één stap en toont ze, na 3 seconden weer weg', async ({ page }) => {
+test('aantal: plus en min zijn verborgen, een tik toont ze en verandert niets, na 3 seconden weer weg', async ({ page }) => {
   const s = await setup(page, [{ name: 'gehakt', qty: 400, unit: 'g' }, { name: 'ei', qty: 1, sing: true }, { name: 'melk' }]);
   const gehakt = s.item('gehakt');
   await expect(gehakt).not.toHaveClass(/qty-open/);
@@ -49,18 +49,28 @@ test('aantal: plus en min zijn verborgen, een tik doet één stap en toont ze, n
   expect(b.width).toBeGreaterThan(20); expect(b.height).toBeGreaterThanOrEqual(30);   // het aantal is te raken
   await page.screenshot({ path: `${SHOTS}/aantal-ingeklapt.png` });
   await gehakt.locator('.shop-qty b').tap(); await page.waitForTimeout(300);
-  await expect(gehakt.locator('.shop-qty b')).toHaveText('450 g');
+  await expect(gehakt.locator('.shop-qty b')).toHaveText('400 g');
   await expect(gehakt).toHaveClass(/qty-open/);
   await expect(gehakt.locator('[data-q="1"]')).toBeVisible();
   await expect(gehakt.locator('[data-q="-1"]')).toBeVisible();
   expect((await s.rows()).filter(r => r.done).length).toBe(0);   // niet afgevinkt
   await page.screenshot({ path: `${SHOTS}/aantal-open.png` });
-  // Dubbel tikken op het getal: twee stappen, geen zoom, niet afgevinkt
-  await gehakt.locator('.shop-qty b').tap(); await gehakt.locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  // Nog eens op het getal tikken verandert ook niets
+  await gehakt.locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  await expect(gehakt.locator('.shop-qty b')).toHaveText('400 g');
+  // Ander aantal aantikken: alleen die rij staat open
+  await s.item('melk').locator('.shop-qty b').tap(); await page.waitForTimeout(200);
+  await expect(page.locator('.shop-item.qty-open')).toHaveCount(1);
+  await gehakt.locator('.shop-qty b').tap();
+  // Plus: elke tik precies één stap (ook met het label voor het tikje op de iPhone eroverheen)
+  for (const t of ['450 g', '500 g', '600 g']) { await gehakt.locator('[data-q="1"]').tap(); await expect(gehakt.locator('.shop-qty b')).toHaveText(t); }
   await expect(gehakt.locator('.shop-qty b')).toHaveText('600 g');
   // Timer loopt opnieuw bij elke tik: na 2 s plus tikken, na nog 2,2 s nog open
   await page.waitForTimeout(2000);
+  const tik = () => page.evaluate(() => document.querySelector('#qtyTik').checked);
+  expect(await tik()).toBe(true);   // drie keer plus: de schakelaar voor het tikje ging drie keer om
   await gehakt.locator('[data-q="-1"]').tap(); await page.waitForTimeout(200);
+  expect(await tik()).toBe(true);   // min geeft geen tikje
   await expect(gehakt.locator('.shop-qty b')).toHaveText('500 g');
   await page.waitForTimeout(2200);
   await expect(gehakt).toHaveClass(/qty-open/);
@@ -70,7 +80,7 @@ test('aantal: plus en min zijn verborgen, een tik doet één stap en toont ze, n
   // Min uitgeschakeld (1 ei): tik op min verandert niets maar houdt de knoppen open
   const ei = s.item('ei');
   await expect(ei.locator('[data-q="-1"]')).toBeDisabled();
-  await ei.locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  await ei.locator('.shop-qty b').tap(); await ei.locator('[data-q="1"]').tap(); await page.waitForTimeout(300);
   const eieren = s.item('eieren');
   await expect(eieren.locator('.shop-qty b')).toHaveText('2');
   await eieren.locator('[data-q="-1"]').tap(); await page.waitForTimeout(200);
@@ -84,7 +94,7 @@ test('aantal: plus en min zijn verborgen, een tik doet één stap en toont ze, n
   await page.waitForTimeout(3300);
   await expect(eiRij).not.toHaveClass(/qty-open/);
   // Zonder aantal telt als 1
-  await s.item('melk').locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  await s.item('melk').locator('.shop-qty b').tap(); await s.item('melk').locator('[data-q="1"]').tap(); await page.waitForTimeout(300);
   await expect(s.item('melk').locator('.shop-qty b')).toHaveText('2');
   expect(await s.noHScroll()).toBe(true);
   noErrors(s.errors);
@@ -296,7 +306,7 @@ test('vegen op iPad: aantal en rood vlak werken', async ({ browser }) => {
   const page = await ctx.newPage();
   const s = await setup(page, [{ name: 'appel' }, { name: 'melk' }, { name: 'kaas' }]);
   await expect(s.item('melk').locator('[data-q="1"]')).toBeHidden();
-  await s.item('melk').locator('.shop-qty b').tap(); await page.waitForTimeout(300);
+  await s.item('melk').locator('.shop-qty b').tap(); await s.item('melk').locator('[data-q="1"]').tap(); await page.waitForTimeout(300);
   await expect(s.item('melk').locator('.shop-qty b')).toHaveText('2');
   await expect(s.item('melk').locator('[data-q="1"]')).toBeVisible();
   await s.swipe('melk', -90);

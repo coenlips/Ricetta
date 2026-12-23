@@ -1328,7 +1328,12 @@ const Shopping = (() => {
   let qtyOpen = null, qtyTimer = null;
   function showQty(id, view) {
     qtyOpen = id;
-    view.querySelectorAll('.shop-item').forEach(x => x.classList.toggle('qty-open', x.dataset.id === id && !x.classList.contains('done')));
+    view.querySelectorAll('.shop-item').forEach(x => {
+      const open = x.dataset.id === id && !x.classList.contains('done');
+      // De plus verschijnt waar net het aantal stond: heel even niet aan te tikken, anders telt per ongeluk dubbel tikken mee
+      if (open && !x.classList.contains('qty-open')) { x.classList.add('qty-new'); setTimeout(() => x.classList.remove('qty-new'), 400); }
+      x.classList.toggle('qty-open', open);
+    });
     clearTimeout(qtyTimer);
     qtyTimer = setTimeout(() => { qtyOpen = null; view.querySelectorAll('.shop-item.qty-open').forEach(x => x.classList.remove('qty-open')); }, 3000);
   }

@@ -100,6 +100,20 @@ test('aantal: plus en min zijn verborgen, een tik toont ze en verandert niets, n
   noErrors(s.errors);
 });
 
+test('aantal: twee keer snel tikken op dezelfde plek verhoogt niets, daarna werkt plus', async ({ page }) => {
+  const s = await setup(page, [{ name: 'appel' }, { name: 'gehakt', qty: 400, unit: 'g' }]);
+  for (const [naam, voor, na] of [['appel', '1', '2'], ['gehakt', '400 g', '450 g']]) {
+    const b = await s.item(naam).locator('.shop-qty').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    for (let k = 0; k < 2; k++) { await s.touch('touchStart', x, y); await s.touch('touchEnd'); await page.waitForTimeout(80); }
+    await page.waitForTimeout(500);
+    await expect(s.item(naam)).toHaveClass(/qty-open/);
+    await expect(s.item(naam).locator('.shop-qty b')).toHaveText(voor);
+    await s.item(naam).locator('[data-q="1"]').tap();
+    await expect(page.locator('.shop-item.qty-open .shop-qty b')).toHaveText(na);
+  }
+  noErrors(s.errors);
+});
+
 test('vegen: een stukje naar links toont het rode vlak, tik elders sluit, niets afgevinkt of gewisseld', async ({ page }) => {
   const s = await setup(page, [{ name: 'appel' }, { name: 'melk' }, { name: 'kaas' }], { second: true });
   const list = () => page.evaluate(() => document.querySelector('#shopName').textContent);
@@ -353,3 +367,60 @@ test('vegen: na dichtschuiven geen rode strook en geen opzij schuivende pagina',
   expect(await s.names()).toEqual(['appel', 'melk', 'kaas']);
   noErrors(s.errors);
 });
+
+test('vanaf de plus vegen, scrollen of vasthouden hoogt niet op; elke tik op plus is één stap, ook zonder internet', async ({ page }) => {
+  const items = Array.from({ length: 30 }, (_, i) => ({ name: 'ding' + i, qty: 2 }));
+  const s = await setup(page, items);
+  const amount = async n => (await s.rows()).find(r => r.name === n)?.amount;
+  const openPlus = async n => {
+    await s.item(n).locator('.shop-qty b').tap();
+    await expect(s.item(n)).not.toHaveClass(/qty-new/);   // vlak na het openen is de plus nog even niet aan te tikken
+    const b = await s.item(n).locator('[data-q="1"]').boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const drag = async (p, dx, dy) => {
+    await s.touch('touchStart', p.x, p.y);
+    for (let k = 1; k <= 10; k++) { await s.touch('touchMove', p.x + dx * k / 10, p.y + dy * k / 10); await page.waitForTimeout(20); }
+    await s.touch('touchEnd'); await page.waitForTimeout(600);
+  };
+  await drag(await openPlus('ding1'), -40, 1);   // klein stukje naar links
+  expect(await amount('ding1')).toBe('2');
+  await drag(await openPlus('ding5'), 0, -200);   // scrollen
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50);
+  expect(await amount('ding5')).toBe('2');
+  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400);
+  const hold = await openPlus('ding2');
+  await s.touch('touchStart', hold.x, hold.y); await page.waitForTimeout(800);
+  await expect(page.locator('.shop-ghost')).toHaveCount(0);   // vasthouden op plus start geen slepen
+  await s.touch('touchEnd'); await page.waitForTimeout(300);
+  expect(await amount('ding2')).toBe('3');   // en is gewoon één stap
+  await page.context().setOffline(true);
+  const p = await openPlus('ding3');
+  for (let i = 0; i < 5; i++) await s.tap(p.x, p.y);
+  expect(await amount('ding3')).toBe('7');
+  await drag(await openPlus('ding4'), -300, 1);   // ver vegen vanaf de plus: verwijderen, niet ophogen
+  expect(await amount('ding4')).toBeUndefined();
+  await page.locator('.toast button').tap(); await page.waitForTimeout(400);
+  expect(await amount('ding4')).toBe('2');
+  noErrors(s.errors);
+});
+
+for (const [naam, apparaat, trilt] of [['Android', 'Pixel 7', [10]], ['iPad', 'iPad Pro 11', [10]], ['iPhone', 'iPhone 14', []]]) {
+  test(`tikje op ${naam}: alleen bij plus`, async ({ browser }) => {
+    const { defaultBrowserType, ...device } = devices[apparaat];
+    const ctx = await browser.newContext({ ...device, baseURL: 'http://localhost:8123', locale: 'nl-NL' });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { window.__tril = []; Object.defineProperty(navigator, 'vibrate', { value: ms => (window.__tril.push(ms), true) }); });
+    const s = await setup(page, [{ name: 'melk', qty: 2 }]);
+    const melk = s.item('melk'), tril = () => page.evaluate(() => window.__tril);
+    await melk.locator('.shop-qty b').tap();
+    expect(await tril()).toEqual([]);
+    await melk.locator('[data-q="-1"]').tap(); await page.waitForTimeout(200);
+    expect(await tril()).toEqual([]);
+    await melk.locator('[data-q="1"]').tap(); await page.waitForTimeout(200);
+    await expect(melk.locator('.shop-qty b')).toHaveText('2');
+    expect(await tril()).toEqual(trilt);   // de iPhone gebruikt de schakelaar in plaats van vibrate
+    await expect(page.locator('#qtyTik')).toHaveCount(naam === 'iPhone' ? 1 : 0);
+    await ctx.close();
+  });
+}

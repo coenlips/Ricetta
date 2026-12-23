@@ -1325,13 +1325,13 @@ const Shopping = (() => {
     return added;
   }
   /* ---------- Aantal: plus en min alleen na een tik ---------- */
-  let qtyOpen = null, qtyTimer = null;
+  let qtyOpen = null, qtyTimer = null, qtyNewUntil = 0;
   function showQty(id, view) {
     qtyOpen = id;
     view.querySelectorAll('.shop-item').forEach(x => {
       const open = x.dataset.id === id && !x.classList.contains('done');
       // De plus verschijnt waar net het aantal stond: heel even niet aan te tikken, anders telt per ongeluk dubbel tikken mee
-      if (open && !x.classList.contains('qty-open')) { x.classList.add('qty-new'); setTimeout(() => x.classList.remove('qty-new'), 400); }
+      if (open && !x.classList.contains('qty-open')) { qtyNewUntil = Date.now() + 400; x.classList.add('qty-new'); setTimeout(() => x.classList.remove('qty-new'), 400); }
       x.classList.toggle('qty-open', open);
     });
     clearTimeout(qtyTimer);
@@ -1581,7 +1581,7 @@ const Shopping = (() => {
           ${moving && lists.length > 1 && !i.checked ? `<button type="button" class="shop-move" data-move aria-label="${tt('Naar ander lijstje')}" title="${tt('Naar ander lijstje')}">${SWAP}</button>` : '<span class="check"></span>'}
           ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>`}
           <span class="shop-text">${amount(i) && i.checked ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.size || i.from.length ? `<small>${[i.size ? esc(i.size) : '', i.from.length ? tt('voor {t}', { t: esc(i.from.join(', ')) }) : ''].filter(Boolean).join(' · ')}</small>` : ''}</span>
-          ${i.checked ? '' : `<span class="shop-qty" title="${tt('Aantal aanpassen')}" role="button" tabindex="0" aria-label="${esc(tt('{a}, aantal aanpassen', { a: amount(i) || '1' }))}"><button type="button" data-q="-1" aria-label="${tt('Minder')}"${canDown(i) ? '' : ' disabled'}>−</button><b>${esc(amount(i) || '1')}</b><button type="button" data-q="1" aria-label="${tt('Meer')}">+${TIK ? '<label for="qtyTik" aria-hidden="true"></label>' : ''}</button></span>`}
+          ${i.checked ? '' : `<span class="shop-qty" title="${tt('Aantal aanpassen')}"><button type="button" data-q="-1" aria-label="${tt('Minder')}"${canDown(i) ? '' : ' disabled'}>−</button><b role="button" tabindex="0" aria-label="${esc(tt('{a}, aantal aanpassen', { a: amount(i) || '1' }))}">${esc(amount(i) || '1')}</b><button type="button" data-q="1" aria-label="${tt('Meer')}">+${TIK ? '<label for="qtyTik" aria-hidden="true"></label>' : ''}</button></span>`}
           <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;
       view.innerHTML = `
@@ -1680,7 +1680,7 @@ const Shopping = (() => {
           const qb = e.target.closest('[data-q]');
           if (qb || e.target.closest('.shop-qty')) {
             showQty(item.id, view);
-            if (!qb || qb.disabled) return;
+            if (!qb || qb.disabled || Date.now() < qtyNewUntil) return;   // ook als de lijst net opnieuw is opgebouwd
             const dir = +qb.dataset.q;
             if (dir > 0 && !TIK) navigator.vibrate?.(10);
             if (bump(item, dir)) { await save(); draw(); }

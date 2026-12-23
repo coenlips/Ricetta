@@ -55,6 +55,9 @@ test('aantal: plus en min zijn verborgen, een tik toont ze en verandert niets, n
   await expect(gehakt.locator('[data-q="-1"]')).toBeVisible();
   expect((await s.rows()).filter(r => r.done).length).toBe(0);   // niet afgevinkt
   await page.screenshot({ path: `${SHOTS}/aantal-open.png` });
+  // Voor VoiceOver zijn het aantal, plus en min drie losse knoppen
+  await expect(gehakt.getByRole('button', { name: '400 g, aantal aanpassen' })).toBeVisible();
+  await expect(gehakt.locator('[role=button] button')).toHaveCount(0);
   // Nog eens op het getal tikken verandert ook niets
   await gehakt.locator('.shop-qty b').tap(); await page.waitForTimeout(300);
   await expect(gehakt.locator('.shop-qty b')).toHaveText('400 g');

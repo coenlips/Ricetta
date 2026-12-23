@@ -1733,7 +1733,10 @@ const Shopping = (() => {
           foldBehind = false;
         };
       }
-      on('#clearDone', async () => { list.items = list.items.filter(i => !i.checked); await save(); draw(); });
+      on('#clearDone', async () => {
+        if (Date.now() < goneUntil) return;   // schuift omhoog na weghalen met min: doortikken telt niet
+        list.items = list.items.filter(i => !i.checked); await save(); draw();
+      });
       on('#clearAll', async () => {
         if (!confirm(tt('Hele boodschappenlijst leegmaken?'))) return;
         list.items = []; await save(); draw();

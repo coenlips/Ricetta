@@ -134,6 +134,13 @@ test('aantal: min bij de laatste haalt de boodschap weg, met Ongedaan maken; doo
   await expect(s.item('olie').locator('.shop-qty b')).toHaveText('½ el');
   await min('olie').tap(); await page.waitForTimeout(700);
   expect(await s.names()).toEqual(['appel', 'brood']);
+  // Wissen schuift omhoog als de laatste boodschap weggaat: vlak daarna telt een tik erop niet
+  await s.item('brood').locator('.shop-name').tap(); await expect(page.locator('#clearDone')).toBeVisible({ timeout: 3000 });
+  await open('appel');
+  await page.evaluate(async () => { document.querySelector('.shop-item:not(.done) [data-q="-1"]').click(); await new Promise(r => setTimeout(r, 200)); document.querySelector('#clearDone').click(); });
+  await page.waitForTimeout(700);
+  expect(await s.names()).toEqual(['brood*']);
+  await page.locator('.toast-act').tap(); await page.waitForTimeout(400);
   // Ook bewaard
   expect(await page.evaluate(async () => (await DB.get(Shopping.ID)).items.map(i => i.name))).toEqual(['appel', 'brood']);
   noErrors(s.errors);

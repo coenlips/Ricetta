@@ -547,8 +547,7 @@ test('aantallen aanpassen met plus en min', async ({ page }) => {
   await row('gehakt').locator('[data-q="1"]').click(); await expect(qty('gehakt')).toHaveText('500 g');
   await row('gehakt').locator('[data-q="1"]').click(); await expect(qty('gehakt')).toHaveText('600 g');
   await row('gehakt').locator('[data-q="-1"]').click(); await expect(qty('gehakt')).toHaveText('500 g');
-  // Eén ei: min kan niet; plus maakt er 2 eieren van
-  await expect(row('ei').locator('[data-q="-1"]')).toBeDisabled();
+  // Eén ei: min haalt hem van de lijst (zie vegen.spec.js); plus maakt er 2 eieren van
   await qty('ei').click(); await expect(qty('ei')).toHaveText('1');
   await row('ei').locator('[data-q="1"]').click();
   await expect(qty('eieren')).toHaveText('2');

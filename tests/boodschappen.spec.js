@@ -190,6 +190,44 @@ for (const route of [false, true]) test(`toevoegen met het toetsenbord open${rou
   await context.close();
 });
 
+test('toevoegen met open klantkaarten: de nieuwe boodschap zit niet achter de kaarten', async ({ browser }) => {
+  const { devices } = require('@playwright/test');
+  const context = await browser.newContext({ ...devices['iPhone 14'], locale: 'nl-NL' });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const fake = { height: innerHeight, width: innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1, addEventListener() {}, removeEventListener() {} };
+    Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true }); window.__vv = fake;
+  });
+  const errors = await openApp(page, { recipes: 2, cards: true });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  await page.click('#shopRoute');
+  await page.focus('[name=item]');
+  await page.evaluate(() => { window.__vv.height = innerHeight - 336; });
+  await page.waitForTimeout(1300);
+  for (const t of ['melk', 'kaas', 'pasta', 'koffie', 'chips', 'cola', 'zeep', 'appel']) {   // appel komt bovenaan de route
+    await page.keyboard.type(t); await page.keyboard.press('Enter'); await page.waitForTimeout(700);
+  }
+  await page.waitForTimeout(600);
+  // op de plek van de naam moet de boodschap zelf liggen, niet de klantkaart of het invoerveld
+  expect(await page.evaluate(() => {
+    const li = [...document.querySelectorAll('.shop-item')].find(x => /appel/i.test(x.textContent));
+    const r = li.querySelector('.shop-name').getBoundingClientRect();
+    return li.contains(document.elementFromPoint(r.left + 5, r.top + r.height / 2));
+  })).toBe(true);
+  noErrors(errors);
+  await context.close();
+});
+
+test('supermarktroute aan: tikken in het invoerveld laat de lijst staan waar hij stond', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await fillShop(page);
+  await page.click('#shopRoute');
+  await scrollTo(page, 150);
+  await page.focus('[name=item]'); await page.waitForTimeout(1100);
+  expect(Math.abs(await page.evaluate(() => scrollY) - 150)).toBeLessThan(3);
+  noErrors(errors);
+});
+
 test('na inspreken op de plusknop: tabbladen blijven gewoon in beeld', async ({ page }) => {
   const errors = await openApp(page, { recipes: 2 });
   await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');

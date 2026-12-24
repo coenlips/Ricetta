@@ -1295,15 +1295,16 @@ const Shopping = (() => {
       const max = document.documentElement.scrollHeight - innerHeight;
       return Math.max(0, Math.min(max, Math.round(scrollY + last.getBoundingClientRect().bottom - field.getBoundingClientRect().top + 14)));
     };
-    let holdUntil = 0;
+    let holdUntil = 0, holdY = null;
     const hold = () => {
       if (Date.now() > holdUntil || !document.activeElement?.matches?.('#shopAdd input')) return;
-      const y = listEndY();
+      const y = holdY ?? listEndY();
       if (y !== null && Math.abs(scrollY - y) > 2) { state.quietScrollUntil = Date.now() + 300; window.scrollTo(0, y); }
       requestAnimationFrame(hold);
     };
     document.addEventListener('focusin', e => {
       if (!small() || !here() || !e.target.matches?.('#shopAdd input')) return;
+      holdY = routeOn() ? scrollY : null;   // supermarktroute: een nieuwe boodschap komt niet onderaan, dus gewoon blijven waar je bent
       const run = Date.now() > holdUntil;
       holdUntil = Date.now() + 900;
       if (run) requestAnimationFrame(hold);
@@ -1314,8 +1315,12 @@ const Shopping = (() => {
       const li = document.querySelector(`.shop-item[data-id="${CSS.escape(id)}"]`), field = document.querySelector('.shop-fix .shop-add input');
       if (!small() || !li || !field) return;
       holdUntil = 0;
-      const r = li.getBoundingClientRect(), top = (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + 40;   // 40: ruimte voor het kopje van de afdeling
-      const low = r.bottom + 14 - field.getBoundingClientRect().top, dy = low > 0 ? low : Math.min(0, r.top - top);
+      const r = li.getBoundingClientRect(), end = field.getBoundingClientRect().top - 14;
+      // Open klantkaarten staan vast onder de bovenbalk: daar mag de boodschap ook niet achter zitten
+      const wrap = document.querySelector('#loyalWrap'), cs = wrap && getComputedStyle(wrap), cardsH = cs && cs.position === 'sticky' && cs.visibility !== 'hidden' ? wrap.getBoundingClientRect().height : 0;
+      const edge = (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + cardsH;
+      const top = edge + Math.max(0, Math.min(40, end - edge - r.height));   // 40: ruimte voor het kopje van de afdeling, als die er is
+      const dy = r.bottom > end ? r.bottom - end : Math.min(0, r.top - top);
       if (Math.abs(dy) < 2) return;
       state.quietScrollUntil = Date.now() + 900;
       watchKb();

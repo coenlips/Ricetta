@@ -139,6 +139,57 @@ test('toetsenbord dat over de pagina schuift (zonder melding van iOS): invoervel
   await context.close();
 });
 
+for (const route of [false, true]) test(`toevoegen met het toetsenbord open${route ? ' (supermarktroute aan)' : ''}: veld blijft staan, nieuwe boodschap schuift in beeld`, async ({ browser }) => {
+  const { devices } = require('@playwright/test');
+  const context = await browser.newContext({ ...devices['iPhone 14'], locale: 'nl-NL' });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const fake = { height: innerHeight, width: innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1, addEventListener() {}, removeEventListener() {} };
+    Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true }); window.__vv = fake;
+  });
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  if (route) await page.click('#shopRoute');
+  await page.focus('[name=item]');
+  await page.evaluate(() => { window.__vv.height = innerHeight - 336; });
+  await page.waitForTimeout(1300);
+  // vervangen of de focus kwijtraken: dan verschuift de iPhone het hele scherm
+  await page.evaluate(() => { window.__f = document.querySelector('[name=item]'); window.__blurs = 0; window.__f.addEventListener('blur', () => window.__blurs++); });
+  const add = async t => {
+    await page.keyboard.type(t); await page.keyboard.press('Enter'); await page.waitForTimeout(900);
+    const r = await page.evaluate(t => {
+      const li = [...document.querySelectorAll('.shop-item')].find(x => x.querySelector('.shop-name').textContent.toLowerCase() === t).getBoundingClientRect();
+      const f = document.querySelector('[name=item]').getBoundingClientRect();
+      return { top: li.top, bottom: li.bottom, bar: document.querySelector('.topbar').getBoundingClientRect().bottom, fTop: f.top, fBottom: f.bottom, kb: innerHeight - 336, y: scrollY,
+        same: document.activeElement === window.__f, blurs: window.__blurs, value: window.__f.value };
+    }, t);
+    expect(r.same).toBe(true); expect(r.blurs).toBe(0); expect(r.value).toBe('');
+    expect(r.fBottom).toBeLessThanOrEqual(r.kb);
+    expect(r.top).toBeGreaterThanOrEqual(r.bar - 1);
+    expect(r.bottom).toBeLessThanOrEqual(r.fTop);
+    return r;
+  };
+  // korte lijst: elke nieuwe boodschap is te zien, en het scherm schuift per keer hooguit een klein stukje
+  let y = await page.evaluate(() => scrollY);
+  for (let i = 0; i < 12; i++) {
+    const r = await add('vreemd ding ' + 'abcdefghijkl'[i]);
+    if (i) expect(Math.abs(r.y - y)).toBeLessThan(110);
+    y = r.y;
+  }
+  await add('brood'); await add('kaas');   // met de route aan: bovenaan de lijst
+  // al in beeld: niets schuift
+  const y1 = await page.evaluate(() => scrollY); await add('kaas');
+  expect(Math.abs(await page.evaluate(() => scrollY) - y1)).toBeLessThan(2);
+  // het veld bleef al die tijd staan: een lijstje plakken telt toch maar één keer
+  const n = await page.locator('.shop-item').count();
+  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'melk\nzeep'); window.__f.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  await page.waitForTimeout(400);
+  expect(await page.locator('.shop-item').count()).toBe(n + 2);
+  expect(await page.evaluate(() => [...document.querySelectorAll('.shop-item')].find(x => /melk/i.test(x.textContent)).querySelector('.shop-qty b').textContent)).toBe('1');
+  noErrors(errors);
+  await context.close();
+});
+
 test('na inspreken op de plusknop: tabbladen blijven gewoon in beeld', async ({ page }) => {
   const errors = await openApp(page, { recipes: 2 });
   await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');

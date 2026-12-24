@@ -2957,6 +2957,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   body.shop-typing .tabbar { visibility: hidden; }
   .shop-fix, .shop-fix.add-hidden { padding-bottom: 6px; }
   body[data-page=shop].has-tabbar main { padding-bottom: 14px !important; }   /* onderaan nog net wat lucht tussen "Hele lijst leegmaken" en het invoerveld (met de tabbalk weg) */
+  body[data-page=shop].shop-typing.has-tabbar main { padding-bottom: calc(14px + var(--kb-add, 0px)) !important; }   /* typen: ruimte om de laatste boodschap boven het toetsenbord te schuiven */
 }
 
 /* Inlogscherm: 'gratis' extra duidelijk */

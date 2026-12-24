@@ -1201,6 +1201,7 @@ const Shopping = (() => {
   // Tijdens het boodschappen doen: na het afstrepen verdwijnt het invoerveld (meer ruimte voor de lijst);
   // omlaag trekken of terug naar boven scrollen haalt het weer tevoorschijn.
   let addHidden = false, hiddenAt = 0;
+  let showAdded = () => {};   // na toevoegen: de nieuwe boodschap in beeld
   let foldBehind = false;   // volgende keer dichtklappen: kaarten blijven staan, de lijst schuift eroverheen
   const small = () => innerWidth < 700;
   // tick: verborgen door afstrepen; dan telt een verschuiving van de lijst direct daarna niet als terugscrollen
@@ -1278,12 +1279,14 @@ const Shopping = (() => {
     // de app). Daarom na het tikken in het veld een seconde lang elk beeldje opnieuw meten.
     let kbUntil = 0;
     const kbLoop = () => { kb(); if (Date.now() < kbUntil) requestAnimationFrame(kbLoop); };
-    document.addEventListener('focusin', e => { if (e.target.matches?.('#shopAdd input')) { const run = Date.now() > kbUntil; kbUntil = Date.now() + 1200; if (run) requestAnimationFrame(kbLoop); } else setTimeout(kb, 50); });
+    const watchKb = () => { const run = Date.now() > kbUntil; kbUntil = Date.now() + 1200; if (run) requestAnimationFrame(kbLoop); };
+    document.addEventListener('focusin', e => { if (e.target.matches?.('#shopAdd input')) watchKb(); else setTimeout(kb, 50); });
+    document.addEventListener('input', e => { if (e.target.matches?.('#shopAdd input')) kb(); });   // staat het veld toch verkeerd, dan herstelt het bij de volgende letter
     document.addEventListener('focusout', () => setTimeout(kb, 50));
     addEventListener('resize', () => setTimeout(kb, 50));
     // Typen (iPhone): de lijst zo scrollen dat de onderkant (het laatste nog te kopen item) net boven het invoerveld
     // staat. Zo zie je wat je net hebt toegevoegd. iOS scrolt de pagina bij het openen van het toetsenbord zelf ook;
-    // daarom een korte tijd steeds terugzetten op deze plek (ook na elk toegevoegd item, als het veld weer focus krijgt).
+    // daarom een korte tijd steeds terugzetten op deze plek. Na het toevoegen van een boodschap niet: zie showAdded.
     const listEndY = () => {
       const items = [...document.querySelectorAll('.shop-item:not(.done)')];
       const last = items[items.length - 1] || [...document.querySelectorAll('.shop-item')].pop();
@@ -1292,19 +1295,51 @@ const Shopping = (() => {
       const max = document.documentElement.scrollHeight - innerHeight;
       return Math.max(0, Math.min(max, Math.round(scrollY + last.getBoundingClientRect().bottom - field.getBoundingClientRect().top + 14)));
     };
-    let holdUntil = 0;
+    let holdUntil = 0, holdY = null;
     const hold = () => {
       if (Date.now() > holdUntil || !document.activeElement?.matches?.('#shopAdd input')) return;
-      const y = listEndY();
+      const y = holdY ?? listEndY();
       if (y !== null && Math.abs(scrollY - y) > 2) { state.quietScrollUntil = Date.now() + 300; window.scrollTo(0, y); }
       requestAnimationFrame(hold);
     };
     document.addEventListener('focusin', e => {
       if (!small() || !here() || !e.target.matches?.('#shopAdd input')) return;
+      holdY = routeOn() ? scrollY : null;   // supermarktroute: een nieuwe boodschap komt niet onderaan, dus gewoon blijven waar je bent
       const run = Date.now() > holdUntil;
       holdUntil = Date.now() + 900;
       if (run) requestAnimationFrame(hold);
     });
+    // Net iets toegevoegd terwijl je typt (iPhone): alleen zo ver schuiven dat die boodschap tussen de bovenbalk en het
+    // invoerveld staat. Is hij al te zien, dan blijft alles staan.
+    showAdded = id => {
+      const li = document.querySelector(`.shop-item[data-id="${CSS.escape(id)}"]`), field = document.querySelector('.shop-fix .shop-add input');
+      if (!small() || !li || !field) return;
+      holdUntil = 0;
+      const r = li.getBoundingClientRect(), end = field.getBoundingClientRect().top - 14;
+      // Open klantkaarten staan vast onder de bovenbalk: daar mag de boodschap ook niet achter zitten
+      const wrap = document.querySelector('#loyalWrap'), cs = wrap && getComputedStyle(wrap), cardsH = cs && cs.position === 'sticky' && cs.visibility !== 'hidden' ? wrap.getBoundingClientRect().height : 0;
+      const edge = (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + cardsH;
+      const top = edge + Math.max(0, Math.min(40, end - edge - r.height));   // 40: ruimte voor het kopje van de afdeling, als die er is
+      const dy = r.height > end - edge ? r.top - edge : r.bottom > end ? r.bottom - end : Math.min(0, r.top - top);   // past hij niet (lange naam): in elk geval het begin laten zien
+      if (Math.abs(dy) < 2) return;
+      state.quietScrollUntil = Date.now() + 900;
+      watchKb();
+      window.scrollBy({ top: dy, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
+  }
+  // Het scherm opnieuw opbouwen rond het invoerveld, terwijl je daarin typt. Zou het veld zelf ook vervangen worden, dan
+  // raakt het de focus kwijt; de iPhone verschuift dan het hele scherm om het nieuwe veld te zoeken, en soms belandt het
+  // onder het toetsenbord. Van buiten naar binnen: alles naast het veld vervangen, het veld zelf blijft staan.
+  function redrawAround(view, form, html) {
+    const next = document.createElement('div'); next.innerHTML = html;
+    let neu = next.querySelector('#shopAdd'), old = form;
+    while (old !== view) {
+      const op = old.parentElement, np = neu.parentElement, i = [...np.childNodes].indexOf(neu), kids = [...np.childNodes];
+      [...op.childNodes].forEach(n => { if (n !== old) n.remove(); });
+      old.before(...kids.slice(0, i)); old.after(...kids.slice(i + 1));
+      if (op !== view) for (const a of np.attributes) op.setAttribute(a.name, a.value);
+      old = op; neu = np;
+    }
   }
   /* ---------- Slepen: even blijven drukken op een boodschap ---------- */
   // Tussen twee andere loslaten: hij komt op die plek te staan. Op een andere boodschap loslaten: samen één boodschap,
@@ -1584,7 +1619,7 @@ const Shopping = (() => {
           ${i.checked ? '' : `<span class="shop-qty" title="${tt('Aantal aanpassen')}"><button type="button" data-q="-1" aria-label="${canDown(i) ? tt('Minder') : tt('Verwijderen')}">−</button><b role="button" tabindex="0" aria-label="${esc(tt('{a}, aantal aanpassen', { a: amount(i) || '1' }))}">${esc(amount(i) || '1')}</b><button type="button" data-q="1" aria-label="${tt('Meer')}">+${TIK ? '<label for="qtyTik" aria-hidden="true"></label>' : ''}</button></span>`}
           <button class="shop-del" aria-label="${tt('Verwijderen')}" title="${tt('Verwijderen')}">${ICONS.trash}</button>
         </li>`;
-      view.innerHTML = `
+      const html = `
         <section class="shop" style="--lc:${listColor(list)}">
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${ScrollFold.hidden('cardToggle') ? ' scroll-away' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
@@ -1606,6 +1641,9 @@ const Shopping = (() => {
             </div>` : ''}
           </div>${dishesHtml()}</div>
         </section>`;
+      const typingIn = document.activeElement?.closest?.('#shopAdd');
+      if (typingIn && view.contains(typingIn) && !listening && !typingIn.querySelector('.listening')) redrawAround(view, typingIn, html);
+      else view.innerHTML = html;
 
       storeImgs(() => { if (location.hash === '#/boodschappen' && !dragOn) draw(); });
       // Staan de klantkaarten vast bovenin, dan komt de kop met het invoerveld eronder te staan in plaats van eroverheen
@@ -1614,13 +1652,13 @@ const Shopping = (() => {
       const input = view.querySelector('[name=item]'), clearBtn = view.querySelector('#shopClear');
       const field = input.closest('.shop-field');
       const hasText = () => { clearBtn.hidden = !input.value; field.classList.toggle('has-text', !!input.value); };
-      input.addEventListener('input', hasText); hasText();
+      input.oninput = hasText; hasText();   // oninput en onpaste: het veld kan blijven staan bij opnieuw opbouwen, dan niet dubbel
       clearBtn.onclick = () => { input.value = ''; hasText(); if (listening) listen(); else input.focus({ preventScroll: true }); };   // tijdens luisteren: opnieuw beginnen
       // Inspreken: de microfoon staat rechts naast het deel-icoon; de plus blijft altijd 'toevoegen'
       view.querySelectorAll('.shop-mic').forEach(mic => mic.onclick = () => { showAdd(true); listening ? stopListening() : listen(); });
       // Een lijstje plakken (uit Notities, WhatsApp, een mail): elke regel wordt een eigen boodschap.
       // Opsommingstekens, vinkjes en nummering vooraan vallen weg.
-      input.addEventListener('paste', async e => {
+      input.onpaste = async e => {
         const text = e.clipboardData?.getData('text/plain') || '';
         let lines = text.split(/\r?\n|;/);
         if (lines.filter(l => l.trim()).length < 2) {
@@ -1633,10 +1671,11 @@ const Shopping = (() => {
         let n = 0;
         lines.map(clean).filter(l => l && !/^(boodschappen(lijst|lijstje)?|lijstje|te koop|kopen)\s*:?$/i.test(l)).forEach(l => { if (addOne(l)) n++; });
         if (!n) return;
+        input.value = '';
         await save(); draw();
         const added = list.items.length - before;
         toast(added === n ? tn(n, '{n} boodschap toegevoegd', '{n} boodschappen toegevoegd') : tt('{n} boodschappen verwerkt ({m} samengevoegd met wat er al stond)', { n, m: n - added }));
-      });
+      };
       // Streepjescode van een product scannen: naam en plaatje komen op de lijst
       view.querySelector('#shopScan').onclick = async () => {
         if (listening) stopListening();
@@ -1664,9 +1703,14 @@ const Shopping = (() => {
         // Inspreken: de microfoon luistert gewoon door (opnieuw starten mislukt op de iPhone vaak stilletjes);
         // wat je tot nu toe zei, telt niet meer mee voor het volgende item
         if (listening) heardFrom = heardLen;
-        v.split(/\n|;/).forEach(l => addOne(l));
+        input.value = '';   // meteen leeg: wat je tijdens het bewaren al typt, blijft staan
+        const added = v.split(/\n|;/).map(l => addOne(l)).filter(Boolean).pop();
         await save(); draw();
-        if (typed) view.querySelector('[name=item]').focus();
+        if (typed) {
+          const f = view.querySelector('[name=item]');
+          if (document.activeElement !== f) f.focus({ preventScroll: true });
+          if (added) showAdded(added.id);
+        }
         else document.activeElement?.blur?.();
       };
       view.querySelectorAll('.shop-item').forEach(li => {

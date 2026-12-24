@@ -1320,7 +1320,7 @@ const Shopping = (() => {
       const wrap = document.querySelector('#loyalWrap'), cs = wrap && getComputedStyle(wrap), cardsH = cs && cs.position === 'sticky' && cs.visibility !== 'hidden' ? wrap.getBoundingClientRect().height : 0;
       const edge = (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + cardsH;
       const top = edge + Math.max(0, Math.min(40, end - edge - r.height));   // 40: ruimte voor het kopje van de afdeling, als die er is
-      const dy = r.bottom > end ? r.bottom - end : Math.min(0, r.top - top);
+      const dy = r.height > end - edge ? r.top - edge : r.bottom > end ? r.bottom - end : Math.min(0, r.top - top);   // past hij niet (lange naam): in elk geval het begin laten zien
       if (Math.abs(dy) < 2) return;
       state.quietScrollUntil = Date.now() + 900;
       watchKb();

@@ -2428,6 +2428,10 @@ body.has-requests:not(.sync-problem) .acc-btn::after { background: var(--mustard
 .mm-new { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .mm-new .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 5px 9px; cursor: pointer; }
 .mm-h { font: 500 11px var(--font-label); letter-spacing: .16em; text-transform: uppercase; color: var(--mustard); margin: 18px 2px 6px; }
+/* Menu's die geweest zijn: in- en uitklappen */
+.mm-past > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 6px 2px 0; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+.mm-past > summary::-webkit-details-marker { display: none; }
+.mm-past[open] > summary .fold-chevron { transform: rotate(180deg); }
 .mm-none { color: var(--muted); font-size: 14px; }
 .mm-item { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 4px; color: var(--text); text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .mm-item + .mm-item { margin-top: 2px; }

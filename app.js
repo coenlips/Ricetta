@@ -3348,7 +3348,7 @@ function renderSetPassword() {
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
   { v: '1.78.0', date: '25 december 2026', sections: [{ items: [
-    'Nieuw: vink je ingrediënten af bij een recept in een menu, dan onthoudt Ricetta dat. Open je het menu later weer, dan staan de vinkjes er nog. Tik nog een keer om een vinkje weg te halen.',
+    'Nieuw: vink je ingrediënten af bij een recept in een menu, dan onthoudt Ricetta dat. Open je het menu later weer, dan staan de vinkjes er op dit toestel nog. Tik nog een keer om een vinkje weg te halen.',
   ] }] },
   { v: '1.77.0', date: '20 december 2026', sections: [{ items: [
     'Nieuw: een rustigere boodschappenlijst. Tik op een aantal om het aan te passen met plus en min. Verwijderen doe je nu door een boodschap naar links te vegen.',
@@ -5769,10 +5769,11 @@ const MenuBack = {
       const v = JSON.parse(sessionStorage.getItem(this.KEY) || 'null'); sessionStorage.removeItem(this.KEY);
       if (v && v.hash === location.hash && v.fromMenu && Array.isArray(v.fromMenuDishes)) this.FIELDS.forEach(f => { state[f] = v[f]; });
     } catch { /* geen opslag */ }
+    // pas na het terugzetten bewaren, anders wist een app die tijdens het laden naar de achtergrond gaat het menu
+    addEventListener('pagehide', () => this.save());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.save(); });
   },
 };
-addEventListener('pagehide', () => MenuBack.save());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') MenuBack.save(); });
 const startApp = async () => {
   await loadRecipes();
   await AppSettings.load();

@@ -3695,11 +3695,11 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 /* Slim zoeken: wat Ricetta uit je vraag haalt, en wat op een kaart geschat is */
 .smart-sum { margin: 14px 0 4px; color: var(--muted); font-size: 14px; line-height: 1.4; }
 .smart-sum[hidden] { display: none; }
-.smart-sum p { margin: 8px 0 0; }
+.smart-sum p { margin: 8px 0 0; overflow-wrap: anywhere; }
 .smart-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .smart-lead { margin-right: 2px; }
 .smart-chip { max-width: 100%; box-sizing: border-box; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); overflow-wrap: anywhere; }
-.smart-tag { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.smart-tag { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 @media (min-width: 700px) {
   body[data-page=list] .smart-sum { margin: 20px var(--gutter-r) 0 var(--gutter-l); }
 }

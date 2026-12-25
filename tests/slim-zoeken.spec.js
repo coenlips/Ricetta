@@ -77,7 +77,7 @@ test('de vraag goed lezen', async ({ page }) => {
   const leeg = { max: 0, min: 0, n: 0, diet: '', wel: [], niet: [] };
   for (const [q, uit] of [
     ['in een half uur klaar', { max: 30 }], ['binnen een kwartier', { max: 15 }], ['max 1,5 uur', { max: 90 }], ['binnen 1 uur en 15 minuten', { max: 75 }], ['binnen anderhalf uur', { max: 90 }],
-    ['minstens 2 uur', { min: 120 }], ['tussen 20 en 40 minuten', { min: 20, max: 40 }], ['iets snels? snelle pasta', { max: 30, wel: ['snels', 'pasta'] }],
+    ['minstens 2 uur', { min: 120 }], ['tussen 20 en 40 minuten', { min: 20, max: 40 }], ['iets snels? snelle pasta', { max: 30, wel: ['pasta'] }],
     ['met z\'n vieren', { n: 4 }], ['voor zes personen', { n: 6 }], ['2 volwassenen en 3 kinderen', { n: 5 }], ['pasta voor 4', { n: 4, wel: ['pasta'] }],
     ['hoeft niet vegetarisch te zijn', {}], ['veganistisch', { diet: 'vegan' }], ['vega zonder ui en knoflook', { diet: 'vegetarisch', niet: ['ui', 'knoflook'] }],
     ['zonder vis met courgette', { wel: ['courgette'], niet: ['vis'] }], ['muntthee met 2 mint', { wel: ['muntthee', 'mint'] }],
@@ -93,5 +93,73 @@ test('vegetarisch schatten uit de ingrediënten', async ({ page }) => {
   for (const i of ['1 ui, gehakt', 'peterselie, fijn gehakt', '2 vleestomaten', '200 g oesterzwammen', '300 g vegetarisch gehakt', '1 tl kipkruiden', '400 ml kokosmelk', '2 el pindakaas', '1 flespompoen of butternut', '# Benodigdheden\nvleesmes\n# Saus\n2 tomaten', '1 tin chickpeas', '200 g mushrooms', '1 aubergine', '1 eggplant', 'nootmuskaat'])
     expect(await dieet(i), i).toBe('vegan');
   for (const i of ['2 eieren', '100 g boter', '200 ml slagroom', '125 g mozzarella', '1 el honing', '2 eggs']) expect(await dieet(i), i).toBe('vegetarisch');
+  noErrors(errors);
+});
+
+/* ---------- Gevonden door de tester: fouten die niet mogen terugkomen ---------- */
+
+const dieetVan = (page, lijst) => page.evaluate(lijst => lijst.filter(i => Smart.facts({ id: 'x', title: 'Test', ingredients: i, steps: '' }).diet), lijst);
+
+test('vlees en vis worden nooit als vegetarisch geschat', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 0 });
+  expect(await dieetVan(page, [
+    '4 kipfilets, gebakken in plantaardige olie', '1 scharrelkip', '100 g pepperoni', '4 hotdogs', '2 tournedos', '300 g lever', '2 blinde vinken', '1 blik cornedbeef', '500 g sukade', '1 l vegetarische bouillon en 300 g kip', '100 g spekjes, weglaten voor vegetarisch', '300 g kipfilet (of vegetarische variant)', '1 potje wildfond', '4 kroketten', '1 eend', 'taco met gehakt',
+    '500 g (mager) gehakt', '500 g, gehakt', 'een pond gehakt', '2 x 250 g gehakt',
+    '4 wijtingfilets', '200 g roodbaars', '1 tarbot', '2 maatjes', '200 g rolmops', '300 g hake', '2 fillets of sea bass', '6 fishsticks', '4 lekkerbekken', '1 pak kroepoek',
+  ])).toEqual([]);
+  noErrors(errors);
+});
+
+test('plantaardige regels worden niet als vlees gezien', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 0 });
+  const lijst = ['2 tenen knoflook, fijngehakt', '1 el kip kruiden', '2 vegaburgers', '500 g vleesrijpe tomaten', '1 ui (gehakt)', '2 schnitzels vegetarisch', '2 portobello burgers', '1 tsp cream of tartar'];
+  expect(await dieetVan(page, lijst)).toEqual(lijst);
+  noErrors(errors);
+});
+
+test('"vegan" schat niet vegan als er ei in zit', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 0 });
+  expect(await page.evaluate(() => Smart.facts({ id: 'x', title: 'Test', ingredients: '300 g rijst\n2 eieren voor de rijst', steps: '' }).diet)).not.toBe('vegan');
+  noErrors(errors);
+});
+
+test('lange bereiding telt niet als snel', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 0 });
+  const tijd = r => page.evaluate(r => Smart.facts({ id: 'x', title: 'Test', ingredients: '1 kg runderlappen', steps: 'Laat 3 uur stoven.', ...r }).time, r);
+  expect(await tijd({ description: '10 minuten voorbereiding, daarna doet de pan het werk.' })).toBeGreaterThanOrEqual(180);
+  expect(await tijd({ prepTime: 10 })).toBeGreaterThanOrEqual(180);
+  noErrors(errors);
+});
+
+test('breuken, "snel", "niet met" en "4-6 personen" goed lezen', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 0 });
+  const lees = q => page.evaluate(q => { const p = Smart.parse(q); return { max: p.max, wel: p.words.map(g => g.map(x => x.w).join('/')), niet: p.not.map(x => x.w) }; }, q);
+  expect((await lees('binnen 1/2 uur')).max).toBe(30);
+  expect((await lees('binnen 1 1/2 uur')).max).toBe(90);
+  expect((await lees('snel')).max).toBe(30);
+  expect(await lees('niet met vis')).toEqual({ max: 0, wel: [], niet: ['vis'] });
+  expect((await lees('voor 4-6 personen')).wel).toEqual([]);
+  noErrors(errors);
+});
+
+test('"geen nagerecht" laat nagerechten weg', async ({ page }) => {
+  const { errors, zoek } = await start(page);
+  await page.evaluate(async () => { await DB.put({ id: 'taart', title: 'Appeltaart', ingredients: '3 appels', steps: '', courses: ['Nagerecht'], categories: [], tags: [], createdAt: 1, updatedAt: 1 }); await loadRecipes(); renderList(); });
+  expect(await zoek('geen nagerecht')).not.toContain('taart');
+  noErrors(errors);
+});
+
+test('een heel lang woord maakt de pagina niet breder dan het scherm', async ({ page }) => {
+  const { errors, zoek } = await start(page);
+  await zoek('risotto voor 6 personen ' + 'supercalifragilistisch'.repeat(8));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  noErrors(errors);
+});
+
+test('een onbekend ingrediënt: Ricetta doet niet alsof het zeker vegetarisch is', async ({ page }) => {
+  const { errors, zoek } = await start(page);
+  await page.evaluate(async () => { await DB.put({ id: 'raar', title: 'Schoteltje', ingredients: '2 tomaten\n200 g flabberdewats, in blokjes', steps: '', categories: [], courses: [], tags: [], createdAt: 1, updatedAt: 1 }); await loadRecipes(); renderList(); });
+  expect(await zoek('vegetarisch')).toContain('raar');
+  await expect(page.locator('#cards li', { hasText: 'Schoteltje' }).locator('.smart-tag')).toHaveText('Misschien vegetarisch, kijk naar: 200 g flabberdewats');
   noErrors(errors);
 });

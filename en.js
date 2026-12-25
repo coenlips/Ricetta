@@ -79,6 +79,8 @@ const I18N_EN = {
   "± {t}, geschat": "± {t}, estimated",
   "Lijkt vegetarisch": "Looks vegetarian",
   "Lijkt vegan": "Looks vegan",
+  "Misschien vegetarisch, kijk naar: {w}": "Maybe vegetarian, check: {w}",
+  "Misschien vegan, kijk naar: {w}": "Maybe vegan, check: {w}",
   "{a} tot {b}": "{a} to {b}",
   "binnen {t}": "within {t}",
   "minstens {t}": "at least {t}",

@@ -14,3 +14,18 @@ test('iPad: schermen openen, omlaag trekken doet niets, wekker onderaan', async 
   expect(await page.evaluate(() => document.querySelector('.timer-tray').parentElement.tagName)).toBe('BODY');
   noErrors(errors);
 });
+
+test('iPad: vinkjes bij een recept in een menu blijven bewaard na opnieuw starten', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 6, menu: true });
+  const open = async () => {
+    for (const h of ['#/menus', '#/menu/__menu-t']) { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(500); }
+    await page.click('a.mm-dish[href="#/r/x1"]'); await page.waitForSelector('.ingredients li[data-i]'); await page.waitForTimeout(400);
+  };
+  const ticked = () => page.$$eval('.ingredients li.done', els => els.map(e => +e.dataset.i));
+  await open(); await page.click('.ingredients li[data-i] >> nth=0');
+  const before = await ticked(); expect(before).toHaveLength(1);
+  await page.waitForTimeout(2100);
+  await page.goto('/'); await page.waitForSelector('#cards li');
+  await open(); expect(await ticked()).toEqual(before);
+  noErrors(errors);
+});

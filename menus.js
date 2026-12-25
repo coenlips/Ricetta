@@ -728,7 +728,7 @@ ${blocks.join('\n\n---\n\n')}
       view.querySelectorAll('[data-add]').forEach(b => b.onclick = () => pick(b.dataset.add));
       $('#msDel').onclick = async () => {
         if (!confirm(tt('Het menu "{t}" verwijderen? De recepten zelf blijven bewaard.', { t: m.title }))) return;
-        clearTimeout(timer); await DB.remove(m.id); toast(tt('Menu verwijderd')); location.hash = '#/menus';
+        clearTimeout(timer); await DB.remove(m.id); MenuTicks.forget(m.id); toast(tt('Menu verwijderd')); location.hash = '#/menus';
       };
     };
     // iPad liggend en laptop: links al je gerechten, die je naar de juiste gang sleept

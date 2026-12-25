@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.78.2 · 25 december 2026';
+const APP_VERSION = '1.79.0 · 25 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -942,7 +942,7 @@ function renderList() {
     <div class="list-tools">
     <div class="search">
       ${ICONS.search}
-      <input type="search" id="q" placeholder="${tt('Zoek recept of ingrediënt')}" value="${esc(state.query)}" autocomplete="off">
+      <input type="search" id="q" placeholder="${tt('Zoek of stel een vraag')}" value="${esc(state.query)}" autocomplete="off">
       <button class="search-clear" id="qClear" aria-label="${tt('Zoekveld leegmaken')}" ${state.query ? '' : 'hidden'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     ${getSort().mode === 'random' ? shuffleBtnHtml('surprise') : ''}
@@ -957,6 +957,7 @@ function renderList() {
         : `<button class="chip${state.filter === k ? ' on' : ''}" data-filter="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
     </div></div>
     <div class="inbox-banner" id="inboxBanner" hidden></div>
+    <div class="smart-sum" id="smartSum" role="status" hidden></div>
     <ul class="cards" id="cards"></ul>
   `;
 
@@ -1069,16 +1070,18 @@ function renderCards() {
   const q = searchKey(state.query.trim());
   const dot = $('#filterToggle .filter-dot');
   if (dot) dot.hidden = !(q || state.filter !== 'all' || state.course);
-  const found = state.recipes.filter(r => {
+  const inFilter = state.recipes.filter(r => {
     if (state.filter === 'fav' && !r.favorite) return false;
     if (state.filter === 'diet:vegetarisch' && !dietOf(r)) return false;      // vegan is ook vegetarisch
     if (state.filter === 'diet:vegan' && dietOf(r) !== 'vegan') return false;
     if (state.filter !== 'all' && state.filter !== 'fav' && !state.filter.startsWith('diet:') && !catsOf(r).includes(state.filter)) return false;
     if (state.course && !coursesOf(r).includes(state.course)) return false;
-    if (!q) return true;
-    const dietWords = dietOf(r) === 'vegan' ? 'vegan veganistisch plantaardig vegetarisch vega veggie vegetarian plant-based' : dietOf(r) ? 'vegetarisch vega veggie vegetarian' : '';
-    return searchKey([r.title, ...coursesOf(r), ...catsOf(r), r.ingredients, (r.tags || []).join(' '), dietWords].join(' ')).includes(q);
+    return true;
   });
+  const smart = Smart.find(inFilter, state.query), found = smart.list;   // ook een gewone vraag: zie smart.js
+  Smart.setAsked(smart.p.persons, found);
+  const sum = $('#smartSum');
+  if (sum) { const html = state.recipes.length ? Smart.summary(smart) : ''; if (sum.innerHTML !== html) sum.innerHTML = html; sum.hidden = !html; }
   const sort = getSort();
   const list = sortRecipes(found, sort);
 
@@ -1116,7 +1119,7 @@ function renderCards() {
           <div class="cf-kick">✦ ${[tt('Uitgelicht'), ...coursesOf(r).map(c => tt(c))].map(esc).join(' · ')}</div>
           <div class="cf-title">${esc(r.title)}${r.favorite ? ' <span class="fav">♥</span>' : ''}</div>
           ${r.description ? `<p class="cf-lead">${esc(r.description)}</p>` : ''}
-          <div class="cf-meta">${dietBadge(dietOf(r), { text: false })}${[catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}${Nutri.tag(r)}</div>
+          <div class="cf-meta">${dietBadge(dietOf(r), { text: false })}${[catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}${Nutri.tag(r)}</div>${Smart.tag(r)}
         </div>
       </a></li>`;
     return `
@@ -1124,7 +1127,7 @@ function renderCards() {
         <div class="thumb"><img src="${esc(r.photo || placeholder(r.id))}" alt="" loading="lazy"></div>
         <div class="card-body">
           <div class="card-title">${esc(r.title)}${r.favorite ? ' <span class="fav">♥</span>' : ''}</div>
-          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[coursesOf(r).map(c => tt(c)).join(', '), catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}${Nutri.tag(r)}</div>
+          <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[coursesOf(r).map(c => tt(c)).join(', '), catsOf(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}${Nutri.tag(r)}</div>${Smart.tag(r)}
         </div>
         <span class="card-chevron">${ICONS.chevron}</span>
       </a></li>`;
@@ -1386,6 +1389,7 @@ const Mag = (() => {
   let O = {};
   const hrefOf = r => (O.href ? O.href(r) : `#/r/${esc(r.id)}`);
   const coursesOfR = r => (O.courses ? O.courses(r) : coursesOf(r));
+  const guessOf = r => (O.href ? '' : Smart.tag(r));   // geschatte tijd of vegetarisch, alleen bij je eigen recepten
   const catsOfR = r => (O.cats ? O.cats(r) : catsOf(r));
 
   function heroHtml(r, many) {
@@ -1397,7 +1401,7 @@ const Mag = (() => {
           ${tags.length || dietOf(r) ? `<span class="mag-kicker">${dietBadge(dietOf(r))}${tags.map(esc).join(' · ')}</span>` : ''}
           <h2 class="flag"><a href="${hrefOf(r)}">${esc(r.title)}</a></h2>
           ${leadOf(r) ? `<p class="mh-lead">${esc(leadOf(r))}</p>` : ''}
-          ${metaOf(r) || Nutri.tag(r) ? `<span class="mag-meta">${metaOf(r).replace(tt('pers.'), tt('personen'))}${Nutri.tag(r)}</span>` : ''}
+          ${metaOf(r) || Nutri.tag(r) ? `<span class="mag-meta">${metaOf(r).replace(tt('pers.'), tt('personen'))}${Nutri.tag(r)}</span>` : ''}${guessOf(r)}
           <div class="mh-actions">
             <a class="btn mh-open" href="${hrefOf(r)}">${tt('Bekijk recept')}</a>${O.keep ? O.keep(r, 'hero') : ''}
           </div>
@@ -1500,7 +1504,7 @@ const Mag = (() => {
           <div class="mc-label">
             <span class="mag-kicker">N° ${String(start + nr++).padStart(2, '0')}${kicker ? ' · ' + esc(kicker) : ''}</span>
             <h3>${esc(r.title)}</h3>
-            ${metaOf(r) || dietOf(r) || Nutri.tag(r) ? `<span class="mag-meta">${dietBadge(dietOf(r), { text: false })}${metaOf(r) || ''}${Nutri.tag(r)}</span>` : ''}
+            ${metaOf(r) || dietOf(r) || Nutri.tag(r) ? `<span class="mag-meta">${dietBadge(dietOf(r), { text: false })}${metaOf(r) || ''}${Nutri.tag(r)}</span>` : ''}${guessOf(r)}
           </div>
         </a></li>`;
     }).join('');
@@ -1808,8 +1812,10 @@ async function renderDetail(id, opts = {}) {
   // Porties: vanuit een menu het aantal personen van dat menu; anders het aantal dat je de vorige keer koos.
   // Het standaardaantal van het recept zelf blijft ongemoeid.
   const inMenu = !foreign && !!menuList(r) && +state.fromMenuPersons > 0;
-  let servings = inMenu ? +state.fromMenuPersons : (!foreign && servPref(r.id)) || base;
-  const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
+  // Vanuit een zoekvraag ("voor 6 personen") het aantal uit die vraag; ook dat wordt niet onthouden.
+  const asked = !foreign && !inMenu ? Smart.personsFor(r) : 0;
+  let servings = inMenu ? +state.fromMenuPersons : asked || (!foreign && servPref(r.id)) || base;
+  const setServ = n => { servings = n; if (!inMenu && !asked && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());
   // Kruimelpad met rechts wekker, stolp (menu) en potlood (hartje en delen staan op de foto; zonder foto hier); kookstand is de zwevende knop, niet bij recepten van een ander (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
   const favBtn = cls => `<button class="icon-btn fav-btn ${cls}${r.favorite ? ' active' : ''}" data-fav aria-pressed="${!!r.favorite}" aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`;
@@ -3347,6 +3353,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.79.0', date: '25 december 2026', sections: [{ items: [
+    'Nieuw: stel een vraag in het zoekveld, bijvoorbeeld "vegetarisch binnen 30 minuten voor 6 personen" of "pasta zonder vis". Staat de tijd of vegetarisch niet bij een recept, dan maakt Ricetta een schatting uit de ingrediënten en de bereiding. Je ziet altijd wat een schatting is.',
+  ] }] },
   { v: '1.78.0', date: '25 december 2026', sections: [{ items: [
     'Nieuw: vink je ingrediënten af bij een recept in een menu, dan onthoudt Ricetta dat. Open je het menu later weer, dan staan de vinkjes er op dit toestel nog. Tik nog een keer om een vinkje weg te halen.',
   ] }] },

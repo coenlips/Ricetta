@@ -3691,3 +3691,15 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 .mi-rmphoto[hidden] { display: none; }
 .mi-name { display: block; width: 100%; box-sizing: border-box; margin: 10px 0 14px; padding: 12px; font-family: inherit; font-size: 17px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 3px; }
 .mk-img { display: block; width: 100%; max-height: 50vh; object-fit: contain; margin: 4px 0 6px; box-shadow: 0 4px 14px -6px rgb(0 0 0 / .3); }
+
+/* Slim zoeken: wat Ricetta uit je vraag haalt, en wat op een kaart geschat is */
+.smart-sum { margin: 14px 0 4px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.smart-sum[hidden] { display: none; }
+.smart-sum p { margin: 8px 0 0; }
+.smart-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.smart-lead { margin-right: 2px; }
+.smart-chip { max-width: 100%; box-sizing: border-box; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); overflow-wrap: anywhere; }
+.smart-tag { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+@media (min-width: 700px) {
+  body[data-page=list] .smart-sum { margin: 20px var(--gutter-r) 0 var(--gutter-l); }
+}

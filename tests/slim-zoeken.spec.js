@@ -163,3 +163,59 @@ test('een onbekend ingrediënt: Ricetta doet niet alsof het zeker vegetarisch is
   await expect(page.locator('#cards li', { hasText: 'Schoteltje' }).locator('.smart-tag')).toHaveText('Misschien vegetarisch, kijk naar: 200 g flabberdewats');
   noErrors(errors);
 });
+
+/* ---------- Tweede testronde ---------- */
+
+const eigen = async (page, list) => {
+  await page.evaluate(async list => {
+    for (const r of await DB.all()) if (!String(r.id).startsWith('__')) await DB.remove(r.id);
+    for (const r of list) await DB.put({ categories: [], courses: [], tags: [], steps: '', createdAt: 1, updatedAt: 1, ...r });
+    await loadRecipes(); renderList();
+  }, list);
+};
+
+test('"ik heb ... over" vindt het recept met die groenten', async ({ page }) => {
+  const { errors, zoek } = await start(page);
+  await eigen(page, [{ id: 'rata', title: 'Ratatouille', ingredients: '1 courgette\n1 aubergine' }, { id: 'oats', title: 'Overnight oats', ingredients: '50 g havermout' }]);
+  expect(await zoek('ik heb courgette en aubergine over')).toEqual(['rata']);
+  noErrors(errors);
+});
+
+test('"allergisch voor noten" toont geen recepten met noten', async ({ page }) => {
+  const { errors, zoek } = await start(page);
+  await eigen(page, [{ id: 'noot', title: 'Walnotentaart', ingredients: '200 g walnoten' }, { id: 'rata', title: 'Ratatouille', ingredients: '1 courgette' }]);
+  expect(await zoek('ik ben allergisch voor noten')).not.toContain('noot');
+  noErrors(errors);
+});
+
+test('"zonder kaas" en "zonder varkensvlees" laten die ook echt weg', async ({ page }) => {
+  const { errors, zoek } = await start(page);
+  await eigen(page, [{ id: 'mozz', title: 'Caprese', ingredients: '125 g mozzarella\n2 tomaten' }, { id: 'spek', title: 'Stamppot', ingredients: '150 g spekjes' }]);
+  expect(await zoek('zonder kaas')).not.toContain('mozz');
+  expect(await zoek('zonder varkensvlees')).not.toContain('spek');
+  noErrors(errors);
+});
+
+test('"niet te lang" wordt niet gelezen als "zonder lang"', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 0 });
+  expect(await page.evaluate(() => Smart.parse('iets dat niet te lang duurt').not.map(x => x.w))).toEqual([]);
+  noErrors(errors);
+});
+
+test('vleesgerechten met een half herkend woord zijn niet stellig vegetarisch', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 0 });
+  const stellig = await page.evaluate(l => l.filter(i => { const f = Smart.facts({ id: 'x', title: 'Test', ingredients: i, steps: '' }); return f.diet && !f.ask.length; }),
+    ['1 blik erwtensoep', '1 pak huzarensalade', '200 g leverkaas', '300 g babi ketjap', '2 frikandelbroodjes', '1 tin pilchards in tomato sauce']);
+  expect(stellig).toEqual([]);
+  noErrors(errors);
+});
+
+test('weken, de volgende dag en 1-1/2 uur tellen als lang', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 0 });
+  const tijd = steps => page.evaluate(steps => Smart.facts({ id: 'x', title: 'Test', ingredients: '8 citroenen', steps }).time, steps);
+  expect(await tijd('Laat de schillen 2 weken trekken.')).toBeGreaterThan(60);
+  expect(await tijd('Laat minstens 2 dagen staan. 3 weken houdbaar.')).toBeGreaterThan(60);
+  expect(await tijd('Zet tot de volgende dag in de koelkast.')).toBeGreaterThan(60);
+  expect(await tijd('Cook for 1-1/2 hours.')).toBeGreaterThanOrEqual(90);
+  noErrors(errors);
+});

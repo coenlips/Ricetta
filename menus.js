@@ -146,6 +146,7 @@ const Menus = (() => {
   const SPLIT = matchMedia('(min-width: 900px)');
   let stripScroll = 0;
   SPLIT.addEventListener('change', () => { if (/^#\/menus?(\/[^/]+)?$/.test(location.hash)) route(); });
+  let pastOpen = false;   // menu's die geweest zijn: standaard ingeklapt; opengeklapt blijft zo tot de app opnieuw start
   // De strook met alle menu's (links op iPad liggend en laptop)
   function stripHtml(menus, selId, big = false) {
     const t = today();
@@ -180,13 +181,15 @@ const Menus = (() => {
       <h2 class="page-title">${tt('Menu\'s')}</h2>
       <div class="mm-new">${['kerst', 'pasen', 'etentje'].map(k => `<button class="chip" data-new="${k}">${KINDS[k].emoji} ${KINDS[k].label}</button>`).join('')}</div>
       ${menus.length ? `${upcoming.length ? `<div class="mm-h">${tt('Binnenkort')}</div>${upcoming.map(item).join('')}` : ''}
-        ${past.length ? `<div class="mm-h">${tt('Geweest')}</div>${past.map(item).join('')}` : ''}`
+        ${past.length ? `<details class="mm-past"${pastOpen ? ' open' : ''}><summary class="mm-h">${tt('Geweest')}<span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>${past.map(item).join('')}</details>` : ''}`
         : `<p class="mm-none">${tt('Nog geen menu\'s. Kies hierboven waarvoor je een menu wilt maken, of tik op de plusknop.')}</p>`}
     </aside>`;
   }
   function bindStrip(view, beforeLeave, page) {
     const strip = view.querySelector('.mm-side');
     view.querySelectorAll('.mm-side [data-new]').forEach(b => b.onclick = async () => { if (beforeLeave) await beforeLeave(); create(b.dataset.new); });
+    const pastBox = strip.querySelector('.mm-past');
+    if (pastBox) pastBox.addEventListener('toggle', () => { pastOpen = pastBox.open; });
     if (page) return;   // eigen pagina (iPhone): gewone links, de pagina scrolt zelf
     strip.scrollTop = stripScroll;
     strip.addEventListener('scroll', () => { stripScroll = strip.scrollTop; }, { passive: true });

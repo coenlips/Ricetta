@@ -2956,8 +2956,11 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   .shop-fix .shop-add > * { pointer-events: auto; }   /* geen achtergrond: alleen veld en knop zijn aan te tikken, de lijst erachter ook */
   body.shop-typing .tabbar { visibility: hidden; }
   .shop-fix, .shop-fix.add-hidden { padding-bottom: 6px; }
-  body[data-page=shop].has-tabbar main { padding-bottom: 14px !important; }   /* onderaan nog net wat lucht tussen "Hele lijst leegmaken" en het invoerveld (met de tabbalk weg) */
-  body[data-page=shop].shop-typing.has-tabbar main { padding-bottom: calc(14px + var(--kb-add, 0px)) !important; }   /* typen: ruimte om de laatste boodschap boven het toetsenbord te schuiven */
+  /* Onderaan genoeg ruimte om "Hele lijst leegmaken" boven het invoerveld te krijgen, ook als de tabbalk blijft staan (kort lijstje):
+     tabbalk + invoerveld (72px) + 16px lucht, min de ruimte die body onderaan al heeft (96px + safe-bottom) */
+  body[data-page=shop] { --shop-end: calc(var(--tb-h, 72px) - 8px - var(--safe-bottom, 0px)); }
+  body[data-page=shop].has-tabbar main { padding-bottom: var(--shop-end) !important; }
+  body[data-page=shop].shop-typing.has-tabbar main { padding-bottom: calc(var(--shop-end) + var(--kb-add, 0px)) !important; }   /* typen: ruimte om de laatste boodschap boven het toetsenbord te schuiven */
 }
 
 /* Inlogscherm: 'gratis' extra duidelijk */

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.78.2 · 25 december 2026';
+const APP_VERSION = '1.79.0 · 25 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1845,10 +1845,16 @@ async function renderDetail(id, opts = {}) {
   // Vanuit een menu: eerder afgevinkte ingrediënten weer afvinken
   const tickMenu = foreign ? null : MenuTicks.menuFor(r), tickKeys = MenuTicks.lineKeys(ingr);
   if (tickMenu) { const old = MenuTicks.get(tickMenu, r.id); tickKeys.forEach((k, i) => { if (old.has(k)) done.add('i' + i); }); }
-  const steps = lines(r.steps);
+  const steps = lines(r.steps), stepLineKeys = MenuTicks.lineKeys(steps);
   const ingLinks = foreign ? new Map() : ingredientLinks(ingr, relatedOf(r).parts);
   // echte stappen (geen #kopje); als ze allemaal zijn afgestreept: 'Eet smakelijk!' (of 'Proost!')
   const stepKeys = steps.map((l, i) => l.startsWith('#') ? null : 's' + i).filter(Boolean);
+  // Vanuit een menu: verder bij de kookstap waar je was
+  if (tickMenu) {
+    const old = MenuSteps.get(tickMenu, r.id);
+    stepKeys.forEach(k => { if (old.has(stepLineKeys[k.slice(1)])) done.add(k); });
+    if (stepKeys.some(k => done.has(k))) curStep = stepKeys.find(k => !done.has(k)) || null;
+  }
   const allStepsDone = () => stepKeys.length > 0 && stepKeys.every(k => done.has(k));
 
   function draw() {
@@ -1974,6 +1980,7 @@ async function renderDetail(id, opts = {}) {
     view.querySelectorAll('[data-i]').forEach(li => li.onclick = () => {
       const k = 'i' + li.dataset.i; done.has(k) ? done.delete(k) : done.add(k); li.classList.toggle('done');
       if (tickMenu) MenuTicks.set(tickMenu, r.id, tickKeys.filter((_, i) => done.has('i' + i)));
+      updateMenuBadge(r);
     });
     // Gekoppelde recepten: openen (in de kookstand als spiekvenster)
     view.querySelectorAll('[data-link]').forEach(el => el.onclick = e => {
@@ -1996,6 +2003,8 @@ async function renderDetail(id, opts = {}) {
           el.classList.toggle('done', done.has(s));
           el.classList.toggle('current', s === curStep);
         });
+        if (tickMenu) MenuSteps.set(tickMenu, r.id, stepLineKeys.filter((_, i) => done.has('s' + i)));
+        updateMenuBadge(r);
         if (curStep) centerStep(view.querySelector(`[data-s="${curStep.slice(1)}"]`));
       } else return;   // buiten de kookstand: stappen niet afvinken
       const ba = $('#bonApp'), show = Anim.on() && allStepsDone();   // uit als animaties uit staan (Instellingen › App)
@@ -3347,6 +3356,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.79.0', date: '25 december 2026', sections: [{ items: [
+    'Nieuw: zie bovenin een menu hoe ver je bent. Op de foto van elk recept staat in een rood bolletje hoeveel ingrediënten je nog moet afvinken. Alles afgevinkt? Dan zie je één groen vinkje, en twee als je in de kookstand alle stappen hebt doorlopen. Ricetta onthoudt per menu ook bij welke stap je was.',
+  ] }] },
   { v: '1.78.0', date: '25 december 2026', sections: [{ items: [
     'Nieuw: vink je ingrediënten af bij een recept in een menu, dan onthoudt Ricetta dat. Open je het menu later weer, dan staan de vinkjes er op dit toestel nog. Tik nog een keer om een vinkje weg te halen.',
   ] }] },
@@ -4628,13 +4640,39 @@ const MenuTicks = {
   },
   forget(menuId) { const all = this.read(); if (menuId in all) { delete all[menuId]; this.write(all); } },
 };
+// Doorlopen kookstappen, op dezelfde manier bewaard
+const MenuSteps = { ...MenuTicks, KEY: 'recepten-menu-stappen' };
+// Hoe ver je bent met een recept in een menu, op de foto in de strook: een rood bolletje met het aantal ingrediënten dat je
+// nog moet afvinken, één groen vinkje als ze allemaal zijn afgevinkt, twee als je alle kookstappen hebt doorlopen.
+// Benodigdheden (onder hun eigen kopje) tellen niet mee.
+function menuBadgeHtml(r) {
+  const open = (store, all, count) => {
+    const got = store.get(state.fromMenu, r.id), keys = MenuTicks.lineKeys(all);
+    const own = all.map((l, i) => i).filter(i => count(all[i]));
+    return { total: own.length, left: own.filter(i => !got.has(keys[i])).length };
+  };
+  const ingr = open(MenuTicks, ingrForShow(r), l => !l.startsWith('#') && !isTool(l));
+  const steps = open(MenuSteps, lines(r.steps), l => !l.startsWith('#'));
+  const badge = (cls, label, body) => `<span class="mr-badge ${cls}" role="img" aria-label="${label}">${body}</span>`;
+  if (steps.total && !steps.left) return badge('ok two', tt('Alle stappen doorlopen'), ICONS.check + ICONS.check);
+  if (!ingr.total) return '';
+  if (!ingr.left) return badge('ok', tt('Alle ingrediënten afgevinkt'), ICONS.check);
+  return badge('left', tn(ingr.left, 'Nog {n} ingrediënt af te vinken', 'Nog {n} ingrediënten af te vinken'), ingr.left);
+}
+function updateMenuBadge(r) {
+  document.querySelectorAll('.mr-card').forEach(c => {
+    if (c.dataset.id !== String(r.id)) return;
+    c.querySelector('.mr-badge')?.remove();
+    c.querySelector('.mr-ph').insertAdjacentHTML('beforeend', menuBadgeHtml(r));
+  });
+}
 // Recept vanuit een menu: bovenin de menunaam en een strook met de recepten, net als de klantkaarten; vegen naar een ander recept opent dat recept
 const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => String(d.id) === String(r.id)) ? l : null; };
 function menuRailHtml(r) {
   const list = menuList(r); if (!list) return '';
   return `<div class="mr-bar"><a class="mr-menu" href="#/menu/${encodeURIComponent(state.fromMenu)}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || tt('Menu'))}</b></a><div class="mr-rail" id="mrRail" aria-label="${tt('Recepten van {t}', { t: esc(state.fromMenuTitle || tt('het menu')) })}">${list.map((d, i) => { const x = recipeById(d.id);
     return `<button type="button" class="mr-card${d.id === r.id ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(d.course)}"${d.id === r.id ? ' aria-current="true"' : ''}>
-      <img src="${esc(x.photo || placeholder(x.id))}" alt=""><span><small>${esc(tt(d.course))} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
+      <span class="mr-ph"><img src="${esc(x.photo || placeholder(x.id))}" alt="">${menuBadgeHtml(x)}</span><span class="mr-tx"><small>${esc(tt(d.course))} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
 }
 // Smalle schermen (iPhone, iPad staand): de strook staat bóven de knoppen Ingrediënten/Bereiding van de kookstand,
 // daarom verhuist hij naar vlak onder de kopbalk. Breder: blijft in de pagina (rechterkolom of boven beide kolommen).

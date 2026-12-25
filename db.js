@@ -38,8 +38,8 @@ const DB = (() => {
       return tx('readwrite', s => s.put(recipe));
     },
     remove: id => tx('readwrite', s => s.delete(id)),
-    clear: () => {   // alles van dit toestel (bij uitloggen), ook de vinkjes in menu's (MenuTicks in app.js)
-      try { localStorage.removeItem('recepten-menu-vinkjes'); } catch { /* geen opslag */ }
+    clear: () => {   // alles van dit toestel (bij uitloggen), ook de vinkjes en kookstappen in menu's (MenuTicks en MenuSteps in app.js)
+      try { localStorage.removeItem('recepten-menu-vinkjes'); localStorage.removeItem('recepten-menu-stappen'); } catch { /* geen opslag */ }
       return tx('readwrite', s => s.clear());
     },
     async putMany(list) {

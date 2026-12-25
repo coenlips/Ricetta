@@ -125,3 +125,42 @@ test('menu: na herladen op de receptpagina hoort het recept nog bij het menu en 
   await expect(page.locator('.mr-bar')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// Bolletje op de foto in de strook met recepten: aantal nog af te vinken, één vinkje, twee vinkjes
+const badge = (page, id = 'x0') => page.evaluate(i => {
+  const b = document.querySelector(`.mr-card[data-id="${i}"] .mr-badge`);
+  return !b ? null : b.classList.contains('ok') ? '✓'.repeat(b.querySelectorAll('svg').length) : b.textContent;
+}, id);
+
+test('menu: bolletje telt af, dan één vinkje en na alle kookstappen twee; blijft bewaard', async ({ page }) => {
+  const errors = await setup(page);
+  await page.evaluate(async () => { const r = await DB.get('x0'); r.ingredients += '\n@ vergiet'; r.steps = '# Begin\nKook water.\nRoer.\nRoer.'; await DB.put(r); await loadRecipes(); });
+  await openFromMenu(page);
+  const other = await badge(page, 'x1');
+  expect(await badge(page)).toBe('4');   // kopjes en benodigdheden tellen niet mee
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'bolletje-aantal.png') });
+  await page.click('.ingredients li[data-i="0"]'); expect(await badge(page)).toBe('3');
+  await page.click('.ingredients li[data-i="0"]'); expect(await badge(page)).toBe('4');
+  for (const i of [0, 1, 3, 4]) await page.click(`.ingredients li[data-i="${i}"]`);
+  expect(await badge(page)).toBe('✓');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'bolletje-een-vinkje.png') });
+  expect(await badge(page, 'x1')).toBe(other);
+  // kookstand: tot en met de laatste stap
+  await page.locator('[data-cook]:visible').first().click(); await page.waitForTimeout(400);
+  await page.click('#cookSwitch [data-tab="steps"]');
+  await page.click('.steps li[data-s="3"]'); expect(await badge(page)).toBe('✓');
+  await openFromMenu(page); expect(await badge(page)).toBe('✓');
+  await expect(page.locator('.steps li.current')).toHaveAttribute('data-s', '3');   // verder waar je was
+  await page.evaluate(() => { setCookMode(true); showCookTab('steps'); });
+  await page.click('.steps li[data-s="3"]'); expect(await badge(page)).toBe('✓✓');
+  await page.waitForTimeout(600);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'bolletje-twee-vinkjes.png') });
+  await page.evaluate(() => setCookMode(false));
+  await openFromMenu(page, 'x1'); expect(await badge(page)).toBe('✓✓');
+  // opnieuw beginnen bij de eerste stap
+  await openFromMenu(page); await page.evaluate(() => { setCookMode(true); showCookTab('steps'); });
+  await page.click('.steps li[data-s="1"]'); expect(await badge(page)).toBe('✓');
+  await page.evaluate(() => DB.clear());
+  expect(await page.evaluate(() => localStorage.getItem('recepten-menu-stappen'))).toBeNull();
+  expect(errors).toEqual([]);
+});

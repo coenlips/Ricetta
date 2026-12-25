@@ -3,6 +3,11 @@
 const I18N_EN = {
 "Aantal aanpassen": "Change the amount",
 "{a}, aantal aanpassen": "{a}, change the amount",
+"Nieuw: zie bovenin een menu hoe ver je bent. Op de foto van elk recept staat in een rood bolletje hoeveel ingrediënten je nog moet afvinken. Alles afgevinkt? Dan zie je één groen vinkje, en twee als je in de kookstand alle stappen hebt doorlopen. Ricetta onthoudt per menu ook bij welke stap je was.": "New: see how far along you are at the top of a menu. A red dot on each recipe's photo shows how many ingredients you still have to tick off. All ticked? Then you see one green check, and two once you've gone through all the steps in cooking mode. Ricetta also remembers for each menu which step you were on.",
+"Alle stappen doorlopen": "All steps done",
+"Alle ingrediënten afgevinkt": "All ingredients ticked off",
+"Nog {n} ingrediënt af te vinken": "{n} ingredient left to tick off",
+"Nog {n} ingrediënten af te vinken": "{n} ingredients left to tick off",
 "Nieuw: vink je ingrediënten af bij een recept in een menu, dan onthoudt Ricetta dat. Open je het menu later weer, dan staan de vinkjes er op dit toestel nog. Tik nog een keer om een vinkje weg te halen.": "New: tick off ingredients of a recipe in a menu and Ricetta remembers them. When you open the menu again later, the ticks are still there on this device. Tap once more to remove a tick.",
 "Nieuw: een rustigere boodschappenlijst. Tik op een aantal om het aan te passen met plus en min. Verwijderen doe je nu door een boodschap naar links te vegen.": "New: a calmer shopping list. Tap an amount to change it with plus and minus. To delete an item, swipe it to the left.",
 "Samengevoegd: {t}": "Merged: {t}",

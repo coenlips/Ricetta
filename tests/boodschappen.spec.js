@@ -802,3 +802,17 @@ test('inspreken: na even stilte wordt het item vanzelf toegevoegd', async ({ pag
   expect(await page.evaluate(() => [...document.querySelectorAll('.shop-name')].map(n => n.textContent))).toContain('Kaas');
   noErrors(errors);
 });
+
+test('"Hele lijst leegmaken" komt onderaan altijd vrij boven het invoerveld, ook bij een kort lijstje', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await fillShop(page, 5);
+  // van een lijstje dat net past tot een lijst waarbij de tabbalk wegschuift
+  for (let n = 6; n <= 13; n++) {
+    await page.fill('[name=item]', 'extra ' + n); await page.press('[name=item]', 'Enter'); await page.waitForTimeout(1200);
+    await page.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); }); await page.waitForTimeout(300);
+    await scrollTo(page, await page.evaluate(() => document.documentElement.scrollHeight - innerHeight + 30));
+    const gap = await page.evaluate(() => document.querySelector('.shop-add input').getBoundingClientRect().top - 5 - document.querySelector('#clearAll').getBoundingClientRect().bottom);
+    expect(gap, n + ' boodschappen').toBeGreaterThanOrEqual(8);
+  }
+  noErrors(errors);
+});

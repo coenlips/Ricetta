@@ -1,7 +1,7 @@
 // Menu: afgevinkte ingrediënten blijven bewaard, per menu en per recept.
 const { test, expect } = require('@playwright/test');
 const path = require('path');
-const { openApp } = require('./helpers');
+const { openApp, swipe, hash } = require('./helpers');
 const SHOTS = process.env.SHOTS;   // map voor schermafbeeldingen, buiten de repo
 
 const setup = async page => {
@@ -64,5 +64,64 @@ test('menu: vinkjes volgen het ingrediënt als het recept verandert; kapotte ops
   }
   await page.evaluate(() => { MenuTicks.set('a', 'r', ['x']); MenuTicks.set('b', 'r', ['x']); MenuTicks.forget('a'); });
   expect(await page.evaluate(() => Object.keys(MenuTicks.read()))).not.toContain('a');
+  expect(errors).toEqual([]);
+});
+
+test('menu: porties, kookstand, vegen en mandje houden rekening met de vinkjes', async ({ page }) => {
+  const errors = await setup(page);
+  await openFromMenu(page); await page.click('.ingredients li[data-i="0"]');
+  await page.click('#plus'); expect(await ticked(page)).toEqual([0]);
+  await page.click('#copyBtn'); await page.waitForSelector('.shop-row');
+  await expect(page.locator('.shop-row[data-k="m0"]')).toHaveAttribute('aria-checked', 'false');
+  await page.click('.sheet-backdrop [data-close]'); await page.waitForTimeout(500);
+  await page.locator('[data-cook]:visible').first().click(); await page.waitForTimeout(500);
+  expect(await ticked(page)).toEqual([0]);
+  await page.click('.ingredients li[data-i="4"]');
+  await page.evaluate(() => setCookMode(false)); await page.waitForTimeout(300);
+  await swipe(page, -150); await page.waitForTimeout(700);
+  expect(await hash(page)).toBe('#/r/x1'); expect(await ticked(page)).toEqual([]);
+  await swipe(page, 150); await page.waitForTimeout(700);
+  expect(await ticked(page)).toEqual([0, 4]);
+  expect(errors).toEqual([]);
+});
+
+test('menu: een gekoppeld onderdeel van een gerecht onthoudt zijn vinkjes ook', async ({ page }) => {
+  const errors = await setup(page);
+  await page.evaluate(async () => { const r = await DB.get('x0'); r.links = [{ id: 'x2', kind: 'part' }]; await DB.put(r); await loadRecipes(); });
+  const openPart = async () => {
+    await openFromMenu(page);
+    await page.evaluate(() => goRecipe('x2', 'x0')); await page.waitForSelector('.ingredients li[data-i]'); await page.waitForTimeout(400);
+  };
+  await openPart(); await page.click('.ingredients li[data-i] >> nth=1');
+  const before = await ticked(page); expect(before).toHaveLength(1);
+  await openPart(); expect(await ticked(page)).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test('menu: verwijderen via de knop en uitloggen wissen de vinkjes', async ({ page }) => {
+  const errors = await setup(page);
+  const stored = () => page.evaluate(() => localStorage.getItem('recepten-menu-vinkjes'));
+  await openFromMenu(page); await page.click('.ingredients li[data-i="0"]');
+  await openFromMenu(page, 'x0', '__menu-u'); await page.click('.ingredients li[data-i="4"]');
+  await page.waitForTimeout(2100);
+  page.on('dialog', d => d.accept());
+  await go(page, '#/menu/__menu-u/bewerk'); await page.click('#msDel'); await page.waitForTimeout(500);
+  expect(Object.keys(JSON.parse(await stored()))).toEqual(['__menu-t']);
+  await page.evaluate(() => Sync.signOut({ force: true }));
+  expect(await stored()).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('menu: na herladen op de receptpagina hoort het recept nog bij het menu en blijven vinkjes bewaard', async ({ page }) => {
+  const errors = await setup(page);
+  await openFromMenu(page); await page.click('.ingredients li[data-i="0"]');
+  await page.reload(); await page.waitForSelector('.ingredients li[data-i]');
+  await expect(page.locator('.mr-bar')).toHaveCount(1);
+  expect(await ticked(page)).toEqual([0]);
+  await page.click('.ingredients li[data-i="1"]');
+  await openFromMenu(page); expect(await ticked(page)).toEqual([0, 1]);
+  // los geopend: na herladen nog steeds los
+  await go(page, '#/'); await go(page, '#/r/x1'); await page.reload(); await page.waitForSelector('.ingredients li[data-i]');
+  await expect(page.locator('.mr-bar')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

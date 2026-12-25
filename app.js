@@ -5754,11 +5754,31 @@ Sync.onRemoteChange = async () => {
   };
   vv.addEventListener('resize', set); vv.addEventListener('scroll', set); set();
 })();
+// Ververst de app zichzelf (nieuwe versie) terwijl een recept uit een menu open staat: na het laden hoort het recept
+// nog steeds bij dat menu, met de strook en de vinkjes. Alleen als dezelfde pagina weer opent.
+const MenuBack = {
+  KEY: 'recepten-menu-terug', FIELDS: ['fromMenu', 'fromMenuTitle', 'fromMenuCourse', 'fromMenuDishes', 'fromMenuPersons'],
+  save() {
+    try {
+      if (!state.fromMenu || !location.hash.startsWith('#/r/')) { sessionStorage.removeItem(this.KEY); return; }
+      sessionStorage.setItem(this.KEY, JSON.stringify({ hash: location.hash, ...Object.fromEntries(this.FIELDS.map(f => [f, state[f]])) }));
+    } catch { /* geen opslag */ }
+  },
+  restore() {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(this.KEY) || 'null'); sessionStorage.removeItem(this.KEY);
+      if (v && v.hash === location.hash && v.fromMenu && Array.isArray(v.fromMenuDishes)) this.FIELDS.forEach(f => { state[f] = v[f]; });
+    } catch { /* geen opslag */ }
+  },
+};
+addEventListener('pagehide', () => MenuBack.save());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') MenuBack.save(); });
 const startApp = async () => {
   await loadRecipes();
   await AppSettings.load();
   await migrateCoursesOnce();
   await Shopping.load();
+  MenuBack.restore();
   route();
   registerServiceWorker();
   Importer.checkInbox();   // recepten die vanuit Safari of door anderen zijn gedeeld

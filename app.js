@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.77.3 · 24 december 2026';
+const APP_VERSION = '1.78.0 · 25 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1842,6 +1842,9 @@ async function renderDetail(id, opts = {}) {
   Shopping.updateBadge();
 
   const ingr = ingrForShow(r);
+  // Vanuit een menu: eerder afgevinkte ingrediënten weer afvinken
+  const tickMenu = foreign ? null : MenuTicks.menuFor(r), tickKeys = MenuTicks.lineKeys(ingr);
+  if (tickMenu) { const old = MenuTicks.get(tickMenu, r.id); tickKeys.forEach((k, i) => { if (old.has(k)) done.add('i' + i); }); }
   const steps = lines(r.steps);
   const ingLinks = foreign ? new Map() : ingredientLinks(ingr, relatedOf(r).parts);
   // echte stappen (geen #kopje); als ze allemaal zijn afgestreept: 'Eet smakelijk!' (of 'Proost!')
@@ -1970,6 +1973,7 @@ async function renderDetail(id, opts = {}) {
     csPlus.onclick = () => setServ(servings + 1);
     view.querySelectorAll('[data-i]').forEach(li => li.onclick = () => {
       const k = 'i' + li.dataset.i; done.has(k) ? done.delete(k) : done.add(k); li.classList.toggle('done');
+      if (tickMenu) MenuTicks.set(tickMenu, r.id, tickKeys.filter((_, i) => done.has('i' + i)));
     });
     // Gekoppelde recepten: openen (in de kookstand als spiekvenster)
     view.querySelectorAll('[data-link]').forEach(el => el.onclick = e => {
@@ -3343,6 +3347,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.78.0', date: '25 december 2026', sections: [{ items: [
+    'Nieuw: vink je ingrediënten af bij een recept in een menu, dan onthoudt Ricetta dat. Open je het menu later weer, dan staan de vinkjes er nog. Tik nog een keer om een vinkje weg te halen.',
+  ] }] },
   { v: '1.77.0', date: '20 december 2026', sections: [{ items: [
     'Nieuw: een rustigere boodschappenlijst. Tik op een aantal om het aan te passen met plus en min. Verwijderen doe je nu door een boodschap naar links te vegen.',
   ] }] },
@@ -4595,6 +4602,32 @@ function servPref(id, n) {
   if (n) m[id] = n; else delete m[id];
   try { localStorage.setItem(SERV_KEY, JSON.stringify(m)); } catch { /* geen opslag */ }
 }
+// Afgevinkte ingrediënten per menu en per recept, op dit toestel: { menu-id: { recept-id: [regels] } }.
+// We bewaren de tekst van de regel (met een volgnummer bij dubbele regels), zodat een vinkje na het aanpassen
+// van het recept niet op een ander ingrediënt terechtkomt. DB.clear (uitloggen) wist dit ook.
+const MenuTicks = {
+  KEY: 'recepten-menu-vinkjes',
+  read() { try { const v = JSON.parse(localStorage.getItem(this.KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } },
+  write(v) { try { localStorage.setItem(this.KEY, JSON.stringify(v)); } catch { /* geen opslag */ } },
+  // Het menu waar je dit recept vanuit hebt geopend (ook als het een onderdeel is van een gerecht in dat menu), anders null
+  menuFor(r) {
+    const hit = state.fromMenu && (state.fromMenuDishes || []).some(d => {
+      if (String(d.id) === String(r.id)) return true;
+      const dish = recipeById(d.id);
+      return !!dish && relatedOf(dish).parts.some(p => p && p.id === r.id);
+    });
+    return hit ? state.fromMenu : null;
+  },
+  lineKeys(ingr) { const seen = new Map(); return ingr.map(l => { const n = seen.get(l) || 0; seen.set(l, n + 1); return n ? `${l}\n${n}` : l; }); },
+  get(menuId, id) { const l = this.read()[menuId]?.[id]; return new Set(Array.isArray(l) ? l : []); },
+  set(menuId, id, keys) {
+    const all = this.read(), m = { ...all[menuId] };
+    if (keys.length) m[id] = keys; else delete m[id];
+    if (Object.keys(m).length) all[menuId] = m; else delete all[menuId];
+    this.write(all);
+  },
+  forget(menuId) { const all = this.read(); if (menuId in all) { delete all[menuId]; this.write(all); } },
+};
 // Recept vanuit een menu: bovenin de menunaam en een strook met de recepten, net als de klantkaarten; vegen naar een ander recept opent dat recept
 const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => String(d.id) === String(r.id)) ? l : null; };
 function menuRailHtml(r) {

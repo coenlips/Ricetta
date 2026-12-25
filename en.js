@@ -3,6 +3,7 @@
 const I18N_EN = {
 "Aantal aanpassen": "Change the amount",
 "{a}, aantal aanpassen": "{a}, change the amount",
+"Nieuw: vink je ingrediënten af bij een recept in een menu, dan onthoudt Ricetta dat. Open je het menu later weer, dan staan de vinkjes er nog. Tik nog een keer om een vinkje weg te halen.": "New: tick off ingredients of a recipe in a menu and Ricetta remembers them. When you open the menu again later, the ticks are still there. Tap once more to remove a tick.",
 "Nieuw: een rustigere boodschappenlijst. Tik op een aantal om het aan te passen met plus en min. Verwijderen doe je nu door een boodschap naar links te vegen.": "New: a calmer shopping list. Tap an amount to change it with plus and minus. To delete an item, swipe it to the left.",
 "Samengevoegd: {t}": "Merged: {t}",
 "Samengevoegd met {t}. {a} en {b} zijn niet op te tellen, dus {b} blijft staan.": "Merged with {t}. {a} and {b} can't be added up, so {b} stays.",

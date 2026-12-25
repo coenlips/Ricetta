@@ -1813,7 +1813,7 @@ async function renderDetail(id, opts = {}) {
   // Het standaardaantal van het recept zelf blijft ongemoeid.
   const inMenu = !foreign && !!menuList(r) && +state.fromMenuPersons > 0;
   // Vanuit een zoekvraag ("voor 6 personen") het aantal uit die vraag; ook dat wordt niet onthouden.
-  const asked = !foreign && !inMenu ? Smart.personsFor(r) : 0;
+  const asked = !foreign && !inMenu && !state.fromMenu ? Smart.personsFor(r) : 0;
   let servings = inMenu ? +state.fromMenuPersons : asked || (!foreign && servPref(r.id)) || base;
   const setServ = n => { servings = n; if (!inMenu && !asked && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());

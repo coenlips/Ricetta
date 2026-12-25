@@ -219,3 +219,18 @@ test('weken, de volgende dag en 1-1/2 uur tellen als lang', async ({ page }) => 
   expect(await tijd('Cook for 1-1/2 hours.')).toBeGreaterThanOrEqual(90);
   noErrors(errors);
 });
+
+test('allergie op verschillende manieren gezegd betekent altijd "zonder"', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 0 });
+  const niet = q => page.evaluate(q => { const p = Smart.parse(q); return [p.not.map(x => x.w), p.words.map(g => g[0].w)]; }, q);
+  for (const [q, uit] of [['ik heb een notenallergie', [['noten'], []]], ["mijn zoon is allergisch voor pinda's en ei", [["pinda's", 'ei'], []]], ['i am allergic to nuts', [['nuts'], []]],
+    ['ik kan niet tegen vis', [['vis'], []]], ['lactose-intolerant', [[], ['lactosevrij']]]]) expect(await niet(q), q).toEqual(uit);
+  noErrors(errors);
+});
+
+test('geen recept met alles erin: dan wat het dichtst in de buurt komt, met uitleg', async ({ page }) => {
+  const { errors, zoek } = await start(page);
+  expect(await zoek('iets met courgette en champignons')).toEqual(['lasagne', 'risotto']);
+  await expect(page.locator('#smartSum')).toContainText('Geen recept met alles erin');
+  noErrors(errors);
+});

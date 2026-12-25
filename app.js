@@ -1830,7 +1830,6 @@ async function renderDetail(id, opts = {}) {
       ${foreign ? '' : `<button class="icon-btn cook-btn${state.cookMode ? ' on' : ''}" data-cook aria-pressed="${!!state.cookMode}" aria-label="${tt('Kookmodus: scherm blijft aan, grotere tekst')}" title="${tt('Kookmodus')}">${ICONS.cook}</button>`}
       ${foreign ? '' : accBtnHtml()}`,
   });
-  const mrRail = foreign ? '' : menuRailHtml(r);   // vegen tussen de recepten van het menu
   // Kookstand: zwevende knop rechtsonder (op de plek van de plusknop); in de body, zodat vegen hem niet meeschuift
   // Eerst een pil met 'Start koken'; bij scrollen wordt het weer een rondje, tot je een ander recept opent
   if (!foreign) {
@@ -1862,7 +1861,7 @@ async function renderDetail(id, opts = {}) {
     // scrollplek van de kolommen (kookstand iPad/laptop) bewaren bij opnieuw tekenen
     const keepScroll = ['.part-ingr', '.part-steps'].map(s => view.querySelector(s)?.scrollTop || 0);
     Trace.add('tekenen');
-    view.innerHTML = `${mrRail}
+    view.innerHTML = `${foreign ? '' : menuRailHtml(r)}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
         ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${esc(r.photo)}" alt="">${foreign ? '' : `<div class="hero-acts">${favBtn('hero-btn')}<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button></div>`}</div>` : ''}

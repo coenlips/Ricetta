@@ -164,3 +164,15 @@ test('menu: bolletje telt af, dan één vinkje en na alle kookstappen twee; blij
   expect(await page.evaluate(() => localStorage.getItem('recepten-menu-stappen'))).toBeNull();
   expect(errors).toEqual([]);
 });
+
+// Porties wijzigen tekent de pagina opnieuw; het bolletje in de strook moet dan de actuele stand houden
+test('menu: bolletje blijft kloppen als je het aantal porties wijzigt', async ({ page }) => {
+  const errors = await setup(page);
+  await openFromMenu(page);
+  await page.click('.ingredients li[data-i="0"]'); expect(await badge(page)).toBe('3');
+  await page.click('#plus'); expect(await ticked(page)).toEqual([0]);
+  expect(await badge(page)).toBe('3');
+  for (const i of [1, 3, 4]) await page.click(`.ingredients li[data-i="${i}"]`);
+  await page.click('#minus'); expect(await badge(page)).toBe('✓');
+  expect(errors).toEqual([]);
+});

@@ -234,3 +234,28 @@ test('geen recept met alles erin: dan wat het dichtst in de buurt komt, met uitl
   await expect(page.locator('#smartSum')).toContainText('Geen recept met alles erin');
   noErrors(errors);
 });
+
+/* ---------- Derde testronde ---------- */
+
+const PROEF = [
+  { id: 'taart', title: 'Notentaart', ingredients: '200 g walnoten\n300 g bloem\n3 eieren\n200 g boter', courses: ['Nagerecht'] },
+  { id: 'fruit', title: 'Fruitsalade', ingredients: '2 appels\n1 banaan', courses: ['Nagerecht'] },
+  { id: 'kip', title: 'Kip uit de pan', ingredients: '300 g kipfilet' },
+  { id: 'pasta', title: 'Pasta pomodoro', ingredients: '300 g spaghetti\n2 tomaten' },
+];
+
+test('"-vrij" en "free" tonen nooit recepten die het wel bevatten', async ({ page }) => {
+  const { errors, zoek } = await start(page);
+  await eigen(page, PROEF);
+  for (const q of ['notenvrij toetje', 'zuivelvrij toetje', 'eivrij toetje', 'glutenvrij toetje', 'nut free dessert', 'egg free dessert', 'dairy free dessert', 'gluten-free dessert'])
+    expect(await zoek(q), q).not.toContain('taart');
+  noErrors(errors);
+});
+
+test('"behalve", "don\'t eat", "geen zin in" en "niet weer" laten weg wat erachter staat', async ({ page }) => {
+  const { errors, zoek } = await start(page);
+  await eigen(page, PROEF);
+  for (const q of ['alles behalve kip', 'anything but chicken', "i don't eat chicken", 'geen zin in kip', 'niet weer kip', 'iets anders dan kip'])
+    expect(await zoek(q), q).not.toContain('kip');
+  noErrors(errors);
+});

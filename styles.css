@@ -2433,7 +2433,11 @@ body.has-requests:not(.sync-problem) .acc-btn::after { background: var(--mustard
 .mm-past > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 6px 2px 0; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
 .mm-past > summary::-webkit-details-marker { display: none; }
 .mm-past[open] > summary .fold-chevron { transform: rotate(180deg); }
-.mm-none { color: var(--muted); font-size: 14px; }
+.mm-invite { margin: 16px 0 10px; padding: 20px 16px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.mm-inv-ic svg { width: 44px; height: 44px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.mm-invite h3 { font: 400 27px/1.05 var(--font-title); letter-spacing: .02em; margin: 4px 0 6px; }
+.mm-invite p { color: var(--muted); font-size: 14.5px; margin: 0 auto 16px; max-width: 34ch; }
+.mm-invite .btn { display: inline-flex; width: auto; min-height: 44px; padding: 10px 22px; }
 .mm-item { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 4px; color: var(--text); text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .mm-item + .mm-item { margin-top: 2px; }
 .mm-item.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }

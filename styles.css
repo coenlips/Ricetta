@@ -3190,8 +3190,8 @@ body:not(.cook) #topActions .cook-btn { display: none; }
 .hero-acts > [data-share] { top: 0; right: 0; }
 .hero-btn { width: 50px; height: 50px; color: #c62d1f; }   /* het rood van de lichte stand, ook in donker: het rondje is altijd licht */
 /* doorzichtig wit rondje achter het icoon; de knop zelf blijft 50px om te raken */
-.hero-btn::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgb(255 255 255 / .75); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.hero-btn svg { position: relative; width: 29px; height: 29px; }
+.hero-btn::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: rgb(255 255 255 / .75); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.hero-btn svg { position: relative; width: 24px; height: 24px; stroke-width: 2.2; }
 .hero-back svg { left: -1px; }
 body.cook .hero-acts { display: none; }
 @media (min-width: 900px) {

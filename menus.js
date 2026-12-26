@@ -235,7 +235,7 @@ const Menus = (() => {
           ${one ? '' : `<div class="mm-acts">${acts_html}</div>`}</div>
         ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(tt(c))}</h3><div class="mm-grid">${entries.filter(d => d.course === c).map(d => d.r.item ? `
           <div class="mm-dish mm-free"><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy"></div><b>${esc(d.r.title)}</b></div>` : `
-          <a class="mm-dish" href="#/r/${encodeURIComponent(d.r.id)}" data-course="${esc(c)}"><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy"></div>
+          <a class="mm-dish" href="#/r/${encodeURIComponent(d.r.id)}" data-course="${esc(c)}"><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy">${menuBadgeHtml(d.r, m.id)}</div>
             <b>${esc(d.r.title)}</b>${timeOf(d.r) ? `<small>${timeOf(d.r)}</small>` : ''}</a>`).join('')}</div></section>`).join('')
           : `<div class="mm-empty"><p>${tt('Nog geen gerechten in dit menu.')}</p><button class="btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk">${ICONS.edit} ${tt('Gerechten kiezen')}</button></div>`}
       </div>`;

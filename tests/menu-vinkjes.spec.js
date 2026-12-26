@@ -176,3 +176,24 @@ test('menu: bolletje blijft kloppen als je het aantal porties wijzigt', async ({
   await page.click('#minus'); expect(await badge(page)).toBe('✓');
   expect(errors).toEqual([]);
 });
+
+test('menupagina: bij elk gerecht hetzelfde bolletje, per menu', async ({ page }) => {
+  const errors = await setup(page);
+  await page.evaluate(async () => {
+    const r = await DB.get('x0'); r.steps = 'Kook water.\nRoer.'; await DB.put(r);
+    const m = await DB.get('__menu-t'); m.dishes.push({ item: 'los1', course: 'Hoofdgerecht', title: 'Kaasplank' }); await DB.put(m); await loadRecipes();
+  });
+  const onPage = () => page.evaluate(() => { const b = document.querySelector('a.mm-dish[href="#/r/x0"] .ph .mr-badge'); return !b ? null : b.classList.contains('ok') ? '✓'.repeat(b.querySelectorAll('svg').length) : b.textContent; });
+  const openMenu = async (menu = '__menu-t') => { await page.waitForTimeout(2100); await go(page, '#/menus'); await go(page, '#/menu/' + menu); };
+  await openMenu(); expect(await onPage()).toBe('4');
+  await expect(page.locator('.mm-free .mr-badge')).toHaveCount(0);   // alleen een afbeelding: niets af te vinken
+  await openFromMenu(page); await page.click('.ingredients li[data-i="0"]');
+  await openMenu(); expect(await onPage()).toBe('3');
+  await openFromMenu(page); for (const i of [1, 3, 4]) await page.click(`.ingredients li[data-i="${i}"]`);
+  await openMenu(); expect(await onPage()).toBe('✓');
+  await openFromMenu(page); await page.evaluate(() => { setCookMode(true); showCookTab('steps'); });
+  await page.click('.steps li[data-s="1"]'); await page.click('.steps li[data-s="1"]'); await page.evaluate(() => setCookMode(false));
+  await openMenu(); expect(await onPage()).toBe('✓✓');
+  await openMenu('__menu-u'); expect(await onPage()).toBe('4');   // een ander menu telt apart
+  expect(errors).toEqual([]);
+});

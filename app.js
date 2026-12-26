@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.79.3 · 26 december 2026';
+const APP_VERSION = '1.79.4 · 26 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1907,8 +1907,9 @@ async function renderDetail(id, opts = {}) {
     Trace.add('tekenen');
     view.innerHTML = `${foreign ? '' : menuRailHtml(r)}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
+      ${r.photo ? `<div class="hero-acts">${heroBack}${foreign ? '' : `<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}</div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
-        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${esc(r.photo)}" alt=""><div class="hero-acts">${heroBack}${foreign ? '' : `<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}</div></div>` : ''}
+        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${esc(r.photo)}" alt=""></div>` : ''}
         ${rowPhoto}
         <div class="photo-cap">
         <div class="title-row"><h2 class="detail-title">${esc(r.title)}</h2>${moreBtn}</div>

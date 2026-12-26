@@ -731,3 +731,53 @@ test('verzamelknop: niet in de kookstand, ook zonder foto, pop-up boven de knop 
   await expect(page.locator('.sheet')).toBeVisible();
   noErrors(errors);
 });
+
+test('receptfoto: terug en delen verdwijnen en komen terug samen met de tabbalk, ook onder de menustrook', async ({ page }) => {
+  const errors = await openApp(page, { menu: true });
+  await openWithPhoto(page);
+  const back = page.locator('.hero-back'), share = page.locator('.hero-btn[data-share]');
+  const afstand = sel => page.evaluate(sel => {   // tot de onderkant van de kopbalk of de menustrook
+    const kop = document.querySelector('body > .mr-bar') || document.querySelector('.topbar');
+    return Math.abs(document.querySelector(sel).getBoundingClientRect().top - kop.getBoundingClientRect().bottom);
+  }, sel);
+  const inBeeld = async () => {
+    await expect(back).toBeVisible(); await expect(share).toBeVisible();
+    expect(await afstand('.hero-back'), 'terug onder de kop').toBeLessThanOrEqual(2);
+    expect(await afstand('.hero-btn[data-share]'), 'delen onder de kop').toBeLessThanOrEqual(2);
+  };
+  const heenEnWeer = async () => {
+    await inBeeld();
+    expect(await afstand('.hero'), 'foto sluit aan op de kop').toBeLessThanOrEqual(1);
+    await scrollTo(page, 600);
+    expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(true);
+    await expect(back).toBeHidden(); await expect(share).toBeHidden();
+    await scrollTo(page, 540);
+    expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(false);
+    await inBeeld();
+  };
+  await heenEnWeer();
+  await page.screenshot({ path: 'test-results/knoppen-terug.png' });
+  await back.click();
+  await page.waitForSelector('#cards li');
+
+  // uit een menu: onder de strook met gerechten
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; });
+  await page.locator('a.mm-dish[href="#/r/x3"]').first().click();
+  await page.waitForSelector('body > .mr-bar'); await page.waitForTimeout(600);
+  await heenEnWeer();
+  noErrors(errors);
+});
+
+test('receptfoto: iPhone draaien terwijl terug en delen verborgen zijn, dan komen ze gewoon terug', async ({ page }) => {
+  const errors = await openApp(page);
+  await openWithPhoto(page);
+  await scrollTo(page, 600);
+  await expect(page.locator('.hero-back')).toBeHidden();
+  await page.setViewportSize({ width: 750, height: 340 });   // liggend: breder dan 699px, geen tabbalk onderin
+  await page.waitForTimeout(600);
+  await scrollTo(page, 300);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('.hero-back'), 'terug weer in beeld').toBeVisible();
+  await expect(page.locator('.hero-btn[data-share]'), 'delen weer in beeld').toBeVisible();
+  noErrors(errors);
+});

@@ -588,3 +588,44 @@ test('menu: recept kiezen zoekt zonder accenten', async ({ page }) => {
   expect(rows[0]).toContain('Bœuf bourguignon');
   noErrors(errors);
 });
+
+// Zet bij alle recepten een foto (of haalt hem weg) en opent recept x3
+async function openWithPhoto(page, photo = true) {
+  await page.evaluate(async photo => {
+    const c = Object.assign(document.createElement('canvas'), { width: 800, height: 600 }), g = c.getContext('2d');
+    g.fillStyle = '#8a9aa5'; g.fillRect(0, 0, 800, 600); g.fillStyle = '#e8b64a'; g.beginPath(); g.arc(400, 300, 220, 0, 7); g.fill();
+    for (const r of await DB.all()) if (/^x\d/.test(r.id)) await DB.put({ ...r, photo: photo ? c.toDataURL('image/jpeg') : '' });
+    await loadRecipes(); location.hash = '#/r/x3';
+  }, photo);
+  await page.waitForSelector('.detail-title');
+  await page.waitForTimeout(700);
+}
+
+test('receptfoto: terug linksboven, delen rechtsboven, hartje rechtsonder', async ({ page }) => {
+  const errors = await openApp(page);
+  await openWithPhoto(page);
+  const box = s => page.locator(s).boundingBox();
+  const [foto, terug, deel, hart] = [await box('.hero'), await box('.hero-back'), await box('.hero-btn[data-share]'), await box('.hero-btn[data-fav]')];
+  const near = (a, b) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+  near(terug.x, foto.x); near(terug.y, foto.y);
+  near(deel.x + deel.width, foto.x + foto.width); near(deel.y, foto.y);
+  near(hart.x + hart.width, foto.x + foto.width); near(hart.y + hart.height, foto.y + foto.height);
+  await expect(page.locator('.crumb-back:visible')).toHaveCount(0);
+
+  await page.click('.hero-btn[data-fav]');
+  await expect(page.locator('.hero-btn[data-fav]')).toHaveClass(/active/);
+  expect(await page.evaluate(async () => (await DB.get('x3')).favorite)).toBe(true);
+  await page.click('.hero-back');
+  await page.waitForSelector('#cards li');
+  expect(await hash(page)).toBe('#/');
+  noErrors(errors);
+});
+
+test('recept zonder foto houdt de gewone terugknop', async ({ page }) => {
+  const errors = await openApp(page);
+  await openWithPhoto(page, false);
+  await expect(page.locator('.hero-back')).toHaveCount(0);
+  await page.locator('.crumb-back:visible').click();
+  await page.waitForSelector('#cards li');
+  noErrors(errors);
+});

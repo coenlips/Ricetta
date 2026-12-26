@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.79.1 · 26 december 2026';
+const APP_VERSION = '1.79.2 · 26 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1811,9 +1811,11 @@ async function renderDetail(id, opts = {}) {
   let servings = inMenu ? +state.fromMenuPersons : (!foreign && servPref(r.id)) || base;
   const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());
-  // Kruimelpad met rechts wekker, stolp (menu) en potlood (hartje en delen staan op de foto; zonder foto hier); kookstand is de zwevende knop, niet bij recepten van een ander (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
+  // Kruimelpad met rechts wekker, stolp (menu) en potlood (terug, hartje en delen staan op de foto; zonder foto hier); kookstand is de zwevende knop, niet bij recepten van een ander (twee keer: onder de foto en boven de ingrediënten; CSS kiest)
   const favBtn = cls => `<button class="icon-btn fav-btn ${cls}${r.favorite ? ' active' : ''}" data-fav aria-pressed="${!!r.favorite}" aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`;
-  const crumbRow = cls => `<div class="crumb-row ${cls}">${crumb ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">
+  // Met foto staat terug als pijltje op de foto (iPhone); zonder foto, en op iPad en laptop, in deze rij
+  const heroBack = crumb ? `<button type="button" class="icon-btn hero-btn hero-back" data-back aria-label="${tt('Terug')}: ${esc(crumb[0])}" title="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15.5 3l-9 9 9 9"/></svg></button>` : '';
+  const crumbRow = cls => `<div class="crumb-row ${cls}">${crumb && !(cls === 'crumb-photo' && r.photo) ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">
     ${foreign || (cls === 'crumb-photo' && r.photo) ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`}
     <button class="icon-btn" data-timer aria-label="${tt('Kookwekker zetten')}" title="${tt('Kookwekker zetten')}">${ICONS.timerPlus}</button>
     ${foreign ? '' : `<button class="icon-btn" data-tomenu aria-label="${tt('Toevoegen aan menu')}" title="${tt('Toevoegen aan menu')}">${Menus.MENU_PLUS}</button>`}
@@ -1864,7 +1866,7 @@ async function renderDetail(id, opts = {}) {
     view.innerHTML = `${foreign ? '' : menuRailHtml(r)}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
-        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${esc(r.photo)}" alt="">${foreign ? '' : `<div class="hero-acts">${favBtn('hero-btn')}<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button></div>`}</div>` : ''}
+        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${esc(r.photo)}" alt=""><div class="hero-acts">${heroBack}${foreign ? '' : `<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>${favBtn('hero-btn')}`}</div></div>` : ''}
         ${crumbRow('crumb-photo')}
         <div class="photo-cap">
         <h2 class="detail-title">${esc(r.title)}</h2>

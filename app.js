@@ -645,12 +645,12 @@ function openSortMenu(btn, onChange, scope = 'list') {
   pop.querySelector('.on')?.focus({ preventScroll: true });
 }
 
-// Verzamelknop naast de receptnaam: menutje met items [{ icon, label, on }]
+// Verzamelknop naast de receptnaam: menutje met items [{ icon, label, on, checked }]; checked (true of false) = aan/uit, zoals Favoriet
 function openActsMenu(btn, items) {
   document.querySelector('.sort-pop')?.remove(); document.querySelector('.sort-dim')?.remove();
   const dim = document.createElement('div'); dim.className = 'sort-dim acts-dim';
   const pop = document.createElement('div'); pop.className = 'sort-pop acts-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', tt('Meer'));
-  pop.innerHTML = items.map((x, i) => `<button type="button" role="menuitem" data-act="${i}"><span class="ic">${x.icon}</span><span class="t"><b>${x.label}</b></span></button>`).join('');
+  pop.innerHTML = items.map((x, i) => `<button type="button" ${x.checked === undefined ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${x.checked}"`} data-act="${i}"${x.checked ? ' class="on"' : ''}><span class="ic">${x.icon}</span><span class="t"><b>${x.label}</b></span>${x.checked ? '<svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</button>`).join('');
   document.body.append(dim, pop);
   // onder de knop, rechts gelijk; past dat niet meer op het scherm, dan erboven
   const r = btn.getBoundingClientRect(), h = pop.offsetHeight, below = r.bottom + 8;
@@ -1837,21 +1837,28 @@ async function renderDetail(id, opts = {}) {
   const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());
   // iPad liggend en laptop: kruimelpad met alle knoppen boven de ingrediënten (crumb-ingr).
-  // iPhone en iPad staand: terug, hartje en delen op de foto (zonder foto in de rij crumb-photo) en de rest
+  // iPhone en iPad staand: terug en delen op de foto (zonder foto in de rij crumb-photo) en de rest
   // in de verzamelknop naast de naam. CSS kiest. Bij een recept van een ander is er alleen de wekker.
-  const favBtn = cls => `<button class="icon-btn fav-btn ${cls}${r.favorite ? ' active' : ''}" data-fav aria-pressed="${!!r.favorite}" aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`;
   // Met foto staat terug als pijltje op de foto (iPhone); zonder foto, en op iPad en laptop, in deze rij
   const heroBack = crumb ? `<button type="button" class="icon-btn hero-btn hero-back" data-back aria-label="${tt('Terug')}: ${esc(crumb[0])}" title="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15.5 3l-9 9 9 9"/></svg></button>` : '';
   const timerBtn = cls => `<button class="icon-btn${cls}" data-timer aria-label="${tt('Kookwekker zetten')}" title="${tt('Kookwekker zetten')}">${ICONS.timerPlus}</button>`;
   const favRow = foreign ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`;
   const shareBtn = foreign ? '' : `<button class="icon-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`;
   const crumbRow = (cls, acts) => `<div class="crumb-row ${cls}">${crumb ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">${acts}</span></div>`;
-  const rowPhoto = r.photo ? '' : crumbRow('crumb-photo', favRow + shareBtn);
+  const rowPhoto = r.photo ? '' : crumbRow('crumb-photo', shareBtn);
   const rowIngr = crumbRow('crumb-ingr', favRow + timerBtn('') + (foreign ? '' : `<button class="icon-btn" data-tomenu aria-label="${tt('Toevoegen aan menu')}" title="${tt('Toevoegen aan menu')}">${Menus.MENU_PLUS}</button>`) + shareBtn + (foreign ? '' : `
     <button class="icon-btn" data-adapt aria-label="${tt('Aanpassen met AI')}" title="${tt('Aanpassen met AI')}">${ICONS.sparkle}</button>
     <button class="icon-btn" data-go="#/edit/${esc(r.id)}" aria-label="${tt('Bewerken')}" title="${tt('Bewerken')}">${ICONS.edit}</button>`));
   const moreBtn = foreign ? timerBtn(' title-act') : `<button type="button" class="icon-btn title-act" data-more aria-haspopup="menu" aria-expanded="false" aria-label="${tt('Meer')}" title="${tt('Meer')}"><svg viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg></button>`;
-  const moreItems = [
+  const toggleFav = async () => {
+    r.favorite = !r.favorite;
+    await DB.put(r);
+    await loadRecipes();
+    view.querySelectorAll('[data-fav]').forEach(x => { x.classList.toggle('active', r.favorite); x.setAttribute('aria-pressed', r.favorite); });
+    toast(r.favorite ? tt('Toegevoegd aan favorieten') : tt('Verwijderd uit favorieten'));
+  };
+  const moreItems = () => [
+    { icon: ICONS.heart, label: tt('Favoriet'), on: toggleFav, checked: !!r.favorite },
     { icon: ICONS.timerPlus, label: tt('Kookwekker zetten'), on: () => Timers.openSheet(r.title) },
     { icon: Menus.MENU_PLUS, label: tt('Toevoegen aan menu'), on: () => Menus.openAddSheet(r) },
     { icon: ICONS.sparkle, label: tt('Aanpassen met AI'), on: () => Adapt.open(r) },
@@ -1901,7 +1908,7 @@ async function renderDetail(id, opts = {}) {
     view.innerHTML = `${foreign ? '' : menuRailHtml(r)}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
-        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${esc(r.photo)}" alt=""><div class="hero-acts">${heroBack}${foreign ? '' : `<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>${favBtn('hero-btn')}`}</div></div>` : ''}
+        ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${esc(r.photo)}" alt=""><div class="hero-acts">${heroBack}${foreign ? '' : `<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}</div></div>` : ''}
         ${rowPhoto}
         <div class="photo-cap">
         <div class="title-row"><h2 class="detail-title">${esc(r.title)}</h2>${moreBtn}</div>
@@ -2055,17 +2062,11 @@ async function renderDetail(id, opts = {}) {
       const ok = await setWakeLock(state.cookMode);
       if (state.cookMode && (!ok || !('wakeLock' in navigator))) toast(tt('Scherm-aan wordt niet ondersteund op dit toestel'));
     });
-    view.querySelectorAll('[data-fav]').forEach(b => b.onclick = async () => {
-      r.favorite = !r.favorite;
-      await DB.put(r);
-      await loadRecipes();
-      view.querySelectorAll('[data-fav]').forEach(x => { x.classList.toggle('active', r.favorite); x.setAttribute('aria-pressed', r.favorite); });
-      toast(r.favorite ? tt('Toegevoegd aan favorieten') : tt('Verwijderd uit favorieten'));
-    });
+    view.querySelectorAll('[data-fav]').forEach(b => b.onclick = toggleFav);
     if ($('#shareBtn')) $('#shareBtn').onclick = () => openShareSheet(r, servings, factor);
     view.querySelectorAll('[data-share]').forEach(b => b.onclick = () => openShareSheet(r, servings, factor));
     view.querySelectorAll('[data-tomenu]').forEach(b => b.onclick = () => Menus.openAddSheet(r));
-    view.querySelectorAll('[data-more]').forEach(b => b.onclick = () => openActsMenu(b, moreItems));
+    view.querySelectorAll('[data-more]').forEach(b => b.onclick = () => openActsMenu(b, moreItems()));
     view.querySelectorAll('[data-adapt]').forEach(b => b.onclick = () => Adapt.open(r));
     Nutri.mount(view.querySelector('#nutri'), r);
     if ($('#saveCopy')) $('#saveCopy').onclick = async e => { e.currentTarget.disabled = true; try { await opts.onSave(); } catch (err) { toast(err.message); e.currentTarget.disabled = false; } };

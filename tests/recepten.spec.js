@@ -171,7 +171,7 @@ test('wekker in de verzamelknop opent de kookwekker', async ({ page }) => {
   const errors = await openApp(page);
   await page.locator('#cards li a').first().click();
   await page.click('[data-more]');
-  await page.click('.acts-pop [data-act="0"]');
+  await page.locator('.acts-pop').getByText('Kookwekker zetten').click();
   await expect(page.locator('.sheet')).toBeVisible();
   await page.screenshot({ path: 'test-results/wekker-icoon.png' });
   noErrors(errors);
@@ -206,7 +206,7 @@ test('recept aanpassen met je eigen AI: vraag kopiëren, antwoord plakken, bewar
   const orig = await page.evaluate(() => location.hash.split('/').pop());
   const before = await page.evaluate(async () => (await DB.all()).length);
   await page.click('[data-more]');
-  await page.click('.acts-pop [data-act="2"]');
+  await page.locator('.acts-pop').getByText('Aanpassen met AI').click();
   await page.click('[data-wish="Vegetarisch"]');
   await page.fill('#adText', 'zonder wijn');
   await page.screenshot({ path: 'test-results/aanpassen-1.png' });
@@ -602,20 +602,17 @@ async function openWithPhoto(page, photo = true) {
   await page.waitForTimeout(700);
 }
 
-test('receptfoto: terug linksboven, delen rechtsboven, hartje rechtsonder', async ({ page }) => {
+test('receptfoto: terug linksboven, delen rechtsboven, geen hartje op de foto', async ({ page }) => {
   const errors = await openApp(page);
   await openWithPhoto(page);
   const box = s => page.locator(s).boundingBox();
-  const [foto, terug, deel, hart] = [await box('.hero'), await box('.hero-back'), await box('.hero-btn[data-share]'), await box('.hero-btn[data-fav]')];
+  const [foto, terug, deel] = [await box('.hero'), await box('.hero-back'), await box('.hero-btn[data-share]')];
   const near = (a, b) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
   near(terug.x, foto.x); near(terug.y, foto.y);
   near(deel.x + deel.width, foto.x + foto.width); near(deel.y, foto.y);
-  near(hart.x + hart.width, foto.x + foto.width); near(hart.y + hart.height, foto.y + foto.height);
+  await expect(page.locator('.hero-acts [data-fav]')).toHaveCount(0);
   await expect(page.locator('.crumb-back:visible')).toHaveCount(0);
 
-  await page.click('.hero-btn[data-fav]');
-  await expect(page.locator('.hero-btn[data-fav]')).toHaveClass(/active/);
-  expect(await page.evaluate(async () => (await DB.get('x3')).favorite)).toBe(true);
   await page.click('.hero-back');
   await page.waitForSelector('#cards li');
   expect(await hash(page)).toBe('#/');
@@ -665,7 +662,7 @@ test('receptfoto van een gedeelde link: geen terugpijl, hartje of delen', async 
   noErrors(errors);
 });
 
-test('verzamelknop naast de receptnaam: pop-up met vier knoppen, sluit weer en vegen erin wisselt niet van recept', async ({ page }) => {
+test('verzamelknop naast de receptnaam: pop-up met vijf knoppen, sluit weer en vegen erin wisselt niet van recept', async ({ page }) => {
   const errors = await openApp(page);
   await openWithPhoto(page);
   await expect(page.locator('.crumb-row:visible')).toHaveCount(0);
@@ -675,7 +672,7 @@ test('verzamelknop naast de receptnaam: pop-up met vier knoppen, sluit weer en v
   expect(b.x).toBeGreaterThanOrEqual(t.x + t.width);
   expect(b.x + b.width).toBeLessThanOrEqual(foto.x + foto.width);
   await btn.click();
-  await expect(pop.locator('button')).toHaveText(['Kookwekker zetten', 'Toevoegen aan menu', 'Aanpassen met AI', 'Bewerken']);
+  await expect(pop.locator('button')).toHaveText(['Favoriet', 'Kookwekker zetten', 'Toevoegen aan menu', 'Aanpassen met AI', 'Bewerken']);
   const p = await pop.boundingBox(), v = page.viewportSize();
   expect(p.x >= 0 && p.y >= 0 && p.x + p.width <= v.width && p.y + p.height <= v.height, 'pop-up helemaal in beeld').toBe(true);
   await page.evaluate(() => {
@@ -691,6 +688,11 @@ test('verzamelknop naast de receptnaam: pop-up met vier knoppen, sluit weer en v
   await btn.click(); await pop.getByText('Toevoegen aan menu').click();
   await expect(page.locator('.sheet')).toBeVisible();
   await page.evaluate(() => document.querySelector('.sheet-backdrop').remove());
+  const fav = () => page.evaluate(async () => !!(await DB.get('x3')).favorite), hart = pop.getByRole('menuitemcheckbox', { name: 'Favoriet' });
+  await btn.click(); await expect(hart).toHaveAttribute('aria-checked', 'false'); await hart.click();
+  await expect.poll(fav).toBe(true);
+  await btn.click(); await expect(hart).toHaveAttribute('aria-checked', 'true'); await hart.click();
+  await expect.poll(fav).toBe(false);
   await btn.click(); await pop.getByText('Bewerken').click();
   await expect.poll(() => hash(page)).toBe('#/edit/x3');
   noErrors(errors);

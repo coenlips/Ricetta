@@ -3181,24 +3181,19 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 /* Kookstand-knop: buiten de kookstand bij de knoppen onder de foto, in de kookstand in de bovenbalk */
 body:not(.cook) #topActions .cook-btn { display: none; }
 
-/* Terug linksboven, delen rechtsboven en hartje rechtsonder op de foto (iPhone); op iPad en laptop staan ze bij de knoppen naast de ingrediënten */
+/* Terug linksboven en delen rechtsboven op de foto (iPhone); op iPad en laptop staan ze bij de knoppen naast de ingrediënten */
 .hero-wrap { position: relative; }
 /* de foto steekt 16px opzij buiten de kolom: de knoppen gaan mee tot in de hoek */
 .hero-acts { position: absolute; inset: 0 -16px; pointer-events: none; }
 .hero-acts > * { position: absolute; pointer-events: auto; }
 .hero-acts > .hero-back { top: 0; left: 0; }
 .hero-acts > [data-share] { top: 0; right: 0; }
-.hero-acts > [data-fav] { bottom: 0; right: 0; }
-.hero-btn { width: 50px; height: 50px; color: #fff; }
-.hero-btn svg { width: 33px; height: 33px; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .55)); }
-.hero-btn.active { color: var(--accent); }
-.hero-btn.active svg { fill: currentColor; stroke: #fff; }
-/* klein doorzichtig wit rondje met rood pijltje, in verhouding met delen en hartje; de knop zelf blijft 50px om te raken */
-.hero-back::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: rgb(255 255 255 / .75); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.hero-back { color: #c62d1f; }   /* het rood van de lichte stand, ook in donker: het rondje is altijd licht */
-.hero-back svg { position: relative; left: -1px; width: 21px; height: 21px; stroke-width: 2.6; filter: none; }
+.hero-btn { width: 50px; height: 50px; color: #c62d1f; }   /* het rood van de lichte stand, ook in donker: het rondje is altijd licht */
+/* klein doorzichtig wit rondje achter het icoon; de knop zelf blijft 50px om te raken */
+.hero-btn::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: rgb(255 255 255 / .75); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.hero-btn svg { position: relative; width: 20px; height: 20px; stroke-width: 2.4; }
+.hero-back svg { left: -1px; }
 body.cook .hero-acts { display: none; }
-.hero-btn[data-share] svg { width: 29px; height: 29px; }   /* deel-icoon oogt groter dan het hartje */
 @media (min-width: 900px) {
   .hero-wrap { display: contents; }
   .hero-acts { display: none; }
@@ -3212,6 +3207,7 @@ body.cook .hero-acts { display: none; }
   body:not(.cook) .title-act { display: grid; flex: none; margin: 17px -6px 0 0; }
   .title-act svg { width: 26px; height: 26px; }
 }
+.acts-pop [aria-checked=true] .ic svg { fill: currentColor; }
 
 /* Zwevende knop rechtsonder op een pagina (kookstand bij een recept, bewerken bij een menu): zelfde maat en plek als de plusknop */
 .page-fab {

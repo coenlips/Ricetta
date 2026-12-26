@@ -3193,10 +3193,10 @@ body:not(.cook) #topActions .cook-btn { display: none; }
 .hero-btn svg { width: 33px; height: 33px; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .55)); }
 .hero-btn.active { color: var(--accent); }
 .hero-btn.active svg { fill: currentColor; stroke: #fff; }
-/* doorzichtig wit rondje achter het pijltje; de knop zelf blijft 50px om te raken */
-.hero-back::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgb(255 255 255 / .6); box-shadow: 0 1px 4px rgb(0 0 0 / .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.hero-back { color: #2a1a10; }   /* donker pijltje: ook leesbaar op een lichte foto */
-.hero-back svg { position: relative; width: 29px; height: 29px; filter: none; }   /* pijltje even hoog als het deel-icoon */
+/* klein doorzichtig wit rondje met rood pijltje, in verhouding met delen en hartje; de knop zelf blijft 50px om te raken */
+.hero-back::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: rgb(255 255 255 / .75); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.hero-back { color: #c62d1f; }   /* het rood van de lichte stand, ook in donker: het rondje is altijd licht */
+.hero-back svg { position: relative; left: -1px; width: 21px; height: 21px; stroke-width: 2.6; filter: none; }
 body.cook .hero-acts { display: none; }
 .hero-btn[data-share] svg { width: 29px; height: 29px; }   /* deel-icoon oogt groter dan het hartje */
 @media (min-width: 900px) {

@@ -29,3 +29,22 @@ test('iPad: vinkjes bij een recept in een menu blijven bewaard na opnieuw starte
   await open(); expect(await ticked()).toEqual(before);
   noErrors(errors);
 });
+
+test('iPad: terugpijl op de foto staand, gewone terugknop liggend', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 6 });
+  await page.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 800, height: 600 });
+    c.getContext('2d').fillRect(0, 0, 800, 600);
+    await DB.put({ ...await DB.get('x1'), photo: c.toDataURL('image/jpeg') });
+    await loadRecipes(); location.hash = '#/r/x1';
+  });
+  await expect(page.locator('.crumb-back:visible')).toHaveCount(1);
+  await expect(page.locator('.hero-back')).toBeHidden();
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect(page.locator('.hero-back')).toBeVisible();
+  await expect(page.locator('.crumb-back:visible')).toHaveCount(0);
+  await page.click('.hero-back');
+  await page.waitForSelector('#cards li');
+  expect(await hash(page)).toBe('#/');
+  noErrors(errors);
+});

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.79.4 · 26 december 2026';
+const APP_VERSION = '1.79.5 · 26 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -5631,8 +5631,10 @@ const typingNow = () => !!document.activeElement?.matches?.('input:not([type=che
   const small = matchMedia('(max-width: 699px)');
   let lastY = scrollY;
   const tb = $('#tabbar');
-  // --tb-h: hoogte van de zwevende balk plus de ruimte eronder, zodat knoppen en invoerveld er netjes boven staan
-  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tb-h', tb.getBoundingClientRect().height + (parseFloat(getComputedStyle(tb).bottom) || 0) + 'px')).observe(tb);
+  // --tb-h: hoogte van de zwevende balk plus de ruimte eronder, zodat knoppen en invoerveld er netjes boven staan.
+  // Alleen de hoogte wordt gemeten; de ruimte eronder (--tb-gap) rekent de opmaak zelf uit. De iPhone geeft de veilige
+  // rand onderaan soms pas na het opstarten door, en een gemeten waarde zou dan te laag blijven staan.
+  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tb-h', `calc(${tb.getBoundingClientRect().height}px + var(--tb-gap))`)).observe(tb);
   // Het invoerveld van de boodschappen luistert mee (event 'scrolldir'), zodat het precies tegelijk beweegt
   const dir = d => document.dispatchEvent(new CustomEvent('scrolldir', { detail: d }));
   addEventListener('scroll', () => {

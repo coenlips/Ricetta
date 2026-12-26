@@ -16,6 +16,7 @@
   --font-label: 'Oswald', 'Arial Narrow', sans-serif;
   --safe-top: env(safe-area-inset-top);
   --safe-bottom: env(safe-area-inset-bottom);
+  --tb-gap: max(10px, calc(var(--safe-bottom, 0px) - 6px));   /* ruimte onder de zwevende tabbalk */
   color-scheme: light dark;
 }
 
@@ -3600,7 +3601,7 @@ body[data-page=list]:not(.no-fab-btn) .fab.pill:not([hidden]) { display: flex; }
 }
 
 /* iPhone: tabbalk als zwevende, doorschijnende pil; het actieve tabblad in een licht turquoise pilletje met een iets groter icoon */
-.tabbar { left: 14px; right: 14px; bottom: max(10px, calc(var(--safe-bottom, 0px) - 6px)); padding: 6px; border-radius: 34px;
+.tabbar { left: 14px; right: 14px; bottom: var(--tb-gap); padding: 6px; border-radius: 34px;
   background: rgb(253 250 244 / .8); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
   box-shadow: 0 0 0 1px #c9a24a, 0 10px 28px -8px rgb(60 30 10 / .35), inset 0 1px 0 rgb(255 255 255 / .8); }
 .tabbar::before, .tabbar a.on::after { display: none !important; }

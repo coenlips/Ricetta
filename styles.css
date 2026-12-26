@@ -1732,11 +1732,22 @@ body[data-page=menus] main { max-width: 640px; }
 .ms-kinds .chip { cursor: pointer; }
 .ms-kinds .chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 .ms-stat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ms-stat label { background: var(--surface); border: 1.5px solid var(--line); padding: 8px 10px 6px; display: grid; gap: 4px; }
-.ms-stat label > span:first-child { font: 500 11px var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--mustard); }
+.ms-stat label, .ms-box { background: var(--surface); border: 1.5px solid var(--line); padding: 8px 10px 6px; display: grid; gap: 4px; }
+.ms-stat label > span:first-child, .ms-box > span:first-child { font: 500 11px var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--mustard); }
 .ms-stat input[type=date] { border: 0; background: none; font: 400 22px var(--font-title); color: var(--text); padding: 0; width: 100%; min-height: 30px; }
 .ms-pers { display: inline-flex; align-items: center; justify-self: start; }
-.ms-pers b { min-width: 34px; text-align: center; font: 400 22px var(--font-title); }
+.ms-pers #msPers { width: auto; min-width: 40px; text-align: center; font: 400 22px var(--font-title); }
+.ms-pers #msPers.unset { color: var(--muted); }
+/* Nog geen datum: de datum van vandaag grijs als voorbeeld, over het lege veld */
+.ms-date { position: relative; display: grid; }
+.ms-date i { display: none; position: absolute; inset: 0; align-items: center; font: 400 22px var(--font-title); color: var(--muted); pointer-events: none; }
+.ms-date.unset i { display: flex; }
+.ms-date.unset input[type=date] { color: transparent; }
+.ms-date input::-webkit-date-and-time-value { text-align: left; }
+@media (hover: hover) and (pointer: fine) {   /* met een toetsenbord typ je de datum in het veld zelf */
+  .ms-date.unset:focus-within i { display: none; }
+  .ms-date.unset input[type=date]:focus { color: var(--text); }
+}
 .ms h3 { display: flex; align-items: baseline; gap: 10px; font: 400 22px/1 var(--font-title); letter-spacing: .05em; margin: 24px 0 10px; }
 .ms h3::after { content: ''; flex: 1; border-bottom: 1px dashed var(--line); }
 .ms-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 8px; }
@@ -2490,7 +2501,7 @@ body.has-requests:not(.sync-problem) .acc-btn::after { background: var(--mustard
   .ms-wide .mm-etitle:focus { outline: none; border-bottom-color: var(--accent); }
   .ms-wrow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-top: 16px; }
   .ms-wide .ms-stat { grid-template-columns: auto auto; }
-  .ms-wide .ms-stat label { min-width: 160px; }
+  .ms-wide .ms-stat label, .ms-wide .ms-box { min-width: 160px; }
   .mm-edish .ph { position: relative; }
   .mm-x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; background: var(--surface); color: var(--accent); font-size: 24px; line-height: 1; display: grid; place-items: center; box-shadow: 0 2px 8px rgb(0 0 0 / .2); }
   .mm-addd { padding: 0; background: none; border: 0; text-align: left; cursor: pointer; }

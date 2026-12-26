@@ -77,7 +77,7 @@ const Menus = (() => {
       body.querySelector('#tmNew').onclick = async () => {
         const course = (r.courses || []).find(c => courseList().includes(c)) || courseList()[0] || 'Hoofdgerecht';
         const k = KINDS.anders;
-        const m = { id: `__menu-${uid()}`, type: 'menu', kind: 'anders', title: k.title(), date: '', persons: +r.servings || 4, courses: [...new Set([...k.courses.filter(c => courseList().includes(c)), course])], dishes: [{ id: r.id, course }], createdAt: Date.now() };
+        const m = { id: `__menu-${uid()}`, type: 'menu', kind: 'anders', title: k.title(), date: '', persons: +r.servings || 4, personsAuto: true, courses: [...new Set([...k.courses.filter(c => courseList().includes(c)), course])], dishes: [{ id: r.id, course }], createdAt: Date.now() };
         await save(m); state.newMenu = m.id; s.close();
         location.hash = `#/menu/${encodeURIComponent(m.id)}/bewerk`;
       };
@@ -110,7 +110,7 @@ const Menus = (() => {
 
   async function create(kind) {
     const k = KINDS[kind] || KINDS.anders;
-    const m = { id: `__menu-${uid()}`, type: 'menu', kind, title: k.title(), date: k.date(), persons: 4, courses: k.courses.filter(c => courseList().includes(c)), dishes: [], createdAt: Date.now() };
+    const m = { id: `__menu-${uid()}`, type: 'menu', kind, title: k.title(), date: k.date(), persons: 4, personsAuto: true, courses: k.courses.filter(c => courseList().includes(c)), dishes: [], createdAt: Date.now() };
     if (!m.courses.length) m.courses = courseList().slice(0, 3);
     await save(m);
     state.newMenu = m.id;   // Annuleer bij een nieuw menu: weer weghalen
@@ -676,6 +676,12 @@ ${blocks.join('\n\n---\n\n')}
     };
     let timer = null;
     const persist = () => { clearTimeout(timer); timer = setTimeout(() => save(m), 300); };
+    // Nog niets gekozen: de datum van vandaag en het aantal personen staan er grijs, als voorbeeld.
+    // De datum blijft leeg tot er een gekozen is; het aantal telt wel mee (personsAuto: nog niet zelf gekozen).
+    const dateHtml = () => `<span class="ms-date${m.date ? '' : ' unset'}"><input type="date" id="msDate" value="${esc(m.date || '')}"><i aria-hidden="true">${esc(new Date().toLocaleDateString(I18N.locale, { day: 'numeric', month: 'short', year: 'numeric' }))}</i></span>`;
+    // Geen label: een tik naast de knoppen zou dan op de min terechtkomen
+    const personsHtml = () => `<div class="ms-box" role="group" aria-label="${tt('Personen')}"><span>${tt('Personen')}</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="${tt('Minder personen')}">−</button><button type="button" id="msPers"${m.personsAuto ? ' class="unset"' : ''}>${esc(m.persons)}</button><button type="button" id="msPlus" aria-label="${tt('Meer personen')}">+</button></span></div>`;
+    const setPersons = n => { m.persons = n; delete m.personsAuto; const b = $('#msPers'); b.textContent = n; b.classList.remove('unset'); persist(); };
     const draw = () => { drawForm(); if (wide) drawPanel(); };
     const drawForm = () => {
       const courses = coursesOfMenu(m), dishes = entriesOf(m);   // ook de afbeeldingen met een naam
@@ -687,8 +693,8 @@ ${blocks.join('\n\n---\n\n')}
         <div class="ms-wrow">
           <div class="chips ms-kinds">${Object.entries(KINDS).map(([k, d]) => `<button type="button" class="chip${m.kind === k ? ' on' : ''}" data-kind="${k}">${d.emoji ? d.emoji + ' ' : ''}${d.label}</button>`).join('')}</div>
           <div class="ms-stat">
-            <label><span>${tt('Datum')}</span><input type="date" id="msDate" value="${esc(m.date || '')}"></label>
-            <label><span>${tt('Personen')}</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="${tt('Minder personen')}">−</button><b id="msPers">${esc(m.persons)}</b><button type="button" id="msPlus" aria-label="${tt('Meer personen')}">+</button></span></label>
+            <label><span>${tt('Datum')}</span>${dateHtml()}</label>
+            ${personsHtml()}
           </div>
         </div>
         ${courses.map(c => `<section class="mm-course" data-drop="${esc(c)}"><h3>${esc(c)}</h3><div class="mm-grid">
@@ -706,8 +712,8 @@ ${blocks.join('\n\n---\n\n')}
           <input id="msTitle" value="${esc(m.title || '')}" placeholder="${tt('Naam van het menu')}" aria-label="${tt('Naam van het menu')}">
           <div class="chips ms-kinds">${Object.entries(KINDS).map(([k, d]) => `<button type="button" class="chip${m.kind === k ? ' on' : ''}" data-kind="${k}">${d.emoji ? d.emoji + ' ' : ''}${d.label}</button>`).join('')}</div>
           <div class="ms-stat">
-            <label><span>${tt('Datum')}</span><input type="date" id="msDate" value="${esc(m.date || '')}"></label>
-            <label><span>${tt('Personen')}</span><span class="stepper ms-pers"><button type="button" id="msMin" aria-label="${tt('Minder personen')}">−</button><b id="msPers">${esc(m.persons)}</b><button type="button" id="msPlus" aria-label="${tt('Meer personen')}">+</button></span></label>
+            <label><span>${tt('Datum')}</span>${dateHtml()}</label>
+            ${personsHtml()}
           </div>
         </div>
         ${courses.map(c => `<h3>${esc(tt(c))}</h3>
@@ -720,9 +726,10 @@ ${blocks.join('\n\n---\n\n')}
         <button type="button" class="ed-del" id="msDel">${tt('Menu verwijderen')}</button>
       </section>`;
       $('#msTitle').oninput = e => { m.title = e.target.value; persist(); const it = wide && view.querySelector(`.mm-item[data-mid="${CSS.escape(m.id)}"] b`); if (it) it.textContent = m.title || tt('Menu'); };
-      $('#msDate').onchange = e => { m.date = e.target.value; persist(); };
-      $('#msMin').onclick = () => { if (m.persons > 1) { m.persons--; $('#msPers').textContent = m.persons; persist(); } };
-      $('#msPlus').onclick = () => { m.persons++; $('#msPers').textContent = m.persons; persist(); };
+      $('#msDate').onchange = e => { m.date = e.target.value; e.target.parentElement.classList.toggle('unset', !m.date); persist(); };
+      $('#msMin').onclick = () => { if (m.persons > 1) setPersons(m.persons - 1); };
+      $('#msPers').onclick = () => { if (m.personsAuto) setPersons(m.persons); };   // tik op het grijze aantal: dat kies je
+      $('#msPlus').onclick = () => setPersons(m.persons + 1);
       view.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { m.kind = b.dataset.kind; persist(); draw(); });
       view.querySelectorAll('[data-rm]').forEach(b => b.onclick = e => { e.stopPropagation(); m.dishes = m.dishes.filter(d => !((d.item ? d.item === b.dataset.rm : d.id === b.dataset.rm) && d.course === b.dataset.course)); persist(); draw(); });
       view.querySelectorAll('[data-additem]').forEach(b => b.onclick = () => itemSheet(b.dataset.additem));

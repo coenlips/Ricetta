@@ -629,3 +629,37 @@ test('recept zonder foto houdt de gewone terugknop', async ({ page }) => {
   await page.waitForSelector('#cards li');
   noErrors(errors);
 });
+
+test('receptfoto: terugpijltje ook na een gekoppeld recept, niet in de kookstand', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(async () => {
+    const x1 = await DB.get('x1'), x3 = await DB.get('x3');
+    await DB.put({ ...x3, ingredients: '1 portie ' + x1.title + '\n200 g kaas', links: [{ id: 'x1', kind: 'part' }] });
+  });
+  await openWithPhoto(page);
+  await page.locator('.ingredients [data-link]').first().click();
+  await expect(page.locator('.detail-title')).toHaveText('Recept 01');
+  await page.click('.hero-back');
+  await expect(page.locator('.detail-title')).toHaveText('Recept 03');
+  expect(await hash(page)).toBe('#/r/x3');
+
+  await page.click('.cook-fab');
+  await expect(page.locator('.hero-back')).toBeHidden();
+  await page.click('#cookOff');
+  await expect(page.locator('.hero-back')).toBeVisible();
+  noErrors(errors);
+});
+
+test('receptfoto van een gedeelde link: geen terugpijl, hartje of delen', async ({ page }) => {
+  const errors = await openApp(page);
+  await openWithPhoto(page);
+  await page.evaluate(async () => {
+    const r = await DB.get('x3');
+    Sync.publicCall = async () => ({ from: 'Testpersoon', recipe: { ...r, title: 'Gedeeld recept' } });
+    location.hash = '#/deel/testtoken';
+  });
+  await expect(page.locator('.detail-title')).toHaveText('Gedeeld recept');
+  await expect(page.locator('.hero')).toBeVisible();
+  await expect(page.locator('.hero-acts button')).toHaveCount(0);
+  noErrors(errors);
+});

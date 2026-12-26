@@ -3196,7 +3196,7 @@ body:not(.cook) #topActions .cook-btn { display: none; }
 /* doorzichtig wit rondje achter het pijltje; de knop zelf blijft 50px om te raken */
 .hero-back::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgb(255 255 255 / .6); box-shadow: 0 1px 4px rgb(0 0 0 / .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .hero-back { color: #2a1a10; }   /* donker pijltje: ook leesbaar op een lichte foto */
-.hero-back svg { position: relative; filter: none; }
+.hero-back svg { position: relative; width: 29px; height: 29px; filter: none; }   /* pijltje even hoog als het deel-icoon */
 body.cook .hero-acts { display: none; }
 .hero-btn[data-share] svg { width: 29px; height: 29px; }   /* deel-icoon oogt groter dan het hartje */
 @media (min-width: 900px) {

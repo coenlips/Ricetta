@@ -695,3 +695,37 @@ test('verzamelknop naast de receptnaam: pop-up met vier knoppen, sluit weer en v
   await expect.poll(() => hash(page)).toBe('#/edit/x3');
   noErrors(errors);
 });
+
+test('verzamelknop: niet in de kookstand, ook zonder foto, pop-up boven de knop als eronder geen plek is, deellink alleen de wekker', async ({ page }) => {
+  const errors = await openApp(page);
+  await openWithPhoto(page, false);
+  const btn = page.locator('[data-more]'), pop = page.locator('.acts-pop');
+  await expect(btn).toBeVisible();
+  await page.click('.cook-fab');
+  await expect(page.locator('.title-act:visible')).toHaveCount(0);
+  await page.click('#cookOff');
+  await expect(btn).toBeVisible();
+
+  // met foto staat de knop lager; op een laag scherm past de pop-up er niet meer onder
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.waitForSelector('#cards li');
+  await openWithPhoto(page);
+  await page.setViewportSize({ width: 390, height: 560 });
+  await page.waitForTimeout(400);
+  await btn.click();
+  const [b, p] = [await btn.boundingBox(), await pop.boundingBox()];
+  expect(p.y).toBeGreaterThanOrEqual(0);
+  expect(p.y + p.height, 'pop-up boven de knop').toBeLessThanOrEqual(b.y);
+  await page.keyboard.press('Escape');
+
+  await page.evaluate(async () => {
+    const r = await DB.get('x3');
+    Sync.publicCall = async () => ({ from: 'Testpersoon', recipe: { ...r, title: 'Gedeeld recept' } });
+    location.hash = '#/deel/testtoken';
+  });
+  await expect(page.locator('.detail-title')).toHaveText('Gedeeld recept');
+  await expect(page.locator('[data-more]')).toHaveCount(0);
+  await page.click('.title-act[data-timer]');
+  await expect(page.locator('.sheet')).toBeVisible();
+  noErrors(errors);
+});

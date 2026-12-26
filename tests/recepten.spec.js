@@ -167,11 +167,11 @@ test('ingrediënten delen: alleen wat niet is afgevinkt', async ({ page }) => {
   noErrors(errors);
 });
 
-test('wekker-icoon onder de foto opent de kookwekker', async ({ page }) => {
+test('wekker in de verzamelknop opent de kookwekker', async ({ page }) => {
   const errors = await openApp(page);
   await page.locator('#cards li a').first().click();
-  const btn = page.locator('.crumb-row:visible [data-timer]').first();
-  await btn.click();
+  await page.click('[data-more]');
+  await page.click('.acts-pop [data-act="0"]');
   await expect(page.locator('.sheet')).toBeVisible();
   await page.screenshot({ path: 'test-results/wekker-icoon.png' });
   noErrors(errors);
@@ -205,7 +205,8 @@ test('recept aanpassen met je eigen AI: vraag kopiëren, antwoord plakken, bewar
   await page.waitForSelector('.detail-title');
   const orig = await page.evaluate(() => location.hash.split('/').pop());
   const before = await page.evaluate(async () => (await DB.all()).length);
-  await page.locator('[data-adapt]:visible').first().click();
+  await page.click('[data-more]');
+  await page.click('.acts-pop [data-act="2"]');
   await page.click('[data-wish="Vegetarisch"]');
   await page.fill('#adText', 'zonder wijn');
   await page.screenshot({ path: 'test-results/aanpassen-1.png' });
@@ -661,5 +662,36 @@ test('receptfoto van een gedeelde link: geen terugpijl, hartje of delen', async 
   await expect(page.locator('.detail-title')).toHaveText('Gedeeld recept');
   await expect(page.locator('.hero')).toBeVisible();
   await expect(page.locator('.hero-acts button')).toHaveCount(0);
+  noErrors(errors);
+});
+
+test('verzamelknop naast de receptnaam: pop-up met vier knoppen, sluit weer en vegen erin wisselt niet van recept', async ({ page }) => {
+  const errors = await openApp(page);
+  await openWithPhoto(page);
+  await expect(page.locator('.crumb-row:visible')).toHaveCount(0);
+  const btn = page.locator('[data-more]'), pop = page.locator('.acts-pop');
+  const [b, t, foto] = [await btn.boundingBox(), await page.locator('.detail-title').boundingBox(), await page.locator('.hero').boundingBox()];
+  expect(Math.abs((b.y + b.height / 2) - (t.y + t.height / 2)), 'op dezelfde regel als de naam').toBeLessThan(8);
+  expect(b.x).toBeGreaterThanOrEqual(t.x + t.width);
+  expect(b.x + b.width).toBeLessThanOrEqual(foto.x + foto.width);
+  await btn.click();
+  await expect(pop.locator('button')).toHaveText(['Kookwekker zetten', 'Toevoegen aan menu', 'Aanpassen met AI', 'Bewerken']);
+  const p = await pop.boundingBox(), v = page.viewportSize();
+  expect(p.x >= 0 && p.y >= 0 && p.x + p.width <= v.width && p.y + p.height <= v.height, 'pop-up helemaal in beeld').toBe(true);
+  await page.evaluate(() => {
+    const el = document.querySelector('.acts-pop button'), at = x => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [at(300)], changedTouches: [at(300)], bubbles: true }));
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [at(150)], bubbles: true }));
+  });
+  expect(await hash(page)).toBe('#/r/x3');
+  await page.mouse.click(20, 300);
+  await expect(pop).toHaveCount(0);
+  await btn.click(); await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+  await btn.click(); await pop.getByText('Toevoegen aan menu').click();
+  await expect(page.locator('.sheet')).toBeVisible();
+  await page.evaluate(() => document.querySelector('.sheet-backdrop').remove());
+  await btn.click(); await pop.getByText('Bewerken').click();
+  await expect.poll(() => hash(page)).toBe('#/edit/x3');
   noErrors(errors);
 });

@@ -781,3 +781,23 @@ test('receptfoto: iPhone draaien terwijl terug en delen verborgen zijn, dan kome
   await expect(page.locator('.hero-btn[data-share]'), 'delen weer in beeld').toBeVisible();
   noErrors(errors);
 });
+
+test('zwevende knoppen blijven boven de tabbalk, ook als de iPhone de veilige rand onderaan pas later doorgeeft', async ({ page }) => {
+  const errors = await openApp(page, { menu: true });
+  // De knop staat 13px boven de tabbalk, het invoerveld bij de boodschappen sluit er vlak boven aan
+  const ruimte = async sel => page.evaluate(s => {
+    const el = [...document.querySelectorAll(s)].find(e => e.getBoundingClientRect().height);
+    return Math.round(document.querySelector('.tabbar').getBoundingClientRect().top - el.getBoundingClientRect().bottom);
+  }, sel);
+  const schermen = [['#/', '.fab'], ['#/menus', '.fab'], ['#/menu/__menu-t', 'body > .page-fab'], ['#/r/x1', 'body > .cook-fab'], ['#/boodschappen', '.shop-add']];
+  for (const rand of ['0px', '34px']) {
+    await page.evaluate(r => document.documentElement.style.setProperty('--safe-bottom', r), rand);
+    for (const [hash, sel] of schermen) {
+      await page.evaluate(h => { location.hash = h; }, hash);
+      await page.waitForTimeout(700);
+      expect(await ruimte(sel), `${hash} met rand ${rand}`).toBe(sel === '.shop-add' ? 0 : 13);
+      if (rand === '34px') await page.screenshot({ path: `test-results/tabbalk-ruimte-${hash.replace(/\W/g, '')}.png` });
+    }
+  }
+  noErrors(errors);
+});

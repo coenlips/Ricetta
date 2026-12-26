@@ -2855,11 +2855,19 @@ body.cook .ing-ref { background: linear-gradient(transparent 60%, rgb(95 163 160
 /* iPhone: veegstrook met de recepten van het menu (zoals de klantkaarten) */
 .mr-rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 16px 10px; scroll-padding-left: 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .mr-rail::-webkit-scrollbar { display: none; }
-.mr-card { flex: 0 0 calc(100% - 80px); scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; gap: 14px; box-sizing: border-box; padding: 6px 16px 6px 2px; margin-right: 16px; border: 0; border-right: 1.5px dashed var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; cursor: pointer; opacity: .5; transition: opacity .2s; }
+.mr-card { flex: 0 0 calc(100% - 80px); scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; gap: 14px; box-sizing: border-box; padding: 6px 16px 6px 2px; margin-right: 16px; border: 0; border-right: 1.5px dashed var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.mr-card img, .mr-tx { opacity: .5; transition: opacity .2s; }   /* het bolletje op de foto blijft wel goed leesbaar */
 .mr-card:last-child { border-right: 0; margin-right: 0; }
-.mr-card.on, .mr-card.near { opacity: 1; }
-.mr-card img { width: 52px; height: 52px; flex: none; object-fit: cover; border-radius: 0; border: 3px solid var(--surface); box-shadow: 0 2px 6px rgb(40 20 10 / .25); transform: rotate(-2deg); }
-.mr-card span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:is(.mr-card.on, .mr-card.near) :is(img, .mr-tx) { opacity: 1; }
+.mr-card img { display: block; width: 52px; height: 52px; flex: none; object-fit: cover; border-radius: 0; border: 3px solid var(--surface); box-shadow: 0 2px 6px rgb(40 20 10 / .25); transform: rotate(-2deg); }
+.mr-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* Hoe ver je bent: nog af te vinken ingrediënten (rood), alles afgevinkt (één vinkje) of alles gekookt (twee vinkjes) */
+.mr-ph { position: relative; flex: none; }
+.mr-badge { position: absolute; top: -5px; right: -8px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; box-shadow: 0 0 0 2px var(--bg); color: #fff; font: 700 13px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }
+.mr-badge.left { background: #c62d1f; }
+.mr-badge.ok { background: #2e7d4f; padding: 0 3px; }
+.mr-badge svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.mr-badge.two svg + svg { margin-left: -5px; }
 .mr-card small { font: 500 11px var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--mustard); }
 .mr-card b { font: 400 22px/1.05 var(--font-title); letter-spacing: .03em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr-card.on b { color: var(--accent); }

@@ -1,6 +1,6 @@
 # Veiligheid en onderhoud van Ricetta
 
-Laatste controle: 19 december 2026 (app 1.73.2).
+Laatste controle: 26 december 2026 (app 1.79.1).
 
 ## Gebruikte onderdelen van anderen
 
@@ -12,9 +12,9 @@ Laatste controle: 19 december 2026 (app 1.73.2).
 | zxing-wasm | 3.1.9 | 3.1.9 | `vendor/zxing/` | MIT | Barcodes scannen (klantkaarten) |
 | QR Code Generator (Kazuhiko Arase, `qrcode-generator`) | 2.0.4 | 2.0.4 | `vendor/qrcode.js` | MIT | QR-code op de pdf |
 | NEVO-tabel van het RIVM (voedingswaarden) | 2025/9.0 | 2025/9.0 | `data/nevo.json` (gemaakt met `tools/nevo2json.py`) | CC BY 4.0, bron vermelden | Voedingswaarde per portie. Komt ongeveer één keer per jaar uit; nieuwe versie downloaden bij het RIVM en omzetten |
-| @playwright/test | 1.66.0 | 1.66.1 | `tests/` | Apache-2.0 | Alleen voor de automatische tests, niet in de app |
+| @playwright/test | 1.66.1 | 1.66.1 | `tests/` | Apache-2.0 | Alleen voor de automatische tests, niet in de app |
 
-`npm audit` op deze versies: geen bekende kwetsbaarheden (19 december 2026).
+`npm audit` op deze versies: geen bekende kwetsbaarheden (26 december 2026).
 
 De server (`server/api.php`, `server/cron.php`) is gewone PHP zonder onderdelen van anderen. Wel belangrijk:
 
@@ -37,6 +37,11 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 - Foto's alleen als echte jpg, png of webp (`real_image`). Uitzondering: de foto bij een afbeelding met naam in een menu controleert alleen de app (`okPhoto` in menus.js, alleen data:jpeg/png/webp) en wordt altijd ge-escaped; alleen de eigenaar ziet zijn menu's.
 - Recepten van websites ophalen: alleen openbare adressen, elke doorverwijzing opnieuw gecontroleerd.
 - `config.php` (met het databasewachtwoord) staat niet in git.
+
+## Verbeterd op 26 december 2026 (1.79.1)
+
+1. **Testhulpmiddel bijgewerkt:** @playwright/test van 1.66.0 naar 1.66.1. Dat zit alleen in de automatische tests, niet in de app.
+2. Nagekeken: de nieuwe code van 1.74 tot en met 1.79.1 (boodschappen vegen en slepen, menu's met vinkjes, menukaart als afbeelding). Teksten van gebruikers worden overal ge-escaped en de app laadt niets nieuws van andere sites. De server is niet veranderd.
 
 ## Verbeterd op 19 december 2026 (1.73.2)
 

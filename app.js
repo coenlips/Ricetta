@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.79.0 · 25 december 2026';
+const APP_VERSION = '1.79.1 · 26 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -4641,12 +4641,12 @@ const MenuTicks = {
 };
 // Doorlopen kookstappen, op dezelfde manier bewaard
 const MenuSteps = { ...MenuTicks, KEY: 'recepten-menu-stappen' };
-// Hoe ver je bent met een recept in een menu, op de foto in de strook: een rood bolletje met het aantal ingrediënten dat je
+// Hoe ver je bent met een recept in een menu, op de foto in de strook en op de pagina van het menu: een rood bolletje met het aantal ingrediënten dat je
 // nog moet afvinken, één groen vinkje als ze allemaal zijn afgevinkt, twee als je alle kookstappen hebt doorlopen.
 // Benodigdheden (onder hun eigen kopje) tellen niet mee.
-function menuBadgeHtml(r) {
+function menuBadgeHtml(r, menuId = state.fromMenu) {
   const open = (store, all, count) => {
-    const got = store.get(state.fromMenu, r.id), keys = MenuTicks.lineKeys(all);
+    const got = store.get(menuId, r.id), keys = MenuTicks.lineKeys(all);
     const own = all.map((l, i) => i).filter(i => count(all[i]));
     return { total: own.length, left: own.filter(i => !got.has(keys[i])).length };
   };

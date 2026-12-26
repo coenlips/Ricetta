@@ -50,3 +50,40 @@ test.describe('iPad liggend', () => {
   test.use({ viewport: { width: 1180, height: 820 } });
   test('zonder komend menu: aanmoediging met knop in de strook', async ({ page }) => { await flow(page, 'ipad'); });
 });
+
+test('aanmoediging: komt terug na Annuleer, niet bij een menu van vandaag of zonder datum', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 4, menu: true });
+  const invite = page.locator('.mm-side .mm-invite');
+  const count = () => page.evaluate(async () => (await DB.all()).filter(x => x.type === 'menu').length);
+  // het testmenu heeft geen datum
+  await go(page, '#/menus');
+  await expect(page.locator('.mm-side [data-mid="__menu-t"]')).toBeVisible();
+  await expect(invite).toHaveCount(0);
+  await go(page, '#/');
+  await setMenu(page, 0);
+  await go(page, '#/menus');
+  await expect(page.locator('.mm-side [data-mid="__menu-t"]')).toBeVisible();
+  await expect(invite).toHaveCount(0);
+  await go(page, '#/');
+  await setMenu(page, -1);
+  await go(page, '#/menus');
+  await invite.getByRole('button', { name: 'Menu maken' }).click();
+  await expect(page).toHaveURL(/\/bewerk$/);
+  await page.locator('#mkCancel').click();
+  await expect(page).toHaveURL(/#\/menus$/);
+  await expect(invite).toBeVisible();
+  expect(await count()).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test.describe('Engels', () => {
+  test.use({ locale: 'en-GB' });
+  test('aanmoediging is vertaald', async ({ page }) => {
+    await openApp(page, { recipes: 1 });
+    await go(page, '#/menus');
+    const invite = page.locator('.mm-side .mm-invite');
+    await expect(invite.locator('h3')).toHaveText('Make your first menu');
+    await expect(invite.locator('p')).toHaveText('Choose the dishes for each course. Ricetta gets your shopping ready.');
+    await expect(invite.getByRole('button')).toHaveText('Create menu');
+  });
+});

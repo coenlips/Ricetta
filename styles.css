@@ -3188,7 +3188,7 @@ body:not(.cook) #topActions .cook-btn { display: none; }
    foto schuift er niet door op; flow-root houdt de marges uit elkaar. De foto steekt 12px omhoog en 16px opzij buiten de kolom. */
 .hero-acts { position: sticky; z-index: 8; top: calc(var(--topbar-h, 60px) + var(--mb-h, 0px)); display: flow-root; height: 0; margin: -12px -16px 12px; pointer-events: none; }
 .hero-acts > * { position: absolute; pointer-events: auto; transition: opacity .2s ease, visibility 0s 0s; }
-body.tabs-hidden .hero-acts > * { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; }
+@media (max-width: 699px) { body.tabs-hidden .hero-acts > * { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; } }
 .hero-acts > .hero-back { top: 0; left: 0; }
 .hero-acts > [data-share] { top: 0; right: 0; }
 .hero-btn { width: 50px; height: 50px; color: #c62d1f; }   /* het rood van de lichte stand, ook in donker: het rondje is altijd licht */

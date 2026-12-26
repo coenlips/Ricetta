@@ -767,3 +767,17 @@ test('receptfoto: terug en delen verdwijnen en komen terug samen met de tabbalk,
   await heenEnWeer();
   noErrors(errors);
 });
+
+test('receptfoto: iPhone draaien terwijl terug en delen verborgen zijn, dan komen ze gewoon terug', async ({ page }) => {
+  const errors = await openApp(page);
+  await openWithPhoto(page);
+  await scrollTo(page, 600);
+  await expect(page.locator('.hero-back')).toBeHidden();
+  await page.setViewportSize({ width: 750, height: 340 });   // liggend: breder dan 699px, geen tabbalk onderin
+  await page.waitForTimeout(600);
+  await scrollTo(page, 300);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('.hero-back'), 'terug weer in beeld').toBeVisible();
+  await expect(page.locator('.hero-btn[data-share]'), 'delen weer in beeld').toBeVisible();
+  noErrors(errors);
+});

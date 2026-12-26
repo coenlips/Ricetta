@@ -731,3 +731,29 @@ test('verzamelknop: niet in de kookstand, ook zonder foto, pop-up boven de knop 
   await expect(page.locator('.sheet')).toBeVisible();
   noErrors(errors);
 });
+
+test('receptfoto: terug en delen blijven staan bij scrollen, onder de kopbalk en de menustrook', async ({ page }) => {
+  const errors = await openApp(page, { menu: true });
+  await openWithPhoto(page);
+  const y = () => page.evaluate(() => {
+    const top = s => Math.round(document.querySelector(s).getBoundingClientRect().top), strip = document.querySelector('body > .mr-bar');
+    const kop = document.querySelector(strip ? 'body > .mr-bar' : '.topbar').getBoundingClientRect().bottom;
+    return { terug: top('.hero-back') - Math.round(kop), deel: top('.hero-btn[data-share]') - Math.round(kop), foto: top('.hero') - Math.round(kop) };
+  });
+  const vast = async () => { const p = await y(); expect(Math.abs(p.terug), 'terug onder de kop').toBeLessThanOrEqual(2); expect(Math.abs(p.deel), 'delen onder de kop').toBeLessThanOrEqual(2); return p; };
+  expect(Math.abs((await vast()).foto), 'foto sluit aan op de kop').toBeLessThanOrEqual(1);
+  await scrollTo(page, 600);
+  expect((await vast()).foto).toBeLessThan(-300);
+  await page.screenshot({ path: 'test-results/knoppen-vast.png' });
+  await page.click('.hero-back');
+  await page.waitForSelector('#cards li');
+
+  // uit een menu: onder de strook met gerechten
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t'; });
+  await page.locator('a.mm-dish[href="#/r/x3"]').first().click();
+  await page.waitForSelector('body > .mr-bar'); await page.waitForTimeout(600);
+  expect(Math.abs((await vast()).foto)).toBeLessThanOrEqual(1);
+  await scrollTo(page, 600);
+  await vast();
+  noErrors(errors);
+});

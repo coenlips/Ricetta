@@ -727,9 +727,10 @@ ${blocks.join('\n\n---\n\n')}
       </section>`;
       $('#msTitle').oninput = e => { m.title = e.target.value; persist(); const it = wide && view.querySelector(`.mm-item[data-mid="${CSS.escape(m.id)}"] b`); if (it) it.textContent = m.title || tt('Menu'); };
       $('#msDate').onchange = e => { m.date = e.target.value; e.target.parentElement.classList.toggle('unset', !m.date); persist(); };
+      $('#msDate').onblur = e => e.target.parentElement.classList.toggle('unset', !m.date && !e.target.validity.badInput);   // half getypt: blijft te zien
       $('#msMin').onclick = () => { if (m.persons > 1) setPersons(m.persons - 1); };
       $('#msPers').onclick = () => { if (m.personsAuto) setPersons(m.persons); };   // tik op het grijze aantal: dat kies je
-      $('#msPlus').onclick = () => setPersons(m.persons + 1);
+      $('#msPlus').onclick = () => setPersons((+m.persons || 0) + 1);
       view.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { m.kind = b.dataset.kind; persist(); draw(); });
       view.querySelectorAll('[data-rm]').forEach(b => b.onclick = e => { e.stopPropagation(); m.dishes = m.dishes.filter(d => !((d.item ? d.item === b.dataset.rm : d.id === b.dataset.rm) && d.course === b.dataset.course)); persist(); draw(); });
       view.querySelectorAll('[data-additem]').forEach(b => b.onclick = () => itemSheet(b.dataset.additem));

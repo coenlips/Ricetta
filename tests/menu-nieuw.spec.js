@@ -73,3 +73,36 @@ test.describe('iPad liggend', () => {
   test.use({ viewport: { width: 1180, height: 820 } });
   test('nieuw menu: datum en personen grijs tot je kiest', async ({ page }) => { await flow(page, 'ipad'); });
 });
+
+test('bestaand menu blijft zwart; nieuw menu vanuit een recept is grijs', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2, menu: true });
+  await page.evaluate(() => { location.hash = '#/menu/__menu-t/bewerk'; });
+  await expect(page.locator('#msPers')).toHaveText('4');
+  await expect(page.locator('#msPers')).not.toHaveClass('unset');
+  await page.evaluate(() => { location.hash = '#/'; });
+  await expect(page.locator('#cards li').first()).toBeVisible();
+  await page.evaluate(async () => Menus.openAddSheet({ ...(await DB.get('x0')), servings: 6 }));
+  await page.click('#tmNew');
+  await expect(page.locator('#msPers')).toHaveText('6');
+  await expect(page.locator('#msPers')).toHaveClass('unset');
+  await expect(page.locator('.ms-date i')).toBeVisible();
+  await page.click('#msMin');
+  await expect(page.locator('#msPers')).toHaveText('5');
+  await expect(page.locator('#msPers')).not.toHaveClass('unset');
+  expect(errors).toEqual([]);
+});
+
+test.describe('laptop en smal venster', () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 340, height: 800 } });
+  test('nieuw menu: past op 340 breed; een half getypte datum blijft te zien', async ({ page }) => {
+    await openApp(page, { recipes: 1 });
+    await page.evaluate(() => Menus.create('anders'));
+    await expect(page.locator('#msPers')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(340);
+    await expect(page.locator('.ms-date i')).toBeVisible();
+    await page.locator('#msDate').click({ position: { x: 6, y: 15 } });
+    await page.keyboard.type('09');
+    await page.click('#msTitle');
+    await expect(page.locator('.ms-date i')).toBeHidden();
+  });
+});

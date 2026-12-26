@@ -732,28 +732,38 @@ test('verzamelknop: niet in de kookstand, ook zonder foto, pop-up boven de knop 
   noErrors(errors);
 });
 
-test('receptfoto: terug en delen blijven staan bij scrollen, onder de kopbalk en de menustrook', async ({ page }) => {
+test('receptfoto: terug en delen verdwijnen en komen terug samen met de tabbalk, ook onder de menustrook', async ({ page }) => {
   const errors = await openApp(page, { menu: true });
   await openWithPhoto(page);
-  const y = () => page.evaluate(() => {
-    const top = s => Math.round(document.querySelector(s).getBoundingClientRect().top), strip = document.querySelector('body > .mr-bar');
-    const kop = document.querySelector(strip ? 'body > .mr-bar' : '.topbar').getBoundingClientRect().bottom;
-    return { terug: top('.hero-back') - Math.round(kop), deel: top('.hero-btn[data-share]') - Math.round(kop), foto: top('.hero') - Math.round(kop) };
-  });
-  const vast = async () => { const p = await y(); expect(Math.abs(p.terug), 'terug onder de kop').toBeLessThanOrEqual(2); expect(Math.abs(p.deel), 'delen onder de kop').toBeLessThanOrEqual(2); return p; };
-  expect(Math.abs((await vast()).foto), 'foto sluit aan op de kop').toBeLessThanOrEqual(1);
-  await scrollTo(page, 600);
-  expect((await vast()).foto).toBeLessThan(-300);
-  await page.screenshot({ path: 'test-results/knoppen-vast.png' });
-  await page.click('.hero-back');
+  const back = page.locator('.hero-back'), share = page.locator('.hero-btn[data-share]');
+  const afstand = sel => page.evaluate(sel => {   // tot de onderkant van de kopbalk of de menustrook
+    const kop = document.querySelector('body > .mr-bar') || document.querySelector('.topbar');
+    return Math.abs(document.querySelector(sel).getBoundingClientRect().top - kop.getBoundingClientRect().bottom);
+  }, sel);
+  const inBeeld = async () => {
+    await expect(back).toBeVisible(); await expect(share).toBeVisible();
+    expect(await afstand('.hero-back'), 'terug onder de kop').toBeLessThanOrEqual(2);
+    expect(await afstand('.hero-btn[data-share]'), 'delen onder de kop').toBeLessThanOrEqual(2);
+  };
+  const heenEnWeer = async () => {
+    await inBeeld();
+    expect(await afstand('.hero'), 'foto sluit aan op de kop').toBeLessThanOrEqual(1);
+    await scrollTo(page, 600);
+    expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(true);
+    await expect(back).toBeHidden(); await expect(share).toBeHidden();
+    await scrollTo(page, 540);
+    expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(false);
+    await inBeeld();
+  };
+  await heenEnWeer();
+  await page.screenshot({ path: 'test-results/knoppen-terug.png' });
+  await back.click();
   await page.waitForSelector('#cards li');
 
   // uit een menu: onder de strook met gerechten
   await page.evaluate(() => { location.hash = '#/menu/__menu-t'; });
   await page.locator('a.mm-dish[href="#/r/x3"]').first().click();
   await page.waitForSelector('body > .mr-bar'); await page.waitForTimeout(600);
-  expect(Math.abs((await vast()).foto)).toBeLessThanOrEqual(1);
-  await scrollTo(page, 600);
-  await vast();
+  await heenEnWeer();
   noErrors(errors);
 });

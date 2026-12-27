@@ -198,7 +198,7 @@ ${recipe}
     s.$('#adNew').onclick = async () => {
       const copy = { ...r, ...fields(), id: uid(), favorite: false, links: [], createdAt: Date.now(),
         notes: [p.summary ? `${tt('Aangepast met AI')}: ${p.summary}` : '', r.notes || ''].filter(Boolean).join('\n\n') };
-      delete copy._inboxId;
+      delete copy._inboxId; delete copy.sample;
       await DB.put(copy); await loadRecipes();
       s.close(); toast(tt('Bewaard als nieuw recept'));
       location.hash = `#/r/${copy.id}`;

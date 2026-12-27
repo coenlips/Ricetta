@@ -262,11 +262,15 @@ test('in de Paklijst afgevinkt: hier ook; weer nodig: weer open; samengevoegd me
     const both = await lists();
     await msg({ items: [{ text: 'Zout', ref: 'a' }] });
     const again = await lists();
+    const v2 = (await DB.all()).find(l => l.name === 'Vakantie');
+    v2.items.push({ id: 'x', name: 'Kaas', checked: false, refs: ['e', 'f'], from: [] });
+    await DB.put(v2);
+    await msg({ remove: ['af_e', 'f'] });   // de een afgevinkt, de ander verwijderd: klaar
     await msg({ remove: ['af_a'] });
     return { ticked, both, again, last: await lists() };
   });
   expect(r.ticked.Vakantie).toEqual(['Zout (af)', 'Melk', 'Brood']);
   expect(r.both.Vakantie).toEqual(['Zout (af)', 'Melk', 'Brood (af)']);
   expect(r.again.Vakantie).toEqual(['Zout', 'Melk', 'Brood (af)']);
-  expect(r.last.Vakantie).toEqual(['Zout (af)', 'Melk', 'Brood (af)']);
+  expect(r.last.Vakantie).toEqual(['Zout (af)', 'Melk', 'Brood (af)', 'Kaas (af)']);
 });

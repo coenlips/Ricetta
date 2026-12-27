@@ -309,6 +309,7 @@ const Shopping = (() => {
   // Ze komen op het lijstje Vakantie. Is dat er niet (meer), dan wordt het gemaakt.
   const LINK_LIST = 'Vakantie';
   const fromLinkOnly = i => (i.from || []).every(f => /^Paklijst/.test(f));
+  const allDone = i => !i.mixed && fromLinkOnly(i) && i.refs.length > 0 && i.refs.every(x => (i.doneRefs || []).includes(x));
   const hasRef = (i, ref) => (i.refs || []).includes(ref);
   function linkedText(e) {
     let p = isHeading(e.text) ? { qty: null, unit: '', name: e.text } : parse(e.text);
@@ -337,10 +338,11 @@ const Shopping = (() => {
             if (!hasRef(i, ref)) return true;
             if (tick) {   // samengevoegde regel: pas af als alles ervan is afgevinkt, en niet als er iets van een ander bij zit
               i.doneRefs = [...new Set([...(i.doneRefs || []), ref])];
-              if (!i.mixed && fromLinkOnly(i) && i.refs.every(x => i.doneRefs.includes(x))) i.checked = true;
+              if (allDone(i)) i.checked = true;
               return true;
             }
             i.refs = i.refs.filter(r => r !== ref);
+            if (allDone(i)) i.checked = true;
             // samengevoegd met iets anders (zelf, of vóór versie 1.79.8 vanzelf met een recept): die regel blijft staan
             return i.refs.length || i.mixed || !fromLinkOnly(i);
           });

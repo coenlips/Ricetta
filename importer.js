@@ -713,21 +713,33 @@ const Importer = (() => {
   let inbox = [];
 
   let lastCheck = 0;
-  const taken = new Set();
-  // Eerst gelijk met de server (anders overschrijft dit toestel een nieuwere lijst van een ander toestel), dan verwerken,
-  // weer naar de server, en pas dan uit het postvak: zo ziet de Paklijst een boodschap nooit even als verdwenen (= gekocht).
-  async function takeShopping(msgs) {
-    if (!msgs.length) return;
-    msgs.forEach(m => taken.add(m.id));
-    const free = () => msgs.forEach(m => taken.delete(m.id));   // volgende keer opnieuw
+  // Eén toestel tegelijk, en eerst gelijk met de server: anders overschrijft dit toestel een nieuwere lijst van een ander toestel.
+  // Dan verwerken, weer naar de server, en pas dan uit het postvak: zo ziet de Paklijst een boodschap nooit even als verdwenen (= gekocht).
+  let shopBusy = false, shopRetry = null;
+  const shopBy = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const later = ms => { clearTimeout(shopRetry); shopRetry = setTimeout(() => checkInbox(), ms); };
+  async function takeShopping() {
+    if (shopBusy) return;
+    shopBusy = true;
+    let claimed = false;
+    const start = Date.now();
     try {
-      if (!await Sync.syncFresh()) return free();
+      claimed = (await Sync.call('inbox_claim', { by: shopBy }).catch(e => { if (/Onbekende actie/.test(e.message)) return { ok: true }; throw e; })).ok;
+      if (!claimed) return later(65000);   // een ander toestel is bezig; komt dat niet af, dan doen wij het straks
+      if (!await Sync.syncFresh()) return;
+      // Opnieuw kijken wat er ligt: een ander toestel kan het intussen hebben verwerkt
+      const msgs = (await Sync.call('inbox_list', { v: 2 })).filter(x => x.data && x.data.kind === 'shopping');
+      if (!msgs.length) return;
+      if (Date.now() - start > 45000) return later(1000);   // te traag (of de app stond stil): de beurt is bijna voorbij
       const { n, name } = await Shopping.applyLinked(msgs);
       if (n) toast(tn(n, '{n} boodschap uit de Paklijst op je lijstje {l} gezet', '{n} boodschappen uit de Paklijst op je lijstje {l} gezet', { l: name }));
       if ((location.hash || '').startsWith('#/boodschappen')) Shopping.render(document.getElementById('view'));
-      if (!await Sync.syncFresh()) return free();
-    } catch (e) { free(); throw e; }
-    for (const m of msgs) { try { await Sync.call('inbox_delete', { id: m.id }); } catch { taken.delete(m.id); } }
+      if (!await Sync.syncFresh()) return;   // blijft in het postvak; de lijst weet welke berichten al zijn verwerkt
+      for (const m of msgs) await Sync.call('inbox_delete', { id: m.id });
+    } catch { /* volgende keer opnieuw */ } finally {
+      shopBusy = false;
+      if (claimed) Sync.call('inbox_claim', { by: shopBy, release: true }).catch(() => {});
+    }
   }
   async function checkInbox({ maxAge = 0 } = {}) {
     if (Sync.status().state !== 'on') { inbox = []; renderBanner(); return inbox; }
@@ -738,7 +750,7 @@ const Importer = (() => {
     const shop = inbox.filter(x => x.data && x.data.kind === 'shopping');
     if (shop.length) {
       inbox = inbox.filter(x => !shop.includes(x));
-      await takeShopping(shop.filter(x => !taken.has(x.id)));   // taken: wordt al verwerkt (twee keer tegelijk gekeken)
+      await takeShopping();
     }
     renderBanner();
     return inbox;

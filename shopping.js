@@ -350,7 +350,9 @@ const Shopping = (() => {
       name = nameOf(to);
       for (const e of add) {
         if (!e.ref) { const cur = list; list = to; try { addOne(e.text, 1, m.data.title); } finally { list = cur; } n++; continue; }
-        const there = lists.flatMap(l => l.items.filter(i => !i.checked && hasRef(i, e.ref)).map(i => [l, i]))[0];
+        const all = lists.flatMap(l => l.items.filter(i => hasRef(i, e.ref)).map(i => [l, i]));
+        const there = all.find(([, i]) => !i.checked) || all.find(([, i]) => !i.mixed && i.refs.length === 1);
+        if (there && there[1].checked) { there[1].checked = false; changed.add(there[0]); n++; }   // was gekocht, maar is toch weer nodig
         if (there) {   // staat er al; in de Paklijst anders genoemd, dan hier ook (niet als je hem hier met iets anders hebt samengevoegd)
           const [l, i] = there;
           if (i.linkText && i.linkText !== e.text && !i.mixed && i.refs.length === 1) { Object.assign(i, linkedText(e)); delete i.aisle; changed.add(l); }

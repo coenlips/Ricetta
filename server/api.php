@@ -2030,6 +2030,24 @@ switch ($action) {
         out($rows);
     }
 
+    // Even als enige het postvak verwerken: staan iPhone en iPad tegelijk open, dan zou de een de lijst van de ander overschrijven.
+    // Vervalt vanzelf na een minuut (bijvoorbeeld als de app intussen is afgesloten).
+    case 'inbox_claim': {
+        $u = require_user();
+        $b = body();
+        $by = preg_replace('/[^a-z0-9]/', '', substr((string) ($b['by'] ?? ''), 0, 40));
+        if ($by === '') fail(400, 'Ongeldige gegevens.');
+        $k = 'inbox_claim_' . $u['id'];
+        if (!empty($b['release'])) {
+            db()->prepare("UPDATE recepten_kv SET v = '0' WHERE k = ? AND SUBSTRING_INDEX(v, ':', -1) = ?")->execute([$k, $by]);
+            out(['ok' => true]);
+        }
+        db()->prepare("INSERT IGNORE INTO recepten_kv (k, v) VALUES (?, '0')")->execute([$k]);
+        $st = db()->prepare("UPDATE recepten_kv SET v = ? WHERE k = ? AND CAST(SUBSTRING_INDEX(v, ':', 1) AS UNSIGNED) < ?");
+        $st->execute([(now_ms() + 60000) . ':' . $by, $k, now_ms()]);
+        out(['ok' => $st->rowCount() === 1]);
+    }
+
     case 'inbox_delete': {
         $u = require_user();
         db()->prepare('DELETE FROM recepten_inbox WHERE id = ? AND user_id = ?')->execute([(int) (body()['id'] ?? 0), $u['id']]);

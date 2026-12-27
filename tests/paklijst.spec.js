@@ -9,6 +9,7 @@ async function box(page) {
     Sync.status = () => ({ state: 'on', user: { admin: true } });
     Sync.syncFresh = async () => { __log.push('sync'); return !window.__offline; };
     Sync.call = async (action, body) => {
+      if (action === 'inbox_claim') { __log.push(body.release ? 'release' : 'claim'); return { ok: body.release || !window.__taken }; }
       if (action === 'inbox_list') { __log.push('list' + (body?.v || 1)); return structuredClone(__box); }
       if (action === 'inbox_delete') { if (window.__noDelete) throw new Error('weg'); __log.push('delete' + body.id); __box = __box.filter(x => x.id !== body.id); }
       return { ok: true };
@@ -32,7 +33,7 @@ test('komt op een nieuw lijstje Vakantie, één keer, en je open lijstje wisselt
   expect(r.cur).toBe(null);
   expect(r.banner).not.toBe(false);
   // eerst gelijk met de server, dan verwerken en bewaren, dan pas uit het postvak
-  expect(r.log.filter(x => !x.startsWith('list'))).toEqual(['sync', 'sync', 'delete1']);
+  expect(r.log.filter(x => !x.startsWith('list'))).toEqual(['claim', 'sync', 'sync', 'delete1', 'release']);
   await expect(page.locator('#toast, .toast').first()).toContainText('Vakantie');
   expect(errors).toEqual([]);
 });
@@ -121,6 +122,35 @@ test('uit het postvak halen mislukt: wat je intussen afvinkt komt niet terug', a
   expect(r.left).toBe(0);
 });
 
+test('ander toestel is bezig met het postvak: dit toestel blijft eraf', async ({ page }) => {
+  await openApp(page, { recipes: 2 });
+  await box(page);
+  const r = await page.evaluate(async () => {
+    window.__taken = true;
+    await msg({ items: [{ text: 'Zout', ref: 'a' }] });
+    const busy = [await lists(), __box.length];
+    window.__taken = false;
+    await Importer.checkInbox();
+    return { busy, after: await lists(), left: __box.length };
+  });
+  expect(r.busy[0].Vakantie).toBeUndefined();
+  expect(r.busy[1]).toBe(1);
+  expect(r.after.Vakantie).toEqual(['Zout']);
+  expect(r.left).toBe(0);
+});
+
+test('afgevinkt, maar in de Paklijst toch weer nodig: dezelfde regel staat weer open', async ({ page }) => {
+  await openApp(page, { recipes: 2 });
+  await box(page);
+  const r = await page.evaluate(async () => {
+    await msg({ items: [{ text: 'Zout', ref: 'a' }] });
+    const v = (await DB.all()).find(l => l.name === 'Vakantie'); v.items[0].checked = true; await DB.put(v);
+    await msg({ items: [{ text: 'Zout', ref: 'a' }] });
+    return lists();
+  });
+  expect(r.Vakantie).toEqual(['Zout']);
+});
+
 test('geen verbinding met de server: bericht blijft liggen en er verandert niets', async ({ page }) => {
   await openApp(page, { recipes: 2 });
   await box(page);
@@ -147,4 +177,72 @@ for (const admin of [false, true]) test(`instelling Paklijst: ${admin ? 'wel' : 
     const shown = /paklijst/i.test(await page.locator('#view').innerText());
     expect(shown, hash).toBe(admin && hash.startsWith('#/settings/koken'));
   }
+});
+
+// Met de vinger een boodschap op een andere slepen (even vasthouden, dan schuiven)
+async function dragOnto(page, from, to) {
+  const [a, b] = await page.evaluate(ids => ids.map(ref => {
+    const items = [...document.querySelectorAll('.shop-item')];
+    const el = items.find(e => e.innerText.includes(ref));
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  }), [from, to]);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] });
+  await touch('touchStart', a);
+  await page.waitForTimeout(700);
+  for (let k = 1; k <= 12; k++) { await touch('touchMove', { x: a.x + (b.x - a.x) * k / 12, y: a.y + (b.y - a.y) * k / 12 }); await page.waitForTimeout(30); }
+  await page.waitForTimeout(200);
+  await touch('touchEnd');
+  await page.waitForTimeout(700);
+}
+
+test('zelf samengevoegd met een gewone regel: weghalen in de Paklijst laat de regel staan', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await box(page);
+  await page.evaluate(async () => {
+    await msg({ items: [{ text: 'kaas', ref: 'k' }] });
+    const v = (await DB.all()).find(l => l.name === 'Vakantie');
+    await Shopping.addFromRecipe(['1 kaas'], 1, 'Pap', null, v.id);
+    await Shopping.switchTo(v.id);
+    location.hash = '#/boodschappen';
+  });
+  await expect(page.locator('.shop-item')).toHaveCount(2);
+  await dragOnto(page, 'voor Pap', 'voor Paklijst');
+  await expect(page.locator('.shop-item')).toHaveCount(1);
+  await page.evaluate(() => msg({ remove: ['k'] }));
+  expect((await page.evaluate(() => lists())).Vakantie).toEqual(['kaas 2']);
+  expect(errors).toEqual([]);
+});
+
+test('naar een ander lijstje verplaatst: blijft een eigen regel en gaat daar ook weg', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await box(page);
+  await page.evaluate(async () => {
+    await Shopping.addFromRecipe(['1 gas'], 1, 'Pap');
+    await msg({ items: [{ text: 'gas', ref: 'g' }] });
+    await Shopping.switchTo((await DB.all()).find(l => l.name === 'Vakantie').id);
+    location.hash = '#/boodschappen';
+  });
+  await page.locator('#shopMove').tap();
+  await page.locator('[data-move]').tap();
+  await page.locator('.lists-pop [data-to="__shopping"]').tap();
+  await expect.poll(async () => (await page.evaluate(() => lists())).Boodschappen).toEqual(['gas 1', 'gas']);
+  await page.evaluate(() => msg({ remove: ['g'] }));
+  expect((await page.evaluate(() => lists())).Boodschappen).toEqual(['gas 1']);
+  expect(errors).toEqual([]);
+});
+
+test('Vakantie als standaardlijstje: nieuwe boodschappen komen daar, en er komt geen tweede', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await box(page);
+  const r = await page.evaluate(async () => {
+    await msg({ items: [{ text: 'tent', ref: 'a' }] });
+    await Shopping.makeDefault((await DB.all()).find(l => l.name === 'Vakantie').id);
+    await msg({ items: [{ text: 'zeil', ref: 'b' }] });
+    return { def: (await DB.get('__shopping')).items.map(i => i.name), names: Object.keys(await lists()).sort() };
+  });
+  expect(r.def).toEqual(['tent', 'zeil']);
+  expect(r.names).toEqual(['Boodschappen', 'Vakantie']);
+  expect(errors).toEqual([]);
 });

@@ -223,6 +223,14 @@ const Sync = (() => {
     return running;
   }
 
+  // Zeker weten dat dit toestel nu gelijk is met de server: wacht een lopende ronde af en doe er dan zelf een. Geeft false als dat niet lukte.
+  async function syncFresh() {
+    if (!configured() || !session) return true;
+    while (running) await running;
+    await syncNow();
+    return !!session && !read(LS.error, null);
+  }
+
   function schedule(ms = 2000) {
     clearTimeout(timer);
     timer = setTimeout(syncNow, ms);
@@ -373,6 +381,6 @@ const Sync = (() => {
     return api(action, body, { auth: false });
   }
 
-  return { when, syncNow, cardHtml, bindCard, status, onChange, call, publicCall, signIn, signOut, refreshMe, changePassword, signup, verifyEmail, adopt, loginFormHtml, bindLoginForm,
+  return { when, syncNow, syncFresh, cardHtml, bindCard, status, onChange, call, publicCall, signIn, signOut, refreshMe, changePassword, signup, verifyEmail, adopt, loginFormHtml, bindLoginForm,
     onRemoteChange: null, onUnverified: null, onSignIn: null, onSignOut: null, onPasswordButton: null, onForgotButton: null, onEmailButton: null, onRequestButton: null };
 })();

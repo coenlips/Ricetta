@@ -714,27 +714,31 @@ const Importer = (() => {
 
   let lastCheck = 0;
   const taken = new Set();
+  // Eerst gelijk met de server (anders overschrijft dit toestel een nieuwere lijst van een ander toestel), dan verwerken,
+  // weer naar de server, en pas dan uit het postvak: zo ziet de Paklijst een boodschap nooit even als verdwenen (= gekocht).
+  async function takeShopping(msgs) {
+    if (!msgs.length) return;
+    msgs.forEach(m => taken.add(m.id));
+    const free = () => msgs.forEach(m => taken.delete(m.id));   // volgende keer opnieuw
+    try {
+      if (!await Sync.syncFresh()) return free();
+      const { n, name } = await Shopping.applyLinked(msgs);
+      if (n) toast(tn(n, '{n} boodschap uit de Paklijst op je lijstje {l} gezet', '{n} boodschappen uit de Paklijst op je lijstje {l} gezet', { l: name }));
+      if ((location.hash || '').startsWith('#/boodschappen')) Shopping.render(document.getElementById('view'));
+      if (!await Sync.syncFresh()) return free();
+    } catch (e) { free(); throw e; }
+    for (const m of msgs) { try { await Sync.call('inbox_delete', { id: m.id }); } catch { taken.delete(m.id); } }
+  }
   async function checkInbox({ maxAge = 0 } = {}) {
     if (Sync.status().state !== 'on') { inbox = []; renderBanner(); return inbox; }
     if (maxAge && Date.now() - lastCheck < maxAge) { renderBanner(); return inbox; }
     lastCheck = Date.now();
-    try { inbox = await Sync.call('inbox_list'); } catch { /* volgende keer opnieuw */ }
-    // Boodschappen uit een andere app (bijv. de Paklijst): meteen op de boodschappenlijst zetten
+    try { inbox = await Sync.call('inbox_list', { v: 2 }); } catch { /* volgende keer opnieuw */ }
+    // Boodschappen uit de Paklijst: meteen op het lijstje Vakantie zetten (of er weer af halen)
     const shop = inbox.filter(x => x.data && x.data.kind === 'shopping');
     if (shop.length) {
       inbox = inbox.filter(x => !shop.includes(x));
-      let n = 0;
-      for (const item of shop) {
-        if (taken.has(item.id)) continue;   // wordt al verwerkt (twee keer tegelijk gekeken)
-        taken.add(item.id);
-        // eerst uit het postvak halen, zodat het nooit twee keer op de lijst komt
-        try { await Sync.call('inbox_delete', { id: item.id }); } catch { taken.delete(item.id); continue; }
-        const lines = (item.data.items || []).filter(e => typeof e === 'string' ? e : e && e.text);
-        await Shopping.addLinked(lines, item.data.title || 'Paklijst');
-        n += lines.length;
-      }
-      if (n) toast(tn(n, '{n} boodschap uit de Paklijst op je lijst gezet', '{n} boodschappen uit de Paklijst op je lijst gezet'));
-      if ((location.hash || '').startsWith('#/boodschappen')) Shopping.render(document.getElementById('view'));
+      await takeShopping(shop.filter(x => !taken.has(x.id)));   // taken: wordt al verwerkt (twee keer tegelijk gekeken)
     }
     renderBanner();
     return inbox;

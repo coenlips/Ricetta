@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.79.7 · 26 december 2026';
+const APP_VERSION = '1.79.8 · 27 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2774,13 +2774,13 @@ function stPage(k, sub) {
     ${sync.state === 'on' ? `<div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}
     ${stList([stSoon(Menus.MENU_ICON, tt('Menu’s delen'), tt('Een menu met je gasten delen')), stSoon(ICONS.basket, tt('Gedeelde boodschappenlijst'), tt('Samen boodschappen doen'))], tt('Binnenkort'))}`;
   if (k === 'koken' && sub === 'route') return `${stCrumb(g, tt('Supermarktroute'))}${stHead('', tt('Supermarktroute'))}<div class="card-box st-card"><div id="aisleSettings"></div></div>`;
-  if (k === 'koken' && sub === 'paklijst') return `${stCrumb(g, tt('Paklijst'))}${stHead('', tt('Koppelen met de Paklijst'))}
+  if (k === 'koken' && sub === 'paklijst' && sync.user?.admin) return `${stCrumb(g, tt('Paklijst'))}${stHead('', tt('Koppelen met de Paklijst'))}
     <div class="card-box st-card">
-      <p>${tt('Met de Paklijst-app stuur je wat je voor de vakantie nog moet kopen met één knop naar deze boodschappenlijst.')}</p>
+      <p>${tt('Wat je in de Paklijst bij een reis op Nog kopen zet, komt vanzelf op het lijstje Vakantie. Alleen jij als beheerder ziet deze koppeling.')}</p>
       <ol class="howto">
         <li>${tt('Tik hieronder op <strong>Kopieer je deelsleutel</strong>.')}</li>
         <li>${tt('Open de Paklijst, ga naar <strong>Instellingen → 🛒 Ricetta</strong>, plak de sleutel en tik op <strong>Koppelen</strong>.')}</li>
-        <li>${tt('Tik in de Paklijst bij <strong>Nog kopen</strong> op <strong>🛒 Naar Ricetta</strong>. Open daarna Ricetta: de boodschappen staan op je lijst.')}</li>
+        <li>${tt('Zet in de Paklijst iets bij <strong>Nog kopen</strong> en open daarna Ricetta: het staat op het lijstje Vakantie. Verwijder je het in de Paklijst, dan gaat het hier ook weg.')}</li>
       </ol>
       <button class="btn" id="copyShareKey">${tt('Kopieer je deelsleutel')}</button>
       <label class="small-note" style="display:block;margin-top:12px">${tt('Lukt kopiëren niet? Houd de sleutel hieronder ingedrukt en kies Kopieer.')}
@@ -2797,7 +2797,7 @@ function stPage(k, sub) {
     const n = courseList().length, cl = courseList();
     return `${stHead(ICONS.pot, tt('Boodschappen & koken'))}
       ${stList([stRow({ icon: ICONS.basket, t: tt('Supermarktroute'), sub: `${tt('Volgorde van de afdelingen')}${Array.isArray(AppSettings.data.aisles) && AppSettings.data.aisles.length ? ' · ' + tt('eigen volgorde') : ''}`, href: '#/settings/koken/route' }),
-        stRow({ icon: ICONS.basket, t: tt('Paklijst koppelen'), sub: tt('Boodschappen voor de vakantie hier laten binnenkomen'), href: '#/settings/koken/paklijst' })], tt('Boodschappen'))}
+        ...(sync.user?.admin ? [stRow({ icon: ICONS.basket, t: tt('Paklijst koppelen'), sub: tt('Boodschappen voor de vakantie hier laten binnenkomen'), href: '#/settings/koken/paklijst' })] : [])], tt('Boodschappen'))}
       ${stList([stRow({ icon: ICONS.plate, t: tt('Gangen'), sub: `${cl.slice(0, 3).join(', ')}${n > 3 ? ` en ${n - 3} meer` : ''}`, href: '#/settings/koken/gangen' })], tt('Gangen'))}
       ${stList([
         stRow({ icon: ICONS.timer, t: tt('Kookwekker'), sub: tt('Waar gaat de wekker af?'), tag: 'div', cls: 'stack',
@@ -2866,7 +2866,7 @@ function stPage(k, sub) {
       ${AppBadge.supported() || push ? stList([
         ...(AppBadge.supported() ? [stRow({ icon: ICONS.basket, t: tt('Bolletje op het app-icoon'), sub: tt('Aantal boodschappen dat nog op je lijst staat'), tag: 'label',
           right: `<span class="switch"><input type="checkbox" id="badgeToggle" role="switch"${AppBadge.on() ? ' checked' : ''}></span>` })] : []),
-        ...(push ? [stRow({ icon: ICONS.basket, t: tt('Nieuwe boodschappen'), sub: tt('Als er boodschappen bijkomen via de Paklijst of een ander toestel'), tag: 'label', right: sw('shop') })] : []),
+        ...(push ? [stRow({ icon: ICONS.basket, t: tt('Nieuwe boodschappen'), sub: tt('Als er boodschappen bijkomen op een ander toestel'), tag: 'label', right: sw('shop') })] : []),
       ], tt('Boodschappen')) : ''}
       ${push ? stList([stRow({ icon: ICONS.timer, t: tt('Als de wekker afgaat'), sub: tt('Ook als de app dicht is of je scherm op slot staat (bij kookwekker ‘In de app’)'), tag: 'label', right: sw('timer') })], tt('Koken')) : ''}
       ${push && Sync.status().user?.admin ? stList([stRow({ icon: ST_ICONS.shield, t: tt('Meldingen voor de beheerder'), sub: tt('Bij een nieuw account, een foutmelding of een idee'), tag: 'label', right: sw('admin') })], tt('Beheer')) : ''}
@@ -3484,7 +3484,7 @@ const CHANGELOG = [
     'De wekker als melding: ook als Ricetta dicht is of je scherm op slot staat, krijg je een melding als de wekker afloopt. Zet het aan bij Instellingen → Recepten & koken → Melding als de wekker afgaat.',
   ] }] },
   { v: '1.54.0', date: '5 december 2026', sections: [{ items: [
-    'Meldingen bij nieuwe boodschappen: komen er boodschappen bij via de Paklijst of op een ander toestel, dan krijg je een melding en klopt het bolletje op het app-icoon meteen, ook als Ricetta dicht is. Zet het aan bij Instellingen → Recepten & koken.',
+    'Meldingen bij nieuwe boodschappen: komen er boodschappen bij op een ander toestel, dan krijg je een melding en klopt het bolletje op het app-icoon meteen, ook als Ricetta dicht is. Zet het aan bij Instellingen → Recepten & koken.',
   ] }] },
   { v: '1.53.0', date: '4 december 2026', sections: [{ items: [
     'Kookplanning met je eigen AI: tik bij een menu op het klembord-icoon. Ricetta zet het menu en alle recepten (voor het aantal personen van het menu) in één prompt. Plak die in ChatGPT, Claude of Gemini en je krijgt een planning terug: wat je de dagen vooraf al kunt doen en een tijdschema voor de dag zelf. Ricetta stuurt zelf niets naar een AI.',
@@ -3498,12 +3498,6 @@ const CHANGELOG = [
   { v: '1.50.0', date: '4 december 2026', sections: [{ items: [
     'Recepttekst plakken werkt nu ook met een hele webpagina, zoals een recept van Allerhande: menu, reclame en knoppen worden eruit gehaald, en personen, tijd, ingrediënten en stappen komen op de goede plek.',
     'Een foto uit het klembord plakken bij een recept: tik in het bewerkscherm op Plak bij de foto, of plak met het toetsenbord.',
-  ] }] },
-  { v: '1.49.0', date: '3 december 2026', sections: [{ items: [
-    'Vink je boodschappen uit de Paklijst af in Ricetta, dan worden ze in de Paklijst ook afgevinkt.',
-  ] }] },
-  { v: '1.48.0', date: '3 december 2026', sections: [{ items: [
-    'Boodschappen uit de Paklijst komen vanzelf op je boodschappenlijst. Koppelen doe je bij Instellingen → Recepten & koken → Paklijst koppelen.',
   ] }] },
   { v: '1.47.0', date: '2 december 2026', sections: [{ items: [
     'Tik twee keer snel ergens in een recept om de kookstand aan te zetten.',
@@ -3802,7 +3796,7 @@ function privacyHtml() {
       <li>${tt('<b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam of het e-mailadres en het IP-adres, om raden van wachtwoorden tegen te gaan. Ook als je een account aanmaakt of een nieuw wachtwoord aanvraagt, bewaren we je IP-adres, om misbruik te beperken. Dit alles wordt na 24 uur gewist. Bij een oudere accountaanvraag (die de beheerder moest goedkeuren) bewaren we ook het IP-adres; dat verdwijnt samen met de aanvraag na goedkeuren of afwijzen.')}</li>
       <li>${tt('<b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina voor je op. Lukt dat niet, dan bewaren we het adres van de pagina en de reden, met je account, zodat we de app kunnen verbeteren. Dit wordt na 90 dagen gewist.')}</li>
       <li>${tt('<b>Fouten en ideeën</b>: stuur je een melding, dan bewaren we je tekst, de versie van de app en het soort toestel en browser. De beheerder krijgt je naam en tekst ook per mail. De melding blijft bewaard tot de beheerder hem verwijdert, en uiterlijk tot je account wordt verwijderd.')}</li>
-      <li>${tt('<b>Postvak</b>: recepten en boodschappen die je via een opdracht op je iPhone of vanuit de Paklijst naar Ricetta stuurt, en recepten die anderen je sturen, staan in je postvak op de server tot je ze verwerkt of verwijdert.')}</li>
+      <li>${tt('<b>Postvak</b>: recepten en boodschappen die je via een opdracht op je iPhone naar Ricetta stuurt, en recepten die anderen je sturen, staan in je postvak op de server tot je ze verwerkt of verwijdert.')}</li>
       <li>${tt('<b>Pushmeldingen</b>: zet je meldingen aan (bijvoorbeeld voor de boodschappenlijst of de kookwekker), dan bewaart de server per toestel een abonnement: het adres bij de pushdienst van Apple, Google, Mozilla of Microsoft en de sleutels van dat toestel. Van lopende wekkers bewaren we de naam en de eindtijd, tot de wekker is afgegaan. De meldingen gaan via die pushdiensten; de inhoud is versleuteld. Zet je de meldingen in de app uit, dan wordt het abonnement verwijderd.')}</li>
       <li>${tt('<b>Gebruik tellen</b>: om te weten hoeveel mensen Ricetta gebruiken, stuurt de app één keer per dag een willekeurige code van je toestel naar de server, met of je bent ingelogd en of de app op je beginscherm staat. Die code zegt niets over wie je bent; er gaat geen naam, account of IP-adres mee. We bewaren dit ruim een jaar.')}</li>
     </ul>

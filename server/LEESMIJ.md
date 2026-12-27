@@ -51,7 +51,7 @@ De tabel `recepten_inbox` wordt vanzelf aangemaakt. Het postvak houdt maximaal 5
 
 De server kan meldingen sturen naar toestellen waarop Ricetta op het beginscherm staat (iPhone en iPad vanaf iOS 16.4, Android, en browsers op de computer):
 
-- **Boodschappen**: als er boodschappen bijkomen via de Paklijst of op een ander toestel. Het rode bolletje op het app-icoon wordt dan ook meteen bijgewerkt.
+- **Boodschappen**: als er boodschappen bijkomen via de Paklijst (alleen de beheerder) of op een ander toestel. Het rode bolletje op het app-icoon wordt dan ook meteen bijgewerkt.
 - **Beheerder**: bij een nieuw account, een foutmelding of een idee.
 
 Er is niets extra's nodig in `config.php`. Bij de eerste aanmelding maakt de server zelf een sleutelpaar (VAPID) en bewaart dat in de tabel `recepten_kv`. Verwijder die regel niet: dan werken de aanmeldingen van alle toestellen niet meer en moet iedereen de meldingen opnieuw aanzetten.

@@ -3,7 +3,7 @@
 // Boodschappenlijst. Wordt als één apart record ('__shopping') in de receptenopslag
 // bewaard, zodat hij automatisch meegaat met de online back-up.
 const Shopping = (() => {
-  const ID = '__shopping';   // het standaardlijstje (de server kent alleen dit record: Paklijst, meldingen, bolletje)
+  const ID = '__shopping';   // het standaardlijstje (alleen dit telt mee voor meldingen en het bolletje)
   let list = { id: ID, items: [] };
   let lists = [];   // alle lijstjes: het standaardlijstje eerst, daarna in volgorde van aanmaken
   const isList = r => r && (r.id === ID || String(r.id).startsWith(ID + '-')) && !r.deleted;
@@ -79,6 +79,10 @@ const Shopping = (() => {
   }
   async function deleteList(id) {
     if (id === ID) return;
+    // Wat uit de Paklijst komt en nog open stond, is niet gekocht: onthouden, zodat het daar niet wordt afgevinkt
+    await loadAll();
+    const refs = (lists.find(l => l.id === id)?.items || []).filter(i => !i.checked).flatMap(i => i.refs || []);
+    if (refs.length) { lists[0].dropped = [...new Set([...(lists[0].dropped || []), ...refs])].slice(-500); await DB.put(lists[0]); }
     await DB.remove(id);
     if (curId() === id) setCur(ID);
     await load();
@@ -271,7 +275,7 @@ const Shopping = (() => {
     // Staat het in het enkelvoud (1 sjalot, 1 stukje gember)? Dan meervoud zodra het er meer worden.
     const sing = p.qty != null && p.qty <= 1 && !p.unit;
     if (p.qty != null) p.qty *= factor;
-    const same = list.items.find(i => !i.checked && sameUnit(i.unit, p.unit) && sameName(i.name, p.name));
+    const same = list.items.find(i => !i.checked && !i.refs?.length && sameUnit(i.unit, p.unit) && sameName(i.name, p.name));
     if (same) {
       if (same.qty != null && p.qty != null) same.qty += p.qty;
       else if (same.qty == null && p.qty != null) same.qty = p.qty;
@@ -300,14 +304,80 @@ const Shopping = (() => {
     });
   }
 
-  // Boodschappen uit een andere app (de Paklijst): ref = het id daar, zodat die kan zien wat is afgevinkt. Altijd op het standaardlijstje.
-  async function addLinked(entries, from) {
-    await withList(ID, () => {
-      for (const e of entries) {
-        const it = addOne(typeof e === 'string' ? e : e.text, 1, from);
-        if (it && e.ref) it.refs = [...new Set([...(it.refs || []), e.ref])];
+  /* ---------- Boodschappen uit de Paklijst ---------- */
+  // ref = het id in de Paklijst, zodat die kan zien wat is afgevinkt en hier kan weghalen wat daar is verwijderd.
+  // Ze komen op het lijstje Vakantie. Is dat er niet (meer), dan wordt het gemaakt.
+  const LINK_LIST = 'Vakantie';
+  const fromLinkOnly = i => (i.from || []).every(f => /^Paklijst/.test(f));
+  const allDone = i => !i.mixed && fromLinkOnly(i) && i.refs.length > 0 && i.refs.every(x => (i.doneRefs || []).includes(x));
+  const hasRef = (i, ref) => (i.refs || []).includes(ref);
+  function linkedText(e) {
+    let p = isHeading(e.text) ? { qty: null, unit: '', name: e.text } : parse(e.text);
+    p.name = p.name.replace(/^[x×]\s+/i, '');   // '2× stoel'
+    if (!p.name) p = { qty: null, unit: '', name: e.text };
+    return { ...p, sing: p.qty != null && p.qty <= 1 && !p.unit, linkText: e.text };   // linkText: zoals het in de Paklijst staat
+  }
+  // Een eigen regel, ook als hetzelfde er al staat: anders kan hij later niet los worden weggehaald
+  const linkedItem = (e, from) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...linkedText(e), checked: false, from: from ? [from] : [], refs: [e.ref] });
+  // msgs: berichten uit het postvak, op volgorde. Een bericht dat al is verwerkt (op welk toestel ook) wordt overgeslagen.
+  // Geeft terug hoeveel boodschappen erbij kwamen en op welk lijstje.
+  async function applyLinked(msgs) {
+    await loadAll();
+    const home = lists[0], changed = new Set();
+    let n = 0, name = LINK_LIST;
+    for (const m of msgs) {
+      if ((home.inbox || []).includes(m.id)) continue;
+      home.inbox = [...(home.inbox || []), m.id].slice(-400);
+      changed.add(home);
+      for (const r of m.data.remove || []) {
+        // af_ voor het id: daar niet verwijderd maar afgevinkt, dus hier ook afvinken
+        const tick = r.startsWith('af_'), ref = tick ? r.slice(3) : r;
+        for (const l of lists) {
+          if (!l.items.some(i => hasRef(i, ref))) continue;
+          l.items = l.items.filter(i => {
+            if (!hasRef(i, ref)) return true;
+            if (tick) {   // samengevoegde regel: pas af als alles ervan is afgevinkt, en niet als er iets van een ander bij zit
+              i.doneRefs = [...new Set([...(i.doneRefs || []), ref])];
+              if (allDone(i)) i.checked = true;
+              return true;
+            }
+            i.refs = i.refs.filter(r => r !== ref);
+            if (allDone(i)) i.checked = true;
+            // samengevoegd met iets anders (zelf, of vóór versie 1.79.8 vanzelf met een recept): die regel blijft staan
+            return i.refs.length || i.mixed || !fromLinkOnly(i);
+          });
+          changed.add(l);
+        }
       }
-    });
+      const add = (m.data.items || []).map(e => typeof e === 'string' ? { text: e } : e).filter(e => e && e.text);
+      if (!add.length) continue;
+      let to = lists.find(l => nameOf(l).trim().toLowerCase() === LINK_LIST.toLowerCase());
+      if (!to) {
+        // Het id hangt aan het bericht: twee toestellen tegelijk maken zo hetzelfde lijstje, en een verwijderd lijstje komt nooit in de weg
+        to = { id: `${ID}-v${m.id}`, type: 'shoplist', name: LINK_LIST, items: [], createdAt: Date.now(), emoji: '🏕️', color: 'blauw' };
+        lists.push(to);
+      }
+      changed.add(to);
+      name = nameOf(to);
+      for (const e of add) {
+        if (!e.ref) { const cur = list; list = to; try { addOne(e.text, 1, m.data.title); } finally { list = cur; } n++; continue; }
+        const all = lists.flatMap(l => l.items.filter(i => hasRef(i, e.ref)).map(i => [l, i]));
+        all.forEach(([l, i]) => { if (i.doneRefs) { i.doneRefs = i.doneRefs.filter(x => x !== e.ref); changed.add(l); } });
+        const there = all.find(([, i]) => !i.checked) || all.find(([, i]) => !i.mixed && i.refs.length === 1);
+        if (there && there[1].checked) { there[1].checked = false; changed.add(there[0]); n++; }   // was gekocht, maar is toch weer nodig
+        if (there) {   // staat er al; in de Paklijst anders genoemd, dan hier ook (niet als je hem hier met iets anders hebt samengevoegd)
+          const [l, i] = there;
+          if (i.linkText && i.linkText !== e.text && !i.mixed && i.refs.length === 1) { Object.assign(i, linkedText(e)); delete i.aisle; changed.add(l); }
+          continue;
+        }
+        if (home.dropped) home.dropped = home.dropped.filter(r => r !== e.ref);
+        to.items.push(linkedItem(e, m.data.title));
+        n++;
+      }
+    }
+    if (changed.size) await DB.putMany([...changed]);
+    await load();
+    return { n, name };
   }
 
   /* ---------- Emoji bij een artikel (alleen als de naam precies bekend is) ---------- */
@@ -596,7 +666,7 @@ const Shopping = (() => {
     const tgt = lists.find(l => l.id === toId);
     if (!tgt || tgt === list) return;
     list.items = list.items.filter(x => x !== item);
-    const same = tgt.items.find(x => !x.checked && (item.code ? x.code === item.code : !x.code && sameUnit(x.unit, item.unit) && sameName(x.name, item.name)));
+    const same = item.refs?.length ? null : tgt.items.find(x => !x.checked && !x.refs?.length && (item.code ? x.code === item.code : !x.code && sameUnit(x.unit, item.unit) && sameName(x.name, item.name)));
     if (same) {
       if (same.qty != null || item.qty != null) same.qty = (same.qty ?? 1) + (item.qty ?? 1);
       item.from.forEach(f => { if (!same.from.includes(f)) same.from.push(f); });
@@ -1356,7 +1426,9 @@ const Shopping = (() => {
     }
     if (t.qty > 1 && t.sing && !t.unit) { t.name = pluralName(t.name); t.sing = false; }
     t.from = [...new Set([...(t.from || []), ...(src.from || [])])];
+    if (t.mixed || src.mixed || !!t.refs?.length !== !!src.refs?.length) t.mixed = true;   // deels iets anders: niet in zijn geheel weghalen
     if (src.refs) t.refs = [...new Set([...(t.refs || []), ...src.refs])];   // koppeling met de Paklijst blijft werken
+    if (src.doneRefs) t.doneRefs = [...new Set([...(t.doneRefs || []), ...src.doneRefs])];
     return added;
   }
   /* ---------- Aantal: plus en min alleen na een tik ---------- */
@@ -1889,5 +1961,5 @@ const Shopping = (() => {
   }
 
 
-  return { load, render, addFromRecipe, addLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT, listsInfo, pickerHtml, bindPicker, switchTo, createList, renameList, makeDefault, deleteList };
+  return { load, render, addFromRecipe, applyLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT, listsInfo, pickerHtml, bindPicker, switchTo, createList, renameList, makeDefault, deleteList };
 })();

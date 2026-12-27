@@ -80,7 +80,7 @@ function share_key_user(PDO $pdo, string $key): int {
         if ($id) return (int) $id;
     }
     sleep(2);
-    fail(403, 'Deelsleutel klopt niet. Kopieer hem opnieuw in Ricetta bij Instellingen → Recepten & koken → Paklijst koppelen.');
+    fail(403, 'Deelsleutel klopt niet. Kopieer hem opnieuw in Ricetta bij Instellingen.');
 }
 
 function fail(int $status, string $message): void {
@@ -379,7 +379,14 @@ function push_notify(array $userIds, string $kind, array $payload, string $excep
     return $sent;
 }
 
-// Aantal boodschappen dat nog open staat (op de lijst + nog in het postvak, bijv. van de Paklijst)
+// Hoeveel er in het postvak ligt. Boodschappen en recepten tellen apart, zodat de een de ander niet kan blokkeren.
+function inbox_count(int $userId, bool $shopping): int {
+    $st = db()->prepare('SELECT COUNT(*) FROM recepten_inbox WHERE user_id = ? AND data ' . ($shopping ? 'LIKE' : 'NOT LIKE') . ' ?');
+    $st->execute([$userId, '{"kind":"shopping"%']);
+    return (int) $st->fetchColumn();
+}
+
+// Aantal boodschappen dat nog open staat (op het standaardlijstje + nog in het postvak). Wat naar het lijstje Vakantie gaat (v 2) telt niet mee.
 function shop_badge(int $userId): int {
     $pdo = db();
     $st = $pdo->prepare("SELECT data FROM recepten WHERE user_id = ? AND id = '__shopping' AND deleted = 0");
@@ -388,7 +395,7 @@ function shop_badge(int $userId): int {
     $n = count(array_filter((array) ($list['items'] ?? []), fn($i) => is_array($i) && empty($i['checked'])));
     $st = $pdo->prepare('SELECT data FROM recepten_inbox WHERE user_id = ?');
     $st->execute([$userId]);
-    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) { $d = json_decode((string) $json, true); if (($d['kind'] ?? '') === 'shopping') $n += count((array) ($d['items'] ?? [])); }
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) { $d = json_decode((string) $json, true); if (($d['kind'] ?? '') === 'shopping' && ($d['v'] ?? 1) !== 2) $n += count((array) ($d['items'] ?? [])); }
     return $n;
 }
 
@@ -1700,14 +1707,12 @@ switch ($action) {
         if (strlen($json) > 6 * 1024 * 1024) fail(413, 'Dit recept is te groot om te versturen (te grote foto).');
         $sent = [];
         $find = db()->prepare('SELECT id, name, accept_send FROM recepten_users WHERE id = ?');
-        $count = db()->prepare('SELECT COUNT(*) FROM recepten_inbox WHERE user_id = ?');
         foreach (array_unique(array_map('intval', (array) ($b['to'] ?? []))) as $to) {
             if ($to === (int) $u['id']) continue;
             $find->execute([$to]);
             $t = $find->fetch();
             if (!$t || !$t['accept_send']) continue;
-            $count->execute([$to]);
-            if ((int) $count->fetchColumn() >= 50) continue;
+            if (inbox_count($to, false) >= 50) continue;
             db()->prepare('INSERT INTO recepten_inbox (user_id, created_at, data) VALUES (?, ?, ?)')->execute([$to, now_ms(), $json]);
             db()->prepare('INSERT INTO recepten_sends (from_id, to_id, at) VALUES (?, ?, ?)')->execute([$u['id'], $to, now_ms()]);
             $sent[] = $t['name'];
@@ -1924,14 +1929,19 @@ switch ($action) {
         $refs = array_values(array_unique(array_filter(array_map('strval', (array) ($b['refs'] ?? [])), fn($r) => $r !== '' && strlen($r) <= 64)));
         $refs = array_slice($refs, 0, 500);
         $state = [];   // ref => 'open' | 'checked'
-        $st = $pdo->prepare('SELECT data FROM recepten WHERE user_id = ? AND id = ? AND deleted = 0');
-        $st->execute([$userId, '__shopping']);
-        $list = json_decode((string) $st->fetchColumn(), true);
-        foreach ((array) ($list['items'] ?? []) as $it) {
-            foreach ((array) ($it['refs'] ?? []) as $r) {
-                $r = (string) $r;
-                if (($state[$r] ?? '') === 'open') continue;   // ergens nog open: dan is het nog niet klaar
-                $state[$r] = empty($it['checked']) ? 'open' : 'checked';
+        $dropped = [];   // stond nog open op een lijstje dat in zijn geheel is verwijderd: niet gekocht
+        // Alle lijstjes, want een boodschap kan op Vakantie staan of naar een ander lijstje zijn verplaatst
+        $st = $pdo->prepare("SELECT data FROM recepten WHERE user_id = ? AND deleted = 0 AND (id = '__shopping' OR LEFT(id, 11) = '__shopping-')");
+        $st->execute([$userId]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) {
+            $list = json_decode((string) $json, true);
+            foreach ((array) ($list['dropped'] ?? []) as $r) $dropped[(string) $r] = true;
+            foreach ((array) ($list['items'] ?? []) as $it) {
+                foreach ((array) ($it['refs'] ?? []) as $r) {
+                    $r = (string) $r;
+                    if (($state[$r] ?? '') === 'open') continue;   // ergens nog open: dan is het nog niet klaar
+                    $state[$r] = empty($it['checked']) ? 'open' : 'checked';
+                }
             }
         }
         // Nog in het postvak (Ricetta nog niet geopend): nog niet gekocht
@@ -1942,8 +1952,8 @@ switch ($action) {
             if (($d['kind'] ?? '') !== 'shopping') continue;
             foreach ((array) ($d['items'] ?? []) as $it) if (is_array($it) && !empty($it['ref'])) $state[(string) $it['ref']] = 'pending';
         }
-        $out = ['checked' => [], 'open' => [], 'pending' => [], 'gone' => []];
-        foreach ($refs as $r) $out[$state[$r] ?? 'gone'][] = $r;
+        $out = ['checked' => [], 'open' => [], 'pending' => [], 'gone' => [], 'dropped' => []];
+        foreach ($refs as $r) $out[$state[$r] ?? (isset($dropped[$r]) ? 'dropped' : 'gone')][] = $r;
         out(['ok' => true] + $out);
     }
 
@@ -1963,13 +1973,20 @@ switch ($action) {
                 if ($text !== '') $items[] = $ref !== '' ? ['text' => mb_substr($text, 0, 200), 'ref' => $ref] : mb_substr($text, 0, 200);
                 if (count($items) >= 200) break;
             }
-            if (!$items) fail(400, 'Geen boodschappen ontvangen.');
-            $data = ['kind' => 'shopping', 'items' => $items, 'title' => mb_substr(trim((string) ($data['title'] ?? '')), 0, 120)];
-            $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_inbox WHERE user_id = ?');
-            $st->execute([$userId]);
-            if ((int) $st->fetchColumn() >= 50) fail(429, 'Het postvak is vol. Open eerst Ricetta.');
+            // v 2: voor het lijstje Vakantie, en met remove = ids van boodschappen die in de andere app zijn verwijderd
+            $v2 = (int) ($data['v'] ?? 1) === 2;
+            $remove = [];
+            foreach ($v2 ? (array) ($data['remove'] ?? []) : [] as $r) {
+                $r = is_scalar($r) ? substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) $r), 0, 64) : '';
+                if ($r !== '') $remove[] = $r;
+                if (count($remove) >= 200) break;
+            }
+            if (!$items && !$remove) fail(400, 'Geen boodschappen ontvangen.');
+            $data = ['kind' => 'shopping'] + ($v2 ? ['v' => 2, 'remove' => $remove] : []) + ['items' => $items, 'title' => mb_substr(trim((string) ($data['title'] ?? '')), 0, 120)];
+            if (inbox_count($userId, true) >= 300) fail(429, 'Het postvak is vol. Open eerst Ricetta.');
             $pdo->prepare('INSERT INTO recepten_inbox (user_id, created_at, data) VALUES (?, ?, ?)')
                 ->execute([$userId, now_ms(), json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)]);
+            if (!$items) out(['ok' => true, 'message' => 'Verwijderd']);   // alleen iets weggehaald: geen melding
             try {
                 $names = array_map(fn($it) => is_array($it) ? $it['text'] : $it, $items);
                 in_lang(user_lang($userId), fn() => push_notify([$userId], 'shop', ['title' => L('Boodschappen') . ($data['title'] !== '' ? ' · ' . $data['title'] : ''),
@@ -1997,9 +2014,7 @@ switch ($action) {
         if (empty($data['url'])) fail(400, 'Geen receptgegevens ontvangen.');
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         if (strlen($json) > 3 * 1024 * 1024) fail(413, 'Pagina is te groot.');
-        $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_inbox WHERE user_id = ?');
-        $st->execute([$userId]);
-        if ((int) $st->fetchColumn() >= 50) fail(429, 'Het postvak is vol. Open eerst Ricetta.');
+        if (inbox_count($userId, false) >= 50) fail(429, 'Het postvak is vol. Open eerst Ricetta.');
         $pdo->prepare('INSERT INTO recepten_inbox (user_id, created_at, data) VALUES (?, ?, ?)')->execute([$userId, now_ms(), $json]);
         $msg = !empty($data['blocked']) ? 'Doorgestuurd, maar de website blokkeerde het ophalen. Open Ricetta om de tekst te plakken.' : 'Recept naar Ricetta gestuurd';
         out(['ok' => true, 'message' => $msg]);
@@ -2009,7 +2024,28 @@ switch ($action) {
         $u = require_user();
         $st = db()->prepare('SELECT id, created_at, data FROM recepten_inbox WHERE user_id = ? ORDER BY id');
         $st->execute([$u['id']]);
-        out(array_map(fn($r) => ['id' => (int) $r['id'], 'created_at' => (int) $r['created_at'], 'data' => json_decode($r['data'], true)], $st->fetchAll()));
+        $rows = array_map(fn($r) => ['id' => (int) $r['id'], 'created_at' => (int) $r['created_at'], 'data' => json_decode($r['data'], true)], $st->fetchAll());
+        // Een oudere app kent weghalen en het lijstje Vakantie niet: die regels blijven liggen tot de app is bijgewerkt
+        if ((int) (body()['v'] ?? 1) < 2) $rows = array_values(array_filter($rows, fn($r) => ($r['data']['v'] ?? 1) !== 2));
+        out($rows);
+    }
+
+    // Even als enige het postvak verwerken: staan iPhone en iPad tegelijk open, dan zou de een de lijst van de ander overschrijven.
+    // Vervalt vanzelf na een minuut (bijvoorbeeld als de app intussen is afgesloten).
+    case 'inbox_claim': {
+        $u = require_user();
+        $b = body();
+        $by = preg_replace('/[^a-z0-9]/', '', substr((string) ($b['by'] ?? ''), 0, 40));
+        if ($by === '') fail(400, 'Ongeldige gegevens.');
+        $k = 'inbox_claim_' . $u['id'];
+        if (!empty($b['release'])) {
+            db()->prepare("UPDATE recepten_kv SET v = '0' WHERE k = ? AND SUBSTRING_INDEX(v, ':', -1) = ?")->execute([$k, $by]);
+            out(['ok' => true]);
+        }
+        db()->prepare("INSERT IGNORE INTO recepten_kv (k, v) VALUES (?, '0')")->execute([$k]);
+        $st = db()->prepare("UPDATE recepten_kv SET v = ? WHERE k = ? AND CAST(SUBSTRING_INDEX(v, ':', 1) AS UNSIGNED) < ?");
+        $st->execute([(now_ms() + 60000) . ':' . $by, $k, now_ms()]);
+        out(['ok' => $st->rowCount() === 1]);
     }
 
     case 'inbox_delete': {

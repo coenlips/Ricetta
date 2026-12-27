@@ -1428,6 +1428,7 @@ const Shopping = (() => {
     t.from = [...new Set([...(t.from || []), ...(src.from || [])])];
     if (t.mixed || src.mixed || !!t.refs?.length !== !!src.refs?.length) t.mixed = true;   // deels iets anders: niet in zijn geheel weghalen
     if (src.refs) t.refs = [...new Set([...(t.refs || []), ...src.refs])];   // koppeling met de Paklijst blijft werken
+    if (src.doneRefs) t.doneRefs = [...new Set([...(t.doneRefs || []), ...src.doneRefs])];
     return added;
   }
   /* ---------- Aantal: plus en min alleen na een tik ---------- */

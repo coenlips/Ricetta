@@ -225,6 +225,10 @@ function db(): PDO {
         day INT NOT NULL, device CHAR(32) NOT NULL, account TINYINT(1) NOT NULL DEFAULT 0, installed TINYINT(1) NOT NULL DEFAULT 0,
         PRIMARY KEY (day, device), INDEX (device)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Toestellen zonder account: hoeveel eigen recepten, als groepje (0 = geen, 1 = 1 tot 5, 2 = meer dan 5; NULL = onbekend)
+    if (!has_column($pdo, 'recepten_visits', 'own_group')) {
+        $pdo->exec('ALTER TABLE recepten_visits ADD COLUMN own_group TINYINT NULL DEFAULT NULL');
+    }
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_feedback (
         id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, text TEXT NOT NULL,
         done TINYINT(1) NOT NULL DEFAULT 0, app_version VARCHAR(40) NOT NULL DEFAULT '', device VARCHAR(255) NOT NULL DEFAULT '',
@@ -1055,9 +1059,11 @@ switch ($action) {
         $dev = strtolower((string) ($b['device'] ?? ''));
         if (!preg_match('/^[a-f0-9]{32}$/', $dev)) fail(400, 'Ongeldig.');
         $day = (int) date('Ymd');
-        db()->prepare('INSERT INTO recepten_visits (day, device, account, installed) VALUES (?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE account = GREATEST(account, VALUES(account)), installed = GREATEST(installed, VALUES(installed))')
-            ->execute([$day, $dev, empty($b['account']) ? 0 : 1, empty($b['installed']) ? 0 : 1]);
+        $own = empty($b['account']) && in_array($b['own'] ?? null, [0, 1, 2], true) ? $b['own'] : null;
+        db()->prepare('INSERT INTO recepten_visits (day, device, account, installed, own_group) VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE account = GREATEST(account, VALUES(account)), installed = GREATEST(installed, VALUES(installed)),
+              own_group = COALESCE(VALUES(own_group), own_group)')
+            ->execute([$day, $dev, empty($b['account']) ? 0 : 1, empty($b['installed']) ? 0 : 1, $own]);
         if (random_int(1, 50) === 1) db()->prepare('DELETE FROM recepten_visits WHERE day < ?')->execute([(int) date('Ymd', strtotime('-400 days'))]);
         out(['ok' => true]);
     }
@@ -1076,6 +1082,13 @@ switch ($action) {
         $first = (int) (db()->query('SELECT MIN(day) FROM recepten_visits')->fetchColumn() ?: 0);
         $users = db()->prepare('SELECT COUNT(*) FROM recepten_users WHERE is_test = 0 AND last_seen >= ?');
         $users->execute([now_ms() - 30 * 86400 * 1000]);
+        // Zonder account, laatste 30 dagen: per toestel het laatst bekende groepje (dag en groepje samen in één getal)
+        $q = db()->prepare('SELECT MOD(k, 10) AS g, COUNT(*) AS n FROM (SELECT MAX(day * 10 + own_group) AS k FROM recepten_visits
+            WHERE day >= ? GROUP BY device HAVING MAX(account) = 0) t GROUP BY g');
+        $q->execute([$since(30)]);
+        $names = ['0' => 'none', '1' => 'few', '2' => 'many'];
+        $out['own30'] = ['none' => 0, 'few' => 0, 'many' => 0, 'unknown' => 0];
+        foreach ($q->fetchAll() as $r) $out['own30'][$r['g'] === null ? 'unknown' : $names[(string) $r['g']]] = (int) $r['n'];
         $out['since'] = $first;
         $out['activeAccounts30'] = (int) $users->fetchColumn();
         out($out);

@@ -97,3 +97,27 @@ for (const lang of ['nl-NL', 'en-GB']) {
     });
   });
 }
+
+test('ander groepje op dezelfde dag gaat vanzelf opnieuw mee, gelijk groepje niet', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  await hello(page);
+  const save = n => page.evaluate(async n => {
+    window.__sent = [];
+    Sync.publicCall = async (action, body) => { __sent.push(body.own); return { ok: true }; };
+    for (let i = 0; i < n; i++) await DB.put({ id: 'z' + i, title: 'Eigen ' + i });
+    await loadRecipes();
+    await new Promise(r => setTimeout(r, 2200));
+    return __sent;
+  }, n);
+  expect(await save(2)).toEqual([1]);
+  expect(await save(3)).toEqual([]);
+  expect(await save(8)).toEqual([2]);
+});
+
+test('verlopen inlog: recepten van een account gaan niet mee', async ({ page }) => {
+  await openApp(page, { recipes: 3 });
+  await page.evaluate(() => localStorage.setItem('recepten-sync-owner', '7'));
+  const sent = await hello(page);
+  expect(sent.body.account).toBe(false);
+  expect(sent.body).not.toHaveProperty('own');
+});

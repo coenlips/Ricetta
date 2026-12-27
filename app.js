@@ -534,6 +534,7 @@ async function loadRecipes() {
     list = list.map(r => byId.get(r.id) || r);
   }
   state.recipes = list.sort((a, b) => a.title.localeCompare(b.title, 'nl'));
+  helloSoon(1500);   // zonder account: ander groepje eigen recepten? dan opnieuw doorgeven
 }
 
 /* ---------- Hoe vaak je een recept opent (voor sorteren op Meest bekeken) ----------
@@ -3803,7 +3804,7 @@ function privacyHtml() {
       <li>${tt('<b>Fouten en ideeën</b>: stuur je een melding, dan bewaren we je tekst, de versie van de app en het soort toestel en browser. De beheerder krijgt je naam en tekst ook per mail. De melding blijft bewaard tot de beheerder hem verwijdert, en uiterlijk tot je account wordt verwijderd.')}</li>
       <li>${tt('<b>Postvak</b>: recepten en boodschappen die je via een opdracht op je iPhone naar Ricetta stuurt, en recepten die anderen je sturen, staan in je postvak op de server tot je ze verwerkt of verwijdert.')}</li>
       <li>${tt('<b>Pushmeldingen</b>: zet je meldingen aan (bijvoorbeeld voor de boodschappenlijst of de kookwekker), dan bewaart de server per toestel een abonnement: het adres bij de pushdienst van Apple, Google, Mozilla of Microsoft en de sleutels van dat toestel. Van lopende wekkers bewaren we de naam en de eindtijd, tot de wekker is afgegaan. De meldingen gaan via die pushdiensten; de inhoud is versleuteld. Zet je de meldingen in de app uit, dan wordt het abonnement verwijderd.')}</li>
-      <li>${tt('<b>Gebruik tellen</b>: om te weten hoeveel mensen Ricetta gebruiken, stuurt de app één keer per dag een willekeurige code van je toestel naar de server, met of je bent ingelogd en of de app op je beginscherm staat. Heb je geen account, dan gaat ook mee hoeveel eigen recepten je hebt, alleen als groepje: geen, 1 tot 5, of meer dan 5. Nooit welke recepten dat zijn. De code zegt niets over wie je bent; er gaat geen naam, account of IP-adres mee. We bewaren dit ruim een jaar.')}</li>
+      <li>${tt('<b>Gebruik tellen</b>: om te weten hoeveel mensen Ricetta gebruiken, stuurt de app één keer per dag een willekeurige code van je toestel naar de server, met of je bent ingelogd en of de app op je beginscherm staat. Heb je geen account, dan gaat ook mee hoeveel eigen recepten je hebt, alleen als groepje: geen, 1 tot 5, of meer dan 5. Verandert dat groepje, dan stuurt de app het die dag opnieuw. Nooit welke recepten dat zijn. De code zegt niets over wie je bent; er gaat geen naam, account of IP-adres mee. We bewaren dit ruim een jaar.')}</li>
     </ul>
     <h4>${tt('Wat we niet doen')}</h4>
     <ul>
@@ -5869,7 +5870,7 @@ const startApp = async () => {
   Importer.checkInbox();   // recepten die vanuit Safari of door anderen zijn gedeeld
   setTimeout(ensureThumbs, 3000);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  setTimeout(sayHello, 4000);
+  helloSoon(4000);
 };
 // Anoniem gebruik tellen: één keer per dag een willekeurige toestelcode naar de server (geen naam, geen IP-adres)
 // Zonder account gaat ook mee hoeveel eigen recepten er zijn, alleen als groepje: 0 = geen, 1 = 1 tot 5, 2 = meer dan 5.
@@ -5878,19 +5879,28 @@ function ownGroup(list) {
   const n = list.filter(r => !String(r.id).startsWith('__') && !r.fromStarter && !r.sample && r.title !== SAMPLE_TITLE).length;
   return n === 0 ? 0 : n <= 5 ? 1 : 2;
 }
+let helloTimer = 0;
+function helloSoon(ms) { clearTimeout(helloTimer); helloTimer = setTimeout(sayHello, ms); }
 async function sayHello() {
   try {
     const day = new Date().toISOString().slice(0, 10);
-    if (localStorage.getItem('ricetta-hello') === day) return;
+    // Al geteld vandaag: alleen nog opnieuw als er zonder account een ander groepje eigen recepten is
+    const today = localStorage.getItem('ricetta-hello') === day;
+    // Een verlopen inlog (de recepten horen nog bij een account) telt niet als 'zonder account'
+    const noAccount = !loggedIn() && !localStorage.getItem('recepten-sync-owner');
+    if (today && !noAccount) return;
+    let own = null;
+    if (noAccount) { try { own = ownGroup(await DB.all()); } catch { /* recepten niet te lezen: niet meesturen */ } }
+    if (today && (own === null || localStorage.getItem('ricetta-hello-own') === String(own))) return;
     let dev = localStorage.getItem('ricetta-device');
     if (!/^[a-f0-9]{32}$/.test(dev || '')) {
       dev = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
       localStorage.setItem('ricetta-device', dev);
     }
     const hello = { device: dev, account: loggedIn(), installed: isStandalone() };
-    if (!hello.account) { try { hello.own = ownGroup(await DB.all()); } catch { /* recepten niet te lezen: niet meesturen */ } }
+    if (own !== null) hello.own = own;
     Sync.publicCall('hello', hello)
-      .then(() => { try { localStorage.setItem('ricetta-hello', day); } catch { /* geen opslag */ } }).catch(() => {});
+      .then(() => { try { localStorage.setItem('ricetta-hello', day); if (own !== null) localStorage.setItem('ricetta-hello-own', own); } catch { /* geen opslag */ } }).catch(() => {});
   } catch { /* geen opslag of geen server: niet tellen */ }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp); else startApp();

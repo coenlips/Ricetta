@@ -333,7 +333,8 @@ const Shopping = (() => {
           l.items = l.items.filter(i => {
             if (!hasRef(i, ref)) return true;
             i.refs = i.refs.filter(r => r !== ref);
-            return i.refs.length || i.mixed;   // zelf samengevoegd met iets anders: die regel blijft staan
+            // samengevoegd met iets anders (zelf, of vóór versie 1.79.8 vanzelf met een recept): die regel blijft staan
+            return i.refs.length || i.mixed || (i.from || []).some(f => !/^Paklijst/.test(f));
           });
           changed.add(l);
         }

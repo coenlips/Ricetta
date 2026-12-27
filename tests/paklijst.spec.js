@@ -68,13 +68,13 @@ test('verwijderd in de Paklijst: hier ook weg, ook van een ander lijstje; andere
     const before = await lists();
     // c staat op een ander lijstje, en is al afgevinkt
     const l = await DB.get(v.id), c = l.items.find(i => i.refs?.includes('c')); l.items = l.items.filter(i => i !== c); await DB.put(l);
-    await DB.put({ id: '__shopping', items: [{ ...c, checked: true }, { id: 'x', name: 'kaas', from: [], checked: false }] });
-    await msg({ remove: ['a', 'c', 'onbekend'] });
+    await DB.put({ id: '__shopping', items: [{ ...c, checked: true }, { id: 'x', name: 'kaas', from: [], checked: false }, { id: 'y', name: 'ui', from: ['Soep', 'Paklijst · Oud'], refs: ['oud'], checked: false }] });
+    await msg({ remove: ['a', 'c', 'oud', 'onbekend'] });
     return { before, after: await lists() };
   });
   expect(r.before.Vakantie).toEqual(['melk', 'melk', 'gas', 'melk 1']);
   expect(r.after.Vakantie).toEqual(['melk', 'melk 1']);
-  expect(r.after.Boodschappen).toEqual(['kaas']);
+  expect(r.after.Boodschappen).toEqual(['kaas', 'ui']);
 });
 
 test('alleen weghalen maakt geen lijstje; weghalen en opnieuw sturen in volgorde', async ({ page }) => {

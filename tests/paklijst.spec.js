@@ -246,3 +246,27 @@ test('Vakantie als standaardlijstje: nieuwe boodschappen komen daar, en er komt 
   expect(r.names).toEqual(['Boodschappen', 'Vakantie']);
   expect(errors).toEqual([]);
 });
+
+test('in de Paklijst afgevinkt: hier ook; weer nodig: weer open; samengevoegd met iets anders blijft open', async ({ page }) => {
+  await openApp(page, { recipes: 2 });
+  await box(page);
+  const r = await page.evaluate(async () => {
+    await msg({ items: [{ text: 'Zout', ref: 'a' }, { text: 'Melk', ref: 'b' }, { text: 'Brood', ref: 'c' }] });
+    const v = (await DB.all()).find(l => l.name === 'Vakantie');
+    v.items.find(i => i.name === 'Melk').mixed = true;
+    v.items.find(i => i.name === 'Brood').refs.push('d');   // twee uit de Paklijst samengevoegd
+    await DB.put(v);
+    await msg({ remove: ['af_a', 'af_b', 'af_c', 'af_onbekend'] });
+    const ticked = await lists();
+    await msg({ remove: ['af_d'] });
+    const both = await lists();
+    await msg({ items: [{ text: 'Zout', ref: 'a' }] });
+    const again = await lists();
+    await msg({ remove: ['af_a'] });
+    return { ticked, both, again, last: await lists() };
+  });
+  expect(r.ticked.Vakantie).toEqual(['Zout (af)', 'Melk', 'Brood']);
+  expect(r.both.Vakantie).toEqual(['Zout (af)', 'Melk', 'Brood (af)']);
+  expect(r.again.Vakantie).toEqual(['Zout', 'Melk', 'Brood (af)']);
+  expect(r.last.Vakantie).toEqual(['Zout (af)', 'Melk', 'Brood (af)']);
+});

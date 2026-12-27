@@ -308,6 +308,7 @@ const Shopping = (() => {
   // ref = het id in de Paklijst, zodat die kan zien wat is afgevinkt en hier kan weghalen wat daar is verwijderd.
   // Ze komen op het lijstje Vakantie. Is dat er niet (meer), dan wordt het gemaakt.
   const LINK_LIST = 'Vakantie';
+  const fromLinkOnly = i => (i.from || []).every(f => /^Paklijst/.test(f));
   const hasRef = (i, ref) => (i.refs || []).includes(ref);
   function linkedText(e) {
     let p = isHeading(e.text) ? { qty: null, unit: '', name: e.text } : parse(e.text);
@@ -327,14 +328,21 @@ const Shopping = (() => {
       if ((home.inbox || []).includes(m.id)) continue;
       home.inbox = [...(home.inbox || []), m.id].slice(-400);
       changed.add(home);
-      for (const ref of m.data.remove || []) {
+      for (const r of m.data.remove || []) {
+        // af_ voor het id: daar niet verwijderd maar afgevinkt, dus hier ook afvinken
+        const tick = r.startsWith('af_'), ref = tick ? r.slice(3) : r;
         for (const l of lists) {
           if (!l.items.some(i => hasRef(i, ref))) continue;
           l.items = l.items.filter(i => {
             if (!hasRef(i, ref)) return true;
+            if (tick) {   // samengevoegde regel: pas af als alles ervan is afgevinkt, en niet als er iets van een ander bij zit
+              i.doneRefs = [...new Set([...(i.doneRefs || []), ref])];
+              if (!i.mixed && fromLinkOnly(i) && i.refs.every(x => i.doneRefs.includes(x))) i.checked = true;
+              return true;
+            }
             i.refs = i.refs.filter(r => r !== ref);
             // samengevoegd met iets anders (zelf, of vóór versie 1.79.8 vanzelf met een recept): die regel blijft staan
-            return i.refs.length || i.mixed || (i.from || []).some(f => !/^Paklijst/.test(f));
+            return i.refs.length || i.mixed || !fromLinkOnly(i);
           });
           changed.add(l);
         }
@@ -352,6 +360,7 @@ const Shopping = (() => {
       for (const e of add) {
         if (!e.ref) { const cur = list; list = to; try { addOne(e.text, 1, m.data.title); } finally { list = cur; } n++; continue; }
         const all = lists.flatMap(l => l.items.filter(i => hasRef(i, e.ref)).map(i => [l, i]));
+        all.forEach(([l, i]) => { if (i.doneRefs) { i.doneRefs = i.doneRefs.filter(x => x !== e.ref); changed.add(l); } });
         const there = all.find(([, i]) => !i.checked) || all.find(([, i]) => !i.mixed && i.refs.length === 1);
         if (there && there[1].checked) { there[1].checked = false; changed.add(there[0]); n++; }   // was gekocht, maar is toch weer nodig
         if (there) {   // staat er al; in de Paklijst anders genoemd, dan hier ook (niet als je hem hier met iets anders hebt samengevoegd)

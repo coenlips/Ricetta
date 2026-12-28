@@ -353,10 +353,19 @@ const Shopping = (() => {
           l.items = l.items.filter(i => {
             if (!hasRef(i, ref)) return true;
             if (tick) {   // samengevoegde regel: pas af als alles ervan is afgevinkt, en niet als er iets van een ander bij zit
-              const t = ticks.get(ref) || '', mark = undoMark(ref, t);
-              if (lists.some(x => (x.dropped || []).includes(mark))) return true;   // hier al weer uitgevinkt; dit bericht kwam later nog eens
-              i.ticks = { ...i.ticks, [ref]: t };
-              if (!i.checked && allDone(i)) { l.dropped = [...(l.dropped || []), mark].slice(-500); i.doneRefs = []; return true; }   // was af en is hier uitgevinkt vóór er merkjes waren
+              const t = ticks.get(ref);
+              if (t === undefined) delete i.ticks?.[ref];   // van een Paklijst die nog geen tk_ meestuurt: die stuurt het na de update nog eens
+              else {
+                if (lists.some(x => (x.dropped || []).includes(undoMark(ref, t)))) return true;   // hier al weer uitgevinkt; dit bericht kwam later nog eens
+                i.ticks = { ...i.ticks, [ref]: t };
+                if (!i.checked && allDone(i)) {   // was af en is hier uitgevinkt vóór er merkjes waren
+                  const now = i.refs.filter(x => ticks.has(x));
+                  now.forEach(x => { i.ticks[x] = ticks.get(x); });
+                  l.dropped = [...(l.dropped || []), ...now.map(x => undoMark(x, ticks.get(x)))].slice(-500);
+                  i.doneRefs = i.doneRefs.filter(x => !now.includes(x));
+                  return true;
+                }
+              }
               i.doneRefs = [...new Set([...(i.doneRefs || []), ref])];
               if (allDone(i)) i.checked = true;
               return true;

@@ -311,6 +311,19 @@ const Shopping = (() => {
   const fromLinkOnly = i => (i.from || []).every(f => /^Paklijst/.test(f));
   const allDone = i => !i.mixed && fromLinkOnly(i) && i.refs.length > 0 && i.refs.every(x => (i.doneRefs || []).includes(x));
   const hasRef = (i, ref) => (i.refs || []).includes(ref);
+  // Hier weer uitvinken wat in de Paklijst was afgevinkt: dat moet daar ook weer open. Daarvoor bewaren we op het lijstje een
+  // merkje bij 'dropped' (de server geeft dat door): un_<vinkje>_<ref>. ticks = per ref bij welk vinkje van de Paklijst het hoort,
+  // zodat een oud merkje nooit een later vinkje ongedaan maakt.
+  const undoMark = (ref, tick) => `un_${tick}_${ref}`;
+  const undoMarks = i => (i.refs || []).filter(r => i.ticks && r in i.ticks).map(r => undoMark(r, i.ticks[r]));
+  function noteTick(l, i) {   // na een tik op het vinkje
+    const marks = undoMarks(i);
+    if (!marks.length) return;
+    l.dropped = (l.dropped || []).filter(x => !marks.includes(x));
+    if (i.checked) return;
+    l.dropped = [...l.dropped, ...marks].slice(-500);
+    if (i.doneRefs) i.doneRefs = i.doneRefs.filter(r => !(r in i.ticks));
+  }
   function linkedText(e) {
     let p = isHeading(e.text) ? { qty: null, unit: '', name: e.text } : parse(e.text);
     p.name = p.name.replace(/^[x×]\s+/i, '');   // '2× stoel'
@@ -329,7 +342,10 @@ const Shopping = (() => {
       if ((home.inbox || []).includes(m.id)) continue;
       home.inbox = [...(home.inbox || []), m.id].slice(-400);
       changed.add(home);
+      const ticks = new Map();   // tk_<vinkje>_<ref>: bij welk vinkje een af_ hoort
+      for (const r of m.data.remove || []) { const t = /^tk_([a-z0-9]*)_(.+)$/.exec(r); if (t) ticks.set(t[2], t[1]); }
       for (const r of m.data.remove || []) {
+        if (r.startsWith('tk_')) continue;
         // af_ voor het id: daar niet verwijderd maar afgevinkt, dus hier ook afvinken
         const tick = r.startsWith('af_'), ref = tick ? r.slice(3) : r;
         for (const l of lists) {
@@ -337,6 +353,10 @@ const Shopping = (() => {
           l.items = l.items.filter(i => {
             if (!hasRef(i, ref)) return true;
             if (tick) {   // samengevoegde regel: pas af als alles ervan is afgevinkt, en niet als er iets van een ander bij zit
+              const t = ticks.get(ref) || '', mark = undoMark(ref, t);
+              if (lists.some(x => (x.dropped || []).includes(mark))) return true;   // hier al weer uitgevinkt; dit bericht kwam later nog eens
+              i.ticks = { ...i.ticks, [ref]: t };
+              if (!i.checked && allDone(i)) { l.dropped = [...(l.dropped || []), mark].slice(-500); i.doneRefs = []; return true; }   // was af en is hier uitgevinkt vóór er merkjes waren
               i.doneRefs = [...new Set([...(i.doneRefs || []), ref])];
               if (allDone(i)) i.checked = true;
               return true;
@@ -670,7 +690,11 @@ const Shopping = (() => {
     if (same) {
       if (same.qty != null || item.qty != null) same.qty = (same.qty ?? 1) + (item.qty ?? 1);
       item.from.forEach(f => { if (!same.from.includes(f)) same.from.push(f); });
-    } else tgt.items.push({ ...item, checked: false });
+    } else {
+      const moved = { ...item, checked: false };
+      if (item.checked) noteTick(tgt, moved);
+      tgt.items.push(moved);
+    }
     const src = (list.sources || []).filter(x => item.from.includes(x.title));
     if (src.length) { tgt.sources = Array.isArray(tgt.sources) ? tgt.sources : []; src.forEach(x => { if (!tgt.sources.some(y => y.title === x.title)) tgt.sources.push(x); }); }
     await DB.put(tgt);
@@ -1429,6 +1453,7 @@ const Shopping = (() => {
     if (t.mixed || src.mixed || !!t.refs?.length !== !!src.refs?.length) t.mixed = true;   // deels iets anders: niet in zijn geheel weghalen
     if (src.refs) t.refs = [...new Set([...(t.refs || []), ...src.refs])];   // koppeling met de Paklijst blijft werken
     if (src.doneRefs) t.doneRefs = [...new Set([...(t.doneRefs || []), ...src.doneRefs])];
+    if (src.ticks) t.ticks = { ...t.ticks, ...src.ticks };
     return added;
   }
   /* ---------- Aantal: plus en min alleen na een tik ---------- */
@@ -1809,6 +1834,7 @@ const Shopping = (() => {
           // Eerst op zijn plek (door)strepen, zodat je ziet wat je hebt afgestreept;
           // pas na een korte pauze schuift alles naar de juiste plek. Elke tik geeft weer even uitstel.
           item.checked = !item.checked;
+          noteTick(list, item);
           li.classList.toggle('done', item.checked);
           li.classList.add('just');
           if (item.checked && list.items.every(i => i.checked) && Anim.on()) allInBasket(view);

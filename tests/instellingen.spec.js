@@ -47,3 +47,15 @@ test('Instellingen: bovenbalk blijft staan bij scrollen', async ({ page }) => {
   expect(await page.evaluate(() => document.body.classList.contains('tabs-hidden'))).toBe(false);
   noErrors(errors);
 });
+
+test('Instellingen vanuit een recept: Terug gaat naar dat recept, met de tabbalk weer onderaan', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 3 });
+  await go(page, '#/r/x1');
+  await page.locator('[data-acc]').tap();
+  await page.locator('#accPop a[href="#/settings"]').tap(); await page.waitForTimeout(400);
+  await expect(page.locator('#tabbar')).toBeHidden();
+  await page.locator('.crumb-st:visible').tap(); await page.waitForTimeout(400);
+  expect(await hash(page)).toBe('#/r/x1');
+  await expect(page.locator('#tabbar')).toBeVisible();
+  noErrors(errors);
+});

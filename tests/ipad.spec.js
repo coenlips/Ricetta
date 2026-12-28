@@ -48,3 +48,11 @@ test('iPad: terugpijl op de foto staand, gewone terugknop liggend', async ({ pag
   expect(await hash(page)).toBe('#/');
   noErrors(errors);
 });
+
+test('Instellingen op de iPad: tabbladen bovenin blijven, geen terugregel', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 3 });
+  await page.evaluate(() => { location.hash = '#/settings'; }); await page.waitForTimeout(400);
+  await expect(page.locator('#topTabs')).toBeVisible();
+  await expect(page.locator('.crumb-st:visible')).toHaveCount(0);
+  noErrors(errors);
+});

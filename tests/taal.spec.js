@@ -31,6 +31,8 @@ test.describe('Engelstalige browser', () => {
     const errors = await open(page);
     await page.evaluate(() => { location.hash = '#/settings/app'; });
     await Promise.all([page.waitForEvent('load'), page.click('[data-lang="nl"]')]);
+    await page.waitForSelector('.st-wrap');   // bij Instellingen staat geen tabbalk
+    await page.evaluate(() => { location.hash = '#/'; });
     await page.waitForSelector('.tabbar [data-tab]');
     expect((await tabs(page)).join(' ')).toMatch(/recepten/i);
     expect(await page.evaluate(() => localStorage.getItem('ricetta-lang'))).toBe('nl');

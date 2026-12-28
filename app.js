@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.80.1 · 28 december 2026';
+const APP_VERSION = '1.80.2 · 28 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -788,11 +788,12 @@ function updateTabs(page, sub) {
     menus: 'menus', menu: 'menus', boodschappen: 'boodschappen', kookboeken: 'ricette', kookboek: 'ricette' })[page || ''];
   document.body.dataset.route = page || 'home';
   // Altijd Ricetta in de kopbalk en de tabbladen, behalve in de kookstand en bij een geopende deellink.
-  // Op de iPhone geen tabbladen bij bewerken (daar wil je rust en de Bewaar-knop).
+  // Op de iPhone geen tabbladen bij bewerken (daar wil je rust en de Bewaar-knop) en bij Instellingen (daar staat een terugregel).
   const wide = WIDE_MQ.matches;
   const brand = !state.cookMode && page !== 'deel' && !accountGate();
   const editing = page === 'edit' || page === 'new' || (page === 'menu' && sub === 'bewerk');
-  const show = brand && (wide || !editing);
+  const inSettings = page === 'settings' || page === 'gebruikers';
+  const show = brand && (wide || !(editing || inSettings));
   document.body.classList.toggle('brand-head', brand);
   if (brand) { $('#title').textContent = 'Ricetta'; $('#title').classList.remove('title-hidden'); }
   if (typeof Menus === 'undefined' || typeof Shopping === 'undefined') return;
@@ -937,7 +938,8 @@ $('#backBtn').addEventListener('click', () => {
   if (page === 'kookboeken' || page === 'ontvangen') { location.hash = '#/'; return; }
     if (page === 'settings' && parts[3]) { location.hash = `#/settings/${parts[2]}`; return; }
   if (page === 'settings' && parts[2] && !matchMedia('(min-width: 700px)').matches) { location.hash = '#/settings'; return; }
-  if (page === 'r' || page === 'settings' || !state.navigated) location.hash = '#/';
+  if (page === 'settings') { location.hash = state.settingsFrom || '#/'; return; }   // naar het scherm waar je vandaan kwam
+  if (page === 'r' || !state.navigated) location.hash = '#/';
   else history.back();
 });
 $('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'menu' ? Menus.create('anders') : Importer.openSheet());
@@ -2896,6 +2898,7 @@ function renderSettings(k = '', sub = '') {
   view.innerHTML = `
     <section class="st-wrap ${k ? 'st-in' : 'st-root'}">
       <aside class="st-side">
+        ${crumbHtml(tt('Terug'), '', 'crumb-st')}
         <div id="stMe">${stMeHtml()}</div>
         ${wide ? '' : stNewsHtml()}
         <div id="stNav">${stNav(active)}</div>

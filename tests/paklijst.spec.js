@@ -274,3 +274,39 @@ test('in de Paklijst afgevinkt: hier ook; weer nodig: weer open; samengevoegd me
   expect(r.again.Vakantie).toEqual(['Zout', 'Melk', 'Brood (af)']);
   expect(r.last.Vakantie).toEqual(['Zout (af)', 'Melk', 'Brood (af)', 'Kaas (af)']);
 });
+
+test('hier weer uitvinken wat in de Paklijst was afgevinkt: merkje voor de Paklijst, en een laat bericht vinkt het niet weer af', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await box(page);
+  await page.evaluate(async () => {
+    await msg({ items: [{ text: 'Zout', ref: 'a' }, { text: 'Melk', ref: 'b' }] });
+    await msg({ remove: ['tk_t1_a', 'af_a'] });
+    await Shopping.switchTo((await DB.all()).find(l => l.name === 'Vakantie').id);
+    location.hash = '#/boodschappen';
+  });
+  const state = () => page.evaluate(async () => { const l = (await DB.all()).find(l => l.name === 'Vakantie'); return [l.dropped || [], l.items.map(i => i.name + (i.checked ? ' (af)' : ''))]; });
+  const tap = name => page.locator('.shop-item', { hasText: name }).locator('.shop-name, .shop-txt, span').first().click();
+  await expect(page.locator('.shop-item', { hasText: 'Zout' })).toHaveClass(/done/);
+  await tap('Zout');
+  await expect.poll(state).toEqual([['un_t1_a'], ['Zout', 'Melk']]);
+  await page.evaluate(() => msg({ remove: ['tk_t1_a', 'af_a'] }));   // de andere telefoon stuurde hetzelfde vinkje
+  expect((await state())[1]).toEqual(['Zout', 'Melk']);
+  await tap('Zout');   // toch gekocht: merkje weg
+  await expect.poll(state).toEqual([[], ['Zout (af)', 'Melk']]);
+  await tap('Zout');
+  await expect.poll(state).toEqual([['un_t1_a'], ['Zout', 'Melk']]);
+  await page.evaluate(() => msg({ remove: ['tk_t2_a', 'af_a'] }));   // nieuw vinkje in de Paklijst
+  expect((await state())[1]).toEqual(['Zout (af)', 'Melk']);
+  // Melk: afgevinkt en hier uitgevinkt toen er nog geen merkjes waren
+  await page.evaluate(async () => { const l = (await DB.all()).find(l => l.name === 'Vakantie'); l.items[1].doneRefs = ['b']; await DB.put(l); await msg({ remove: ['tk_t3_b', 'af_b'] }); });
+  expect(await state()).toEqual([['un_t1_a', 'un_t3_b'], ['Zout (af)', 'Melk']]);
+  // Kaas en Brood samengevoegd, afgevinkt door een Paklijst zonder kenmerk; hier uitgevinkt; na de update komt hetzelfde nog eens
+  await page.evaluate(async () => { const l = (await DB.all()).find(l => l.name === 'Vakantie'); l.items.push({ id: 'k', name: 'Kaas', checked: false, refs: ['c', 'd'], from: [] }); await DB.put(l); await msg({ remove: ['af_c', 'af_d'] }); location.hash = '#/'; });
+  expect((await state())[1]).toEqual(['Zout (af)', 'Melk', 'Kaas (af)']);
+  await page.evaluate(() => { location.hash = '#/boodschappen'; });
+  await tap('Kaas');
+  await expect.poll(async () => (await state())[1]).toEqual(['Zout (af)', 'Melk', 'Kaas']);
+  await page.evaluate(() => msg({ remove: ['tk_t4_c', 'af_c', 'tk_t5_d', 'af_d'] }));
+  expect(await state()).toEqual([['un_t1_a', 'un_t3_b', 'un_t4_c', 'un_t5_d'], ['Zout (af)', 'Melk', 'Kaas']]);
+  expect(errors).toEqual([]);
+});

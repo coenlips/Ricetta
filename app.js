@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.81.0 · 29 december 2026';
+const APP_VERSION = '1.82.0 · 30 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -790,7 +790,7 @@ function updateTabs(page, sub) {
   // Altijd Ricetta in de kopbalk en de tabbladen, behalve in de kookstand en bij een geopende deellink.
   // Op de iPhone geen tabbladen bij bewerken (daar wil je rust en de Bewaar-knop) en bij Instellingen (daar staat een terugregel).
   const wide = WIDE_MQ.matches;
-  const brand = !state.cookMode && page !== 'deel' && !accountGate();
+  const brand = !state.cookMode && page !== 'deel' && page !== 'samen' && !accountGate();
   const editing = page === 'edit' || page === 'new' || (page === 'menu' && sub === 'bewerk');
   const inSettings = page === 'settings' || page === 'gebruikers';
   const show = brand && (wide || !(editing || inSettings));
@@ -3401,6 +3401,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.82.0', date: '30 december 2026', sections: [{ items: [
+    'Je naam is niet meer zichtbaar voor iedereen met een account. Bij delen zie je alleen nog mensen die je kent.',
+    'Nieuw: nodig iemand uit met een link of een code. Tik bij delen op <b>Iemand uitnodigen</b>, of ga naar Instellingen → Toevoegen & delen. Met wie je al eens iets deelde, blijf je verbonden.',
+  ] }] },
   { v: '1.81.0', date: '29 december 2026', sections: [{ items: [
     'Nieuw: deel je een recept via WhatsApp, dan staan de foto en de naam van het gerecht onder de link.',
     'Nieuwe accounts delen hun recepten standaard met niemand. Bij de rondleiding kies je zelf of je wilt delen, en met wie.',
@@ -3796,7 +3800,7 @@ function openPasswordSheet() {
 
 // Account aanvragen: naam en e-mailadres naar de beheerder
 // Privacyverklaring: in Instellingen → App, op het welkomstscherm en bij het aanvragen van een account
-const PRIVACY_DATE = '29 december 2026';
+const PRIVACY_DATE = '30 december 2026';
 function privacyHtml() {
   return `<div class="privacy">
     <p class="pv-lead">${tt('Ricetta is een kleine, niet-commerciële receptenapp. We verzamelen zo weinig mogelijk, verkopen niets, tonen geen advertenties en volgen je niet.')}</p>
@@ -3806,7 +3810,8 @@ function privacyHtml() {
     <ul>
       <li>${tt('<b>Account</b>: je naam, je e-mailadres, je wachtwoord en je taal. Het wachtwoord wordt alleen versleuteld (gehasht) bewaard; niemand kan het teruglezen. Per ingelogd toestel bewaren we een inlogcode, ook alleen versleuteld. We onthouden ook wanneer je de app voor het laatst gebruikte. Je e-mailadres gebruiken we om mee in te loggen, om het te bevestigen met een code en om je een link te sturen als je je wachtwoord kwijt bent. Bevestigingscodes en wachtwoordlinks worden versleuteld bewaard en zijn hooguit 24 uur geldig. Een nieuw account dat na 7 dagen nog niet is bevestigd, wordt helemaal verwijderd.')}</li>
       <li>${tt('<b>Wat je in de app zet</b>: recepten met foto\'s en notities, favorieten, menu\'s, je boodschappenlijst, klantkaarten (winkelnaam en kaartnummer) en je instellingen. Ben je ingelogd, dan wordt dit als back-up op onze server bewaard, zodat je het op al je toestellen hebt.')}</li>
-      <li>${tt('<b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept bekijken; we tellen hoe vaak de link is geopend. Apps zoals WhatsApp en Facebook halen de naam en de foto van het gerecht op voor het voorbeeld onder de link, en kunnen die zelf bewaren. Stuur je iemand een recept, dan onthouden we naar wie, zodat die mensen bovenaan je lijst staan.')}</li>
+      <li>${tt('<b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept en je naam bekijken; we tellen hoe vaak de link is geopend. Apps zoals WhatsApp en Facebook halen de naam en de foto van het gerecht op voor het voorbeeld onder de link, en kunnen die zelf bewaren. Stuur je iemand een recept, dan onthouden we naar wie, zodat die mensen bovenaan je lijst staan.')}</li>
+      <li>${tt('<b>Mensen die je kent</b>: verbind je met iemand via een uitnodiging, dan bewaren we dat jullie elkaar kennen, tot een van jullie de ander weghaalt. Wie je uitnodiging opent, ziet je naam. Een uitnodiging werkt een week en wordt daarna gewist.')}</li>
       <li>${tt('<b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam of het e-mailadres en het IP-adres, om raden van wachtwoorden tegen te gaan. Ook als je een account aanmaakt of een nieuw wachtwoord aanvraagt, bewaren we je IP-adres, om misbruik te beperken. Dit alles wordt na 24 uur gewist. Bij een oudere accountaanvraag (die de beheerder moest goedkeuren) bewaren we ook het IP-adres; dat verdwijnt samen met de aanvraag na goedkeuren of afwijzen.')}</li>
       <li>${tt('<b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina voor je op. Lukt dat niet, dan bewaren we het adres van de pagina en de reden, met je account, zodat we de app kunnen verbeteren. Dit wordt na 90 dagen gewist.')}</li>
       <li>${tt('<b>Fouten en ideeën</b>: stuur je een melding, dan bewaren we je tekst, de versie van de app en het soort toestel en browser. De beheerder krijgt je naam en tekst ook per mail. De melding blijft bewaard tot de beheerder hem verwijdert, en uiterlijk tot je account wordt verwijderd.')}</li>
@@ -3831,7 +3836,7 @@ function privacyHtml() {
       <li>${tt('De app zelf (de pagina\'s) wordt geleverd via <b>GitHub Pages</b> (GitHub, VS). GitHub kan daarbij technische gegevens zoals je IP-adres kort bewaren; daar staan geen recepten of accountgegevens.')}</li>
     </ul>
     <h4>${tt('Wie kan erbij?')}</h4>
-    <p>${tt('Andere gebruikers zien alleen wat je met ze deelt. De beheerder ziet in de app de lijst met accounts (naam, e-mailadres, aantal recepten en laatste gebruik), de meldingen en de mislukte imports. De beheerder kan technisch bij de database, maar kijkt niet in je recepten zonder jouw vraag of een dringende reden, zoals het oplossen van een storing.')}</p>
+    <p>${tt('Andere gebruikers zien alleen wat je met ze deelt. Je naam zien alleen mensen met wie je bent verbonden of iets deelt; deel je met iedereen in Ricetta, dan ziet iedereen met een account je naam. De beheerder ziet in de app de lijst met accounts (naam, e-mailadres, aantal recepten en laatste gebruik), de meldingen en de mislukte imports. De beheerder kan technisch bij de database, maar kijkt niet in je recepten zonder jouw vraag of een dringende reden, zoals het oplossen van een storing.')}</p>
     <h4>${tt('Hoe lang?')}</h4>
     <p>${tt('Zolang je account bestaat, tenzij hierboven een kortere termijn staat. Wordt je account verwijderd, dan verdwijnen ook je recepten, menu\'s, boodschappenlijst, postvak, foutmeldingen, deellinks, pushabonnementen en wat je hebt gedeeld van de server. Een aanvraag voor een account wordt na goedkeuren of afwijzen verwijderd.')}</p>
     <h4>${tt('Jouw rechten')}</h4>
@@ -4051,8 +4056,8 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
     try { peopleData = peopleData || await loadPeople(); }
     catch (err) { if (box.isConnected) box.innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; return; }
     if (!box.isConnected) return;
-    if (!peopleData.people.length) { box.innerHTML = tt('<p class="people-none">Er zijn nog geen andere mensen in Ricetta. Kies later bij Instellingen → Toevoegen &amp; delen.</p>'); return; }
-    peoplePicker(box, { people: peopleData.people, top: peopleData.top, selected: pick.people, onChange: () => {
+    if (!peopleData.people.length && !peopleData.invites) { box.innerHTML = tt('<p class="people-none">Er zijn nog geen andere mensen in Ricetta. Kies later bij Instellingen → Toevoegen &amp; delen.</p>'); return; }
+    peoplePicker(box, { people: peopleData.people, top: peopleData.top, selected: pick.people, invites: peopleData.invites, onChange: () => {
       const n = ov.querySelector('#obPeopleNote'); if (n) n.textContent = pick.people.size ? `${pick.people.size} gekozen` : tt('Nog niemand gekozen');
     } });
   };
@@ -4991,16 +4996,23 @@ async function loadPeople() {
   peopleCache = await Sync.call('people');
   return peopleCache;
 }
-function peoplePicker(box, { people, top, selected, single = false, disabled = () => '', onChange = () => {} }) {
-  box.innerHTML = `<input type="search" class="people-search" placeholder="${tt('Zoek een naam')}" autocomplete="off"><div class="people-lists"></div>`;
+// people is steeds dezelfde lijst als bij de aanroeper: wie je via een uitnodiging toevoegt, komt er meteen bij.
+// invites: de server kent uitnodigingen (een oudere api.php niet; dan blijven die knoppen weg).
+function peoplePicker(box, { people, top, selected, single = false, disabled = () => '', onChange = () => {}, invites = false }) {
+  box.innerHTML = `<input type="search" class="people-search" placeholder="${tt('Zoek een naam')}" autocomplete="off"><div class="people-lists"></div>${invites ? inviteButtonsHtml() : ''}`;
   const search = box.querySelector('.people-search'), lists = box.querySelector('.people-lists');
+  if (invites) bindInviteButtons(box, p => {
+    if (!people.some(x => x.id === p.id)) { people.push({ id: p.id, name: p.name, accept: true }); people.sort((a, b) => a.name.localeCompare(b.name)); }
+    if (box.isConnected) draw();
+  });
   const row = p => {
     const why = disabled(p);
     return `<li class="${selected.has(p.id) ? 'on' : ''}${why ? ' off' : ''}" data-pid="${p.id}" role="${single ? 'radio' : 'checkbox'}" aria-checked="${selected.has(p.id)}" tabindex="${why ? -1 : 0}">
       ${avatarHtml(p.name)}<b>${esc(p.name)}${why ? `<small>${esc(why)}</small>` : ''}</b><span class="tick" aria-hidden="true">${selected.has(p.id) ? '✓' : ''}</span></li>`;
   };
   const draw = () => {
-    const q = search.value.trim().toLowerCase();
+    search.hidden = !people.length;
+    const q = people.length ? search.value.trim().toLowerCase() : '';
     const topPeople = top.map(id => people.find(p => p.id === id)).filter(Boolean);
     if (q) {
       const hits = people.filter(p => p.name.toLowerCase().includes(q));
@@ -5008,8 +5020,8 @@ function peoplePicker(box, { people, top, selected, single = false, disabled = (
     } else {
       const rest = people.filter(p => !top.includes(p.id));
       lists.innerHTML = (topPeople.length ? `<p class="people-head">${tt('Vaak gedeeld')}</p><ul class="people">${topPeople.map(row).join('')}</ul>` : '')
-        + (rest.length ? `<p class="people-head">${topPeople.length ? tt('Iedereen') : ''}</p><ul class="people">${rest.map(row).join('')}</ul>` : '')
-        + (!people.length ? `<p class="people-none">${tt('Er zijn nog geen andere gebruikers.')}</p>` : '');
+        + (rest.length ? `<p class="people-head">${topPeople.length ? tt('Andere mensen die je kent') : ''}</p><ul class="people">${rest.map(row).join('')}</ul>` : '')
+        + (!people.length ? `<p class="people-none">${invites ? tt('Hier komen de mensen die je kent. Nodig iemand uit om te beginnen.') : tt('Er zijn nog geen andere gebruikers.')}</p>` : '');
     }
     lists.querySelectorAll('li[data-pid]').forEach(li => li.onclick = () => {
       const p = people.find(x => x.id === +li.dataset.pid);
@@ -5021,7 +5033,118 @@ function peoplePicker(box, { people, top, selected, single = false, disabled = (
   };
   search.oninput = draw;
   draw();
-  return { focus: () => search.focus({ preventScroll: true }) };
+  return { focus: () => { if (!search.hidden) search.focus({ preventScroll: true }); } };
+}
+
+/* ---------- Mensen die je kent: uitnodigen, code invullen en verbinden ----------
+   Je ziet alleen namen van mensen met wie je verbonden bent. Verbinden gaat met een uitnodiging: een link (via WhatsApp)
+   met een code erin. De code is er omdat een link op de iPhone in Safari opent, waar je niet bent ingelogd als Ricetta
+   op je beginscherm staat: dan vul je de code in de app in. */
+const INVITE_KEY = 'ricetta-uitnodiging';   // code die wacht tot iemand is ingelogd (hooguit een dag)
+const niceCode = c => `${c.slice(0, 5)}-${c.slice(5)}`;
+const codeOf = v => (String(v || '').match(/#\/samen\/([A-Za-z0-9-]+)/)?.[1] || String(v || '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const inviteButtonsHtml = () => `<div class="inv-btns"><button type="button" class="btn ghost" data-invite>${ICONS.people} ${tt('Iemand uitnodigen')}</button>
+  <button type="button" class="link" data-invcode>${tt('Code invullen')}</button></div>`;
+function bindInviteButtons(box, onDone) {
+  box.querySelector('[data-invite]').onclick = () => openInviteSheet();
+  box.querySelector('[data-invcode]').onclick = () => openInviteCodeSheet(onDone);
+}
+
+// Eerst de uitnodiging maken, dan delen met een aparte tik (de iPhone staat delen alleen direct na een tik toe)
+async function openInviteSheet() {
+  const s = openAccSheet(`
+    <div class="sheet-head"><h3>${tt('Iemand uitnodigen')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
+    <p class="acc-sheet-text">${tt('Stuur deze uitnodiging naar iemand die je kent. Gebruikt die hem, dan staan jullie in elkaars lijst. Er wordt dan nog niets gedeeld.')}</p>
+    <div id="invBody">${loaderHtml(tt('Uitnodiging maken…'))}</div>`, tt('Iemand uitnodigen'));
+  let code;
+  try { ({ code } = await Sync.call('invite_create')); }
+  catch (err) { if (s.el.isConnected) s.$('#invBody').innerHTML = `<p class="sync-msg">${esc(shareErr(err))}</p>`; return; }
+  if (!s.el.isConnected) return;
+  const text = tt('{name} nodigt je uit in Ricetta, de gratis receptenapp. Dan kunnen we recepten met elkaar delen.\n\nOpen deze link:\n{url}\n\nHeb je Ricetta al op je beginscherm? Kies daar bij Instellingen → Toevoegen & delen voor Code invullen:\n{code}',
+    { name: Sync.status().user?.name || '', url: `${APP_URL()}#/samen/${code}`, code: niceCode(code) });
+  s.$('#invBody').innerHTML = `
+    <div class="pw-box"><div><small>${tt('Code')}</small><b class="pw-mono" id="invCode">${esc(niceCode(code))}</b></div></div>
+    <button class="btn" id="invShare">${ICONS.share} ${tt('Uitnodiging sturen')}</button>
+    <p class="small-note">${tt('Een week geldig, voor hooguit 10 mensen. Zet hem dus niet in een grote groep.')}</p>`;
+  s.$('#invShare').onclick = async () => {
+    if (navigator.share) { try { await navigator.share({ text }); s.close(); } catch { /* geannuleerd */ } return; }
+    try { await navigator.clipboard.writeText(text); toast(tt('Uitnodiging gekopieerd: plak hem in WhatsApp of een mail')); } catch { toast(tt('Kopiëren lukte niet')); }
+  };
+}
+
+function openInviteCodeSheet(onDone = () => {}) {
+  const s = openAccSheet(`
+    <div class="sheet-head"><h3>${tt('Code invullen')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+    <div id="invBox"><p class="acc-sheet-text">${tt('Vul de code uit de uitnodiging in. De hele link plakken mag ook.')}</p>
+    <form id="invForm"><input class="inv-input" name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="300" placeholder="ABCDE-FGHJK" aria-label="${tt('Code')}">
+      <p class="sync-msg" id="invErr" hidden></p><button class="btn">${tt('Verder')}</button></form></div>`, tt('Code invullen'));
+  const form = s.$('#invForm'), err = s.$('#invErr'), btn = form.querySelector('button');
+  setTimeout(() => form.code.focus({ preventScroll: true }), 250);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const code = codeOf(form.code.value);
+    if (code.length !== 10) { err.hidden = false; err.textContent = tt('Een code heeft 10 letters en cijfers.'); return; }
+    btn.disabled = true; err.hidden = true;
+    try {
+      const { name } = await Sync.publicCall('invite_info', { code });
+      if (!s.el.isConnected) return;
+      askConnect(s.$('#invBox'), code, name, p => { s.close(); onDone(p); }, () => s.close());
+    } catch (e2) { err.hidden = false; err.textContent = shareErr(e2); btn.disabled = false; }
+  };
+}
+
+// Altijd eerst vragen, met de naam erbij: niemand komt ongemerkt in je lijst
+function askConnect(box, code, name, onDone, onNo) {
+  box.innerHTML = `<div class="inv-ask">${avatarHtml(name)}<p class="inv-name">${tt('{name} nodigt je uit', { name: esc(name) })}</p>
+    <p class="acc-sheet-text">${tt('Verbind je, dan zien jullie elkaars naam en kunnen jullie elkaar recepten sturen. Wie jouw kookboek mag bekijken, kies je zelf.')}</p>
+    <p class="sync-msg" data-err hidden></p>
+    <button class="btn" data-yes>${tt('Verbinden')}</button><button class="btn ghost" data-no>${tt('Nee, liever niet')}</button></div>`;
+  const yes = box.querySelector('[data-yes]');
+  box.querySelector('[data-no]').onclick = onNo;
+  yes.onclick = async () => {
+    yes.disabled = true;
+    try {
+      const p = await Sync.call('invite_accept', { code });
+      toast(p.known ? tt('Je was al verbonden met {name}', { name: p.name }) : tt('Je bent verbonden met {name}', { name: p.name }));
+      onDone(p);
+    } catch (e) { const m = box.querySelector('[data-err]'); m.hidden = false; m.textContent = shareErr(e); yes.disabled = false; }
+  };
+}
+
+// De link uit een uitnodiging: '#/samen/<code>', ook te openen zonder in te loggen
+async function renderInvite(raw) {
+  const seq = routeSeq, code = codeOf(raw);
+  document.body.dataset.page = 'welcome';
+  bareHeader();
+  view.innerHTML = `<section class="acc-welcome acc-reset"><h1 class="welcome-logo">Ricetta</h1><div class="login-col" id="invPage">${loaderHtml(tt('Uitnodiging ophalen…'))}</div></section>`;
+  const box = $('#invPage');
+  let name;
+  try { ({ name } = await Sync.publicCall('invite_info', { code })); }
+  catch (err) {
+    if (!isStale(seq)) box.innerHTML = `<p class="acc-lead">${esc(shareErr(err))}</p>${tt('<a class="btn" href="#/">Naar Ricetta</a>')}`;
+    return;
+  }
+  if (isStale(seq)) return;
+  if (loggedIn() && !Sync.status().user?.mustChange) { askConnect(box, code, name, () => { location.hash = '#/'; }, () => { location.hash = '#/'; }); return; }
+  box.innerHTML = `<div class="inv-ask">${avatarHtml(name)}<p class="inv-name">${tt('{name} nodigt je uit', { name: esc(name) })}</p>
+    <p class="acc-sheet-text">${tt('Met een gratis account kunnen jullie elkaar recepten sturen en in elkaars kookboek kijken.')}</p>
+    <button class="btn" id="invLogin">${tt('Inloggen of account maken')}</button>
+    <div class="pw-box"><div><small>${tt('Staat Ricetta al op je beginscherm?')}</small><b class="pw-mono">${esc(niceCode(code))}</b></div><button class="link" id="invCopy">${tt('Kopieer')}</button></div>
+    <p class="small-note">${tt('Open Ricetta dan vanaf je beginscherm, ga naar Instellingen → Toevoegen & delen en kies Code invullen.')}</p></div>`;
+  $('#invCopy').onclick = async () => { try { await navigator.clipboard.writeText(niceCode(code)); $('#invCopy').textContent = tt('✓ Gekopieerd'); } catch { toast(tt('Kopiëren lukte niet')); } };
+  $('#invLogin').onclick = () => {
+    try { localStorage.setItem(INVITE_KEY, JSON.stringify({ code, until: Date.now() + 864e5 })); } catch { /* geen opslag: dan met de code */ }
+    location.hash = tryMode() ? '#/settings/account' : '#/';
+  };
+}
+// Na het inloggen: de uitnodiging die nog openstond alsnog laten zien (één keer; verbinden vraagt altijd om een tik)
+function takeInvite() {
+  try {
+    const v = JSON.parse(localStorage.getItem(INVITE_KEY) || 'null');
+    if (!v) return '';
+    localStorage.removeItem(INVITE_KEY);
+    return v.until > Date.now() ? codeOf(v.code) : '';
+  } catch { return ''; }
 }
 
 /* Delen-knop bij een recept: naar iemand in Ricetta, of via WhatsApp/mail */
@@ -5141,7 +5264,7 @@ async function openShareSheet(r, servings, factor) {
   try {
     const d = await loadPeople();
     people = d.people;
-    peoplePicker(s.$('#sendPicker'), { people, top: d.top, selected, disabled: p => p.accept ? '' : tt('ontvangt geen recepten'), onChange: update });
+    peoplePicker(s.$('#sendPicker'), { people, top: d.top, selected, disabled: p => p.accept ? '' : tt('ontvangt geen recepten'), onChange: update, invites: d.invites });
   } catch (err) { s.$('#sendPicker').innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; }
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = tt('Versturen…');
@@ -5511,7 +5634,9 @@ async function bindShareSettings() {
       </div>
       ${st.visibility !== 'none' ? `<button class="btn ghost" id="pickRecipes">${tt('Recepten kiezen')}</button><p class="small-note share-count">${tn(sharedCount(), '{n} van je {m} recepten wordt gedeeld.', '{n} van je {m} recepten worden gedeeld.', { m: state.recipes.length })}</p>` : ''}
       <p class="opt-head">${tt('Recepten ontvangen')}</p>
-      <div class="choice-list"><label><input type="checkbox" id="acceptSend" ${st.accept ? 'checked' : ''}><span>${tt('<strong>Anderen mogen mij recepten sturen</strong>')}<small>${tt('Ze komen eerst in je postvak; jij kiest of je ze bewaart.')}</small></span></label></div>`;
+      <div class="choice-list"><label><input type="checkbox" id="acceptSend" ${st.accept ? 'checked' : ''}><span>${tt('<strong>Mensen die ik ken mogen mij recepten sturen</strong>')}<small>${tt('Ze komen eerst in je postvak; jij kiest of je ze bewaart.')}</small></span></label></div>
+      <div id="myPeople"></div>`;
+    drawPeople();
     const badge = $('#badge-sharing');
     if (badge) badge.innerHTML = `<span class="badge-muted">${tt(({ none: 'privé', some: 'gedeeld', all: 'iedereen' })[st.visibility])}</span>`;
     box.querySelectorAll('[name=vis]').forEach(rb => rb.onchange = async () => {
@@ -5527,6 +5652,26 @@ async function bindShareSettings() {
     const pr = $('#pickRecipes'); if (pr) pr.onclick = () => openRecipePicker(false);
     $('#acceptSend').onchange = e => Sync.call('share_set', { accept: e.target.checked }).catch(err => toast(shareErr(err)));
   };
+  // Mijn mensen: uitnodigen, code invullen en iemand weer weghalen (een oudere api.php kent dit niet: dan niets tonen)
+  let mine = null;
+  const drawPeople = async () => {
+    try { mine = mine || await loadPeople(); } catch { return; }
+    const el = $('#myPeople');
+    if (!el || !box.contains(el) || !mine.invites) return;
+    el.innerHTML = `<p class="opt-head">${tt('Mijn mensen')}</p>
+      <p class="small-note">${tt('Alleen deze mensen kunnen je recepten sturen of door jou worden gekozen om mee te kijken.')}</p>
+      ${mine.people.length ? `<ul class="people my-people">${mine.people.map(p => `<li>${avatarHtml(p.name)}<b>${esc(p.name)}</b><button type="button" class="link danger" data-gone="${p.id}">${tt('Weghalen')}</button></li>`).join('')}</ul>` : `<p class="people-none">${tt('Nog niemand.')}</p>`}
+      ${inviteButtonsHtml()}`;
+    bindInviteButtons(el, () => { mine = null; drawPeople(); });
+    el.querySelectorAll('[data-gone]').forEach(b => b.onclick = async () => {
+      const p = mine.people.find(x => x.id === +b.dataset.gone);
+      if (!p || !confirm(tt('{name} weghalen? Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld.', { name: p.name }))) return;
+      try { await Sync.call('contact_remove', { id: p.id }); } catch (err) { toast(shareErr(err)); return; }
+      mine = null;
+      people = people.filter(id => id !== p.id); st.people = st.people.filter(x => x.id !== p.id);
+      draw();
+    });
+  };
   // Met wie: zoeken + de 3 met wie je het meest deelt bovenaan
   const openViewerPicker = async () => {
     const s = openAccSheet(`
@@ -5535,7 +5680,7 @@ async function bindShareSettings() {
     const selected = new Set(people);
     let d;
     try { d = await loadPeople(); } catch (err) { s.$('#viewPicker').innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; return; }
-    const picker = peoplePicker(s.$('#viewPicker'), { people: d.people, top: d.top, selected, onChange: async () => {
+    const picker = peoplePicker(s.$('#viewPicker'), { people: d.people, top: d.top, selected, invites: d.invites, onChange: async () => {
       people = [...selected];
       st.people = d.people.filter(p => selected.has(p.id));
       await Sync.call('share_set', { people }).catch(err => toast(shareErr(err)));
@@ -5543,6 +5688,7 @@ async function bindShareSettings() {
     picker.focus();
     s.el.addEventListener('click', e => {
       if (e.target === s.el || e.target.closest('[data-close]')) setTimeout(() => {
+        mine = null;
         draw();
         if (!state.recipes.some(r => r.shared) && st.people.length) openRecipePicker(true);
       }, 220);
@@ -5622,6 +5768,8 @@ async function route() {
   updateTabs(page, sub);
   // Gedeeld recept via QR-code of link: ook zonder account te bekijken
   if (page === 'deel' && id) return renderSharedLink(id);
+  // Uitnodiging van iemand die je kent: ook zonder in te loggen
+  if (page === 'samen' && id) return renderInvite(id);
 
   // Link uit de mail 'wachtwoord vergeten': ook zonder in te loggen
   if (page === 'reset' && id) return renderResetPassword(id);
@@ -5630,6 +5778,7 @@ async function route() {
   // Nog niet ingelogd (en niet aan het uitproberen), of eerst een eigen wachtwoord kiezen?
   const gate = accountGate();
   if (gate) return gate();
+  if (loggedIn()) { const code = takeInvite(); if (code) { location.hash = `#/samen/${code}`; return; } }
   if (!/^(deel)$/.test(page || '')) { try { if (sessionStorage.getItem(PENDING_LINK)) setTimeout(importPendingLink, 300); } catch { /* */ } }
 
   if (page === 'r') Trace.add(`route: ${gate ? 'poort' : 'ok'}, seq ${routeSeq}`);

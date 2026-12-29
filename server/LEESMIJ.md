@@ -47,6 +47,13 @@ bestand `html`) naar `api.php?action=inbox_add`; de server haalt er het recept e
 de al uitgelezen gegevens als JSON (`key`, `data`). De app haalt ze op met `inbox_list` en verwijdert ze na bewaren met `inbox_delete`.
 De tabel `recepten_inbox` wordt vanzelf aangemaakt. Het postvak houdt maximaal 50 recepten per gebruiker vast.
 
+## Mensen die elkaar kennen
+
+Gebruikers zien alleen de namen van mensen met wie ze verbonden zijn (tabel `recepten_contacts`, altijd in beide richtingen).
+Verbinden gaat met een uitnodiging (tabel `recepten_invites`, alleen de hash van de code, een week geldig, hooguit tien keer).
+Bij de eerste aanroep na het uploaden vult de server de tabel één keer: wie elkaar ooit een recept stuurde of koos bij het delen, is al verbonden.
+Opnieuw laten vullen kan door de regel `contacts_v1` uit `recepten_kv` te verwijderen.
+
 ## Deellinks met voorbeeld
 
 Deelt iemand een recept via WhatsApp of mail, dan gaat de link naar `deel.php?r=CODE`. WhatsApp, Facebook en andere apps lezen

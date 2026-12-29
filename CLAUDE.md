@@ -15,10 +15,11 @@ Receptenapp (PWA) voor iPhone en iPad: recepten bewaren en omrekenen, kookstand,
 - `barcode.js` – klantkaarten; `pdf.js` – recept als pdf; `nutrition.js` – voedingswaarde (`data/nevo.json`)
 - `i18n.js`, `en.js` – vertaling: Nederlandse tekst in de code via `tt('…')`, Engels in `en.js`
 - `styles.css` – opmaak, licht en donker
+- `via.js` – via welk kanaal een nieuw toestel binnenkomt (`?via=instagram`), voor de app en de Over-pagina's
 - `sw.js` – service worker voor offline gebruik, met de lijst `FILES`
 - `over/` – de Over-pagina (Nederlands en `over/en/`)
 - `vendor/` – onderdelen van anderen (tesseract, zxing, qrcode), staan in VEILIGHEID.md
-- `server/` – `api.php`, `cron.php`, `index.html`, `config.example.php`, uitleg in `server/LEESMIJ.md`
+- `server/` – `api.php`, `cron.php`, `deel.php` (pagina bij een deellink), `index.html`, `config.example.php`, uitleg in `server/LEESMIJ.md`
 - `tests/` – Playwright-tests in een nagebootste iPhone en iPad
 - `VEILIGHEID.md` – onderdelen van anderen, wat geregeld is, maandelijkse controle
 

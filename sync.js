@@ -376,11 +376,14 @@ const Sync = (() => {
   }
 
   // Zonder inloggen (bijv. een gedeeld recept via een QR-code openen)
+  // Adres van de pagina met voorbeeld bij een deellink (deel.php, naast api.php op de server)
+  const linkPage = token => `${cfg.api.replace(/[^/]*$/, '')}deel.php?r=${encodeURIComponent(token)}${I18N.lang === 'en' ? '&lang=en' : ''}`;
+
   function publicCall(action, body) {
     if (!configured()) return Promise.reject(new Error(tt('Deze app is niet met een server verbonden.')));
     return api(action, body, { auth: false });
   }
 
-  return { when, syncNow, syncFresh, cardHtml, bindCard, status, onChange, call, publicCall, signIn, signOut, refreshMe, changePassword, signup, verifyEmail, adopt, loginFormHtml, bindLoginForm,
+  return { when, syncNow, syncFresh, cardHtml, bindCard, status, onChange, call, publicCall, linkPage, signIn, signOut, refreshMe, changePassword, signup, verifyEmail, adopt, loginFormHtml, bindLoginForm,
     onRemoteChange: null, onUnverified: null, onSignIn: null, onSignOut: null, onPasswordButton: null, onForgotButton: null, onEmailButton: null, onRequestButton: null };
 })();

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.80.2 · 28 december 2026';
+const APP_VERSION = '1.81.0 · 29 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3401,6 +3401,11 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.81.0', date: '29 december 2026', sections: [{ items: [
+    'Nieuw: deel je een recept via WhatsApp, dan staan de foto en de naam van het gerecht onder de link.',
+    'Nieuwe accounts delen hun recepten standaard met niemand. Bij de rondleiding kies je zelf of je wilt delen, en met wie.',
+    'Beheer → Gebruik laat ook zien via welk kanaal nieuwe mensen komen, zoals Google of Instagram. Anoniem geteld, alleen de naam van het kanaal. De privacyverklaring is bijgewerkt.',
+  ] }] },
   { v: '1.80.0', date: '27 december 2026', sections: [{ items: [
     'Beheer → Gebruik laat ook zien hoeveel eigen recepten er staan op toestellen zonder account. Anoniem geteld en alleen in groepjes: geen, 1 tot 5, of meer dan 5. Welke recepten het zijn, gaat nooit mee. De privacyverklaring is bijgewerkt.',
   ] }] },
@@ -3791,7 +3796,7 @@ function openPasswordSheet() {
 
 // Account aanvragen: naam en e-mailadres naar de beheerder
 // Privacyverklaring: in Instellingen → App, op het welkomstscherm en bij het aanvragen van een account
-const PRIVACY_DATE = '27 december 2026';
+const PRIVACY_DATE = '29 december 2026';
 function privacyHtml() {
   return `<div class="privacy">
     <p class="pv-lead">${tt('Ricetta is een kleine, niet-commerciële receptenapp. We verzamelen zo weinig mogelijk, verkopen niets, tonen geen advertenties en volgen je niet.')}</p>
@@ -3801,13 +3806,13 @@ function privacyHtml() {
     <ul>
       <li>${tt('<b>Account</b>: je naam, je e-mailadres, je wachtwoord en je taal. Het wachtwoord wordt alleen versleuteld (gehasht) bewaard; niemand kan het teruglezen. Per ingelogd toestel bewaren we een inlogcode, ook alleen versleuteld. We onthouden ook wanneer je de app voor het laatst gebruikte. Je e-mailadres gebruiken we om mee in te loggen, om het te bevestigen met een code en om je een link te sturen als je je wachtwoord kwijt bent. Bevestigingscodes en wachtwoordlinks worden versleuteld bewaard en zijn hooguit 24 uur geldig. Een nieuw account dat na 7 dagen nog niet is bevestigd, wordt helemaal verwijderd.')}</li>
       <li>${tt('<b>Wat je in de app zet</b>: recepten met foto\'s en notities, favorieten, menu\'s, je boodschappenlijst, klantkaarten (winkelnaam en kaartnummer) en je instellingen. Ben je ingelogd, dan wordt dit als back-up op onze server bewaard, zodat je het op al je toestellen hebt.')}</li>
-      <li>${tt('<b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept bekijken; we tellen hoe vaak de link is geopend. Stuur je iemand een recept, dan onthouden we naar wie, zodat die mensen bovenaan je lijst staan.')}</li>
+      <li>${tt('<b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept bekijken; we tellen hoe vaak de link is geopend. Apps zoals WhatsApp en Facebook halen de naam en de foto van het gerecht op voor het voorbeeld onder de link, en kunnen die zelf bewaren. Stuur je iemand een recept, dan onthouden we naar wie, zodat die mensen bovenaan je lijst staan.')}</li>
       <li>${tt('<b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam of het e-mailadres en het IP-adres, om raden van wachtwoorden tegen te gaan. Ook als je een account aanmaakt of een nieuw wachtwoord aanvraagt, bewaren we je IP-adres, om misbruik te beperken. Dit alles wordt na 24 uur gewist. Bij een oudere accountaanvraag (die de beheerder moest goedkeuren) bewaren we ook het IP-adres; dat verdwijnt samen met de aanvraag na goedkeuren of afwijzen.')}</li>
       <li>${tt('<b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina voor je op. Lukt dat niet, dan bewaren we het adres van de pagina en de reden, met je account, zodat we de app kunnen verbeteren. Dit wordt na 90 dagen gewist.')}</li>
       <li>${tt('<b>Fouten en ideeën</b>: stuur je een melding, dan bewaren we je tekst, de versie van de app en het soort toestel en browser. De beheerder krijgt je naam en tekst ook per mail. De melding blijft bewaard tot de beheerder hem verwijdert, en uiterlijk tot je account wordt verwijderd.')}</li>
       <li>${tt('<b>Postvak</b>: recepten en boodschappen die je via een opdracht op je iPhone naar Ricetta stuurt, en recepten die anderen je sturen, staan in je postvak op de server tot je ze verwerkt of verwijdert.')}</li>
       <li>${tt('<b>Pushmeldingen</b>: zet je meldingen aan (bijvoorbeeld voor de boodschappenlijst of de kookwekker), dan bewaart de server per toestel een abonnement: het adres bij de pushdienst van Apple, Google, Mozilla of Microsoft en de sleutels van dat toestel. Van lopende wekkers bewaren we de naam en de eindtijd, tot de wekker is afgegaan. De meldingen gaan via die pushdiensten; de inhoud is versleuteld. Zet je de meldingen in de app uit, dan wordt het abonnement verwijderd.')}</li>
-      <li>${tt('<b>Gebruik tellen</b>: om te weten hoeveel mensen Ricetta gebruiken, stuurt de app één keer per dag een willekeurige code van je toestel naar de server, met of je bent ingelogd en of de app op je beginscherm staat. Heb je geen account, dan gaat ook mee hoeveel eigen recepten je hebt, alleen als groepje: geen, 1 tot 5, of meer dan 5. Verandert dat groepje, dan stuurt de app het die dag opnieuw. Nooit welke recepten dat zijn. De code zegt niets over wie je bent; er gaat geen naam, account of IP-adres mee. We bewaren dit ruim een jaar.')}</li>
+      <li>${tt('<b>Gebruik tellen</b>: om te weten hoeveel mensen Ricetta gebruiken, stuurt de app één keer per dag een willekeurige code van je toestel naar de server, met of je bent ingelogd en of de app op je beginscherm staat. Heb je geen account, dan gaat ook mee hoeveel eigen recepten je hebt, alleen als groepje: geen, 1 tot 5, of meer dan 5. Verandert dat groepje, of log je die dag voor het eerst in, dan stuurt de app het opnieuw. Nooit welke recepten dat zijn. Open je Ricetta voor het eerst via een link van bijvoorbeeld Instagram, Google of een gedeeld recept, dan gaat één keer de naam van dat kanaal mee, niet het bericht of wat je zocht. De code zegt niets over wie je bent; er gaat geen naam, account of IP-adres mee. We bewaren dit ruim een jaar.')}</li>
     </ul>
     <h4>${tt('Wat we niet doen')}</h4>
     <ul>
@@ -3831,7 +3836,7 @@ function privacyHtml() {
     <p>${tt('Zolang je account bestaat, tenzij hierboven een kortere termijn staat. Wordt je account verwijderd, dan verdwijnen ook je recepten, menu\'s, boodschappenlijst, postvak, foutmeldingen, deellinks, pushabonnementen en wat je hebt gedeeld van de server. Een aanvraag voor een account wordt na goedkeuren of afwijzen verwijderd.')}</p>
     <h4>${tt('Jouw rechten')}</h4>
     <p>${tt('Je mag vragen welke gegevens we van je hebben, ze laten aanpassen of laten verwijderen, ook je hele account. Mail naar <a href="mailto:beheer@ricetta-app.nl">beheer@ricetta-app.nl</a>. Je recepten kun je ook zelf als bestand downloaden via Instellingen → Toevoegen &amp; importeren → Back-up exporteren. Ben je het ergens niet mee eens, dan kun je een klacht indienen bij de <a href="https://autoriteitpersoonsgegevens.nl" target="_blank" rel="noopener">Autoriteit Persoonsgegevens</a>.')}</p>
-    <p class="pv-date">${tt('Laatst bijgewerkt:')} ${tt(PRIVACY_DATE)}</p>
+    <p class="pv-date">${tt('Laatst bijgewerkt:')} ${I18N.date(PRIVACY_DATE)}</p>
   </div>`;
 }
 function openPrivacySheet() {
@@ -3929,19 +3934,22 @@ async function maybeOnboard() {
     const d = await loadStarter().catch(() => null);
     if (d?.owner && d.recipes?.length && d.owner.id !== u.id && !state.recipes.length) starter = d;
   }
-  openOnboarding(u, isNew, starter);
+  // Delen staat voor nieuwe mensen uit. Wie al recepten heeft, ziet de keuze die nu geldt (ook uit als dat niet bekend is).
+  let share = 'none';
+  if (!isNew) share = (await Sync.refreshMe().catch(() => null))?.visibility || 'none';
+  openOnboarding(u, isNew, starter, share);
 }
 /* Volgorde: 1. op het beginscherm zetten (alleen in de browser op een telefoon; wie dat doet, krijgt de rest
    van de rondleiding in de app) · 2. welkom (je kookboek, eventueel het startkookboek) · 3. delen (+ mensen kiezen)
    · 4. kookwekker (+ melding, of de Klok-app instellen). Bestaande gebruikers: alleen delen. */
-function openOnboarding(u, isNew, starter = null) {
+function openOnboarding(u, isNew, starter = null, share = 'none') {
   // Kies je 'Alleen bepaalde mensen', dan komt direct daarna een stap om die mensen te kiezen
   const inBrowser = !isStandalone() && !isDesktop;
   const stepsOf = () => [...(isNew && inBrowser ? ['home'] : []), ...(isNew ? ['welcome'] : []), 'share', ...(pick.share === 'some' ? ['people'] : []),
     ...(isNew ? ['timer'] : []), ...(isNew && isIOS && pick.timer === 'klok' ? ['klok'] : []), ...(isNew ? ['nutri'] : [])];
   let steps;
   const canPush = isNew && isStandalone() && typeof Push !== 'undefined' && Push.supported() && !Push.on('timer');
-  const pick = { start: starter ? 'yes' : 'no', share: 'all', timer: Timers.getMode() || 'app', push: canPush, people: new Set(), nutri: Nutri.on() ? 'yes' : 'no' };
+  const pick = { start: starter ? 'yes' : 'no', share, timer: Timers.getMode() || 'app', push: canPush, people: new Set(), nutri: Nutri.on() ? 'yes' : 'no' };
   let peopleData = null;
   const plusSq = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
   const ov = document.createElement('div');
@@ -3973,9 +3981,9 @@ function openOnboarding(u, isNew, starter = null) {
       : k === 'share' ? `
         <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? tt('Samen koken') : tt('Nieuw in Ricetta')}</p><h2>${tt('Wil je je recepten delen?')}</h2>
         <p class="lead">${tt('Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.')}</p>
-        <div class="ob-opts" role="radiogroup">${opt('share', 'all', 'Iedereen in Ricetta', tt('Je ontdekt nieuwe gerechten bij anderen en bewaart ze met één tik.'), tt('Standaard'))}
+        <div class="ob-opts" role="radiogroup">${opt('share', 'none', tt('Niemand'), tt('Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.'), tt('Standaard'))}
           ${opt('share', 'some', tt('Alleen bepaalde mensen'), tt('Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.'))}
-          ${opt('share', 'none', tt('Niemand'), tt('Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.'))}</div>
+          ${opt('share', 'all', tt('Iedereen in Ricetta'), tt('Iedereen met een account kan je naam en je gedeelde recepten zien, ook mensen die je niet kent.'))}</div>
         <p class="ob-note">${tt('Per recept kun je ook later nog kiezen of het zichtbaar is.')}</p>`
       : k === 'timer' ? `
         <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">${tt('Koken')}</p><h2>${tt('Hoe hoor je je kookwekker?')}</h2>
@@ -4267,6 +4275,9 @@ function showTempPassword(s, name, pw, title) {
   };
 }
 
+// Namen van de kanalen uit via.js
+const VIA_NAMES = { google: 'Google', zoekmachine: tt('Andere zoekmachine'), instagram: 'Instagram', facebook: 'Facebook', pinterest: 'Pinterest',
+  groep: tt('Kookgroep'), blog: tt('Blog'), pers: tt('Pers'), deellink: tt('Gedeeld recept') };
 async function drawUsage(box) {
   box.innerHTML = loaderHtml(tt('Cijfers ophalen…'));
   let st;
@@ -4279,8 +4290,12 @@ async function drawUsage(box) {
   const own = o ? `<p><b>${tt('Eigen recepten zonder account')}</b></p>
     <div class="us-grid" id="usOwn">${ownTile(o.none, tt('Geen'))}${ownTile(o.few, tt('1 tot 5'))}${ownTile(o.many, tt('Meer dan 5'))}${ownTile(o.unknown, tt('Onbekend'))}</div>
     <p class="small-note">${tt('Aantal toestellen in de laatste 30 dagen, zonder het startrecept en het startkookboek. Onbekend: daar is de nieuwe versie nog niet geopend.')}</p>` : '';
+  // Herkomst van nieuwe toestellen (een oudere api.php stuurt dit nog niet mee)
+  const via = !st.via90 ? '' : `<p><b>${tt('Waar nieuwe mensen vandaan komen')}</b></p>
+    ${st.via90.length ? `<ul class="us-via" id="usVia">${st.via90.map(v => `<li><b>${esc(VIA_NAMES[v.via] || v.via)}</b><span>${tt('{n} nieuw', { n: v.devices })}</span><small>${tt('{n} ingelogd', { n: v.account })} · ${tt('{n} met eigen recepten zonder account', { n: v.own })}</small></li>`).join('')}</ul>` : `<p class="small-note">${tt('Nog niemand geteld.')}</p>`}
+    <p class="small-note">${tt('Nieuwe toestellen in de laatste 90 dagen. Zet in je berichten een link met het kanaal erachter, bijvoorbeeld <b>ricetta-app.nl/?via=instagram</b>. Dat kan met: {list}.', { list: ['google', 'instagram', 'facebook', 'pinterest', 'groep', 'blog', 'pers'].join(', ') })}</p>`;
   box.innerHTML = `<div class="us-grid">${tile(tt('Vandaag'), st.today)}${tile(tt('7 dagen'), st.week)}${tile(tt('30 dagen'), st.month)}${tile(tt('12 maanden'), st.year)}</div>
-    <p class="small-note">${tt('Geteld worden <b>toestellen</b>: wie Ricetta op telefoon én laptop gebruikt, telt twee keer.')} ${tn(st.month.installed, '{n} toestel heeft de app op het beginscherm.', '{n} toestellen hebben de app op het beginscherm.')} ${tn(st.activeAccounts30, '{n} account was de afgelopen 30 dagen actief.', '{n} accounts waren de afgelopen 30 dagen actief.')}${since ? ' ' + tt('Geteld sinds {d}.', { d: since }) : ''}</p>${own}`;
+    <p class="small-note">${tt('Geteld worden <b>toestellen</b>: wie Ricetta op telefoon én laptop gebruikt, telt twee keer.')} ${tn(st.month.installed, '{n} toestel heeft de app op het beginscherm.', '{n} toestellen hebben de app op het beginscherm.')} ${tn(st.activeAccounts30, '{n} account was de afgelopen 30 dagen actief.', '{n} accounts waren de afgelopen 30 dagen actief.')}${since ? ' ' + tt('Geteld sinds {d}.', { d: since }) : ''}</p>${own}${via}`;
 }
 function starterSub() {
   const n = state.recipes.filter(r => r.starter).length, en = state.recipes.filter(r => r.starter === 'en').length;
@@ -5088,12 +5103,13 @@ async function openShareSheet(r, servings, factor) {
   // Delen als tekst, met de deellink erin. Bestaat die link nog niet, dan eerst maken en daarna
   // nog één tik (de iPhone staat delen alleen direct na een tik toe).
   let shareLink = '';
-  const linkOf = token => `${APP_URL()}#/deel/${token}`;
+  // Met deel.php op de server: een link die in WhatsApp de foto en de naam van het gerecht laat zien. Anders rechtstreeks naar de app.
+  const linkOf = d => (d.page ? Sync.linkPage(d.token) : `${APP_URL()}#/deel/${d.token}`);
   s.$('#sysShare').onclick = async () => {
     const btn = s.$('#sysShare');
     if (shareLink) { s.close(); shareRecipe(r, servings, factor, shareLink); return; }
     btn.disabled = true; btn.textContent = tt('Link maken…');
-    try { const { token } = await Sync.call('link_create', { recipe: r }); shareLink = linkOf(token); }
+    try { shareLink = linkOf(await Sync.call('link_create', { recipe: r })); }
     catch { s.close(); shareRecipe(r, servings, factor); return; }   // geen link (bijv. oude server): gewoon de tekst
     btn.disabled = false; btn.innerHTML = `${ICONS.share} ${tt('Klaar: tik om te delen')}`;
     btn.classList.remove('ghost');
@@ -5101,7 +5117,7 @@ async function openShareSheet(r, servings, factor) {
   s.$('#pdfShare').onclick = () => { s.close(); openPdfSheet(r); };
   Sync.call('link_status', { id: r.id }).then(st => {
     if (!st.token || !s.el.isConnected) return;
-    shareLink = linkOf(st.token);
+    shareLink = linkOf(st);
     const p = s.$('#pdfLink'); p.hidden = false;
     p.innerHTML = `${tt('Er is een deellink (QR-code) voor dit recept')}${st.views ? `, ${tt('{n} keer geopend', { n: st.views })}` : ''}. <button class="link danger" id="pdfRevoke">${tt('Link intrekken')}</button>`;
     s.$('#pdfRevoke').onclick = async () => {
@@ -5891,19 +5907,31 @@ async function sayHello() {
     const today = localStorage.getItem('ricetta-hello') === day;
     // Een verlopen inlog (de recepten horen nog bij een account) telt niet als 'zonder account'
     const noAccount = !loggedIn() && !localStorage.getItem('recepten-sync-owner');
-    if (today && !noAccount) return;
+    // Vandaag voor het eerst ingelogd: ook dan nog één keer, zodat te zien is dat dit toestel een account heeft
+    const acc = loggedIn(), accNew = acc && localStorage.getItem('ricetta-hello-acc') !== day;
+    if (today && !noAccount && !accNew) return;
     let own = null;
     if (noAccount) { try { own = ownGroup(await DB.all()); } catch { /* recepten niet te lezen: niet meesturen */ } }
-    if (today && (own === null || localStorage.getItem('ricetta-hello-own') === String(own))) return;
+    if (today && !accNew && (own === null || localStorage.getItem('ricetta-hello-own') === String(own))) return;
     let dev = localStorage.getItem('ricetta-device');
     if (!/^[a-f0-9]{32}$/.test(dev || '')) {
       dev = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
       localStorage.setItem('ricetta-device', dev);
     }
-    const hello = { device: dev, account: loggedIn(), installed: isStandalone() };
+    const hello = { device: dev, account: acc, installed: isStandalone() };
     if (own !== null) hello.own = own;
+    // Via welk kanaal dit nieuwe toestel binnenkwam (zie via.js); gaat mee tot de server het heeft
+    const via = localStorage.getItem('ricetta-via');
+    if (via) hello.via = via;
     Sync.publicCall('hello', hello)
-      .then(() => { try { localStorage.setItem('ricetta-hello', day); if (own !== null) localStorage.setItem('ricetta-hello-own', own); } catch { /* geen opslag */ } }).catch(() => {});
+      .then(res => {
+        try {
+          localStorage.setItem('ricetta-hello', day);
+          if (own !== null) localStorage.setItem('ricetta-hello-own', own);
+          if (acc) localStorage.setItem('ricetta-hello-acc', day);
+          if (via && res?.via) localStorage.removeItem('ricetta-via');
+        } catch { /* geen opslag */ }
+      }).catch(() => {});
   } catch { /* geen opslag of geen server: niet tellen */ }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp); else startApp();

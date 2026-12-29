@@ -3934,8 +3934,9 @@ async function maybeOnboard() {
     const d = await loadStarter().catch(() => null);
     if (d?.owner && d.recipes?.length && d.owner.id !== u.id && !state.recipes.length) starter = d;
   }
-  // Delen staat voor nieuwe mensen uit. Wie al recepten heeft, ziet de keuze die nu geldt (ook uit als dat niet bekend is).
+  // Delen staat voor nieuwe mensen uit. Wie al recepten heeft, ziet de keuze die nu geldt; is die niet op te halen, dan vragen we het een volgende keer.
   const sharing = isNew ? null : await Sync.call('share_get').catch(() => null);
+  if (!isNew && !sharing) { onbBusy = false; return; }
   openOnboarding(u, isNew, starter, sharing);
 }
 /* Volgorde: 1. op het beginscherm zetten (alleen in de browser op een telefoon; wie dat doet, krijgt de rest
@@ -4035,7 +4036,11 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
     ov.querySelector('.ob-next').onclick = async () => { await apply(k); if (last) finish(); else { i++; draw(); } };
     // Overslaan: deze stap niet toepassen en door naar de volgende stap (op de laatste stap: klaar)
     ov.querySelector('.ob-skip').onclick = () => {
-      if (k === 'share') pick.share = 'skip';   // dan ook geen stap om mensen te kiezen
+      if (k === 'share') {
+        // Nieuw account: ook na Overslaan echt met niemand delen, wat de server er ook van had gemaakt
+        if (isNew) { Sync.call('share_set', { visibility: 'none' }).catch(() => {}); setShareCache({ visibility: 'none' }); }
+        pick.share = 'skip';   // dan ook geen stap om mensen te kiezen
+      }
       if (last) finish(); else { i++; draw(); }
     };
     if (k === 'people') showPeople();

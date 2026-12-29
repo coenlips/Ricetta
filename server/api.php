@@ -1050,7 +1050,7 @@ function extract_page(string $html): array {
 
 /* ---------- Gebruik en herkomst (anoniem) ---------- */
 
-// Kanalen waarvan we de herkomst tellen. Dezelfde lijst staat in over/over.js en app.js (viaOf).
+// Kanalen waarvan we de herkomst tellen. Dezelfde lijst staat in via.js van de app.
 const VIA_CHANNELS = ['google', 'zoekmachine', 'instagram', 'facebook', 'pinterest', 'groep', 'blog', 'pers', 'deellink'];
 
 // Eerste dag van de laatste $days dagen (vandaag telt mee), als getal: 20270103
@@ -1101,6 +1101,13 @@ function week_mail_text(): string {
         . '- nieuwe accounts laatste 7 dagen: ' . (int) $st->fetchColumn() . "\n\n"
         . "HERKOMST, LAATSTE 7 DAGEN\n" . $lines(7) . "\nHERKOMST, LAATSTE 90 DAGEN\n" . $lines(90)
         . "\nJe ziet dit ook in de app bij Instellingen → Beheer → Gebruik.\n";
+}
+
+// Loopt er binnen een minuut een wekker af? Dan wacht de weekmail: een trage mailserver mag een wekker nooit ophouden.
+function timer_soon(): bool {
+    $st = db()->prepare('SELECT 1 FROM recepten_push_timers WHERE fire_at <= ? LIMIT 1');
+    $st->execute([now_ms() + 60 * 1000]);
+    return (bool) $st->fetchColumn();
 }
 
 // Elke zondag vanaf 18:00 (Nederlandse tijd) één mail naar de beheerder. Wordt aangeroepen door de cronjob.
@@ -1173,13 +1180,19 @@ function link_page(string $token, bool $photo): void {
         . '<meta property="og:locale" content="' . ($en ? 'en_GB' : 'nl_NL') . '">'
         . '<meta property="og:title" content="' . $h($title) . '"><meta property="og:description" content="' . $h($text) . '">'
         . '<meta property="og:url" content="' . $h($r ? $self . ($en ? '&lang=en' : '') : $app) . '"><meta property="og:image" content="' . $h($image) . '">'
-        . ($hasPhoto && function_exists('imagecreatefromstring') ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : '')
+        . ($hasPhoto && link_photo_size($r['photo']) ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : '')
         . '<meta name="twitter:card" content="' . ($hasPhoto ? 'summary_large_image' : 'summary') . '">'
         . '<style nonce="' . $nonce . '">body{font:17px/1.5 system-ui,sans-serif;color:#2b2622;background:#fbf7f0;text-align:center;margin:0;padding:18vh 24px}'
         . 'h1{font-size:24px;margin:0 0 8px}a{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:999px;background:#c62d1f;color:#fff;text-decoration:none;font-weight:600}</style>'
         . '</head><body><h1>' . $h($title) . '</h1><p>' . $h($text) . '</p><a href="' . $h($to) . '">' . $h($r ? L('Open het recept') : L('Naar Ricetta')) . '</a>'
         . ($r ? '<script nonce="' . $nonce . '">location.replace(' . json_encode($to, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ')</script>' : '')
         . '</body></html>';
+}
+
+// Kan de server deze foto uitsnijden? Heel grote foto's niet: uitpakken kost dan te veel geheugen.
+function link_photo_size(string $dataUrl): bool {
+    $size = getimagesizefromstring((string) base64_decode(substr($dataUrl, strpos($dataUrl, ',') + 1)));
+    return function_exists('imagecreatefromstring') && $size && $size[0] * $size[1] <= 12000000;
 }
 
 // De foto voor het voorbeeld: liggend uitgesneden (1200 × 630) en klein genoeg voor WhatsApp. Zonder GD de foto zoals hij is.
@@ -1190,8 +1203,7 @@ function link_photo(string $dataUrl): void {
     $type = $m[1];
     $bin = (string) base64_decode(substr($dataUrl, strlen($m[0])));
     [$w, $h] = getimagesizefromstring($bin);
-    // Heel grote foto's niet uitpakken: dat kost te veel geheugen
-    if (function_exists('imagecreatefromstring') && $w * $h <= 12000000 && ($src = @imagecreatefromstring($bin))) {
+    if (link_photo_size($dataUrl) && ($src = @imagecreatefromstring($bin))) {
         $scale = max(1200 / $w, 630 / $h);
         $cw = (int) round(1200 / $scale); $ch = (int) round(630 / $scale);
         $dst = imagecreatetruecolor(1200, 630);
@@ -2295,10 +2307,13 @@ switch ($action) {
         $starts = array_slice(array_merge(is_array($starts) ? $starts : [], [$start]), -12);
         db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_starts', ?)")->execute([json_encode($starts)]);
         $mark = db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_last', ?)");
-        $sent += run_due_timers();   // wekkers eerst; de mail duurt soms een paar seconden
-        try { send_week_mail(); } catch (Throwable $e) { error_log('Weekmail: ' . $e->getMessage()); }   // mag de wekkers nooit tegenhouden
+        $mail = true;   // weekmail: één keer per run kijken, op een moment dat er geen wekker aankomt
         do {
             $sent += run_due_timers();
+            if ($mail && !timer_soon()) {
+                $mail = false;
+                try { send_week_mail(); } catch (Throwable $e) { error_log('Weekmail: ' . $e->getMessage()); }
+            }
             $mark->execute([json_encode(['start' => $start, 'last' => now_ms(), 'run' => $run, 'max' => $max])]);   // om te zien hoe lang de hoster het laat lopen
             if (microtime(true) < $until) sleep(2);
         } while (microtime(true) < $until);

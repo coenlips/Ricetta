@@ -33,7 +33,7 @@ test('nieuw account: delen staat op Niemand, en zo gaat het ook naar de server',
   await expect.poll(() => page.evaluate(() => __calls.find(c => c.action === 'share_set')?.body)).toEqual({ visibility: 'none' });
 });
 
-test('wie al recepten heeft, ziet de keuze die nu geldt; is die onbekend, dan Niemand', async ({ page }) => {
+test('wie al recepten heeft, ziet de keuze die nu geldt; is die niet op te halen, dan komt de vraag een volgende keer', async ({ page }) => {
   await toShare(page, { recipes: 3, visibility: 'all' });
   expect(await chosen(page)).toBe('all');
   await page.evaluate(async () => {
@@ -41,7 +41,23 @@ test('wie al recepten heeft, ziet de keuze die nu geldt; is die onbekend, dan Ni
     Sync.call = async () => { throw new Error('offline'); };
     await maybeOnboard();
   });
-  expect(await chosen(page)).toBe('none');
+  await expect(page.locator('.ob')).toHaveCount(0);
+  await page.evaluate(async () => { Sync.call = async () => ({ visibility: 'some', people: [] }); await maybeOnboard(); });
+  expect(await chosen(page)).toBe('some');
+});
+
+test('nieuw account dat Overslaan kiest, deelt echt met niemand', async ({ page }) => {
+  await toShare(page);
+  await page.click('.ob-skip');
+  await expect.poll(() => page.evaluate(() => __calls.filter(c => c.action === 'share_set').map(c => c.body))).toEqual([{ visibility: 'none' }]);
+  expect(await page.evaluate(() => shareCache().visibility)).toBe('none');
+});
+
+test('Overslaan bij een bestaand account verandert niets aan het delen', async ({ page }) => {
+  await toShare(page, { recipes: 3, visibility: 'some', people: [{ id: 9, name: 'Bram' }] });
+  await page.click('.ob-skip');
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => __calls.filter(c => c.action === 'share_set'))).toEqual([]);
 });
 
 test('Overslaan bij delen en dan Terug: nog steeds Niemand, niet ineens Iedereen', async ({ page }) => {

@@ -643,7 +643,7 @@ const I18N_EN = {
 "Dit werkt nog niet: vraag de beheerder om je een nieuw wachtwoord te sturen.": "This doesn't work yet: ask the administrator to send you a new password.",
 "Uit het startkookboek van Ricetta. Aanpassen of weggooien kan altijd.": "From Ricetta's starter cookbook. You can always edit or delete them.",
 "Je voegt zelf je eerste recept toe.": "You add your first recipe yourself.",
-"Iedereen met een account kan je naam en je gedeelde recepten zien, ook mensen die je niet kent.": "Everyone with an account can see your name and the recipes you share, including people you don't know.",
+"Iedereen met een account ziet je naam en gedeelde recepten, ook onbekenden.": "Anyone with an account can see your name and shared recipes, strangers too.",
 "Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.": "Share only with people you choose, for example your family or your cooking club.",
 "Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.": "Your cookbook stays all yours. You can always share later.",
 "Werkt meteen. Je ziet de tijd aflopen en hoort een signaal.": "Works right away. You see the time run down and hear a sound.",

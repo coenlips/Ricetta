@@ -1390,7 +1390,7 @@ switch ($action) {
             $extra['requests'] = (int) db()->query('SELECT COUNT(*) FROM recepten_requests')->fetchColumn();
             $extra['feedback'] = (int) db()->query('SELECT COUNT(*) FROM recepten_feedback WHERE done = 0')->fetchColumn();
         }
-        out(user_out($u) + ['recipes' => (int) $st->fetchColumn(), 'shareKey' => $u['share_key'], 'email' => (string) ($u['email'] ?? ''), 'visibility' => $u['book_vis']] + $extra);
+        out(user_out($u) + ['recipes' => (int) $st->fetchColumn(), 'shareKey' => $u['share_key'], 'email' => (string) ($u['email'] ?? '')] + $extra);
     }
 
     case 'change_password': {

@@ -3935,21 +3935,21 @@ async function maybeOnboard() {
     if (d?.owner && d.recipes?.length && d.owner.id !== u.id && !state.recipes.length) starter = d;
   }
   // Delen staat voor nieuwe mensen uit. Wie al recepten heeft, ziet de keuze die nu geldt (ook uit als dat niet bekend is).
-  let share = 'none';
-  if (!isNew) share = (await Sync.refreshMe().catch(() => null))?.visibility || 'none';
-  openOnboarding(u, isNew, starter, share);
+  const sharing = isNew ? null : await Sync.call('share_get').catch(() => null);
+  openOnboarding(u, isNew, starter, sharing);
 }
 /* Volgorde: 1. op het beginscherm zetten (alleen in de browser op een telefoon; wie dat doet, krijgt de rest
    van de rondleiding in de app) · 2. welkom (je kookboek, eventueel het startkookboek) · 3. delen (+ mensen kiezen)
    · 4. kookwekker (+ melding, of de Klok-app instellen). Bestaande gebruikers: alleen delen. */
-function openOnboarding(u, isNew, starter = null, share = 'none') {
+function openOnboarding(u, isNew, starter = null, sharing = null) {
   // Kies je 'Alleen bepaalde mensen', dan komt direct daarna een stap om die mensen te kiezen
   const inBrowser = !isStandalone() && !isDesktop;
   const stepsOf = () => [...(isNew && inBrowser ? ['home'] : []), ...(isNew ? ['welcome'] : []), 'share', ...(pick.share === 'some' ? ['people'] : []),
     ...(isNew ? ['timer'] : []), ...(isNew && isIOS && pick.timer === 'klok' ? ['klok'] : []), ...(isNew ? ['nutri'] : [])];
   let steps;
   const canPush = isNew && isStandalone() && typeof Push !== 'undefined' && Push.supported() && !Push.on('timer');
-  const pick = { start: starter ? 'yes' : 'no', share, timer: Timers.getMode() || 'app', push: canPush, people: new Set(), nutri: Nutri.on() ? 'yes' : 'no' };
+  const share0 = sharing?.visibility || 'none';
+  const pick = { start: starter ? 'yes' : 'no', share: share0, timer: Timers.getMode() || 'app', push: canPush, people: new Set((sharing?.people || []).map(p => p.id)), nutri: Nutri.on() ? 'yes' : 'no' };
   let peopleData = null;
   const plusSq = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
   const ov = document.createElement('div');
@@ -3983,7 +3983,7 @@ function openOnboarding(u, isNew, starter = null, share = 'none') {
         <p class="lead">${tt('Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.')}</p>
         <div class="ob-opts" role="radiogroup">${opt('share', 'none', tt('Niemand'), tt('Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.'), tt('Standaard'))}
           ${opt('share', 'some', tt('Alleen bepaalde mensen'), tt('Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.'))}
-          ${opt('share', 'all', tt('Iedereen in Ricetta'), tt('Iedereen met een account kan je naam en je gedeelde recepten zien, ook mensen die je niet kent.'))}</div>
+          ${opt('share', 'all', tt('Iedereen in Ricetta'), tt('Iedereen met een account ziet je naam en gedeelde recepten, ook onbekenden.'))}</div>
         <p class="ob-note">${tt('Per recept kun je ook later nog kiezen of het zichtbaar is.')}</p>`
       : k === 'timer' ? `
         <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">${tt('Koken')}</p><h2>${tt('Hoe hoor je je kookwekker?')}</h2>
@@ -4027,7 +4027,7 @@ function openOnboarding(u, isNew, starter = null, share = 'none') {
     ov.querySelector('.ob-back').onclick = () => {
       if (!i) return;
       i--;
-      if (stepsOf()[i] === 'share' && pick.share === 'skip') pick.share = 'all';
+      if (stepsOf()[i] === 'share' && pick.share === 'skip') pick.share = share0;
       draw();
     };
     const testBtn = ov.querySelector('#obTestClock');
@@ -5122,7 +5122,7 @@ async function openShareSheet(r, servings, factor) {
     p.innerHTML = `${tt('Er is een deellink (QR-code) voor dit recept')}${st.views ? `, ${tt('{n} keer geopend', { n: st.views })}` : ''}. <button class="link danger" id="pdfRevoke">${tt('Link intrekken')}</button>`;
     s.$('#pdfRevoke').onclick = async () => {
       if (!confirm(tt('De deellink intrekken? De QR-code op eerder gemaakte pdf\'s werkt dan niet meer.'))) return;
-      try { await Sync.call('link_revoke', { id: r.id }); p.textContent = tt('De deellink is ingetrokken.'); } catch (err) { toast(err.message); }
+      try { await Sync.call('link_revoke', { id: r.id }); shareLink = ''; p.textContent = tt('De deellink is ingetrokken.'); } catch (err) { toast(err.message); }
     };
   }).catch(() => {});
   const selected = new Set();

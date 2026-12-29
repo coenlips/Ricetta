@@ -10,16 +10,16 @@ test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('rec
 /* ---------- Delen staat standaard uit ---------- */
 
 // Opent de rondleiding als ingelogde gebruiker, tikt door tot de vraag over delen en geeft terug wat er naar de server gaat
-async function toShare(page, { recipes = 0, visibility } = {}) {
+async function toShare(page, { recipes = 0, visibility, people = [] } = {}) {
   await openApp(page, { recipes });
-  await page.evaluate(async visibility => {
+  await page.evaluate(async ({ visibility, people }) => {
     window.__calls = [];
     Sync.status = () => ({ state: 'on', user: { id: 5, name: 'Nieuw', onboarded: false }, me: { recipes: state.recipes.length } });
-    Sync.refreshMe = async () => ({ visibility });
-    Sync.call = async (action, body) => { __calls.push({ action, body }); return action === 'starter' ? { owner: null, recipes: [] } : { ok: true }; };
+    Sync.call = async (action, body) => { __calls.push({ action, body }); return action === 'starter' ? { owner: null, recipes: [] } : action === 'share_get' ? { visibility, people }
+      : action === 'people' ? { people: [{ id: 8, name: 'Anna', accept: true }, { id: 9, name: 'Bram', accept: true }], top: [] } : { ok: true }; };
     if (!visibility) { state.recipes = []; Sync.status = () => ({ state: 'on', user: { id: 5, name: 'Nieuw', onboarded: false }, me: { recipes: 0 } }); }
     await maybeOnboard();
-  }, visibility);
+  }, { visibility, people });
   while (!(await page.locator('.ob-opt[data-g=share]').count())) await page.click('.ob-next');
 }
 const chosen = page => page.locator('.ob-opt[data-g=share].on').getAttribute('data-v');
@@ -38,10 +38,31 @@ test('wie al recepten heeft, ziet de keuze die nu geldt; is die onbekend, dan Ni
   expect(await chosen(page)).toBe('all');
   await page.evaluate(async () => {
     document.querySelector('.ob').remove(); onbBusy = false;
-    Sync.refreshMe = async () => { throw new Error('offline'); };
+    Sync.call = async () => { throw new Error('offline'); };
     await maybeOnboard();
   });
   expect(await chosen(page)).toBe('none');
+});
+
+test('Overslaan bij delen en dan Terug: nog steeds Niemand, niet ineens Iedereen', async ({ page }) => {
+  await toShare(page);
+  await page.click('.ob-skip');
+  await page.click('.ob-back');
+  expect(await chosen(page)).toBe('none');
+  await page.click('.ob-next');
+  await expect.poll(() => page.evaluate(() => __calls.find(c => c.action === 'share_set')?.body)).toEqual({ visibility: 'none' });
+});
+
+test('wie al met bepaalde mensen deelt, houdt die mensen als hij gewoon doortikt', async ({ page }) => {
+  await toShare(page, { recipes: 3, visibility: 'some', people: [{ id: 9, name: 'Bram' }] });
+  expect(await chosen(page)).toBe('some');
+  await page.click('.ob-skip');
+  await page.click('.ob-back');
+  expect(await chosen(page), 'na Overslaan en Terug').toBe('some');
+  await page.click('.ob-next');
+  await expect(page.locator('#obPeople')).toContainText('Bram');
+  await page.click('.ob-next');
+  await expect.poll(() => page.evaluate(() => __calls.filter(c => c.action === 'share_set').at(-1)?.body)).toEqual({ people: [9] });
 });
 
 /* ---------- Deellink met voorbeeld ---------- */
@@ -67,6 +88,26 @@ for (const [naam, page_, verwacht] of [
     expect(await page.evaluate(() => __shared.text)).toContain('\n' + verwacht + '\n');
   });
 }
+
+test('na het intrekken deelt de knop niet meer de ingetrokken link', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  page.on('dialog', d => d.accept());
+  await page.evaluate(async () => {
+    window.__shared = null;
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { __shared = d; } });
+    Sync.status = () => ({ state: 'on', user: { id: 1, name: 'Test' } });
+    Sync.call = async action => action === 'link_status' ? { token: 'oud1234567' } : action === 'link_create' ? { token: 'nieuw12345' } : action === 'people' ? { people: [], top: [] } : { ok: true };
+    await openShareSheet(await DB.get('x0'), 4, 1);
+  });
+  await page.click('#pdfRevoke');
+  await expect(page.locator('#pdfLink')).toHaveText('De deellink is ingetrokken.');
+  await page.click('#sysShare');
+  await expect(page.locator('#sysShare')).toHaveText(/Klaar: tik om te delen/);
+  await page.click('#sysShare');
+  const text = await page.evaluate(() => __shared.text);
+  expect(text).toContain('nieuw12345');
+  expect(text).not.toContain('oud1234567');
+});
 
 /* ---------- Herkomst ---------- */
 

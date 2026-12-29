@@ -5,7 +5,7 @@ Deze map gaat op je eigen website (bijv. `https://coenlips.nl/recepten-api/`).
 1. Maak in het beheerpaneel van je hoster een MySQL-database met een gebruiker.
 2. Kopieer `config.example.php` naar `config.php` en vul de databasegegevens en een
    app-wachtwoord in (daarmee log je de eerste keer in als beheerder). Zet `config.php` nooit op GitHub.
-3. Upload `api.php`, `config.php` en `index.html` naar de map op je website.
+3. Upload `api.php`, `deel.php`, `cron.php`, `config.php` en `index.html` naar de map op je website.
    (`index.html` is leeg en voorkomt dat iemand de inhoud van de map kan bekijken.)
 4. Test: open `https://coenlips.nl/recepten-api/api.php?action=ping` → je moet `{"ok":true,"accounts":true}` zien.
 5. Zet het adres van `api.php` in `config.js` van de app.
@@ -46,6 +46,21 @@ De opdracht *Ricetta importeren* op de iPhone haalt de receptpagina op en stuurt
 bestand `html`) naar `api.php?action=inbox_add`; de server haalt er het recept en de tekst uit. Een Safari-variant stuurt
 de al uitgelezen gegevens als JSON (`key`, `data`). De app haalt ze op met `inbox_list` en verwijdert ze na bewaren met `inbox_delete`.
 De tabel `recepten_inbox` wordt vanzelf aangemaakt. Het postvak houdt maximaal 50 recepten per gebruiker vast.
+
+## Deellinks met voorbeeld
+
+Deelt iemand een recept via WhatsApp of mail, dan gaat de link naar `deel.php?r=CODE`. WhatsApp, Facebook en andere apps lezen
+daar de naam en de foto van het gerecht. Wie de link opent, gaat meteen door naar het recept in de app. Staat `deel.php` niet
+op de server, dan maakt de app vanzelf de oude deellinks (zonder voorbeeld). De QR-code op de pdf gaat altijd rechtstreeks naar de app.
+
+## Herkomst en weekmail
+
+Links zoals `ricetta-app.nl/?via=instagram` laten zien via welk kanaal nieuwe mensen komen (Instellingen → Beheer → Gebruik).
+De kanalen staan in `VIA_CHANNELS` in `api.php` en in `via.js` van de app. In de tabel `recepten_via` staan alleen de
+toestelcode, het kanaal en de dag; na ruim een jaar wordt dat gewist.
+
+Elke zondag vanaf 18:00 stuurt `cron.php` een mail met de totalen naar `ADMIN_EMAIL` (of anders naar het e-mailadres van de
+beheerder). Daarvoor moet de cronjob voor de wekkers draaien en moet mail versturen werken. Er staan geen namen in.
 
 ## Pushmeldingen
 

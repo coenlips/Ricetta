@@ -37,6 +37,9 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 - Foto's alleen als echte jpg, png of webp (`real_image`). Uitzondering: de foto bij een afbeelding met naam in een menu controleert alleen de app (`okPhoto` in menus.js, alleen data:jpeg/png/webp) en wordt altijd ge-escaped; alleen de eigenaar ziet zijn menu's.
 - Recepten van websites ophalen: alleen openbare adressen, elke doorverwijzing opnieuw gecontroleerd.
 - `config.php` (met het databasewachtwoord) staat niet in git.
+- Nieuwe accounts delen met niemand, tot iemand daar zelf voor kiest (sinds 1.81.0).
+- De pagina bij een deellink (`server/deel.php`) toont alleen de naam en de foto van een recept dat iemand zelf met een link deelt. Teksten worden ge-escaped, er geldt een eigen Content-Security-Policy en zoekmachines mogen de pagina niet opnemen.
+- Herkomst tellen: alleen een kanaal van een vaste lijst, los van naam en account.
 
 ## Verbeterd op 26 december 2026 (1.79.1)
 

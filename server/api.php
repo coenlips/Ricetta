@@ -229,6 +229,10 @@ function db(): PDO {
     if (!has_column($pdo, 'recepten_visits', 'own_group')) {
         $pdo->exec('ALTER TABLE recepten_visits ADD COLUMN own_group TINYINT NULL DEFAULT NULL');
     }
+    // Via welk kanaal een nieuw toestel binnenkwam (bijv. instagram): één regel per toestel, alleen de naam van het kanaal
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_via (
+        device CHAR(32) NOT NULL PRIMARY KEY, via VARCHAR(16) NOT NULL, day INT NOT NULL, INDEX (day)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_feedback (
         id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, text TEXT NOT NULL,
         done TINYINT(1) NOT NULL DEFAULT 0, app_version VARCHAR(40) NOT NULL DEFAULT '', device VARCHAR(255) NOT NULL DEFAULT '',
@@ -550,9 +554,9 @@ function name_taken(string $name): bool {
 function create_user(string $name): array {
     if (name_taken($name)) fail(409, L('Er is al iemand met de naam {name}.', ['{name}' => $name]));
     $pw = temp_password();
-    // Nieuwe gebruikers delen standaard met iedereen in Ricetta (aan te passen bij Instellingen → Delen)
+    // Nieuwe gebruikers delen standaard met niemand (aan te passen bij Instellingen → Toevoegen & delen)
     db()->prepare("INSERT INTO recepten_users (name, name_key, pw_hash, is_admin, must_change, share_key, created_at, last_seen, book_vis)
-        VALUES (?, ?, ?, 0, 1, ?, ?, 0, 'all')")
+        VALUES (?, ?, ?, 0, 1, ?, ?, 0, 'none')")
         ->execute([$name, name_key($name), password_hash($pw, PASSWORD_DEFAULT), bin2hex(random_bytes(16)), now_ms()]);
     $id = (int) db()->lastInsertId();
     if ($GLOBALS['lang'] !== 'nl') db()->prepare('UPDATE recepten_users SET lang = ? WHERE id = ?')->execute([$GLOBALS['lang'], $id]);
@@ -1044,11 +1048,186 @@ function extract_page(string $html): array {
     return ['jsonld' => array_values(array_map('trim', $m[1])), 'og' => $og, 'title' => $title, 'blocked' => $blocked];
 }
 
+/* ---------- Gebruik en herkomst (anoniem) ---------- */
+
+// Kanalen waarvan we de herkomst tellen. Dezelfde lijst staat in via.js van de app.
+const VIA_CHANNELS = ['google', 'zoekmachine', 'instagram', 'facebook', 'pinterest', 'groep', 'blog', 'pers', 'deellink'];
+
+// Eerste dag van de laatste $days dagen (vandaag telt mee), als getal: 20270103
+function usage_since(int $days): int { return (int) date('Ymd', strtotime('-' . ($days - 1) . ' days')); }
+
+// Aantal toestellen per periode, met account en op het beginscherm
+function usage_periods(array $periods): array {
+    $q = db()->prepare('SELECT COUNT(DISTINCT device) AS n, COUNT(DISTINCT CASE WHEN account = 1 THEN device END) AS acc,
+        COUNT(DISTINCT CASE WHEN installed = 1 THEN device END) AS inst FROM recepten_visits WHERE day >= ?');
+    $out = [];
+    foreach ($periods as $k => $d) {
+        $q->execute([usage_since($d)]); $r = $q->fetch();
+        $out[$k] = ['devices' => (int) $r['n'], 'account' => (int) $r['acc'], 'installed' => (int) $r['inst']];
+    }
+    return $out;
+}
+
+function active_accounts(int $days): int {
+    $st = db()->prepare('SELECT COUNT(*) FROM recepten_users WHERE is_test = 0 AND last_seen >= ?');
+    $st->execute([now_ms() - $days * 86400 * 1000]);
+    return (int) $st->fetchColumn();
+}
+
+// Nieuwe toestellen per kanaal: hoeveel er binnenkwamen, hoeveel daarvan inlogden, en hoeveel er zonder account eigen recepten bewaarden
+function via_stats(int $days): array {
+    $st = db()->prepare('SELECT v.via, COUNT(DISTINCT v.device) AS n, COUNT(DISTINCT CASE WHEN s.account = 1 THEN v.device END) AS acc,
+        COUNT(DISTINCT CASE WHEN s.own_group >= 1 THEN v.device END) AS own
+        FROM recepten_via v LEFT JOIN recepten_visits s ON s.device = v.device WHERE v.day >= ? GROUP BY v.via ORDER BY n DESC, v.via');
+    $st->execute([usage_since($days)]);
+    return array_map(fn($r) => ['via' => $r['via'], 'devices' => (int) $r['n'], 'account' => (int) $r['acc'], 'own' => (int) $r['own']], $st->fetchAll());
+}
+
+/* ---------- Weekmail voor de beheerder ---------- */
+
+// Tekst van de weekmail: alleen totalen, geen namen of toestelcodes. Vaste opbouw, zodat ook een hulpprogramma hem kan lezen.
+function week_mail_text(): string {
+    $p = usage_periods(['week' => 7, 'month' => 30]);
+    $st = db()->prepare('SELECT COUNT(*) FROM recepten_users WHERE is_test = 0 AND email_verified = 1 AND created_at >= ?');
+    $st->execute([now_ms() - 7 * 86400 * 1000]);
+    $lines = function (int $days): string {
+        $rows = via_stats($days);
+        if (!$rows) return "- nog niemand via een kanaal\n";
+        return implode('', array_map(fn($r) => "- {$r['via']}: {$r['devices']} nieuw, {$r['account']} ingelogd, {$r['own']} met eigen recepten zonder account\n", $rows));
+    };
+    return "Hoi,\n\nDit zijn de cijfers van Ricetta. Geteld worden toestellen, anoniem.\n\n"
+        . "GEBRUIK\n- laatste 7 dagen: {$p['week']['devices']} toestellen, {$p['week']['account']} met account\n"
+        . "- laatste 30 dagen: {$p['month']['devices']} toestellen, {$p['month']['account']} met account\n"
+        . '- nieuwe accounts laatste 7 dagen: ' . (int) $st->fetchColumn() . "\n\n"
+        . "HERKOMST, LAATSTE 7 DAGEN\n" . $lines(7) . "\nHERKOMST, LAATSTE 90 DAGEN\n" . $lines(90)
+        . "\nJe ziet dit ook in de app bij Instellingen → Beheer → Gebruik.\n";
+}
+
+// Loopt er binnen een minuut een wekker af? Dan wacht de weekmail: een trage mailserver mag een wekker nooit ophouden.
+function timer_soon(): bool {
+    $st = db()->prepare('SELECT 1 FROM recepten_push_timers WHERE fire_at <= ? LIMIT 1');
+    $st->execute([now_ms() + 60 * 1000]);
+    return (bool) $st->fetchColumn();
+}
+
+// Elke zondag vanaf 18:00 (Nederlandse tijd) één mail naar de beheerder. Wordt aangeroepen door de cronjob.
+// Lukt versturen niet, dan nog hooguit twee keer proberen, met minstens een half uur ertussen.
+function send_week_mail(?DateTimeImmutable $now = null): string {
+    $now ??= new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam'));
+    if ($now->format('N') !== '7' || (int) $now->format('G') < 18) return 'nog niet';
+    $pdo = db();
+    $to = defined('ADMIN_EMAIL') && ADMIN_EMAIL ? (string) ADMIN_EMAIL
+        : (string) ($pdo->query("SELECT email FROM recepten_users WHERE is_admin = 1 AND email IS NOT NULL ORDER BY id LIMIT 1")->fetchColumn() ?: '');
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return 'geen adres';
+    $week = $now->format('o-W');
+    $get = $pdo->prepare("SELECT v FROM recepten_kv WHERE k = 'week_mail'");
+    $get->execute();
+    $old = $get->fetchColumn();
+    $s = $old === false ? null : json_decode((string) $old, true);
+    $tries = ($s['week'] ?? '') === $week ? (int) $s['tries'] : 0;
+    if ($tries && (!empty($s['ok']) || $tries >= 3 || $now->getTimestamp() - (int) $s['at'] < 1800)) return 'al gedaan';
+    // Eerst opeisen: lopen er twee cronjobs tegelijk, dan verstuurt er maar één deze mail
+    $state = ['week' => $week, 'tries' => $tries + 1, 'at' => $now->getTimestamp(), 'ok' => false];
+    if ($old === false) { $claim = $pdo->prepare("INSERT IGNORE INTO recepten_kv (k, v) VALUES ('week_mail', ?)"); $claim->execute([json_encode($state)]); }
+    else { $claim = $pdo->prepare("UPDATE recepten_kv SET v = ? WHERE k = 'week_mail' AND v = ?"); $claim->execute([json_encode($state), $old]); }
+    if ($claim->rowCount() !== 1) return 'al bezig';
+    $ok = send_mail($to, 'Ricetta: cijfers van week ' . (int) $now->format('W'), week_mail_text());
+    $pdo->prepare("UPDATE recepten_kv SET v = ? WHERE k = 'week_mail'")->execute([json_encode(['ok' => $ok] + $state)]);
+    return $ok ? 'verstuurd' : 'mislukt';
+}
+
+/* ---------- Pagina bij een deellink: voorbeeld met foto en naam in WhatsApp, Facebook enz. ---------- */
+
+const LINK_TOKEN = '/^[A-Za-z0-9]{6,16}$/';
+
+// Staat deel.php op de server? Dan maakt de app deellinks naar die pagina, anders rechtstreeks naar de app.
+function has_link_page(): bool { return is_file(__DIR__ . '/deel.php'); }
+
+// Wordt aangeroepen door deel.php. De bezoeker gaat meteen door naar het recept in de app.
+function link_page(string $token, bool $photo): void {
+    header_remove('Cache-Control');
+    header('X-Robots-Tag: noindex');   // gedeelde recepten horen niet in zoekmachines
+    $r = null;
+    if (preg_match(LINK_TOKEN, $token)) {
+        $st = db()->prepare('SELECT data FROM recepten_links WHERE token = ? AND revoked = 0');
+        $st->execute([$token]);
+        $r = json_decode((string) $st->fetchColumn(), true);
+    }
+    $r = is_array($r) && trim((string) ($r['title'] ?? '')) !== '' ? $r : null;
+    if ($photo) { link_photo($r ? real_image($r['photo'] ?? '') : ''); return; }
+
+    $h = fn(string $t) => htmlspecialchars($t, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $app = rtrim(app_url('https://ricetta-app.nl'), '/') . '/';
+    $to = $r ? $app . '?via=deellink#/deel/' . $token : $app;
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    if (!preg_match('/^[a-z0-9.-]+(:\d+)?$/i', $host)) $host = 'api.ricetta-app.nl';
+    $https = (($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $self = ($https ? 'https' : 'http') . '://' . $host . strtok((string) ($_SERVER['REQUEST_URI'] ?? '/deel.php'), '?') . '?r=' . $token;
+    $en = $GLOBALS['lang'] === 'en';
+    $title = $r ? mb_substr(trim((string) $r['title']), 0, 150) : 'Ricetta';
+    $text = $r ? L('Bekijk dit recept in Ricetta, de gratis receptenapp zonder advertenties.') : L('Dit recept wordt niet meer gedeeld.');
+    $hasPhoto = $r && real_image($r['photo'] ?? '') !== '';
+    $image = $hasPhoto ? $self . '&foto=1' : $app . 'icons/icon-512-w.png';
+    $nonce = base64_encode(random_bytes(16));
+
+    if (!$r) http_response_code(404);
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: ' . ($r ? 'public, max-age=300' : 'no-store'));
+    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    echo '<!doctype html><html lang="' . ($en ? 'en' : 'nl') . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<meta name="robots" content="noindex"><title>' . $h($title) . '</title>'
+        . '<meta property="og:type" content="article"><meta property="og:site_name" content="Ricetta">'
+        . '<meta property="og:locale" content="' . ($en ? 'en_GB' : 'nl_NL') . '">'
+        . '<meta property="og:title" content="' . $h($title) . '"><meta property="og:description" content="' . $h($text) . '">'
+        . '<meta property="og:url" content="' . $h($r ? $self . ($en ? '&lang=en' : '') : $app) . '"><meta property="og:image" content="' . $h($image) . '">'
+        . ($hasPhoto && link_photo_size($r['photo']) ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : '')
+        . '<meta name="twitter:card" content="' . ($hasPhoto ? 'summary_large_image' : 'summary') . '">'
+        . '<style nonce="' . $nonce . '">body{font:17px/1.5 system-ui,sans-serif;color:#2b2622;background:#fbf7f0;text-align:center;margin:0;padding:18vh 24px}'
+        . 'h1{font-size:24px;margin:0 0 8px}a{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:999px;background:#c62d1f;color:#fff;text-decoration:none;font-weight:600}</style>'
+        . '</head><body><h1>' . $h($title) . '</h1><p>' . $h($text) . '</p><a href="' . $h($to) . '">' . $h($r ? L('Open het recept') : L('Naar Ricetta')) . '</a>'
+        . ($r ? '<script nonce="' . $nonce . '">location.replace(' . json_encode($to, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ')</script>' : '')
+        . '</body></html>';
+}
+
+// Kan de server deze foto uitsnijden? Heel grote foto's niet: uitpakken kost dan te veel geheugen.
+function link_photo_size(string $dataUrl): bool {
+    $size = getimagesizefromstring((string) base64_decode(substr($dataUrl, strpos($dataUrl, ',') + 1)));
+    return function_exists('imagecreatefromstring') && $size && $size[0] * $size[1] <= 12000000;
+}
+
+// De foto voor het voorbeeld: liggend uitgesneden (1200 × 630) en klein genoeg voor WhatsApp. Zonder GD de foto zoals hij is.
+function link_photo(string $dataUrl): void {
+    if ($dataUrl === '' || !preg_match('#^data:(image/[a-z]+);base64,#', $dataUrl, $m)) {
+        http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); return;
+    }
+    $type = $m[1];
+    $bin = (string) base64_decode(substr($dataUrl, strlen($m[0])));
+    [$w, $h] = getimagesizefromstring($bin);
+    if (link_photo_size($dataUrl) && ($src = @imagecreatefromstring($bin))) {
+        $scale = max(1200 / $w, 630 / $h);
+        $cw = (int) round(1200 / $scale); $ch = (int) round(630 / $scale);
+        $dst = imagecreatetruecolor(1200, 630);
+        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+        imagecopyresampled($dst, $src, 0, 0, intdiv($w - $cw, 2), intdiv($h - $ch, 2), 1200, 630, $cw, $ch);
+        ob_start(); imagejpeg($dst, null, 80); $bin = (string) ob_get_clean(); $type = 'image/jpeg';
+    }
+    header('Content-Type: ' . $type);
+    header('Content-Length: ' . strlen($bin));
+    header('Cache-Control: public, max-age=3600');
+    echo $bin;
+}
+
 /* ---------- Acties ---------- */
 
 $action = $_GET['action'] ?? '';
 
 switch ($action) {
+    // Pagina bij een deellink (zie deel.php)
+    case 'link_page':
+        if (!defined('RICETTA_DEEL')) fail(404, 'Onbekende actie.');
+        link_page(is_string($_GET['r'] ?? null) ? $_GET['r'] : '', !empty($_GET['foto']));
+        exit;
+
     case 'ping':
         db();
         out(['ok' => true, 'accounts' => true]);
@@ -1064,33 +1243,32 @@ switch ($action) {
             ON DUPLICATE KEY UPDATE account = GREATEST(account, VALUES(account)), installed = GREATEST(installed, VALUES(installed)),
               own_group = COALESCE(VALUES(own_group), own_group)')
             ->execute([$day, $dev, empty($b['account']) ? 0 : 1, empty($b['installed']) ? 0 : 1, $own]);
-        if (random_int(1, 50) === 1) db()->prepare('DELETE FROM recepten_visits WHERE day < ?')->execute([(int) date('Ymd', strtotime('-400 days'))]);
-        out(['ok' => true]);
+        // Herkomst: alleen een kanaal van de vaste lijst, alleen bij een nieuw toestel, en alleen de eerste keer
+        if (in_array($b['via'] ?? null, VIA_CHANNELS, true)) {
+            $st = db()->prepare('SELECT 1 FROM recepten_visits WHERE device = ? AND day < ? LIMIT 1');
+            $st->execute([$dev, $day]);
+            if (!$st->fetchColumn()) db()->prepare('INSERT IGNORE INTO recepten_via (device, via, day) VALUES (?, ?, ?)')->execute([$dev, $b['via'], $day]);
+        }
+        if (random_int(1, 50) === 1) {
+            foreach (['recepten_visits', 'recepten_via'] as $t) db()->prepare("DELETE FROM $t WHERE day < ?")->execute([(int) date('Ymd', strtotime('-400 days'))]);
+        }
+        out(['ok' => true, 'via' => true]);   // via: deze server kent de herkomst, de app hoeft hem niet meer mee te sturen
     }
 
     // Beheerder: hoeveel toestellen gebruiken de app
     case 'stats': {
         require_admin();
-        $since = fn($days) => (int) date('Ymd', strtotime('-' . ($days - 1) . ' days'));
-        $q = db()->prepare('SELECT COUNT(DISTINCT device) AS n, COUNT(DISTINCT CASE WHEN account = 1 THEN device END) AS acc,
-            COUNT(DISTINCT CASE WHEN installed = 1 THEN device END) AS inst FROM recepten_visits WHERE day >= ?');
-        $out = [];
-        foreach (['today' => 1, 'week' => 7, 'month' => 30, 'year' => 365] as $k => $d) {
-            $q->execute([$since($d)]); $r = $q->fetch();
-            $out[$k] = ['devices' => (int) $r['n'], 'account' => (int) $r['acc'], 'installed' => (int) $r['inst']];
-        }
-        $first = (int) (db()->query('SELECT MIN(day) FROM recepten_visits')->fetchColumn() ?: 0);
-        $users = db()->prepare('SELECT COUNT(*) FROM recepten_users WHERE is_test = 0 AND last_seen >= ?');
-        $users->execute([now_ms() - 30 * 86400 * 1000]);
+        $out = usage_periods(['today' => 1, 'week' => 7, 'month' => 30, 'year' => 365]);
         // Zonder account, laatste 30 dagen: per toestel het laatst bekende groepje (dag en groepje samen in één getal)
         $q = db()->prepare('SELECT MOD(k, 10) AS g, COUNT(*) AS n FROM (SELECT MAX(day * 10 + own_group) AS k FROM recepten_visits
             WHERE day >= ? GROUP BY device HAVING MAX(account) = 0) t GROUP BY g');
-        $q->execute([$since(30)]);
+        $q->execute([usage_since(30)]);
         $names = ['0' => 'none', '1' => 'few', '2' => 'many'];
         $out['own30'] = ['none' => 0, 'few' => 0, 'many' => 0, 'unknown' => 0];
         foreach ($q->fetchAll() as $r) $out['own30'][$r['g'] === null ? 'unknown' : $names[(string) $r['g']]] = (int) $r['n'];
-        $out['since'] = $first;
-        $out['activeAccounts30'] = (int) $users->fetchColumn();
+        $out['since'] = (int) (db()->query('SELECT MIN(day) FROM recepten_visits')->fetchColumn() ?: 0);
+        $out['activeAccounts30'] = active_accounts(30);
+        $out['via90'] = via_stats(90);
         out($out);
     }
 
@@ -1289,9 +1467,9 @@ switch ($action) {
         foreach ($st->fetchAll() as $r) if (password_verify($pw, $r['pw_hash'])) delete_user_all((int) $r['id']);
         if (name_taken($name)) fail(409, L('Er is al iemand met de naam {name}. Kies een andere naam, bijvoorbeeld met je achternaam erbij.', ['{name}' => $name]));
         $pdo->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES ('account:new', ?, ?)")->execute([client_ip(), now_ms()]);
-        // Nieuwe gebruikers delen standaard met iedereen in Ricetta (aan te passen bij Instellingen → Toevoegen & delen)
+        // Nieuwe gebruikers delen standaard met niemand (aan te passen bij Instellingen → Toevoegen & delen)
         $pdo->prepare("INSERT INTO recepten_users (name, name_key, pw_hash, is_admin, must_change, share_key, created_at, last_seen, book_vis, email, email_verified, lang)
-            VALUES (?, ?, ?, 0, 0, ?, ?, 0, 'all', ?, 0, ?)")
+            VALUES (?, ?, ?, 0, 0, ?, ?, 0, 'none', ?, 0, ?)")
             ->execute([$name, name_key($name), password_hash($pw, PASSWORD_DEFAULT), bin2hex(random_bytes(16)), now_ms(), $email, $GLOBALS['lang']]);
         $u = find_user((int) $pdo->lastInsertId());
         if (!verify_start($u, 'signup', $email, (string) ($b['appUrl'] ?? ''), false)) {
@@ -1896,7 +2074,7 @@ switch ($action) {
             db()->prepare('INSERT INTO recepten_links (token, user_id, recipe_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
                 ->execute([$token, $u['id'], $r['id'], $json, now_ms(), now_ms()]);
         }
-        out(['token' => $token]);
+        out(['token' => $token, 'page' => has_link_page()]);
     }
 
     // Is er een (niet ingetrokken) link voor dit recept?
@@ -1905,7 +2083,7 @@ switch ($action) {
         $st = db()->prepare('SELECT token, views, created_at FROM recepten_links WHERE user_id = ? AND recipe_id = ? AND revoked = 0 LIMIT 1');
         $st->execute([$u['id'], (string) (body()['id'] ?? '')]);
         $row = $st->fetch();
-        out($row ? ['token' => $row['token'], 'views' => (int) $row['views'], 'created' => (int) $row['created_at']] : ['token' => null]);
+        out($row ? ['token' => $row['token'], 'views' => (int) $row['views'], 'created' => (int) $row['created_at'], 'page' => has_link_page()] : ['token' => null]);
     }
 
     case 'link_revoke': {
@@ -2129,8 +2307,13 @@ switch ($action) {
         $starts = array_slice(array_merge(is_array($starts) ? $starts : [], [$start]), -12);
         db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_starts', ?)")->execute([json_encode($starts)]);
         $mark = db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_last', ?)");
+        $mail = true;   // weekmail: één keer per run kijken, op een moment dat er geen wekker aankomt
         do {
             $sent += run_due_timers();
+            if ($mail && !timer_soon()) {
+                $mail = false;
+                try { send_week_mail(); } catch (Throwable $e) { error_log('Weekmail: ' . $e->getMessage()); }
+            }
             $mark->execute([json_encode(['start' => $start, 'last' => now_ms(), 'run' => $run, 'max' => $max])]);   // om te zien hoe lang de hoster het laat lopen
             if (microtime(true) < $until) sleep(2);
         } while (microtime(true) < $until);
@@ -2222,6 +2405,10 @@ function en_texts(): array {
         " boodschap" => " item",
         " boodschappen" => " items",
         " erbij: " => " added: ",
+        "Bekijk dit recept in Ricetta, de gratis receptenapp zonder advertenties." => "View this recipe in Ricetta, the free recipe app without ads.",
+        "Dit recept wordt niet meer gedeeld." => "This recipe is no longer shared.",
+        "Open het recept" => "Open the recipe",
+        "Naar Ricetta" => "Go to Ricetta",
         "Meldingen werken op dit toestel." => "Notifications work on this device.",
     ];
 }

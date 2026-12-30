@@ -609,47 +609,40 @@ const Importer = (() => {
   /* ---------- Venster bij de plusknop ---------- */
 
   function openSheet(opts = {}) {
+    // Zelfde opzet als het deelmenu: bovenaan de meest gebruikte manier, daaronder een rij knoppen
+    const opt = (id, icon, label, tag = 'button type="button"', extra = '') => `<${tag} class="share-opt" id="${id}">${extra}<span class="share-ic">${icon}</span><span class="share-lb">${label}</span></${tag.split(' ')[0]}>`;
     const wrap = document.createElement('div');
     wrap.className = 'sheet-backdrop';
     wrap.innerHTML = `
       <div class="sheet add-sheet" role="dialog" aria-label="${tt('Recept toevoegen')}">
         <div class="sheet-head">
           <h3>${tt('Recept toevoegen')}</h3>
-          <button class="text-btn" data-close>${tt('Sluit')}</button>
+          <button class="text-btn" data-close>${tt('Annuleer')}</button>
         </div>
 
         <section class="add-part" id="partUrl">
-          <h4>${tt('Van een website of video')}</h4>
-          <form class="add-row" id="urlForm" autocomplete="off">
-            <input type="url" name="url" inputmode="url" placeholder="${tt('Plak het adres van het recept')}" autocapitalize="off" autocorrect="off">
-            <button type="button" class="btn ghost small" id="pasteBtn">${tt('Plak')}</button>
+          <p class="people-head">${tt('Van een website of video')}</p>
+          <form class="add-row" id="urlForm" autocomplete="off" novalidate>
+            <input type="url" name="url" inputmode="url" placeholder="${tt('Plak hier de link')}" autocapitalize="off" autocorrect="off">
+            <button class="btn small" id="fetchBtn">${tt('Toevoegen')}</button>
           </form>
-          <button class="btn" id="fetchBtn">${tt('Recept ophalen')}</button>
           <p class="add-help">${tt('Een link van een video op Instagram of TikTok mag ook.')}</p>
           <p class="add-msg" id="addMsg" hidden></p>
         </section>
 
+        <p class="people-head share-other">${tt('Op een andere manier')}</p>
+        <div class="share-opts" id="addOpts">
+          ${opt('shotPick', ICONS.image, tt('Kies screenshot'), 'label', '<input type="file" accept="image/*" multiple id="shotInput" hidden>')}
+          ${opt('shotPaste', ICONS.pasteImage, tt('Plak screenshot'))}
+          ${opt('showText', ICONS.pdf, tt('Plak tekst'), 'button type="button" aria-expanded="false" aria-controls="partText"')}
+          ${opt('manualBtn', ICONS.edit, tt('Zelf invullen'))}
+        </div>
+
         <section class="add-part" id="partText" hidden>
-          <h4>${tt('Tekst plakken')}</h4>
           <p class="add-help">${tt('Open het recept in Safari, selecteer de tekst en kies <strong>Kopieer</strong>. De hele pagina mag ook: menu\'s, reclame en knoppen haalt Ricetta er zelf uit. Een foto kun je daarna in het bewerkscherm plakken met <strong>Plak</strong>.')}</p>
-          <textarea id="pasteText" rows="7" placeholder="${tt('Plak hier de recepttekst')}"></textarea>
+          <textarea id="pasteText" rows="7" placeholder="${tt('Plak hier de recepttekst')}" aria-label="${tt('Plak hier de recepttekst')}"></textarea>
           <button class="btn" id="textBtn">${tt('Recept maken van tekst')}</button>
         </section>
-
-        <section class="add-part" id="partShot">
-          <h4>${tt('Van een screenshot')}</h4>
-          <p class="add-help">${tt('Maak screenshots van het recept (één lange of een paar achter elkaar) en kies of plak ze hier. Ricetta leest de tekst en maakt er een recept van.')}</p>
-          <div class="add-shot-btns">
-            <label class="btn ghost" id="shotPick"><input type="file" accept="image/*" multiple id="shotInput" hidden>${tt('Kies screenshot')}</label>
-            <button type="button" class="btn ghost" id="shotPaste">${tt('Plak screenshot')}</button>
-          </div>
-        </section>
-
-        <div class="add-or"><span>of</span></div>
-        <div class="add-alt">
-          <button class="btn ghost" id="manualBtn">${tt('Zelf invullen')}</button>
-          <button class="link" id="showText">${tt('Recepttekst plakken')}</button>
-        </div>
       </div>`;
     document.body.appendChild(wrap);
     requestAnimationFrame(() => wrap.classList.add('open'));
@@ -658,8 +651,9 @@ const Importer = (() => {
     let gone = false, link = opts.inboxId && isVideo(opts.url) ? opts.url : '';   // link: de video waarvan je de tekst hier zelf plakt
     const close = () => { gone = true; wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 200); };
     const msg = (text, kind = '') => { const m = $$('#addMsg'); m.hidden = !text; m.className = 'add-msg ' + kind; m.innerHTML = text; };
-    const busy = on => { $$('#fetchBtn').disabled = on; $$('#fetchBtn').textContent = on ? tt('Bezig…') : tt('Recept ophalen'); };
-    const showText = (focus = true) => { $$('#partText').hidden = false; $$('#showText').hidden = true; if (focus) $$('#pasteText').focus(); };
+    const busy = on => { $$('#fetchBtn').disabled = on; $$('#fetchBtn').textContent = on ? tt('Bezig…') : tt('Toevoegen'); };
+    const toggleText = on => { $$('#partText').hidden = !on; $$('#showText').setAttribute('aria-expanded', on); };
+    const showText = (focus = true) => { toggleText(true); if (focus) $$('#pasteText').focus(); };
     const openDraft = draft => {
       delete draft.imageUrl; delete draft.foundSections; delete draft.fromScreenshot;
       if (link && !draft.source) draft.source = link;
@@ -670,17 +664,15 @@ const Importer = (() => {
     };
 
     wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
+    sheetDrag({ el: wrap, close });
     if (opts.url) $$('[name=url]').value = opts.url;
     if (opts.message) { msg(opts.message, 'warn'); showText(); }
     $$('#manualBtn').onclick = () => { close(); location.hash = '#/new'; };
-    $$('#showText').onclick = () => showText();
-
-    $$('#pasteBtn').onclick = async () => {
-      try { $$('[name=url]').value = (await navigator.clipboard.readText()).trim(); } catch { $$('[name=url]').focus(); }
-    };
+    $$('#showText').onclick = () => { if ($$('#partText').hidden) showText(); else toggleText(false); };
 
     const go = async () => {
       if ($$('#fetchBtn').disabled) return;   // al bezig
+      if (!$$('[name=url]').value.trim()) { $$('[name=url]').focus(); return; }
       if (navigator.onLine === false) { msg(tt('Geen internet. Probeer het opnieuw als je weer verbinding hebt.'), 'bad'); return; }
       busy(true); msg(''); link = '';
       try {
@@ -718,7 +710,6 @@ const Importer = (() => {
         busy(false);
       }
     };
-    $$('#fetchBtn').onclick = go;
     $$('#urlForm').addEventListener('submit', e => { e.preventDefault(); go(); });
 
     // Screenshots omzetten: kiezen, plakken met de knop, of plakken met het toetsenbord terwijl dit venster open is
@@ -726,7 +717,7 @@ const Importer = (() => {
     const fromShots = async blobs => {
       if (shotBusy || !blobs.length) return;
       shotBusy = true; msg('');
-      $$('#partShot').classList.add('busy');
+      $$('#addOpts').classList.add('busy');
       try {
         const text = await ocrImages(blobs, t => msg(esc(t)));
         const draft = fromPaste(text);
@@ -743,7 +734,7 @@ const Importer = (() => {
       } catch (e) {
         msg(esc(e.message || tt('Het lezen van de screenshot lukte niet.')), 'bad');
       } finally {
-        shotBusy = false; $$('#partShot')?.classList.remove('busy');
+        shotBusy = false; $$('#addOpts')?.classList.remove('busy');
       }
     };
     $$('#shotInput').addEventListener('change', e => fromShots([...e.target.files]));

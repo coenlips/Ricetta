@@ -554,25 +554,29 @@ details.fold > summary h3 { font: 500 17px var(--font-label); text-transform: up
 
 /* Recept toevoegen (plusknop) */
 .add-sheet { max-height: 88vh; overflow-y: auto; }
-.add-part h4 { margin: 8px 0 8px; font: 500 15px var(--font-label); text-transform: uppercase; letter-spacing: .1em; color: var(--mustard); }
-.add-row { display: flex; gap: 8px; margin-bottom: 10px; }
-.add-row input { flex: 1; }
+.add-row { display: flex; gap: 8px; }
+.add-row input { flex: 1; min-width: 0; }
+#fetchBtn { min-width: 116px; margin: 0; }
+.add-row input:placeholder-shown + #fetchBtn { opacity: .45; }   /* nog geen link: lichtrood */
 .btn.small { width: auto; padding: 0 16px; }
 .add-msg { margin: 10px 0 0; font-size: 15px; line-height: 1.4; }
 .add-msg.warn { color: var(--text); background: var(--accent-soft); padding: 10px 12px; border-radius: 3px; }
 .add-msg.bad { color: #d23b3b; }
 .add-msg a { color: var(--accent); font-weight: 600; }
 .add-msg .btn { margin-top: 12px; }
-#fetchBtn + .add-help { margin: 10px 0 0; }
+#partUrl .add-help { margin: 10px 0 0; }
 .add-help { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
 .add-part textarea {
   width: 100%; font: 16px/1.4 -apple-system, system-ui, sans-serif; color: var(--text); background: var(--surface);
   border: 1px solid var(--line); border-radius: 3px; padding: 10px 12px; margin-bottom: 10px; resize: vertical;
 }
-.add-part + .add-part { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
-.add-or { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; color: var(--muted); font: 500 13px var(--font-label); text-transform: uppercase; letter-spacing: .14em; }
-.add-or::before, .add-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
-.add-alt { display: grid; gap: 6px; justify-items: center; }
+/* Vaste plekken voor vijf knoppen, net als in het deelmenu: links uitgelijnd, rechts is ruimte voor een volgende */
+#addOpts { display: grid; grid-template-columns: repeat(5, minmax(0, 66px)); }
+@media (max-width: 359.98px) { #addOpts { grid-template-columns: repeat(4, minmax(0, 66px)); } }   /* smal scherm: anders raken de woorden elkaar */
+#addOpts .share-opt { cursor: pointer; }
+#addOpts.busy { opacity: .45; pointer-events: none; }
+#showText[aria-expanded=true] .share-ic { background: var(--accent); border-color: var(--accent); color: #fff8ee; }
+#partText { margin-top: 16px; }
 .btn:disabled { opacity: .6; }
 .source { margin: 22px 0 0; font-size: 14px; color: var(--muted); }
 .source a { color: var(--accent); }
@@ -3143,11 +3147,6 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 
 /* Bewerken: knop om een foto van het klembord te plakken (naast Wijzig), ook zichtbaar zonder foto */
 .ed-photo button.ph-btn.ph-paste { width: auto; padding: 0 14px; }
-
-/* Recept van een screenshot: twee knoppen naast elkaar; tijdens het lezen niet nog een keer starten */
-.add-shot-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.add-shot-btns .btn { flex: 1 1 140px; margin: 0; text-align: center; cursor: pointer; }
-#partShot.busy .add-shot-btns { opacity: .45; pointer-events: none; }
 
 /* iPhone, typen bij de boodschappen: bovenbalk blijft bovenin, ook als iOS het zichtbare deel verschuift */
 @media (max-width: 699px) { body.shop-typing .topbar { transform: translateY(var(--vv-top, 0px)); transition: none; } }

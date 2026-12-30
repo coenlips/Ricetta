@@ -55,6 +55,12 @@ Verbinden gaat met een uitnodiging (tabel `recepten_invites`, alleen de hash van
 Bij de eerste aanroep na het uploaden vult de server de tabel één keer: wie elkaar ooit een recept stuurde of koos bij het delen, is al verbonden.
 Verwijder de regel `contacts_v1` uit `recepten_kv` niet: dan vult de server opnieuw en komen ook mensen terug die iemand heeft weggehaald.
 
+## Recept uit een video van Instagram of TikTok
+
+Plakt iemand zo'n link, dan haalt `video_info` de openbare tekst onder die ene video op (zonder inloggen, hooguit 40 per account per dag).
+Beide sites staan automatisch ophalen volgens hun voorwaarden niet toe. Willen ze dat we stoppen, of gaat er iets mis: voeg in `recepten_kv`
+een regel toe met `k` = `video_uit` en `v` = `1`. De app vraagt dan om de tekst of een screenshot. Een nieuwe versie is daarvoor niet nodig.
+
 ## Deellinks met voorbeeld
 
 Deelt iemand een recept via WhatsApp of mail, dan gaat de link naar `deel.php?r=CODE`. WhatsApp, Facebook en andere apps lezen

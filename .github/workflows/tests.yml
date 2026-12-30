@@ -37,3 +37,31 @@ jobs:
           name: testresultaten
           path: tests/test-results
           retention-days: 7
+
+  # De echte server (server/api.php) met een lege testdatabase
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: ricetta_test
+          MARIADB_USER: ricetta
+          MARIADB_PASSWORD: ricetta
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: php -v && php -m | grep -E 'pdo_mysql|gd|openssl|curl|mbstring'
+      - run: npm ci
+      - run: node server/video.mjs

@@ -41,13 +41,15 @@ writeFileSync(config, readFileSync(config, 'utf8')
 
 // send_week_mail aanroepen met een Nederlandse tijd ('2027-01-02 18:00'); geeft terug wat de functie antwoordt
 const run = promisify(execFile);
+const warnings = [];   // waarschuwingen van PHP tijdens de weekmail zelf
 const at = async when => {
   const code = `register_shutdown_function(function () use ($argv) { while (ob_get_level()) ob_end_clean();
       fwrite(STDERR, "\\n@@" . send_week_mail(new DateTimeImmutable($argv[2], new DateTimeZone('Europe/Amsterdam')))); });
     ob_start(); $_GET['action'] = 'geen'; $_SERVER['REQUEST_METHOD'] = 'POST'; include $argv[1];`;
-  const { stderr } = await run('php', ['-d', 'display_errors=0', '-r', code, join(S.dir, 'api.php'), when], { encoding: 'utf8' });
+  const { stderr } = await run('php', ['-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=', '-d', 'error_reporting=E_ALL', '-r', code, join(S.dir, 'api.php'), when], { encoding: 'utf8' });
   const m = stderr.lastIndexOf('@@');
   if (m < 0) throw new Error(stderr.slice(0, 500) || 'geen antwoord');
+  warnings.push(...stderr.slice(0, m).split('\n').filter(l => /PHP (Warning|Notice|Deprecated|Fatal|Parse)/.test(l)));
   return stderr.slice(m + 2);
 };
 const clear = () => { S.sql("DELETE FROM recepten_kv WHERE k = 'week_mail'"); mails.length = 0; accept = true; };
@@ -102,7 +104,8 @@ try {
   const retry = [first, await at('2027-01-02 18:30'), await at('2027-01-02 19:00')];
   ok('opnieuw proberen lukt, daarna niet nog eens', retry.join() === 'mislukt,verstuurd,al gedaan' && mails.length === 1, { retry, n: mails.length });
 
-  ok('geen waarschuwingen van PHP', !S.phpErrors().length, S.phpErrors().slice(0, 5));
+  warnings.push(...S.phpErrors());
+  ok('geen waarschuwingen van PHP', !warnings.length, warnings.slice(0, 5));
 } catch (e) { console.error(e); bad++; } finally { S.stop(); smtp.close(); }
 console.log(bad ? `\n${bad} fout` : '\nAlles goed');
 process.exit(bad ? 1 : 0);

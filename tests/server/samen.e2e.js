@@ -43,6 +43,8 @@ const zie = (page, wat, msg) => expect.poll(() => lijst(page), { message: msg, t
 const typ = async (page, ...dingen) => { for (const d of dingen) { await page.fill('#shopAdd [name=item]', d); await page.press('#shopAdd [name=item]', 'Enter'); await expect(page.locator('.shop-name', { hasText: d.replace(/^\d+ /, '') }).first()).toBeVisible(); } await page.evaluate(() => document.activeElement?.blur()); };
 const tik = (page, naam) => page.locator('.shop-item', { has: page.locator('.shop-name', { hasText: naam }) }).first().locator('.shop-text').click();
 const gelijk = page => page.evaluate(async () => { await Samen.sync(); await Samen.sync(); });
+// Na 'Weghalen': de regel boven de lijst klopt altijd (het venster kan één ronde achterlopen)
+const weggehaald = page => expect.poll(async () => { await page.evaluate(() => Samen.sync()); return page.locator('#samenInfo').textContent(); }).toContain('Nog niemand doet mee');
 const titel = page => page.locator('#shopName').textContent();
 
 // Het lijstje van a delen met b, via het menu, de uitnodiging en de link
@@ -183,7 +185,7 @@ test('tweede toestel, stoppen en weghalen', async ({ browser }) => {
   // Anna haalt Bram weg: hij houdt een eigen kopie, op één toestel gemaakt en via de back-up op het andere
   await typ(b, 'ballonnen'); await gelijk(b); await gelijk(a);
   await a.click('#samenInfo'); await a.click('[data-kick]');
-  await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await weggehaald(a);
   await a.evaluate(() => document.querySelectorAll('.sheet [data-close]').forEach(x => x.click()));
   await typ(a, 'geheim'); await gelijk(a);
   await gelijk(b); await b.evaluate(() => Sync.syncNow()); await gelijk(ipad); await ipad.evaluate(() => Sync.syncNow());
@@ -286,7 +288,7 @@ test('met de app dicht: wat nog niet verstuurd was gaat later mee, en weggehaald
   await gelijk(a);
   await zie(a, 'brood, melk*', 'het vinkje is verstuurd');
   await p.close();
-  await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await a.click('#samenInfo'); await a.click('[data-kick]'); await weggehaald(a);
   p = await open();
   await p.evaluate(() => { location.hash = '#/boodschappen'; });
   await zie(p, 'brood, melk*', 'eigen kopie');
@@ -374,7 +376,7 @@ test('antwoord valt weg bij het stoppen: het wordt een eigen lijstje, ook als he
 test('antwoord valt weg als je bent weggehaald: je houdt een eigen kopie', async ({ browser }) => {
   const { a, b } = await samen(browser, 'Weggehaald', ['thee', 'koffie']);
   const keer = await antwoordWeg(b, 'samen_keep');
-  await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await a.click('#samenInfo'); await a.click('[data-kick]'); await weggehaald(a);
   await gelijk(b); await gelijk(b);
   expect(keer()).toBeGreaterThan(0);
   await zie(b, 'thee, koffie');
@@ -463,7 +465,7 @@ test('uitloggen terwijl je net bent weggehaald: je eigen kopie zit in de back-up
   await expect(a.locator('#shopName')).toHaveText('Uit');
   await typ(a, 'thee', 'koffie'); await delen(a, b); await gelijk(b); await backup(b);
   await b.route('**/api.php?action=samen_sync*', r => r.abort());   // Bram merkt het nog niet
-  await gelijk(a); await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await gelijk(a); await a.click('#samenInfo'); await a.click('[data-kick]'); await weggehaald(a);
   await b.unroute('**/api.php?action=samen_sync*');
   expect(await b.evaluate(() => Sync.signOut())).toBe(true);
   const later = (await S.call('login', { name: bram.name, password: bram.password })).data;
@@ -588,10 +590,28 @@ test('delen starten en intussen een ander lijstje openen: het goede lijstje word
   await expect(a.locator('#invCode')).toHaveCount(0);
 });
 
+test('delen mislukt, het venster blijft open, en dan nog eens tikken: er komt maar één gedeelde lijst', async ({ browser }) => {
+  const baas = await nieuw('Baas'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${baas.id}`);
+  const a = await telefoon(browser, baas);
+  await a.evaluate(async () => { await Shopping.createList('Eten', { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); });
+  await expect(a.locator('#shopName')).toHaveText('Eten');
+  await typ(a, 'melk', 'brood'); await gelijk(a); await backup(a);
+  await antwoordWeg(a, 'samen_create');
+  await a.click('#shopLists'); await a.click('[data-act=samen]'); await a.click('#samenStart');
+  await expect(a.locator('[data-err]')).toBeVisible();
+  await gelijk(a);   // de app maakt het delen op de achtergrond af
+  await expect.poll(() => a.evaluate(async () => (await DB.all()).filter(r => r.name === 'Eten' && r.id.startsWith('__shopping')).length)).toBe(0);
+  await a.click('#samenStart'); await expect(a.locator('#invCode')).toBeVisible();
+  await a.reload(); await gelijk(a);
+  expect((await a.evaluate(() => Shopping.listsInfo())).filter(l => l.name === 'Eten').length).toBe(1);
+  expect(Number(S.sql(`SELECT COUNT(*) n FROM recepten_samen_members WHERE user_id = ${baas.id}`)[0].n)).toBe(1);
+  await zie(a, 'melk, brood');
+});
+
 test('uitloggen tijdens het omzetten: er blijft niets op het toestel staan', async ({ browser }) => {
   const { a, b } = await samen(browser, 'Weg ermee', ['geheim']);
   await traag(b, 'list', 800);
-  await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await a.click('#samenInfo'); await a.click('[data-kick]'); await weggehaald(a);
   await b.evaluate(() => { Samen.sync(); }); await b.waitForTimeout(400);
   await b.evaluate(() => Sync.signOut({ force: true })); await b.waitForTimeout(2500);
   expect(await b.evaluate(async () => (await DB.all()).length)).toBe(0);
@@ -600,7 +620,7 @@ test('uitloggen tijdens het omzetten: er blijft niets op het toestel staan', asy
 test('weggehaald, back-up lukt niet, opnieuw uitgenodigd: uitloggen kan weer', async ({ browser }) => {
   const { a, b } = await samen(browser, 'Terug', ['thee']);
   await b.route('**/api.php?action=list*', r => r.abort());
-  await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await a.click('#samenInfo'); await a.click('[data-kick]'); await weggehaald(a);
   await b.evaluate(() => Samen.sync());
   expect(await b.evaluate(() => Sync.signOut())).toBe(false);
   await a.click('#samenInvite'); const code = await a.locator('#invCode').textContent();

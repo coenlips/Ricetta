@@ -2113,6 +2113,7 @@ const Shopping = (() => {
 
   // Dit lijstje gaan delen: de boodschappen verhuizen naar de gedeelde lijst
   async function startSamen() {
+    if (list.samen) return list;   // op de achtergrond al afgemaakt terwijl het venster nog open stond
     const id = list.id;   // het lijstje van de tik, ook als je tijdens het wachten een ander lijstje opent
     if (!await Sync.syncFresh()) throw new Error(tt('Geen verbinding met de server.'));   // eerst gelijk met je andere toestellen
     await reload();

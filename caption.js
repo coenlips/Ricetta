@@ -28,12 +28,12 @@ const Caption = (() => {
   const UNIT = '(?:kg|kilo|g|gr|gram|grams|grammes?|grammi|mg|l|liter|litre|litri|dl|cl|ml|el|eetl|eetlepels?|tl|theel|theelepels?|tbsps?|tbs|tsps?|tablespoons?|teaspoons?|cups?|oz|ounces?|lbs?|pounds?|cloves?|sticks?|cans?|pinch|stuks?|st|stück|snufjes?|snuf|teen|tenen|teentjes?|zehen?|blik(?:ken|je|jes)?|dosen?|pak(?:ken|je|jes)?|zak(?:ken|je|jes)?|bos(?:je|jes|sen)?|bund|takjes?|plak(?:ken|je|jes)?|kop(?:je|jes)?|scheut(?:je|jes)?|hand(?:je|vol|jes)?|bol(?:len|letje|letjes)?|pot(?:je|jes|ten)?|bak(?:je|jes)?|prisen?|cucchiai(?:o|ni|no)?|spicchi(?:o)?|bicchier[ei]|cuill[eè]res?|gousses?|pinc[eé]es?|cucharad(?:it)?as?|dientes?|tazas?|cm)';
   const NUM = '(?:\\d+\\s\\d\\/\\d|\\d+(?:[.,/]\\d+)?|[½¼¾⅓⅔⅛])(?:\\s?[½¼¾⅓⅔⅛])?(?:\\s*(?:[-–x×]|(?:to|tot|bis|à)(?=\\s))\\s*\\d+(?:[.,/]\\d+)?)?';
   // Begint met een hoeveelheid: '200 g feta', '1/2 ui', 'een snufje zout', 'scheutje room'
-  const QTY = new RegExp(`^(?:±|ca\\.?|circa|ongeveer|about)?\\s*(?:${NUM}\\s*${UNIT}${END}\\.?|${NUM}\\s*(?=[${L}(])|(?:een |a |an )?(?:(?:sap|rasp|schil) van (?=een\\b|\\d|½)|(?:juice|zest) of|halve?|half|kwart|paar|beetje|flinke?|grote|kleine|snufje|snuf|scheutje|scheut|handje|handvol|klontje|teentje|takje|bosje|mespunt|drupje|pinch|handful|splash|dash|few)\\b)`, 'i');
+  const QTY = new RegExp(`^(?:±|~|ca\\.?|circa|ongeveer|about)?\\s*(?:${NUM}\\s*${UNIT}${END}\\.?|${NUM}\\s*(?=[${L}(])|(?:een |a |an )?(?:(?:sap|rasp|schil) van (?=een\\b|\\d|½)|(?:juice|zest) of|halve?|half|kwart|paar|beetje|flinke?|grote|kleine|snufje|snuf|scheutje|scheut|handje|handvol|klontje|teentje|takje|bosje|mespunt|drupje|pinch|handful|splash|dash|few)\\b)`, 'i');
   const QTY_END = new RegExp(`(?:^|\\s|\\()${NUM}\\s*${UNIT}\\.?\\)?$`, 'i');                    // 'Zucchero 130 g'
   const COUNT_END = new RegExp(`^[${L}'’]+(?: [${L}'’]+){0,2} \\d{1,2}$`);                       // 'Uova 2': alleen tussen andere ingrediënten
   const WEIGHT = new RegExp(`(?:^|[\\s(])${NUM}\\s*${UNIT}${END}`, 'i');
   // Tijd, oventemperatuur en voedingswaarde: geen ingrediënt
-  const TIME = /^\D{0,14}?\d+(?:\s*[-–]\s*\d+)?\s*(?:min(?:uten|uut|utes?|uti|s)?|uur|uren|u|hours?|hrs?|h|ore|ora|stunden?|heures?|horas?|graden|grad|degrees?|gradi|degr[eé]s|°|º|kcal|cal(?:ories|orie[eë]n)?)(?![A-Za-zÀ-ÿ])/i;
+  const TIME = /^\D{0,14}?\d+(?:\s*[-–]\s*\d+)?\s*(?:min(?:uten|uut|utes?|uti|s)?|uur|uren|u|hours?|hrs?|h|ore|ora|stunden?|heures?|horas?|graden|grad|degrees?|gradi|degr[eé]s|°|º|(?<=\d{3}\s?)[fc]|kcal|cal(?:ories|orie[eë]n)?)(?![A-Za-zÀ-ÿ])/i;
   // '450 kcal | 40g eiwit | 35g koolhydraten': alleen als er niets anders in de regel staat. '100 g eiwit' is een ingrediënt.
   const NUTRI_WORD = /^(?:k?cal|kj|calorie[eë]n|calories|eiwit(?:ten)?|protein|koolhydraten|carbs|vet(?:ten)?|fat|vezels|fib(?:er|re)|suikers?|sugars?|macro['’]?s?|voedingswaarden?|energie|energy|totaal|total|per|portie|serving|persoon|stuk|wrap|kom|bowl|bord|voor|gram|ongeveer|circa|ca|en|and|het|de|hele|recept|nutrition|info|of|g|gr)$/i;
   function isNutri(t, before) {
@@ -46,7 +46,7 @@ const Caption = (() => {
 
   const STEPWORD = /^(?:stap|step|schritt|[eé]tape|paso)\s*\d*\s*:?$/i;   // alleen 'Stap 1'
   const STEPNO = /^(?:stap|step|schritt|[eé]tape|paso)?\s*(\d{1,2})\s*(?:[.):](?!\d)|[-–](?=\s+[^\d\s]))\s*/i;
-  const BULLET = /^(?:[•◦▪▫■□●○◆◇‣·*~→➤✓✔☑✅❗️]|[-–—](?=\s*\S))\s*/u;
+  const BULLET = /^(?:[•◦▪▫■□●○◆◇‣·*→➤✓✔☑✅❗️]|~(?=\s*\p{L})|[-–—](?=\s*\S))\s*/u;
   // Lijkt op iets wat je moet doen, maar is een ingrediënt
   const NO_VERB = '(?:stir[- ]?fry|freeze[- ]dried|roast(?:ed)? (?:beef|chicken|pork|lamb|potato|pepper|garlic|tomato|red|peanut)|warm (?:water|melk|milk|broth|bouillon)|top (?:quality|sirloin|round)|bake?ing|bak en braad|bak ?(?:meel|boter|poeder)|roer ?bak|kook ?room|melt cheese|use by|season(?:ing|ed)|cook(?:ing|ed)|vet ?vrij|vries ?droog|snij ?bo(?:on|nen)|fruit (?:naar|van|to|of|for))';
   // Begint met wat je moet doen. 'Rasp van 1 citroen' en 'mix van sla' zijn wel ingrediënten.
@@ -75,7 +75,7 @@ const Caption = (() => {
   const NOTE = /^(?:tips?|notes?|notities|opmerking(?:en)?|let op|bewaar(?:tips?|advies)|serveertips?|variatie(?:tips?)?|hinweis|tipp|consiglio|astuce|reacties|comments|beoordelingen|reviews)\s*(?::\s*(.*)|)$/i;
 
   // 'Instructies van de oven volgen.' en 'Ingrediënten mengen in een kom.' zijn gewone zinnen, geen kopjes
-  const plainText = (m, t) => !/^\s*[:(?!–👇-]/u.test(m[2]) && /[.!]$/.test(t) && words(m[2]) >= 2;
+  const plainText = (m, t) => !/^\s*[(?!–👇-]|^[^:]{0,40}:/u.test(m[2]) && /[.!]$/.test(t) && words(m[2]) >= 2;
   const heading = (re, t) => { const m = re.exec(t.replace(/[*_]/g, '')); return m && !plainText(m, t) ? m : null; };
 
   /* ---------- Regels maken ---------- */
@@ -88,8 +88,9 @@ const Caption = (() => {
     return `${before.trimEnd()}\n${head.trim()}: `;
   }).split('\n').map(x => x.trim()).filter(Boolean);
   const CHAT = /\s+(?=(?:Buon appetito|Bon app[eé]tit|Guten Appetit|Eet ?smakelijk|Smakelijk|Enjoy|Geniet|Volg|Sla|Bewaar|Save|Follow|Folgt|Wie|Wat|Welk|Tag|Like|Reageer|Bereiding|Werkwijze)\b)/;
-  // Een kreet achter een zin ('Serveer met kaas. Smakelijk!', '… and enjoy!'). Los 'smakelijk' alleen na een leesteken: 'maak het smakelijk' blijft heel.
-  const BYE = /(?:^|(?<=[.!?,;:])\s*|\s+(?!smakelijk))(?:(?:&|\+|and|en|und|e)\s+)?(?:enjoy|smullen(?: maar)?|eet ?smakelijk|smakelijk|buon appetito|guten appetit|bon app[eé]tit|geniet(?: ervan)?)\s*[.!]*$/i;
+  // Een kreet achter een zin: 'Serveer met kaas. Smakelijk!', '… and enjoy!'. Losse woorden alleen na een leesteken of 'en': 'maak het smakelijk'
+  // en 'waar je van geniet' blijven heel.
+  const BYE = /(?:(?:^|(?<=[.!?,;:])\s*|\s+)(?:(?:&|\+|and|en|und|e)\s+)?(?:smullen maar|eet ?smakelijk|buon appetito|guten appetit|bon app[eé]tit|geniet ervan)|(?:^|(?<=[.!?,;:])\s*|\s+(?:&|\+|and|en|und|e)\s+)(?:enjoy|smullen|smakelijk|geniet))\s*[.!]*$/i;
 
   const strip = s => s.replace(EMOJI, ' ').replace(/\s+/g, ' ').trim();
   const words = s => s.split(/\s+/).filter(Boolean).length;
@@ -110,13 +111,13 @@ const Caption = (() => {
   // '1. Oven aan; 2. Snijd de ui; 3. Bak alles' op één regel: elke stap een eigen regel
   function numbered(l) {
     const at = [];
-    for (const m of l.matchAll(/(?:^|\s)(\d{1,2})[.)](?:\s+(?=\S)|(?=[^\d\s]))/g)) if (+m[1] === at.length + 1) at.push(m.index);
+    for (const m of l.matchAll(/(?:^|\s)(\d{1,2})[.)](?=\s+\S|[^\d\s])/g)) if (+m[1] === at.length + 1 && !/(?:^|\s)(?:in|op|van|voor|naar|met|tot|of|into|for|to|by)$/i.test(l.slice(0, m.index))) at.push(m.index);   // 'deel het deeg in 4.' is geen stap 4
     if (at.length < 2) return [l];
     return [l.slice(0, at[0]), ...at.map((p, i) => l.slice(p, at[i + 1]))].map(x => x.trim()).filter(Boolean);
   }
 
   // Hier begint een nieuwe zin: na een punt, maar niet na een afkorting. Ook '… kaas. 25 min op 200 graden'.
-  const NEW = /(?<!(?:^|[\s\d(])(?:[cC]a|[eEtT]l|[eE]etl|[tT]heel|gr?|st|pers|evt|bijv|min|max|nr|no|tbsp|tsp|oz|kg|ml|dl|l|incl|excl))[.!]+\s+(?=\p{L}{2}|\d+(?:\s*-\s*\d+)?\s*(?:min(?:uten|uut|utes?|s)?|uur|u|hours?|hrs?)(?!\p{L}))/u;
+  const NEW = /(?<!(?:^|[\s\d(])(?:[cC]a|[tT]heel|[eE]etl|pers|evt|bijv|max|nr|no|T|c|pkgs?|pkt|qt|pt|ct|med|lg|sm|ong|gesn|incl|excl|approx|z|Stk|Pck|Msp))(?<!(?:^|[\s\d(])(?:[eEtT]l|EL|TL|gr?|st|tbsps?|tsps?|oz|lbs?|min|kg|ml|cl|dl|l)(?=[.!]+\s+[\p{Ll}\d]))[.!]+\s+(?=\p{L}{2}|\d+(?:\s*-\s*\d+)?\s*(?:min(?:uten|uut|utes?|s)?|uur|u|hours?|hrs?)(?!\p{L}))/u;
   // Het laatste stukje van een rij, met de bereiding er meteen achter: 'fruit naar keuze Alles mengen en laten staan.'
   function lastBit(x) {
     const at = [...x.matchAll(/(?<=[\p{Ll})])\s+(?=\p{Lu}\p{Ll}+\s)/gu)].map(m => m.index).find(i => { const rest = x.slice(i).trim(); return words(rest) >= 3 && /[.!]/.test(rest) && (VERB.test(rest) || /^(?:Alles|Eerst|Daarna|Dan|Alle)\s/.test(rest)); });
@@ -124,15 +125,18 @@ const Caption = (() => {
   }
   // Een hele rij hoeveelheden achter elkaar, zonder kopje: 'Pasta pesto! 250 g pasta 2 el pesto 100 ml room Kook de pasta.'
   function sentence(l) {
-    if (STEPNO.test(l) || VERB.test(l.replace(BULLET, '')) || new RegExp(`^(?:${ING_WORD}|${STEP_WORD})${END}`, 'i').test(strip(l))) return [l];
+    if (isIng(l) || STEPNO.test(l) || VERB.test(l.replace(BULLET, '')) || new RegExp(`^(?:${ING_WORD}|${STEP_WORD})${END}`, 'i').test(strip(l))) return [l];
+    const names = pieces(strip(l));
+    if (names.length >= 2 && names.every(x => NAME_FIRST.test(x.trim()))) return [l];   // 'bloem 200 g suiker 100 g': knipt read() zelf
     // Vanaf de eerste hoeveelheid waar een echte rij begint: minstens drie, waarvan één met een maat
     for (const m of l.matchAll(new RegExp(`(?<=\\s)(?=(?:(?:±|~|ca\\.?|circa|ongeveer|about)\\s*)?${NUM}\\s*[\\p{L}(]|(?:een |a )?(?:snufje|scheut|scheutje|handje|handvol|klontje|mespunt|pinch of|splash of|handful of) )`, 'giu'))) {
-      const at = m.index, before = l.slice(0, at).trim(), [run, rest = ''] = lastBit(l.slice(at)), [first, then = ''] = run.replace(NEW, '\n').split('\n'), got = pieces(first);
+      const at = m.index, before = l.slice(0, at).trim(), [run, rest = ''] = lastBit(l.slice(at)), first = run.replace(NEW, '\n').split('\n')[0], after = run.slice(first.length).split(/[.!]+\s+/), got = pieces(first);
       const fresh = /(?:[.!?…]|\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{FE0F}\u{1F3FB}-\u{1F3FF}])$/u.test(before);
       if (/[\d½¼¾⅓⅔±~/–-]$|(?:^|\s)(?:ca\.?|circa|ongeveer|about|x)$/i.test(before)) continue;   // midden in een hoeveelheid: '1 1/2 cups'
+      if (got.length && new RegExp(`^${NUM}\\s*(?:${UNIT})?[.,]?$`, 'i').test(got[0].trim())) continue;   // 'bloem 200 g, suiker 100 g': het getal hoort bij de naam ervoor
       if (/:$/.test(before) && got.length >= 3 && isIng(got[0])) return [l];   // 'Recept: 200 g pasta, 1 ui, …' knipt read() zelf
       if (/:$/.test(before) || (!fresh && words(before) > 8 && got.filter(x => isIng(x) && WEIGHT.test(x)).length < 3) || got.length < 3 || !isIng(got[0]) || words(got[0]) > 7) continue;
-      if (got.filter(isIng).length < (fresh ? 2 : 3) || !(got.some(x => WEIGHT.test(x)) || (fresh && VERB.test(then)))) continue;
+      if (got.filter(isIng).length < (fresh ? 2 : 3) || !(got.some(x => WEIGHT.test(x)) || (fresh && after.some(x => VERB.test(x.trim()))))) continue;
       return [before, `Ingredients: ${run}`, rest].filter(Boolean);
     }
     return [l];
@@ -164,7 +168,7 @@ const Caption = (() => {
   /* ---------- Ingrediënten op één regel ---------- */
 
   // '4 filets 1/2 cup olijven 1 ui 2 tl zout Zwarte peper, naar smaak': knippen bij elke nieuwe hoeveelheid
-  const NO_CUT = /(?:^|\s)(?:\d+|[-–x×+/&(±~]|of|or|à|a|to|tot|bis|ca\.?|circa|ongeveer|about|van|op|at|for|voor|per|no\.?|nr\.?|type|tipo|maat|size|en|and|und|et|e|y)$/i;
+  const NO_CUT = /(?:^|\s)(?:\d+|[-–x×+/&(±~]|of|or|à|a|to|tot|bis|ca\.?|circa|ongeveer|about|van|op|at|for|voor|per|no\.?|nr\.?|type|tipo|maat|size|en|and|und|et|e|y|plus|met|with)$/i;
   function cuts(s) {
     const at = [];
     for (const m of s.matchAll(new RegExp(`(?<=\\s)(?=(?:(?:±|~|ca\\.?|circa|ongeveer|about)\\s*)?${NUM}\\s*[${L}(@]|(?:een |a )?(?:snufje|scheut|scheutje|handje|handvol|klontje|mespunt|pinch of|splash of|handful of|(?:sap|rasp|schil) van|(?:juice|zest) of) )`, 'gi'))) {
@@ -177,9 +181,17 @@ const Caption = (() => {
     }
     return at;
   }
+  const NAME_FIRST = new RegExp(`^\\p{L}[^,;\\d½¼¾]*?\\s${NUM}\\s*(?:${UNIT})?\\.?$`, 'iu');   // 'bloem 200 g'
   function pieces(a) {
+    // Naam vóór de hoeveelheid: 'bloem 200 g, suiker 100 g', of zonder komma's
+    const items = a.split(/\s*[;•]\s*|,\s+(?![^(]*\))/).filter(Boolean);
+    if (items.length >= 2 && items.filter(x => NAME_FIRST.test(x.trim())).length * 2 > items.length) return items;
+    if (items.length === 1 && !QTY.test(a) && WEIGHT.test(a) && QTY_END.test(a.trim())) {
+      const list = a.trim().split(new RegExp(`(?<=\\s${NUM}\\s*${UNIT}\\.?)\\s+(?=\\p{L})`, 'iu'));
+      if (list.length >= 2 && list.every(x => NAME_FIRST.test(x))) return list;
+    }
     const at = cuts(a), loose = at.filter(p => !/[,;•]$/.test(a.slice(0, p).trimEnd()));
-    if (loose.length < 2) return a.split(/\s*[;•]\s*|,\s+(?![^(]*\))|\s+(?:en|and|und|et)\s+(?=\d)/).filter(Boolean);
+    if (loose.length < 2) return a.split(/\s*[;•]\s*|,\s+(?![^(]*\))|(?<![\d½¼¾⅓⅔])\s+(?:en|and|und|et)\s+(?=\d)/).filter(Boolean);
     const out = [];
     [0, ...at].forEach((p, i, all) => {
       // Erachter kan nog iets zonder hoeveelheid staan: 'zout Zwarte peper, naar smaak Citroen, voor erbij'
@@ -209,7 +221,7 @@ const Caption = (() => {
   const EMOJI_FIRST = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
   const isPoint = l => BULLET.test(strip(l)) || EMOJI_FIRST.test(l);
   const maybeIng = l => isIng(l) || COUNT_END.test(bare(l));
-  const isVerb = t => (VERB.test(t) && (words(t) >= 3 || (words(t) === 2 && /[.!]$/.test(t)))) || (VERB_END.test(t) && (!QTY.test(t) || isTime(t)));
+  const isVerb = t => (VERB.test(t) && (words(t) >= 3 || /[.!]$/.test(t))) || (VERB_END.test(t) && (!QTY.test(t) || isTime(t))) || /^(?:(?:en |and )?(?:klaar|done|ready|fertig|(?:et )?voil[aà]))[.!]*$/i.test(t);
   // De praatjes aan het eind van een regel weg: 'Laat afkoelen. Wat zou jij erbij eten? Volg ons'. Leeg als er niets overblijft.
   const isChat = x => PROMO.test(x) || CODE.test(x) || ASK.test(x);
   const isCry = x => CRY.test(x.replace(/\s+/g, ' ').trim());
@@ -224,7 +236,7 @@ const Caption = (() => {
     const t = l.replace(BULLET, ''), n = words(t);
     if (isVerb(t) && (!sure || n >= 7 || (n >= 3 && /[.!]$/.test(t)))) return true;
     if (bullets && BULLET.test(l)) return false;      // opsomming: hoort bij de ingrediënten
-    if (isTime(t) && n >= 4) return true;
+    if (isTime(t) && (n >= 4 || /[.!]$/.test(t))) return true;
     if (QTY.test(t) || QTY_END.test(t)) return false;
     return n >= 7 || (n >= 4 && /[.!]$/.test(t));
   }
@@ -237,7 +249,8 @@ const Caption = (() => {
     const count = a => a.filter(x => x[0] !== '#').length;
 
     const addIng = l => {
-      let t = strip(l.replace(/^\P{L}*?(?=[\p{L}\d½¼¾⅓⅔⅛±(])/u, '')).replace(BULLET, '');
+      let t = strip(l.replace(/^\P{L}*?(?=[\p{L}\d½¼¾⅓⅔⅛±~(])/u, '')).replace(/\s*\|\s*$/, '');
+      if (!/^~/.test(t)) t = t.replace(BULLET, '');
       if (STEPNO.test(t) && QTY.test(t.replace(STEPNO, ''))) t = t.replace(STEPNO, '');
       t = t.replace(/\(\s+/g, '(').replace(/[;,]$/, '').replace(/(?<!(?:^|\s)(?:el|tl|gr?|st|kg|ml|cl|dl|l|pers|evt|enz|etc|ca)|\.\p{L})\.$/iu, '').trim();
       if (/\p{L}/u.test(t)) ing.push(loud(t) ? t.toLocaleLowerCase('nl') : t);
@@ -247,7 +260,7 @@ const Caption = (() => {
       if (!keep) t = noChat(t);
       if (t && !PROMO.test(t) && !STEPWORD.test(t)) steps.push(capital(loud(t) ? t.toLocaleLowerCase('nl') : t));
     };
-    const sentences = s => s.trim().split(/(?<!(?:^|[\s\d])(?:ca|[eEtT]l|gr?|st|pers|evt|bijv|nr|no|tbsp|tsp)\.)(?<!(?:^|[\s\d])(?:min|max|incl|excl|approx|oz|kg|ml|dl|l)\.(?=\s+[\p{Ll}\d]))(?<=[.!])\s+(?=[\p{L}\d])/u).forEach(x => addStep(x));
+    const sentences = s => s.trim().split(/(?<!(?:^|[\s\d])(?:ca|[eEtT]l|gr?|st|pers|evt|bijv|nr|no|tbsps?|tsps?|lbs?|c)\.)(?<!(?:^|[\s\d])(?:min|max|incl|excl|approx|oz|kg|ml|dl|l)\.(?=\s+[\p{Ll}\d]))(?<=[.!])\s+(?=[\p{L}\d])/u).forEach(x => addStep(x));
     // 'Nodig: 200 g feta, 1 courgette. Bak 20 min op 200 graden.' → losse ingrediënten, en de rest is bereiding
     const inline = rest => {
       const cut = rest.search(NEW);
@@ -330,19 +343,20 @@ const Caption = (() => {
       }
       m = heading(STEP, t);
       if (m && (words(t) <= 7 || /^[^:]{0,40}:/.test(t)) && (part !== 'head' || !isIng(next))) {
-        const tail = m[2].replace(/^[^:]*:\s*/, x => (x.length < 30 ? '' : x)).replace(/^[\s:.?!\-–]+/, ''), about = FOR.exec(m[2].replace(/^[\s:(]+|[):\s]+$/g, ''));
+        const tail = m[2].replace(/^[^:]*:\s*/, x => (x.length < 30 ? '' : x)).replace(/^[\s:.?!\-–]+/, ''), about = /[.!]\s*$/.test(m[2]) ? null : FOR.exec(m[2].replace(/^[\s:(]+|[):\s]+$/g, ''));   // 'Method: For more flavour, add lime.' is een stap
         part = 'steps';
         if (about) steps.push('# ' + capital(about[0]));
         else if (/\p{L}{3}/u.test(tail) && !(isTime(tail) && words(tail) <= 3)) sentences(tail);
         continue;
       }
-      if (STEPWORD.test(t) && (part !== 'head' || !isIng(next))) { part = 'steps'; continue; }
+      if (STEPWORD.test(t) && !isIng(next)) { part = 'steps'; continue; }
+      if (STEPWORD.test(t) && part !== 'head') continue;
       if (RECIPE.test(t)) { if (part === 'ing' && count(ing) >= 2 && !isIng(next)) part = 'steps'; continue; }   // 'La recette :' onder de ingrediënten
       m = NOTE.exec(t);
       if (m && part !== 'head') { if (m[1]) notes.push(t); else part = 'notes'; continue; }
       if (isNutri(t, nutri)) { notes.push(t); nutri = true; continue; }
       nutri = false;
-      const serves = /(?:serves|servings?|porties|personen|yields?)\s*:?\s*(\d{1,2})(?!\d|\s*(?:min|g\b))/i.exec(t);
+      const serves = /(?<!\d\s*)(?:serves|servings?|porties|personen|yields?)\s*:?\s*(\d{1,2})(?=\s*(?:$|[|,;)·]|personen|people|persons|porties))/i.exec(t);
       if (serves && !servings && part !== 'steps') servings = +serves[1];
 
       // 'Voor 4 personen:' vlak boven de lijst, of met de hele lijst erachter
@@ -362,7 +376,7 @@ const Caption = (() => {
       const name = people && part === 'head' ? t.replace(PEOPLE, ' ').replace(/[().]/g, ' ').replace(/(?:^|\s)(?:voor|for|per|recept|recipe|ongeveer|circa|ca|serves|makes|pour|f[uü]r|para|di|de|ricetta)(?=\s|$|:)/gi, ' ').replace(/[\s:]+/g, ' ').trim() : '';
       if (words(t) <= 8 && !head.length && /\p{L}{3}/u.test(name) && !isIng(name)) { head.push(name); if (isIng(next)) { part = 'ing'; bullets = BULLET.test(next); } continue; }   // 'Bami (4 pers.)'
       if (people && words(t) <= 6 && !isIng(t.replace(people[0], '').trim() || 'x')) { if (part === 'head' && isIng(next)) { part = 'ing'; bullets = BULLET.test(next); } continue; }
-      if (words(t) <= 4 && !STEPNO.test(t) && (part === 'head' ? isFact(t) : part === 'ing' && isTime(t))) { facts.push(t); continue; }
+      if (words(t) <= 4 && !STEPNO.test(t) && (part === 'head' ? isFact(t) : part === 'ing' && isTime(t) && !/[.!]$/.test(t))) { facts.push(t); continue; }
 
       if (part === 'head') {
         // Zonder kopje: twee regels achter elkaar die met een hoeveelheid beginnen, of een opsomming
@@ -392,6 +406,9 @@ const Caption = (() => {
         // KOPJE IN HOOFDLETTERS tussen gewone regels
         if (loudHead(t) && isIng(next) && !isIng(l) && /\p{Ll}{3}/u.test(raw)) { ing.push('# ' + capital(t.toLocaleLowerCase('nl'))); continue; }
         if (FOR.test(t) && words(t) <= 5 && isIng(next)) { ing.push('# ' + capital(t)); continue; }
+        // Meer ingrediënten op één regel: '200 g pasta, 1 ui, 2 el olie' of 'bloem 200 g, suiker 100 g, boter 50 g'
+        const many = isVerb(t) ? [] : pieces(t.replace(/\.$/, ''));
+        if (many.length >= 3 && many.filter(x => isIng(x) || NAME_FIRST.test(x.trim())).length * 3 >= many.length * 2) { many.forEach(addIng); continue; }
         const sure = k < lastHead;
         if (count(ing) && ((isDoing(strip(l), bullets, sure) && (STEPNO.test(t) || !moreIng(k))) || (!sure && gap.has(k) && doingBlock(k)))) { part = 'steps'; addStep(l); continue; }
         addIng(l);
@@ -430,7 +447,7 @@ const Caption = (() => {
     })[0] || '';
     if (first) {
       title = first.replace(/^(?:recept|recipe|ricetta|rezept|recette)(?: (?:voor|for))?(?: \d+ \p{L}+)?\s*:\s*/iu, '');
-      const dash = title.replace(/(?:\s*[–—|]|(?<=\p{L})-|\s-)\s.*$/u, '');
+      const dash = title.replace(/(?:(?<![\d½¼¾]\s*)[–—|]|(?<=\p{L})-|(?<![\d½¼¾+]\s*)\s-)\s.*$/u, '').trim();
       if (words(dash) >= 2 || /[–—|]/.test(title)) title = dash;
       const end = title.search(/[.!?](?:\s|$)/);
       if (end >= 8) title = title.slice(0, end);

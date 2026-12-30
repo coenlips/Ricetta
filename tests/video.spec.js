@@ -430,7 +430,7 @@ test('een andere taal of een tweede recept eronder: naar de notities, en een vla
 
 test('regels van twee recepten door elkaar gehusseld: elk woord en elke hoeveelheid staat nog ergens', () => {
   const maak = require('./videotekst.js'), woorden = s => s.toLowerCase().match(/\p{L}{2,}|\d+(?=\s*\p{L})|[½¼¾]/gu) || [], fout = [];
-  let seed = 7; const R = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  let seed = 7; const R = n => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; };
   for (let n = 1; n <= 1500; n++) {
     const twee = [maak(n * 101), maak(n * 7907)], regels = twee.flatMap(m => m.tekst.split('\n'));
     for (let i = regels.length - 1; i > 0; i--) { const j = R(i + 1); [regels[i], regels[j]] = [regels[j], regels[i]]; }
@@ -468,7 +468,7 @@ test('ronde 5: "1 1/2" houdt zijn hele getal als er een naam met dubbele punt vo
 
 test('een kreet achter een zin hapt geen letters weg, en een hoeveelheid blijft heel', () => {
   const laatste = z => lees('Soep\nIngrediënten:\n1 ui\n200 g wortel\nBereiding:\nSnijd alles.\n' + z).doe.pop();
-  for (const [zin, wil] of [['Bak goud en geniet!', 'Bak goud'], ['Schep de saus door de groente eet smakelijk', 'Schep de saus door de groente'], ['Serve with rice enjoy!', 'Serve with rice'], ['Laat rusten & enjoy', 'Laat rusten'], ['Bestrooi met kaas. Eet smakelijk!', 'Bestrooi met kaas.'], ['Maak het smakelijk.', 'Maak het smakelijk.'], ['Werk af met limoen smakelijk!', 'Werk af met limoen smakelijk!']]) expect(laatste(zin)).toBe(wil);
+  for (const [zin, wil] of [['Bak goud en geniet!', 'Bak goud'], ['Schep de saus door de groente eet smakelijk', 'Schep de saus door de groente'], ['Serve with rice, enjoy!', 'Serve with rice'], ['Top with whatever you enjoy.', 'Top with whatever you enjoy.'], ['Laat rusten & enjoy', 'Laat rusten'], ['Bestrooi met kaas. Eet smakelijk!', 'Bestrooi met kaas.'], ['Maak het smakelijk.', 'Maak het smakelijk.'], ['Werk af met limoen smakelijk!', 'Werk af met limoen smakelijk!']]) expect(laatste(zin)).toBe(wil);
   expect(lees('Brood ca. 500 g bloem 7 g gist 1 1/2 tl zout 300 ml water Kneed alles goed.').ing).toEqual(['ca. 500 g bloem', '7 g gist', '1 1/2 tl zout', '300 ml water']);
   expect(lees('Kaasding! ± 250 g kaas 2 el olie 1 tl zout Bak alles in de oven.').ing).toEqual(['± 250 g kaas', '2 el olie', '1 tl zout']);
 });
@@ -497,3 +497,14 @@ test('ronde 6: naam voor de hoeveelheid ("bloem 200 g, suiker 100 g") houdt elk 
   expect(ing.find(x => x.includes('200'))).toContain('bloem');
   expect(ing.find(x => x.includes('100'))).toContain('suiker');
 });
+
+test('meer ingrediënten op één regel onder een kopje: elk een eigen regel, met het goede getal', () => {
+  for (const [rij, wil] of [['200 g pasta, 1 ui, peper en zout', ['200 g pasta', '1 ui', 'peper en zout']], ['bloem 200 g suiker 100 g boter 50 g', ['bloem 200 g', 'suiker 100 g', 'boter 50 g']], ['1-1/2 cups flour, 2 eggs, 1 tsp salt', ['1-1/2 cups flour', '2 eggs', '1 tsp salt']],
+    ['~50 g kaas, 1 ei, 2 el olie', ['~50 g kaas', '1 ei', '2 el olie']], ['1 cup plus 2 tbsp flour, 1 egg, 1 cup milk', ['1 cup plus 2 tbsp flour', '1 egg', '1 cup milk']], ['3 tomaten, in blokjes', ['3 tomaten, in blokjes']]])
+    for (const t of [`Taart\nIngrediënten:\n${rij}\nBereiding:\nBak.`]) expect(lees(t).ing).toEqual(wil);
+});
+
+test('Step 1 boven de ingrediënten: de lijst blijft een ingrediëntenlijst', () => {
+  expect(lees('Cake\nIngredients:\nStep 1\n200 g flour\n2 eggs\nMethod:\nStep 1\nMix.\nStep 2\nBake.')).toMatchObject({ ing: ['200 g flour', '2 eggs'], doe: ['Mix.', 'Bake.'] });
+});
+

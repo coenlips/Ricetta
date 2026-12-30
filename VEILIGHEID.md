@@ -38,6 +38,7 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 - Recepten van websites ophalen: alleen openbare adressen, elke doorverwijzing opnieuw gecontroleerd.
 - `config.php` (met het databasewachtwoord) staat niet in git.
 - Bij delen zijn alleen namen zichtbaar van mensen die elkaar kennen (`recepten_contacts`, sinds 1.82.0). Verder is een naam te zien bij wie met iedereen in Ricetta deelt, en voor wie een deellink of uitnodiging van diegene opent. Verbinden gaat met een uitnodiging: de code staat alleen als hash in de database, werkt een week en hooguit tien keer. Foute codes en geweigerde aanmeldingen zijn beperkt per internetadres.
+- Gedeelde boodschappenlijst (proef, sinds 1.82.1): alleen wie meedoet, kan een lijst lezen of wijzigen; dat wordt bij elk verzoek opnieuw gekeken. Alleen de maker nodigt uit, met een code voor één persoon, en kan iemand weghalen. Hooguit 500 boodschappen, 10 mensen en 20 lijsten. Van een boodschap bewaart de server alleen bekende velden; plaatjes alleen als echte kleine foto of van Open Food Facts. Klantkaarten en de koppeling met de Paklijst gaan nooit mee.
 - Nieuwe accounts delen met niemand, tot iemand daar zelf voor kiest (sinds 1.81.0).
 - De pagina bij een deellink (`server/deel.php`) toont alleen de naam en de foto van een recept dat iemand zelf met een link deelt. Teksten worden ge-escaped, er geldt een eigen Content-Security-Policy en zoekmachines mogen de pagina niet opnemen.
 - Herkomst tellen: alleen een kanaal van een vaste lijst, los van naam en account.

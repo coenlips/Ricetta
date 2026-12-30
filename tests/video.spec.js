@@ -398,3 +398,23 @@ test('kopjes in hoofdletters, een lijst zonder hoeveelheden en een pijltje op é
   expect(lees('Chicken alfredo\n- chicken\n- fettuccine\n- cream\n- garlic\nCook the pasta and stir everything together.')).toMatchObject({ ing: ['chicken', 'fettuccine', 'cream', 'garlic'], doe: ['Cook the pasta and stir everything together.'] });
   expect(lees('Ovenpasta 😍 500 g cherrytomaten 1 boursin 250 g pasta scheutje olie 👉 alles in een ovenschaal, 25 min op 200 graden')).toMatchObject({ titel: 'Ovenpasta', ing: ['500 g cherrytomaten', '1 boursin', '250 g pasta', 'scheutje olie'], doe: ['Alles in een ovenschaal, 25 min op 200 graden'] });
 });
+
+/* ---------- Tester, ronde 4: niets mag helemaal verdwijnen ---------- */
+
+const alles = t => { const c = Caption.read(t); return [c.title, c.description, ...c.ingredients, ...c.steps, ...c.notes].join('\n'); };
+const soep = stap => `Soep\nIngrediënten:\n1 pompoen\n500 g wortel\nBereiding:\nSnijd de groente.\n${stap}\nPureer alles.`;
+
+test('gewone kookzinnen die op een oproep lijken staan nog ergens', () => {
+  const zinnen = ['Liefst een nacht in de koelkast laten opstijven.', 'Drop a tablespoon of dough onto the tray.', 'Share it between 4 bowls.', 'For more flavour, add lime juice.',
+    'Kijk op de verpakking voor de kooktijd.', 'Deel het met een mes in vieren.', 'Stuur het deeg door de machine.', 'Sla op in de koelkast.', 'Bewaar voor straks 2 el saus.', 'Wie wil strooit er kaas over.'];
+  expect(zinnen.filter(z => !alles(soep(z)).includes(z.replace(/\.$/, '')))).toEqual([]);
+});
+
+test('een vraag over het recept op een eigen regel staat nog ergens', () => {
+  expect(alles(soep('Heb je geen bouillon?\nGebruik water met zout.'))).toContain('Heb je geen bouillon?');
+});
+
+test('een vlaggetje als versiering of een regel "En:" laat de rest niet verdwijnen', () => {
+  expect(alles('Carbonara\nIngredienti:\n200 g spaghetti\n2 uova\n🇮🇹\nProcedimento:\nCuocete la pasta.')).toContain('Cuocete la pasta');
+  expect(alles('Salade\nIngrediënten:\n2 tomaten\n1 komkommer\nEn:\n50 g feta\nBereiding:\nMeng alles.')).toContain('50 g feta');
+});

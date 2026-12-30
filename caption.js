@@ -236,11 +236,12 @@ const Caption = (() => {
       }
       return doing > 0 || (ends >= 2 && ends === n);
     };
-    const headAhead = k => list.slice(k + 1).some(x => { const t = bare(x); return STEP.test(t) && (words(t) <= 7 || /^[^:]{0,40}:/.test(t)); });
+    let lastHead = -1;   // het laatste kopje voor de bereiding: daarboven staan de ingrediënten
+    list.forEach((x, i) => { const t = bare(x); if (STEP.test(t) && (words(t) <= 7 || /^[^:]{0,40}:/.test(t))) lastHead = i; });
     // 'stir fry sauce', 'roast beef slices': na een regel zonder punt komt nog een gewoon ingrediënt
     const moreIng = k => {
       if (/[.!]$/.test(bare(list[k])) || words(bare(list[k])) > 5) return false;
-      for (let j = k + 1; j < list.length && !gap.has(j); j++) {
+      for (let j = k + 1; j < Math.min(list.length, k + 60) && !gap.has(j); j++) {
         const t = bare(list[j]);
         if (!t || PROMO.test(t) || ING.test(t) || STEP.test(t)) break;
         if (isIng(list[j]) || (words(t) <= 3 && !VERB.test(t) && !VERB_END.test(t) && !/[.!?:]$/.test(t) && !isTime(t) && !STEPNO.test(t))) return true;
@@ -250,7 +251,7 @@ const Caption = (() => {
     // Een opsomming zonder kopje, met minstens één hoeveelheid erin: '• rijst • 2 eieren • sojasaus'
     const listFrom = k => {
       let n = 0, qty = 0;
-      for (let j = k; j < list.length && isPoint(list[j]); j++) { if (isVerb(bare(list[j])) || (!BULLET.test(strip(list[j])) && !isIng(list[j]) && !noun(list[j]))) break; n++; if (isIng(list[j])) qty++; }
+      for (let j = k; j < Math.min(list.length, k + 60) && isPoint(list[j]); j++) { if (isVerb(bare(list[j])) || (!BULLET.test(strip(list[j])) && !isIng(list[j]) && !noun(list[j]))) break; n++; if (isIng(list[j])) qty++; }
       return n >= 3 && qty >= 1;
     };
 
@@ -341,7 +342,7 @@ const Caption = (() => {
         sub = /^(.{2,40}):$/.exec(t);
         if (sub && !isIng(l)) { ing.push('# ' + capital(sub[1])); continue; }
         if (FOR.test(t) && words(t) <= 5 && isIng(next)) { ing.push('# ' + capital(t)); continue; }
-        const sure = headAhead(k);
+        const sure = k < lastHead;
         if (count(ing) && ((isDoing(strip(l), bullets, sure) && (STEPNO.test(t) || !moreIng(k))) || (!sure && gap.has(k) && doingBlock(k)))) { part = 'steps'; addStep(l); continue; }
         addIng(l);
         continue;

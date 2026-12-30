@@ -105,12 +105,12 @@ for (const [id, begin] of [['#waShare', 'https://wa.me/?text='], ['#mailShare', 
   });
 }
 
-test('is er al een link, dan opent WhatsApp in één tik zonder een nieuwe te maken', async ({ page }) => {
+test('is er al een link, dan opent WhatsApp in één tik met hetzelfde adres, en krijgt de server het recept van nu', async ({ page }) => {
   await open(page, { status: { token: 'oud1234567', views: 3 } });
   await expect(page.locator('#pdfLink')).toContainText('Deellink: 3 keer geopend');
   await page.click('#waShare');
   expect(decodeURIComponent(await page.evaluate(() => __geopend[0]))).toContain('/#/deel/oud1234567');
-  expect(await page.evaluate(() => __calls.some(c => c.action === 'link_create'))).toBe(false);
+  expect(await page.evaluate(() => __calls.filter(c => c.action === 'link_create').map(c => c.body.recipe.id))).toEqual(['x0']);
   await expect(page.locator('.share-menu')).toHaveCount(0);
 });
 

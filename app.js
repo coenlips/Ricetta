@@ -5079,7 +5079,7 @@ function peopleRow(box, { people, top, selected, disabled = () => '', onChange =
       return;
     }
     const b = e.target.closest('[data-pid]');
-    if (!b) return;
+    if (!b || b.disabled) return;
     // Alleen deze knop bijwerken: opnieuw tekenen zou de rij terugzetten naar het begin
     const id = +b.dataset.pid, on = !selected.has(id);
     on ? selected.add(id) : selected.delete(id);
@@ -5317,10 +5317,12 @@ async function openShareSheet(r, servings, factor) {
   addEventListener('hashchange', s.close, { once: true });   // terug: het venster gaat mee dicht
   // Alles gaat met de deellink erin. Bestaat die nog niet, dan eerst maken. Dat duurt even, en de iPhone opent een andere
   // app of het deelmenu alleen kort na een tik. Lukt het niet meteen, dan vraagt de knop om nog één tik.
-  let shareLink = '', noLink = false, busy = false;
+  let shareLink = '', noLink = false, busy = false, fresh = false;
   // Met deel.php op de server: een link die in WhatsApp de foto en de naam van het gerecht laat zien. Anders rechtstreeks naar de app.
   const linkOf = d => (d.page ? Sync.linkPage(d.token) : `${APP_URL()}#/deel/${d.token}`);
-  const makeLink = async () => (shareLink = linkOf(await Sync.call('link_create', { recipe: r })));
+  const makeLink = async () => { shareLink = linkOf(await Sync.call('link_create', { recipe: r })); fresh = true; return shareLink; };
+  // Bestond de link al: het adres blijft gelijk, maar de server krijgt het recept zoals het nu is
+  const refresh = () => { if (shareLink && !fresh) { fresh = true; Sync.call('link_create', { recipe: r }).catch(() => {}); } };
   const label = (b, text) => { const l = b.querySelector('.share-lb'); l.dataset.t ??= l.textContent; l.textContent = text || l.dataset.t; };
   const ready = (b, on) => { b.classList.toggle('ready', on); label(b, on ? tt('Tik nog eens') : ''); };
   // Adressen van WhatsApp en Mail. Een heel lang recept past niet in zo'n adres: dan alleen de naam en de link.
@@ -5345,7 +5347,7 @@ async function openShareSheet(r, servings, factor) {
     let auto = false;
     a.onclick = e => {
       if (auto) return;   // zelf geopend: het venster blijft staan tot de andere app in beeld komt
-      if (shareLink || noLink) { if (busy) e.preventDefault(); else s.close(); return; }
+      if (shareLink || noLink) { if (busy) e.preventDefault(); else { refresh(); s.close(); } return; }
       e.preventDefault();
       withLink(a, () => {
         document.addEventListener('visibilitychange', s.close, { once: true });
@@ -5356,7 +5358,7 @@ async function openShareSheet(r, servings, factor) {
   const sys = s.$('#sysShare');
   sys.onclick = () => {
     if (busy) return;
-    if (shareLink || noLink) { s.close(); shareRecipe(r, servings, factor, shareLink); return; }
+    if (shareLink || noLink) { refresh(); s.close(); shareRecipe(r, servings, factor, shareLink); return; }
     withLink(sys, async () => { if (await shareRecipe(r, servings, factor, shareLink)) s.close(); });
   };
   s.$('#copyLink').onclick = async e => {
@@ -5364,6 +5366,7 @@ async function openShareSheet(r, servings, factor) {
     const b = e.currentTarget;
     busy = true;
     const had = !!shareLink;
+    refresh();
     if (!had) { b.classList.add('busy'); label(b, tt('Link maken…')); }
     const link = had ? Promise.resolve(shareLink) : makeLink();
     let ok = false, err = null;
@@ -5396,7 +5399,7 @@ async function openShareSheet(r, servings, factor) {
       if (!confirm(tt('De deellink intrekken? De QR-code op eerder gemaakte pdf\'s werkt dan niet meer.'))) return;
       try {
         await Sync.call('link_revoke', { id: r.id });
-        shareLink = ''; s.el.querySelectorAll('.share-opt.ready').forEach(b => ready(b, false));
+        shareLink = ''; fresh = false; s.el.querySelectorAll('.share-opt.ready').forEach(b => ready(b, false));
         p.textContent = tt('De deellink is ingetrokken.');
       } catch (err) { toast(err.message); }
     };

@@ -65,6 +65,7 @@ jobs:
       - run: php -v && php -m | grep -E 'pdo_mysql|gd|openssl|curl|mbstring'
       - run: npm ci
       - run: node server/samen.mjs
+      - run: node server/video.mjs
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test -c server
       - name: Bewaar de resultaten als er iets misging

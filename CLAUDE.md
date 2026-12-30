@@ -13,6 +13,7 @@ Receptenapp (PWA) voor iPhone en iPad: recepten bewaren en omrekenen, kookstand,
 - `samen.js` – gedeelde boodschappenlijst (per boodschap heen en weer, niet via de back-up)
 - `shopping.js` – boodschappenlijst; `timer.js` – kookwekker; `menus.js` – menu's
 - `importer.js`, `scanner.js`, `adapt.js` – recepten toevoegen (website, tekst plakken, foto, handmatig)
+- `caption.js` – recept uit de tekst onder een video of uit een rommelige geplakte tekst
 - `barcode.js` – klantkaarten; `pdf.js` – recept als pdf; `nutrition.js` – voedingswaarde (`data/nevo.json`)
 - `i18n.js`, `en.js` – vertaling: Nederlandse tekst in de code via `tt('…')`, Engels in `en.js`
 - `styles.css` – opmaak, licht en donker

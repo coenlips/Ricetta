@@ -1,0 +1,41 @@
+// Lezen van wat Instagram en TikTok teruggeven, zonder die sites te bezoeken: de functies uit server/api.php met verzonnen antwoorden.
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const api = fileURLToPath(new URL('../../server/api.php', import.meta.url));
+// api.php stopt zelf (onbekende actie, geen config); daarna zijn de functies er wel
+const call = (fn, ...args) => {
+  const r = spawnSync('php', ['-d', 'display_errors=0', '-r', `$a = json_decode($argv[2], true); register_shutdown_function(function () use ($a, $argv) { while (ob_get_level()) ob_end_clean(); fwrite(STDERR, "\\n@@" . json_encode($argv[1](...$a))); }); ob_start(); $_GET['action'] = 'geen'; $_SERVER['REQUEST_METHOD'] = 'POST'; include '${api}';`, fn, JSON.stringify(args)], { encoding: 'utf8' });
+  const m = r.stderr.lastIndexOf('@@');
+  if (m < 0) throw new Error(r.stderr.slice(0, 500) || 'geen antwoord');
+  return JSON.parse(r.stderr.slice(m + 2));
+};
+let bad = 0;
+const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.stringify(want), c = g === w; console.log(`${c ? 'OK  ' : 'FOUT'} ${name}`, c ? '' : `\n   kreeg ${g}\n   wil   ${w}`); if (!c) bad++; };
+
+for (const [url, want] of [
+  ['https://www.instagram.com/reel/AbC-12_xyz/?hvrq=abc', ['Instagram', 'https://www.instagram.com/reel/AbC-12_xyz/', 'AbC-12_xyz']],
+  ['https://instagram.com/kok.naam/reel/AbC12xyz', ['Instagram', 'https://www.instagram.com/reel/AbC12xyz/', 'AbC12xyz']],
+  ['https://www.instagram.com/reels/AbC12xyz/', ['Instagram', 'https://www.instagram.com/reel/AbC12xyz/', 'AbC12xyz']],
+  ['https://m.instagram.com/p/AbC12xyz/', ['Instagram', 'https://www.instagram.com/p/AbC12xyz/', 'AbC12xyz']],
+  ['https://www.instagram.com/kok.naam/', null],
+  ['https://www.tiktok.com/@kok.naam/video/7708736000419260000?_r=1', ['TikTok', 'https://www.tiktok.com/@kok.naam/video/7708736000419260000', '7708736000419260000']],
+  ['https://m.tiktok.com/v/7708736000419260000.html', ['TikTok', 'https://www.tiktok.com/@/video/7708736000419260000', '7708736000419260000']],
+  ['https://vm.tiktok.com/ZGabcdefg/', null],
+  ['https://www.instagram.com.kwaad.nl/reel/AbC12xyz/', null],
+  ['https://kwaad.nl/www.tiktok.com/@a/video/7708736000419260000', null],
+]) ok(`adres ${url}`, call('video_ref', url), want);
+for (const [url, want] of [['https://vm.tiktok.com/x', 'TikTok'], ['https://VT.tiktok.com/x', 'TikTok'], ['https://instagram.com/share/x', 'Instagram'], ['https://nottiktok.com/x', ''], ['https://tiktok.com.kwaad.nl/', '']]) ok(`site ${url}`, call('video_site', url), want);
+
+const cdn = 'https://scontent-ams2-1.cdninstagram.com/v/a.jpg?x=1';
+ok('Instagram: tekst, maker en foto', call('instagram_read', JSON.stringify({ title: 'Pasta 🍝\r\n\r\n• 200 g   pasta', author_name: 'kok.naam', thumbnail_url: cdn, html: '<script>' })), { text: 'Pasta 🍝\n\n• 200 g pasta', author: 'kok.naam', image: cdn });
+ok('Instagram: foto van elders niet', call('instagram_read', JSON.stringify({ title: 'x', author_name: '<b>kok</b>', thumbnail_url: 'https://kwaad.nl/cdninstagram.com/a.jpg' })), { text: 'x', author: 'bkokb', image: '' });
+for (const [n, v] of [['inlogpagina', '<html>Log in</html>'], ['geen tekst', '{"version":"1.0"}'], ['tekst is een lijst', '{"title":["a"]}'], ['leeg', '']]) ok(`Instagram: ${n}`, call('instagram_read', v), null);
+
+const cover = 'https://p16-sign-va.tiktokcdn.com/obj/a.jpeg?x=1';
+const embed = d => `<html><script id="__FRONTITY_CONNECT_STATE__" type="application/json">${JSON.stringify(d)}</script></html>`;
+ok('TikTok: pagina voor websites', call('tiktok_read', embed({ source: { data: { '/embed/v2/77': { videoData: { itemInfos: { text: 'Soep #fy', covers: [cover] }, authorInfos: { uniqueId: 'kok' } } } } } })), { text: 'Soep #fy', author: 'kok', image: cover });
+ok('TikTok: gewone pagina', call('tiktok_read', `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.video-detail': { itemInfo: { itemStruct: { desc: 'Soep\nmet ui', author: { uniqueId: 'kok' }, video: { cover } } } } } })}</script>`), { text: 'Soep\nmet ui', author: 'kok', image: cover });
+ok('TikTok: video weg', call('tiktok_read', embed({ source: { data: { '/embed/v2/77': { isError: true } } } })), null);
+ok('TikTok: controlepagina', call('tiktok_read', '<html>Verify to continue</html>'), null);
+console.log(bad ? `\n${bad} fout` : '\nAlles goed');
+process.exit(bad ? 1 : 0);

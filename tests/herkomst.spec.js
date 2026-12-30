@@ -99,8 +99,7 @@ for (const [naam, page_, verwacht] of [
       await openShareSheet(await DB.get('x0'), 4, 1);
     }, page_);
     await page.click('#sysShare');
-    await expect(page.locator('#sysShare')).toHaveText(/Klaar: tik om te delen/);
-    await page.click('#sysShare');
+    await expect.poll(() => page.evaluate(() => __shared?.text || '')).not.toBe('');
     expect(await page.evaluate(() => __shared.text)).toContain('\n' + verwacht + '\n');
   });
 }
@@ -118,8 +117,7 @@ test('na het intrekken deelt de knop niet meer de ingetrokken link', async ({ pa
   await page.click('#pdfRevoke');
   await expect(page.locator('#pdfLink')).toHaveText('De deellink is ingetrokken.');
   await page.click('#sysShare');
-  await expect(page.locator('#sysShare')).toHaveText(/Klaar: tik om te delen/);
-  await page.click('#sysShare');
+  await expect.poll(() => page.evaluate(() => __shared?.text || '')).not.toBe('');
   const text = await page.evaluate(() => __shared.text);
   expect(text).toContain('nieuw12345');
   expect(text).not.toContain('oud1234567');

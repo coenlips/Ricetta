@@ -47,7 +47,8 @@ test('code invullen bij het delen: eerst vragen met de naam erbij, daarna meteen
   const errors = await openApp(page, { recipes: 1 });
   await server(page, { people: [BRAM] });
   await page.evaluate(async () => { openShareSheet(await DB.get('x0'), 4, 1); });
-  await page.click('#sendPicker [data-invcode]');
+  await page.click('#sendPicker [data-invite]');
+  await page.click('.sheet [data-invcode]');
   await page.fill('.inv-input', 'abc');
   await page.click('#invForm button');
   await expect(page.locator('#invErr')).toHaveText('Een code heeft 10 letters en cijfers.');
@@ -59,8 +60,8 @@ test('code invullen bij het delen: eerst vragen met de naam erbij, daarna meteen
   await expect(page.locator('.inv-name')).toHaveText('Anna <i>de</i> Wit nodigt je uit');   // naam als tekst, niet als html
   expect(await calls(page, 'invite_accept')).toEqual([]);
   await page.click('[data-yes]');
-  await expect(page.locator('#sendPicker .people li')).toHaveCount(2);
-  await page.locator('#sendPicker .people li', { hasText: 'Anna' }).click();
+  await expect(page.locator('#sendPicker [data-pid]')).toHaveCount(2);
+  await page.locator('#sendPicker [data-pid]', { hasText: 'Anna' }).click();
   await expect(page.locator('#sendBtn')).toHaveText('Stuur naar Anna <i>de</i> Wit');
   await page.click('#sendBtn');
   await expect.poll(() => page.evaluate(() => __calls.find(c => c.action === 'send_recipe')?.body.to)).toEqual([7]);
@@ -130,7 +131,7 @@ test('met een oudere server: geen uitnodigingsknoppen, kiezen werkt nog', async 
   const errors = await openApp(page, { recipes: 1 });
   await server(page, { people: [BRAM], invites: false });
   await page.evaluate(async () => { openShareSheet(await DB.get('x0'), 4, 1); });
-  await expect(page.locator('#sendPicker .people li')).toHaveCount(1);
+  await expect(page.locator('#sendPicker [data-pid]')).toHaveCount(1);
   await expect(page.locator('[data-invite]')).toHaveCount(0);
   await page.locator('.sheet [data-close]').first().click();
   await page.evaluate(() => { location.hash = '#/settings/delen'; });
@@ -197,8 +198,8 @@ test('een lange naam zonder spaties blijft binnen beeld bij Mijn mensen en de ki
   const breder = () => page.evaluate(() => [...document.querySelectorAll('.people li b')].filter(b => b.scrollWidth > b.clientWidth + 1).length);
   expect(await breder(), 'Mijn mensen').toBe(0);
   await page.evaluate(async () => { openShareSheet(await DB.get('x0'), 4, 1); });
-  await expect(page.locator('#sendPicker .people li')).toHaveCount(1);
-  expect(await breder(), 'kiezer').toBe(0);
+  await expect(page.locator('#sendPicker [data-pid]')).toHaveCount(1);
+  expect(await page.evaluate(() => { const n = document.querySelector('#sendPicker .ppl-name'); return n.scrollWidth <= n.clientWidth + 1 && n.closest('.ppl').offsetWidth <= 80; }), 'rij in het deelmenu').toBe(true);
 });
 
 test('je eigen uitnodiging openen of invullen: meteen melden, niet eerst vragen', async ({ page }) => {

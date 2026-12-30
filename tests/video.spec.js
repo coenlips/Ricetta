@@ -144,3 +144,128 @@ test('video gedeeld met de iPhone-opdracht: ook de tekst onder de video', async 
   const d = await draft(page);
   expect([d.title, d._inboxId, d.photo.slice(0, 10)]).toEqual(['Snelle ramen', 5, 'data:image']);
 });
+
+/* ---------- Gevallen van de tester ---------- */
+
+test('hashtag als woord in een zin: het ingrediënt blijft staan', () => {
+  const r = lees('Snelle #pasta met #pesto\nIngrediënten:\n250 g #volkoren pasta\n2 el #pesto\n100 g #feta\nBereiding:\nKook de #pasta en roer de #pesto erdoor.\n#makkelijk');
+  expect(r.ing).toEqual(['250 g volkoren pasta', '2 el pesto', '100 g feta']);
+  expect(r.doe).toEqual(['Kook de pasta en roer de pesto erdoor.']);
+});
+
+test('ingrediënten zonder hoeveelheid in een opsomming verdwijnen niet', () => {
+  expect(lees('Rijst met ei\n• rijst\n• 2 eieren\n• sojasaus\n• bosui\nKook de rijst en bak het ei.').ing).toEqual(['rijst', '2 eieren', 'sojasaus', 'bosui']);
+});
+
+test('hoeveelheid achteraan zonder kopje: alle ingrediënten in de lijst', () => {
+  expect(lees('Tiramisù velocissimo\nMascarpone 250 g\nUova 2\nZucchero 50 g\nSavoiardi 200 g\nMontate le uova con lo zucchero e fate gli strati.').ing)
+    .toEqual(['Mascarpone 250 g', 'Uova 2', 'Zucchero 50 g', 'Savoiardi 200 g']);
+});
+
+test('korte stappen zonder kopje horen niet bij de ingrediënten', () => {
+  const r = lees('Wentelteefjes\n2 eieren\n100 ml melk\n4 sneetjes brood\nKlop alles.\nWeek brood.\nBak goudbruin.');
+  expect(r.ing).toEqual(['2 eieren', '100 ml melk', '4 sneetjes brood']);
+  expect(r.doe).toEqual(['Klop alles.', 'Week brood.', 'Bak goudbruin.']);
+});
+
+test('Engels, alles achter elkaar op één regel: uit elkaar gehaald en niet vertaald', () => {
+  const r = lees('Baked Greek Salmon with Peppers, Capers and Feta- so easy in one pan Ingredients: 4 Salmon Filets 10 oz cherry/grape tomatoes 1/2 cup @merkolijf Kalamata olives 1 whole red onion 1/4 cup olive oil 3-4 thyme sprigs 3 garlic cloves, crushed 2 tsp salt Black pepper, to taste 1/4 cup white wine Grilled lemon, for garnish Parsley leaves, for garnish Method: 1. Preheat oven at 425 F; 2. Add tomatoes, onion and garlic to a baking dish; roast for about 20 minutes; 3. Roast for another 12 minutes and enjoy with some lemon! #bakedsalmon #onepan');
+  expect(r).toEqual({ titel: 'Baked Greek Salmon with Peppers, Capers and Feta', pers: 0,
+    ing: ['4 Salmon Filets', '10 oz cherry/grape tomatoes', '1/2 cup Kalamata olives', '1 whole red onion', '1/4 cup olive oil', '3-4 thyme sprigs', '3 garlic cloves, crushed', '2 tsp salt', 'Black pepper, to taste', '1/4 cup white wine', 'Grilled lemon, for garnish', 'Parsley leaves, for garnish'],
+    doe: ['Preheat oven at 425 F', 'Add tomatoes, onion and garlic to a baking dish; roast for about 20 minutes', 'Roast for another 12 minutes and enjoy with some lemon!'] });
+});
+
+test('Duits, Frans en Italiaans', () => {
+  expect(lees('Käsespätzle Pfanne🧀✨ Cremige Spätzle mit saftigem Hähnchen in einer würzigen Soße. Zutaten • 300-400 g Hähnchenbrust • Spätzle (ca. 350g) • 4 Knoblauchzehen • Sahne ( 250 ml) • Petersilie zum Garnieren #chicken #nudeln')).toEqual({ titel: 'Käsespätzle Pfanne', pers: 0,
+    ing: ['300-400 g Hähnchenbrust', 'Spätzle (ca. 350g)', '4 Knoblauchzehen', 'Sahne (250 ml)', 'Petersilie zum Garnieren'], doe: [] });
+  expect(lees('Käsespätzle\nZutaten:\n300 g Mehl\n3 Eier\nZubereitung:\nMehl und Eier verrühren.\nSpätzle kochen.\nGuten Appetit!\nFolgt mir für mehr!').doe).toEqual(['Mehl und Eier verrühren.', 'Spätzle kochen.']);
+  expect(lees('Gratin\nIngrédients :\n1 kg de pommes de terre\n50 cl de crème\nÉtapes :\nCoupez les pommes de terre.\nEnfournez 1 heure.')).toMatchObject({ ing: ['1 kg de pommes de terre', '50 cl de crème'], doe: ['Coupez les pommes de terre.', 'Enfournez 1 heure.'] });
+  expect(lees('Crêpes\nIl vous faut :\n250 g de farine\n4 œufs\nLa recette :\nMélangez la farine et les œufs.')).toMatchObject({ ing: ['250 g de farine', '4 œufs'], doe: ['Mélangez la farine et les œufs.'] });
+  expect(lees('Pasta al limone\nCosa serve:\n400 g di pasta\n2 limoni\nCome si fa:\nCuocete la pasta.')).toMatchObject({ ing: ['400 g di pasta', '2 limoni'], doe: ['Cuocete la pasta.'] });
+});
+
+test('vlaggetjes als scheiding: één taal, en liever Nederlands', () => {
+  const nl = '🇳🇱\n• 2 avocado’s\n• 1 limoen\nPrak de avocado.', en = '🇬🇧\n• 2 avocados\n• 1 lime\nMash the avocado.';
+  for (const t of [`Guacamole\n${nl}\n${en}`, `Guacamole\n${en}\n${nl}`]) expect(lees(t)).toEqual({ titel: 'Guacamole', pers: 0, ing: ['2 avocado’s', '1 limoen'], doe: ['Prak de avocado.'] });
+});
+
+test('stappen met streepjes na een witregel, en tijd en oventemperatuur zijn geen ingrediënt', () => {
+  expect(lees('Bananenbrood\n- 3 rijpe bananen\n- 200 g havermout\n- 2 eieren\n\n- Prak de bananen\n- Meng alles\n- 45 min op 175 graden')).toMatchObject({ ing: ['3 rijpe bananen', '200 g havermout', '2 eieren'], doe: ['Prak de bananen', 'Meng alles', '45 min op 175 graden'] });
+  const c = Caption.read('Lasagne\n⏱️ 45 min\n👥 4 personen\n🔥 180 graden\nIngrediënten:\n500 g gehakt\n12 lasagnebladen\nBereiding:\nBak het gehakt.');
+  expect([c.servings, c.ingredients, c.notes]).toEqual([4, ['500 g gehakt', '12 lasagnebladen'], ['45 min · 180 graden']]);
+  expect(lees('Cake\nIngrediënten:\n- 200 g bloem\n- Rasp van 1 citroen\n- Mix van noten en zaden\nBereiding:\n- Meng alles.').ing).toEqual(['200 g bloem', 'Rasp van 1 citroen', 'Mix van noten en zaden']);
+});
+
+test('alles op één regel met komma’s, en een onderdeel zonder kopje erboven', () => {
+  expect(lees('Snelle pasta voor 2 personen: 200 g pasta, 1 courgette, 100 g spekjes. Kook de pasta. Meng alles.')).toEqual({ titel: 'Snelle pasta', pers: 2, ing: ['200 g pasta', '1 courgette', '100 g spekjes'], doe: ['Kook de pasta.', 'Meng alles.'] });
+  expect(lees('Wraps\nVoor de saus:\n100 g yoghurt\n1 teen knoflook\nVoor de vulling:\n300 g kip\n\nBak de kip en vul de wraps.').ing).toEqual(['# Voor de saus', '100 g yoghurt', '1 teen knoflook', '# Voor de vulling', '300 g kip']);
+});
+
+test('reclame vooraf, kortingscode en cijfers zonder recept', () => {
+  expect(lees('AD | Met mijn kortingscode KOK10 krijg je korting!\nRomige pompoensoep 🎃\nIngrediënten:\n1 pompoen\n1 ui\nBereiding:\nKook alles gaar.\nGebruik code KOK10 bij de webshop')).toMatchObject({ titel: 'Romige pompoensoep', doe: ['Kook alles gaar.'] });
+  expect(lees('FULL RECIPE below 👇 Creamy Tuscan Chicken\nIngredients:\n2 chicken breasts\n1 cup cream\nMethod:\nSear the chicken.').titel).toBe('Creamy Tuscan Chicken');
+  expect(lees('Onze tuin is af!\n3 weken werk\n2 kuub aarde\n40 planten\n1 blije hond')).toMatchObject({ ing: [], doe: [] });
+});
+
+// Een gewone recepttekst die al goed gelezen werd, mag door een hashtag ergens op de pagina niet anders worden
+test('Allerhande-tekst met een hashtag erin blijft hetzelfde recept', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const tekst = require('fs').readFileSync(require('path').join(__dirname, 'allerhande-voorbeeld.txt'), 'utf8');
+  const [oud, nieuw] = await page.evaluate(t => [Importer.fromText(t), Importer.fromPaste(t + '\n#stamppot\n')], tekst);
+  expect([nieuw.title, nieuw.ingredients, nieuw.steps]).toEqual([oud.title, oud.ingredients, oud.steps]);
+});
+
+test('hele webpagina met alleen ingrediënten: naam en lijst blijven zoals ze waren', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const tekst = 'Home\nRecepten\nNieuwsbrief\nStamppot\nEen heerlijke winterse stamppot waar iedereen blij van wordt, ook de kinderen.\n30 min. bereiden\nIngrediënten\n1 kg aardappelen\n500 g boerenkool\n1 rookworst\nVoedingswaarden\nenergie 600 kcal\nAlgemeen\nAllergenen: melk';
+  const d = await page.evaluate(t => Importer.fromPaste(t), tekst);
+  expect(d.title).toBe('Stamppot');
+  expect(d.ingredients).toBe('1 kg aardappelen\n500 g boerenkool\n1 rookworst');
+});
+
+test('html in de tekst onder de video wordt niet uitgevoerd, ook niet na bewaren', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page, { ...RAMEN, text: 'Soep <img src=x onerror="window.__x=1">\nIngrediënten:\n<svg onload="window.__x=1">\n2 eieren\nBereiding:\n<script>window.__x=1</script> Kook.' });
+  await plak(page, RAMEN.url);
+  await expect.poll(() => hash(page)).toBe('#/new');
+  await page.locator('button[type=submit], #saveBtn').first().click();
+  await expect.poll(() => hash(page)).toMatch(/^#\/r\//);
+  expect(await page.evaluate(() => window.__x || 0)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('niets kwijt: lange tekst zonder recept gaat naar de notities', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await onthoud(page);
+  const verhaal = 'Mijn oma maakte dit vroeger elke zondag voor ons. '.repeat(30) + 'Einde.';
+  await server(page, { ...RAMEN, text: 'Oma’s stoof\n' + verhaal });
+  await plak(page, RAMEN.url);
+  await page.click('#keepVideo');
+  expect((await draft(page)).notes).toContain('Einde.');
+});
+
+test('twee keer tikken haalt één keer op, en na sluiten spring je niet naar het recept', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, RAMEN);
+  await page.evaluate(() => { const c = Sync.call; Sync.call = async (a, b) => { const r = await c(a, b); if (a === 'video_info') await new Promise(z => setTimeout(z, 500)); return r; }; });
+  await plak(page, 'Kijk www.instagram.com/reel/AbC12xyz/');
+  await page.press('[name=url]', 'Enter'); await page.press('[name=url]', 'Enter');
+  await page.evaluate(() => document.querySelector('.sheet-backdrop [data-close], .sheet [data-close]').click());
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => __calls.filter(c => c.action === 'video_info').map(c => c.body.url))).toEqual(['https://www.instagram.com/reel/AbC12xyz/']);
+  expect(await hash(page)).not.toBe('#/new');
+});
+
+test('postvak: geweigerd blijft staan, en zelf geplakte tekst krijgt de link mee', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await onthoud(page);
+  await server(page, { blocked: true, site: 'Instagram', url: RAMEN.url });
+  await page.evaluate(async url => { const c = Sync.call; Sync.call = (a, b) => (a === 'inbox_list' ? Promise.resolve([{ id: 5, data: { url, title: 'Instagram' } }]) : c(a, b)); location.hash = '#/'; await Importer.checkInbox(); }, RAMEN.url);
+  await page.click('#inboxOpen');
+  await expect(page.locator('#addMsg')).toContainText('op te halen bij Instagram');
+  expect(await page.evaluate(() => __calls.some(c => c.action === 'inbox_delete'))).toBe(false);
+  await page.fill('#pasteText', 'Pasta pesto\n250 g pasta\n2 el pesto\nKook de pasta.');
+  await page.click('#textBtn');
+  await expect.poll(() => hash(page)).toBe('#/new');
+  expect(await draft(page)).toMatchObject({ source: RAMEN.url, _inboxId: 5, ingredients: '250 g pasta\n2 el pesto' });
+});

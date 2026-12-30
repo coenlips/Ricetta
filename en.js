@@ -1552,6 +1552,6 @@ const I18N_EN = {
   "De tekst onder deze video is nu niet op te halen bij <strong>{s}</strong>. Kopieer de tekst en plak hem hieronder, of kies een screenshot.": "The text below this video can't be fetched from <strong>{s}</strong> right now. Copy the text and paste it below, or choose a screenshot.",
   "Alleen de ingrediënten stonden onder de video": "Only the ingredients were below the video",
   "Alleen de bereiding stond onder de video": "Only the method was below the video",
-  "Onder deze video staat geen recept: alleen de naam, de foto en de link zijn ingevuld": "There's no recipe below this video: only the name, photo and link have been filled in",
+  "Geen recept gevonden, wel de naam, foto en link": "No recipe found, but the name, photo and link are in",
   "Verder": "Continue",
 };

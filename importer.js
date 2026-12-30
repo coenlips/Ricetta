@@ -882,7 +882,7 @@ const Importer = (() => {
           openSheet({ url: page.url, inboxId: item.id, message: tt('De tekst onder deze video is nu niet op te halen bij <strong>{s}</strong>. Kopieer de tekst en plak hem hieronder, of kies een screenshot.', { s: esc(res?.blocked || site) }) });
           return;
         }
-        if (res.empty) toast(tt('Onder deze video staat geen recept: alleen de naam, de foto en de link zijn ingevuld'));
+        if (res.empty) toast(tt('Geen recept gevonden, wel de naam, foto en link'));
         delete draft.imageUrl; delete draft.foundSections;
         draft._inboxId = item.id;
         state.draft = draft;

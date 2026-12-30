@@ -447,3 +447,29 @@ test('gewone zinnen die met een kopwoord beginnen zijn geen kopje', () => {
   expect(lees('Taart\nIngrediënten:\n200 g bloem\n3 eieren\nBereiding:\n' + zinnen.join('\n')).doe).toEqual(zinnen);
 });
 
+
+test('ronde 5: "smakelijk" of "enjoy" achter een stap hapt geen letters van het woord ervoor', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const uit = await page.evaluate(() => ['Serveer met de garnalen smakelijk!', 'Serve with rice enjoy!', 'Schep door de groente eet smakelijk', 'Serveer met verse munt en limoen smakelijk!']
+    .map(s => Importer.fromCaption('Pasta\nIngrediënten:\n250 g pasta\n100 g kaas\nBereiding:\nKook de pasta.\n' + s).steps));
+  expect(uit[0]).toContain('garnalen');
+  expect(uit[1]).toContain('rice');
+  expect(uit[2]).toContain('groente');
+  expect(uit[3]).toContain('limoen');
+  // ook bij gewoon plakken zonder kopjes (main houdt het woord heel)
+  expect(await page.evaluate(() => Importer.fromPaste('Pasta\n250 g pasta\n100 g kaas\nKook en serveer met garnalen smakelijk!').steps)).toContain('garnalen');
+});
+
+test('ronde 5: "1 1/2" houdt zijn hele getal als er een naam met dubbele punt voor staat', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const r = await page.evaluate(() => Importer.fromCaption('Best bread: 1 1/2 cups flour, 1 tsp salt, 1 1/4 cups water. Mix and bake.'));
+  expect(r.ingredients.split('\n')[0]).toBe('1 1/2 cups flour');
+});
+
+test('een kreet achter een zin hapt geen letters weg, en een hoeveelheid blijft heel', () => {
+  const laatste = z => lees('Soep\nIngrediënten:\n1 ui\n200 g wortel\nBereiding:\nSnijd alles.\n' + z).doe.pop();
+  for (const [zin, wil] of [['Bak goud en geniet!', 'Bak goud'], ['Schep de saus door de groente eet smakelijk', 'Schep de saus door de groente'], ['Serve with rice enjoy!', 'Serve with rice'], ['Laat rusten & enjoy', 'Laat rusten'], ['Bestrooi met kaas. Eet smakelijk!', 'Bestrooi met kaas.'], ['Maak het smakelijk.', 'Maak het smakelijk.'], ['Werk af met limoen smakelijk!', 'Werk af met limoen smakelijk!']]) expect(laatste(zin)).toBe(wil);
+  expect(lees('Brood ca. 500 g bloem 7 g gist 1 1/2 tl zout 300 ml water Kneed alles goed.').ing).toEqual(['ca. 500 g bloem', '7 g gist', '1 1/2 tl zout', '300 ml water']);
+  expect(lees('Kaasding! ± 250 g kaas 2 el olie 1 tl zout Bak alles in de oven.').ing).toEqual(['± 250 g kaas', '2 el olie', '1 tl zout']);
+});
+

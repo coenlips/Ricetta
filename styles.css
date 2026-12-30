@@ -1230,9 +1230,40 @@ body.has-requests:not(.sync-problem) .settings-btn::after {
 body.ob-open .sheet-backdrop { z-index: 310; }   /* uitnodigen vanuit de rondleiding: venster boven de rondleiding (300) */
 .share-sheet, .acc-sheet { max-height: 88vh; overflow-y: auto; }
 .msg-in { margin-top: 14px; }
-.share-or { text-align: center; color: var(--muted); font-size: 14px; margin: 12px 0 2px; }
-.acc-sheet #sysShare { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.acc-sheet #sysShare svg { width: 18px; height: 18px; }
+.inv-code-ask { text-align: center; margin: 14px 0 0; color: var(--muted); font-size: 15px; }
+.inv-code-ask .link { padding: 10px 4px; }
+/* Deelmenu bij een recept: rij met personen, daaronder een rij met de andere manieren */
+.ppl-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.ppl-head .people-head { margin: 0; }
+.ppl-head .icon-btn { width: 44px; height: 44px; margin-right: -10px; }
+#sendPicker .people-search { margin: 0 0 10px; }
+.ppl-row { display: flex; gap: 8px; margin: -4px -16px 0; padding: 8px 14px 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.ppl-row::-webkit-scrollbar { display: none; }
+.ppl { flex: none; width: 74px; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--text); }
+.ppl:disabled { color: var(--muted); cursor: default; }
+.ppl:disabled .ppl-av { opacity: .45; }
+.ppl-av { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; }
+.ppl-av .acc-avatar { width: 60px; height: 60px; font-size: 30px; }
+.ppl.on .ppl-av { box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 5px #2e7d4f; }
+.ppl-tick { position: absolute; right: -5px; bottom: -5px; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--bg); border-radius: 50%; background: #2e7d4f; color: #fff; display: none; place-items: center; }
+.ppl.on .ppl-tick { display: grid; }
+.ppl-tick svg { width: 14px; height: 14px; stroke-width: 3.2; }
+.ppl-name { font-size: 13px; line-height: 1.25; text-align: center; max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ppl small { font-size: 11px; line-height: 1.2; margin-top: -5px; text-align: center; color: var(--muted); }
+.ppl-add .ppl-av { box-sizing: border-box; border: 1.5px dashed var(--accent); color: var(--accent); }
+.ppl-none { margin: 0; padding: 8px 2px 0; font-size: 15px; line-height: 1.4; color: var(--muted); }
+#sendBtn { overflow-wrap: anywhere; }
+.share-other { margin: 14px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.share-opts { display: flex; justify-content: space-between; gap: 6px; margin: 0 -3px; }
+.share-opt { flex: 0 1 66px; min-width: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--text); }
+.share-ic { display: grid; place-items: center; width: 100%; max-width: 60px; aspect-ratio: 1; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--accent); }
+.share-ic svg { width: 26px; height: 26px; stroke-width: 1.8; }
+.share-opt:active .share-ic { background: var(--accent-soft); }
+.share-opt.ready .share-ic { background: var(--accent); border-color: var(--accent); color: #fff8ee; }
+.share-opt.busy .share-ic { opacity: .5; }
+.share-lb { font-size: 13px; line-height: 1.25; text-align: center; }
+@media (max-width: 359.98px) { .share-lb { font-size: 11.5px; } }
+.share-menu .pdf-link .link { padding: 12px 4px; }
 /* Ontvangen of uit een kookboek: van wie, en onderaan bewaren */
 .from-strip { display: flex; align-items: center; gap: 10px; margin: 0 -16px; padding: 10px 16px; background: var(--accent-soft); border-left: 4px solid var(--accent); font-size: 15px; }
 .from-strip .acc-avatar { width: 30px; height: 30px; font-size: 17px; }

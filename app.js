@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.82.1 · 30 december 2026';
+const APP_VERSION = '1.84.0 · 30 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -20,6 +20,8 @@ addEventListener('error', e => Trace.add('fout: ' + (e.message || e)));
 addEventListener('unhandledrejection', e => Trace.add('fout (async): ' + ((e.reason && e.reason.message) || e.reason)));
 
 const ICONS = {
+  whatsapp: '<svg viewBox="0 0 24 24"><path d="M3.5 20.5l1.3-4.2A8.6 8.6 0 1 1 8 19.3z"/><path d="M9 8.2c-.6.5-.8 1.3-.4 2.3.9 2.2 2.6 3.9 4.8 4.8 1 .4 1.8.2 2.3-.4l.4-1.2-2-1.2-1 .9c-1-.5-1.8-1.3-2.3-2.3l.9-1-1.2-2z"/></svg>',
+  mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6.5L20.5 7"/></svg>',
   bug: '<svg viewBox="0 0 24 24"><path d="M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0z"/><path d="M12 9v9M4 13h4M16 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2M10 5 9 3M14 5l1-2"/></svg>',
   idea: '<svg viewBox="0 0 24 24"><path d="M12 5a5.5 5.5 0 0 0-3.3 9.9c.5.4.8 1 .8 1.6v.5h5v-.5c0-.6.3-1.2.8-1.6A5.5 5.5 0 0 0 12 5z"/><path d="M9.5 19.5h5M10.5 22h3"/><path d="M12 .8v2M4.3 3.6l1.4 1.4M19.7 3.6l-1.4 1.4M1.3 10.5h2M20.7 10.5h2"/></svg>',
   pdf: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 17h4"/></svg>',
@@ -2247,14 +2249,16 @@ async function shareIngredients(r, ingr, done, servings, factor) {
   }
 }
 
+// Geeft false als het toestel het (nog) niet toestond, bijvoorbeeld omdat de tik te lang geleden was
 async function shareRecipe(r, servings, factor, link = '') {
   const text = `${shareIntro(link)}\n\n${recipeAsText(r, servings, factor)}`;
   if (navigator.share) {
-    try { await navigator.share({ title: r.title, text }); } catch { /* geannuleerd */ }
+    try { await navigator.share({ title: r.title, text }); } catch (err) { return err.name !== 'NotAllowedError'; }   // anders: geannuleerd
   } else {
-    await navigator.clipboard.writeText(text);
+    try { await navigator.clipboard.writeText(text); } catch { toast(tt('Kopiëren lukte niet')); return false; }
     toast(tt('Recept gekopieerd'));
   }
+  return true;
 }
 
 /* ---------- Bewerken ---------- */
@@ -3401,6 +3405,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.84.0', date: '30 december 2026', sections: [{ items: [
+    'Nieuw deelmenu bij een recept: bovenaan een rij met de mensen die je kent in Ricetta, daaronder knoppen voor WhatsApp, Mail, link kopiëren en pdf. <b>Meer</b> opent het deelmenu van je toestel.',
+  ] }] },
   { v: '1.82.0', date: '30 december 2026', sections: [{ items: [
     'Bij delen zie je alleen nog mensen die je kent, en niet meer iedereen met een account. Je eigen naam staat dus ook niet meer bij onbekenden in de lijst. Deel je met iedereen in Ricetta? Dan blijft je naam bij je recepten staan. Dat verander je bij Instellingen → Toevoegen & delen.',
     'Nieuw: nodig iemand uit met een link of een code. Tik bij delen op <b>Iemand uitnodigen</b>, of ga naar Instellingen → Toevoegen & delen. Met wie je al eens iets deelde, blijf je verbonden.',
@@ -3748,7 +3755,7 @@ function sheetDrag(s) {
   sheet.insertAdjacentHTML('afterbegin', '<div class="sheet-grab" aria-hidden="true"></div>');
   let y0 = null, dy = 0, t0 = 0, dragging = false;
   sheet.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1 || e.target.closest('input, textarea, select')) { y0 = null; return; }
+    if (e.touches.length !== 1 || e.target.closest('input, textarea, select, .ppl-row')) { y0 = null; return; }   // .ppl-row schuift zelf opzij
     y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); dragging = false;
   }, { passive: true });
   sheet.addEventListener('touchmove', e => {
@@ -5039,6 +5046,54 @@ function peoplePicker(box, { people, top, selected, single = false, disabled = (
   return { focus: () => { if (!search.hidden) search.focus({ preventScroll: true }); } };
 }
 
+// Rij met personen in het deelmenu: wie je vaak iets stuurt vooraan, uitnodigen achteraan. Zoeken kan vanaf vijf mensen.
+function peopleRow(box, { people, top, selected, disabled = () => '', onChange = () => {}, invites = false }) {
+  box.innerHTML = `<div class="ppl-head"><p class="people-head">${tt('Naar iemand in Ricetta')}</p>
+      <button type="button" class="icon-btn" data-find aria-expanded="false" aria-label="${tt('Zoek een naam')}" title="${tt('Zoek een naam')}">${ICONS.filter}</button></div>
+    <input type="search" class="people-search" placeholder="${tt('Zoek een naam')}" aria-label="${tt('Zoek een naam')}" autocomplete="off" hidden>
+    <div class="ppl-row"></div>`;
+  const search = box.querySelector('.people-search'), row = box.querySelector('.ppl-row'), find = box.querySelector('[data-find]');
+  const item = p => {
+    const why = disabled(p), on = selected.has(p.id);
+    return `<button type="button" class="ppl${on ? ' on' : ''}" data-pid="${p.id}" aria-pressed="${on}"${why ? ' disabled' : ''} title="${esc(p.name)}">
+      <span class="ppl-av">${avatarHtml(p.name)}<span class="ppl-tick" aria-hidden="true">${ICONS.check}</span></span><span class="ppl-name">${esc(p.name)}</span>${why ? `<small>${esc(why)}</small>` : ''}</button>`;
+  };
+  const draw = () => {
+    find.hidden = people.length < 5;
+    const q = search.value.trim().toLowerCase();
+    const first = top.map(id => people.find(p => p.id === id)).filter(Boolean);
+    const shown = [...first, ...people.filter(p => !first.includes(p))].filter(p => p.name.toLowerCase().includes(q));
+    row.innerHTML = shown.map(item).join('')
+      + (q && !shown.length ? `<p class="ppl-none">${tt('Niemand gevonden.')}</p>` : '')
+      + (invites && !q ? `<button type="button" class="ppl ppl-add" data-invite><span class="ppl-av">${ICONS.plus}</span><span class="ppl-name">${tt('Uitnodigen')}</span></button>` : '')
+      + (!people.length ? `<p class="ppl-none">${invites ? tt('Hier komen de mensen die je kent. Nodig iemand uit om te beginnen.') : tt('Er zijn nog geen andere gebruikers.')}</p>` : '');
+  };
+  row.onclick = e => {
+    if (e.target.closest('[data-invite]')) {
+      openInviteSheet(null, p => {
+        if (!people.some(x => x.id === p.id)) { people.push({ id: p.id, name: p.name, accept: true }); people.sort((a, b) => a.name.localeCompare(b.name)); }
+        if (!box.isConnected) return;
+        draw();
+        row.querySelector(`[data-pid="${p.id}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' });
+      });
+      return;
+    }
+    const b = e.target.closest('[data-pid]');
+    if (!b || b.disabled) return;
+    // Alleen deze knop bijwerken: opnieuw tekenen zou de rij terugzetten naar het begin
+    const id = +b.dataset.pid, on = !selected.has(id);
+    on ? selected.add(id) : selected.delete(id);
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    onChange();
+  };
+  find.onclick = () => {
+    search.hidden = !search.hidden; find.setAttribute('aria-expanded', !search.hidden);
+    if (search.hidden) { search.value = ''; draw(); } else search.focus({ preventScroll: true });
+  };
+  search.oninput = () => { draw(); row.scrollLeft = 0; };
+  draw();
+}
+
 /* ---------- Mensen die je kent: uitnodigen, code invullen en verbinden ----------
    Je ziet alleen namen van mensen met wie je verbonden bent. Verbinden gaat met een uitnodiging: een link (via WhatsApp)
    met een code erin. De code is er omdat een link op de iPhone in Safari opent, waar je niet bent ingelogd als Ricetta
@@ -5055,11 +5110,14 @@ function bindInviteButtons(box, onDone) {
 
 // Eerst de uitnodiging maken, dan delen met een aparte tik (de iPhone staat delen alleen direct na een tik toe)
 // list: { id, name } van een gedeelde boodschappenlijst; dan doet de ander meteen mee met die lijst
-async function openInviteSheet(list = null) {
+// onCode: hier ook een ontvangen code kunnen invullen (deelmenu; elders staat die knop er al naast)
+async function openInviteSheet(list = null, onCode = null) {
   const s = openAccSheet(`
     <div class="sheet-head"><h3>${tt('Iemand uitnodigen')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
     <p class="acc-sheet-text">${list ? tt('Stuur deze uitnodiging naar je huisgenoot. Gebruikt die hem, dan delen jullie het lijstje {l}.', { l: `<b>${esc(list.name)}</b>` }) : tt('Stuur deze uitnodiging naar iemand die je kent. Gebruikt die hem, dan staan jullie in elkaars lijst. Er wordt dan nog niets gedeeld.')}</p>
-    <div id="invBody">${loaderHtml(tt('Uitnodiging maken…'))}</div>`, tt('Iemand uitnodigen'));
+    <div id="invBody">${loaderHtml(tt('Uitnodiging maken…'))}</div>
+    ${onCode ? `<p class="inv-code-ask">${tt('Heb je zelf een code gekregen?')} <button type="button" class="link" data-invcode>${tt('Code invullen')}</button></p>` : ''}`, tt('Iemand uitnodigen'));
+  if (onCode) s.$('[data-invcode]').onclick = () => { s.close(); openInviteCodeSheet(onCode); };
   addEventListener('hashchange', s.close, { once: true });   // terug: het venster gaat mee dicht
   let code;
   try { ({ code } = await Sync.call('invite_create', list ? { list: list.id } : undefined)); }
@@ -5236,40 +5294,114 @@ async function importPendingLink() {
 
 async function openShareSheet(r, servings, factor) {
   if (!loggedIn()) return shareRecipe(r, servings, factor);
+  const opt = (id, icon, label, tag = 'button type="button"') => `<${tag} class="share-opt" id="${id}"><span class="share-ic">${icon}</span><span class="share-lb">${label}</span></${tag.split(' ')[0]}>`;
   const s = openAccSheet(`
     <div class="sheet-head"><h3>${tt('Recept delen')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
-    <p class="people-head">${tt('Naar iemand in Ricetta')}</p>
     <div id="sendPicker"><p class="people-none">${tt('Laden…')}</p></div>
-    <input class="msg-in" id="sendMsg" maxlength="200" placeholder="${tt('Berichtje (mag leeg blijven)')}">
-    <p class="sync-msg" id="sendErr" hidden></p>
-    <button class="btn" id="sendBtn" disabled>${tt('Kies iemand')}</button>
-    <p class="share-or">of</p>
-    <button class="btn ghost" id="sysShare">${ICONS.share} ${tt('Via WhatsApp, Mail, …')}</button>
-    <button class="btn ghost" id="pdfShare">${ICONS.pdf} ${tt('Als pdf met QR-code')}</button>
+    <div id="sendBox" hidden>
+      <input class="msg-in" id="sendMsg" maxlength="200" placeholder="${tt('Berichtje (mag leeg blijven)')}" aria-label="${tt('Berichtje (mag leeg blijven)')}">
+      <p class="sync-msg" id="sendErr" hidden></p>
+      <button class="btn" id="sendBtn"></button>
+    </div>
+    <p class="people-head share-other">${tt('Op een andere manier')}</p>
+    <div class="share-opts">
+      ${opt('waShare', ICONS.whatsapp, 'WhatsApp', 'a href="https://wa.me/" target="_blank" rel="noopener"')}
+      ${opt('mailShare', ICONS.mail, tt('Mail'), 'a href="mailto:"')}
+      ${opt('copyLink', ICONS.chain, tt('Kopieer link'))}
+      ${opt('pdfShare', ICONS.pdf, tt('Pdf met QR-code'))}
+      ${opt('sysShare', navigator.share ? ICONS.share : ICONS.copy, navigator.share ? tt('Meer') : tt('Kopieer recept'))}
+    </div>
     <p class="small-note pdf-link" id="pdfLink" hidden></p>`, tt('Recept delen'));
-  // Delen als tekst, met de deellink erin. Bestaat die link nog niet, dan eerst maken en daarna
-  // nog één tik (de iPhone staat delen alleen direct na een tik toe).
-  let shareLink = '';
+  s.el.querySelector('.sheet').classList.add('share-menu');
+  sheetDrag(s);
+  addEventListener('hashchange', s.close, { once: true });   // terug: het venster gaat mee dicht
+  // Alles gaat met de deellink erin. Bestaat die nog niet, dan eerst maken. Dat duurt even, en de iPhone opent een andere
+  // app of het deelmenu alleen kort na een tik. Lukt het niet meteen, dan vraagt de knop om nog één tik.
+  let shareLink = '', noLink = false, busy = false, fresh = false;
   // Met deel.php op de server: een link die in WhatsApp de foto en de naam van het gerecht laat zien. Anders rechtstreeks naar de app.
   const linkOf = d => (d.page ? Sync.linkPage(d.token) : `${APP_URL()}#/deel/${d.token}`);
-  s.$('#sysShare').onclick = async () => {
-    const btn = s.$('#sysShare');
-    if (shareLink) { s.close(); shareRecipe(r, servings, factor, shareLink); return; }
-    btn.disabled = true; btn.textContent = tt('Link maken…');
-    try { shareLink = linkOf(await Sync.call('link_create', { recipe: r })); }
-    catch { s.close(); shareRecipe(r, servings, factor); return; }   // geen link (bijv. oude server): gewoon de tekst
-    btn.disabled = false; btn.innerHTML = `${ICONS.share} ${tt('Klaar: tik om te delen')}`;
-    btn.classList.remove('ghost');
+  const makeLink = async () => { shareLink = linkOf(await Sync.call('link_create', { recipe: r })); fresh = true; return shareLink; };
+  // Bestond de link al: het adres blijft gelijk, maar de server krijgt het recept zoals het nu is
+  const refresh = () => { if (shareLink && !fresh) { fresh = true; Sync.call('link_create', { recipe: r }).catch(() => {}); } };
+  const label = (b, text) => { const l = b.querySelector('.share-lb'); l.dataset.t ??= l.textContent; l.textContent = text || l.dataset.t; };
+  const ready = (b, on) => { b.classList.toggle('ready', on); label(b, on ? tt('Tik nog eens') : ''); };
+  // Adressen van WhatsApp en Mail. Een heel lang recept past niet in zo'n adres: dan alleen de naam en de link.
+  const setHrefs = () => {
+    const full = `${shareIntro(shareLink)}\n\n${recipeAsText(r, servings, factor)}`;
+    const text = encodeURIComponent(shareLink && encodeURIComponent(full).length > 8000 ? `${r.title}\n\n${shareIntro(shareLink).split('\n\n─')[0]}` : full);
+    s.$('#waShare').href = `https://wa.me/?text=${text}`;
+    s.$('#mailShare').href = `mailto:?subject=${encodeURIComponent(r.title || '')}&body=${text}`;
   };
-  s.$('#pdfShare').onclick = () => { s.close(); openPdfSheet(r); };
+  // Eerst de link, dan go(true) als de tik nog telt; anders wacht de knop op een tweede tik
+  const withLink = async (b, go) => {
+    if (busy) return;
+    busy = true; b.classList.add('busy'); label(b, tt('Link maken…'));
+    try { await makeLink(); } catch { noLink = true; }   // geen link (geen internet of een oude server): gewoon de tekst
+    busy = false; b.classList.remove('busy');
+    if (!s.el.isConnected) return;
+    setHrefs(); ready(b, true);
+    if (navigator.userActivation?.isActive) go();
+  };
+  for (const id of ['#waShare', '#mailShare']) {
+    const a = s.$(id);
+    let auto = false;
+    a.onclick = e => {
+      if (auto) return;   // zelf geopend: het venster blijft staan tot de andere app in beeld komt
+      if (shareLink || noLink) { if (busy) e.preventDefault(); else { refresh(); s.close(); } return; }
+      e.preventDefault();
+      withLink(a, () => {
+        document.addEventListener('visibilitychange', s.close, { once: true });
+        auto = true; a.click(); auto = false;
+      });
+    };
+  }
+  const sys = s.$('#sysShare');
+  sys.onclick = () => {
+    if (busy) return;
+    if (shareLink || noLink) { refresh(); s.close(); shareRecipe(r, servings, factor, shareLink); return; }
+    withLink(sys, async () => { if (await shareRecipe(r, servings, factor, shareLink)) s.close(); });
+  };
+  s.$('#copyLink').onclick = async e => {
+    if (busy) return;
+    const b = e.currentTarget;
+    busy = true;
+    const had = !!shareLink;
+    refresh();
+    if (!had) { b.classList.add('busy'); label(b, tt('Link maken…')); }
+    const link = had ? Promise.resolve(shareLink) : makeLink();
+    let ok = false, err = null;
+    // De belofte meegeven aan het klembord: dan telt de tik nog als de link er even later is (iPhone)
+    try {
+      if (had || !window.ClipboardItem) await navigator.clipboard.writeText(await link);
+      else await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then(t => new Blob([t], { type: 'text/plain' })) })]);
+      ok = true;
+    } catch { /* hieronder: link gelukt of niet */ }
+    try { await link; } catch (e2) { err = e2; }
+    if (ok) {   // even wachten met sluiten: de tweede tik van dubbel tikken valt anders op de pagina eronder
+      b.classList.remove('busy'); label(b); toast(tt('Link gekopieerd'));
+      setTimeout(s.close, 400);
+      return;
+    }
+    busy = false; b.classList.remove('busy'); label(b);
+    if (!s.el.isConnected) return;
+    setHrefs();
+    if (err) toast(shareErr(err));
+    else if (had) toast(tt('Kopiëren lukte niet'));
+    else ready(b, true);
+  };
+  s.$('#pdfShare').onclick = () => { if (busy) return; s.close(); openPdfSheet(r); };
   Sync.call('link_status', { id: r.id }).then(st => {
     if (!st.token || !s.el.isConnected) return;
-    shareLink = linkOf(st);
+    shareLink = linkOf(st); setHrefs();
     const p = s.$('#pdfLink'); p.hidden = false;
-    p.innerHTML = `${tt('Er is een deellink (QR-code) voor dit recept')}${st.views ? `, ${tt('{n} keer geopend', { n: st.views })}` : ''}. <button class="link danger" id="pdfRevoke">${tt('Link intrekken')}</button>`;
+    p.innerHTML = `${st.views ? `${tt('Deellink:')} ${tt('{n} keer geopend', { n: st.views })}` : tt('Er is een deellink voor dit recept')} <button class="link danger" id="pdfRevoke">${tt('Link intrekken')}</button>`;
     s.$('#pdfRevoke').onclick = async () => {
       if (!confirm(tt('De deellink intrekken? De QR-code op eerder gemaakte pdf\'s werkt dan niet meer.'))) return;
-      try { await Sync.call('link_revoke', { id: r.id }); shareLink = ''; p.textContent = tt('De deellink is ingetrokken.'); } catch (err) { toast(err.message); }
+      try {
+        await Sync.call('link_revoke', { id: r.id });
+        shareLink = ''; fresh = false; s.el.querySelectorAll('.share-opt.ready').forEach(b => ready(b, false));
+        p.textContent = tt('De deellink is ingetrokken.');
+      } catch (err) { toast(err.message); }
     };
   }).catch(() => {});
   const selected = new Set();
@@ -5277,13 +5409,14 @@ async function openShareSheet(r, servings, factor) {
   const btn = s.$('#sendBtn');
   const update = () => {
     const names = people.filter(p => selected.has(p.id)).map(p => p.name);
-    btn.disabled = !names.length;
-    btn.textContent = names.length ? tt('Stuur naar {w}', { w: names.length > 2 ? tt('{n} mensen', { n: names.length }) : names.join(tt(' en ')) }) : tt('Kies iemand');
+    s.$('#sendBox').hidden = btn.disabled = !names.length;
+    btn.textContent = tt('Stuur naar {w}', { w: names.length > 2 ? tt('{n} mensen', { n: names.length }) : names.join(tt(' en ')) });
   };
   try {
     const d = await loadPeople();
     people = d.people;
-    peoplePicker(s.$('#sendPicker'), { people, top: d.top, selected, disabled: p => p.accept ? '' : tt('ontvangt geen recepten'), onChange: update, invites: d.invites });
+    if (!s.el.isConnected) return;
+    peopleRow(s.$('#sendPicker'), { people, top: d.top, selected, disabled: p => p.accept ? '' : tt('ontvangt geen recepten'), onChange: update, invites: d.invites });
   } catch (err) { s.$('#sendPicker').innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; }
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = tt('Versturen…');

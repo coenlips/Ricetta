@@ -264,3 +264,11 @@ test('geen toegang meer tot een kookboek: ook het bewaarde exemplaar verdwijnt',
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('book-9')).length)).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('testaccounts (alleen bij de beheerder) hebben geen knop Weghalen', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { people: [BRAM, { id: 4, name: 'Giulia', accept: true, test: true }] });
+  await page.evaluate(() => { location.hash = '#/settings/delen'; });
+  await expect(page.locator('#myPeople li')).toHaveCount(2);
+  await expect(page.locator('#myPeople [data-gone]')).toHaveCount(1);
+});

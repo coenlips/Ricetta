@@ -49,10 +49,11 @@ De tabel `recepten_inbox` wordt vanzelf aangemaakt. Het postvak houdt maximaal 5
 
 ## Mensen die elkaar kennen
 
-Gebruikers zien alleen de namen van mensen met wie ze verbonden zijn (tabel `recepten_contacts`, altijd in beide richtingen).
+Bij delen zien gebruikers alleen de namen van mensen met wie ze verbonden zijn (tabel `recepten_contacts`, altijd in beide richtingen).
+Iemands naam is daarnaast te zien als diegene met iedereen in Ricetta deelt, en voor wie een deellink of uitnodiging van diegene opent.
 Verbinden gaat met een uitnodiging (tabel `recepten_invites`, alleen de hash van de code, een week geldig, hooguit tien keer).
 Bij de eerste aanroep na het uploaden vult de server de tabel één keer: wie elkaar ooit een recept stuurde of koos bij het delen, is al verbonden.
-Opnieuw laten vullen kan door de regel `contacts_v1` uit `recepten_kv` te verwijderen.
+Verwijder de regel `contacts_v1` uit `recepten_kv` niet: dan vult de server opnieuw en komen ook mensen terug die iemand heeft weggehaald.
 
 ## Deellinks met voorbeeld
 

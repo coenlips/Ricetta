@@ -559,6 +559,7 @@ function find_user(int $id): array {
 function throttle(string $key): void {
     $since = now_ms() - 15 * 60 * 1000;
     db()->prepare('DELETE FROM recepten_fails WHERE at < ?')->execute([now_ms() - 24 * 3600 * 1000]);
+    clean_invites();
     $st = db()->prepare('SELECT
         SUM(name_key = ?) AS by_name, SUM(ip = ?) AS by_ip FROM recepten_fails WHERE at > ?');
     $st->execute([$key, client_ip(), $since]);
@@ -918,6 +919,11 @@ function contact_ids(array $u): array {
     $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
     if ($u['is_admin']) $ids = array_merge($ids, array_map('intval', db()->query('SELECT id FROM recepten_users WHERE is_test = 1')->fetchAll(PDO::FETCH_COLUMN)));
     return array_values(array_unique($ids));
+}
+
+// Verlopen uitnodigingen wissen (een dag later, want de telling per dag kijkt ernaar)
+function clean_invites(): void {
+    db()->prepare('DELETE FROM recepten_invites WHERE expires_at < ?')->execute([now_ms() - 86400 * 1000]);
 }
 
 // Uitnodigingscode zoals iemand hem intypt of plakt (ook een hele link) → alleen de tekens die meetellen
@@ -1954,9 +1960,10 @@ switch ($action) {
         $ids = contact_ids($u);
         $people = [];
         if ($ids) {
-            $st = db()->prepare('SELECT id, name, accept_send FROM recepten_users WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY name');
+            $st = db()->prepare('SELECT id, name, accept_send, is_test FROM recepten_users WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY name');
             $st->execute($ids);
-            $people = array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name'], 'accept' => (bool) $r['accept_send']], $st->fetchAll());
+            $people = array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name'], 'accept' => (bool) $r['accept_send']]
+                + ($r['is_test'] ? ['test' => true] : []), $st->fetchAll());   // testaccounts: alleen bij de beheerder
         }
         $st = db()->prepare('SELECT to_id AS id, COUNT(*) AS n FROM recepten_sends WHERE from_id = ? GROUP BY to_id');
         $st->execute([$u['id']]);
@@ -1974,7 +1981,7 @@ switch ($action) {
     case 'invite_create': {
         $u = require_user();
         $pdo = db();
-        $pdo->prepare('DELETE FROM recepten_invites WHERE expires_at < ?')->execute([now_ms() - 86400 * 1000]);
+        clean_invites();
         $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_invites WHERE user_id = ? AND created_at > ?');
         $st->execute([$u['id'], now_ms() - 86400 * 1000]);
         if ((int) $st->fetchColumn() >= 20) fail(429, L('Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens.'));
@@ -2005,9 +2012,13 @@ switch ($action) {
         if (!$known) {
             if ((int) $i['uses'] >= (int) $i['max_uses']) invite_invalid();
             $ins = $pdo->prepare('INSERT IGNORE INTO recepten_contacts (user_id, contact_id, created_at) VALUES (?, ?, ?)');
-            $ins->execute([$u['id'], $i['user_id'], now_ms()]);
-            $ins->execute([$i['user_id'], $u['id'], now_ms()]);
-            $pdo->prepare('UPDATE recepten_invites SET uses = uses + 1 WHERE code_hash = ?')->execute([$i['code_hash']]);
+            // Altijd in dezelfde volgorde: accepteren twee mensen tegelijk elkaars uitnodiging, dan wachten ze netjes op elkaar
+            $pair = [(int) $u['id'], (int) $i['user_id']];
+            sort($pair);
+            $ins->execute([$pair[0], $pair[1], now_ms()]);
+            $new = $ins->rowCount();
+            $ins->execute([$pair[1], $pair[0], now_ms()]);
+            if ($new + $ins->rowCount()) $pdo->prepare('UPDATE recepten_invites SET uses = uses + 1 WHERE code_hash = ?')->execute([$i['code_hash']]);
         }
         $pdo->commit();
         out(['id' => (int) $i['user_id'], 'name' => $i['name'], 'known' => $known]);
@@ -2037,7 +2048,8 @@ switch ($action) {
         if (strlen($json) > 6 * 1024 * 1024) fail(413, 'Dit recept is te groot om te versturen (te grote foto).');
         $sent = [];
         // Alleen naar mensen die je kent, hooguit 20 per keer en 50 per dag
-        $to_ids = array_slice(array_values(array_intersect(array_unique(array_map('intval', array_filter((array) ($b['to'] ?? []), 'is_scalar'))), contact_ids($u))), 0, 20);
+        $to_ids = array_values(array_intersect(array_unique(array_map('intval', array_filter((array) ($b['to'] ?? []), 'is_scalar'))), contact_ids($u)));
+        if (count($to_ids) > 20) fail(400, L('Je kunt een recept naar hooguit 20 mensen tegelijk sturen.'));
         $st = db()->prepare('SELECT COUNT(*) FROM recepten_sends WHERE from_id = ? AND at > ?');
         $st->execute([$u['id'], now_ms() - 86400 * 1000]);
         if ($to_ids && (int) $st->fetchColumn() + count($to_ids) > 50) fail(429, L('Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens.'));
@@ -2553,6 +2565,7 @@ function en_texts(): array {
         "Dit is te vaak geprobeerd. Probeer het later nog eens." => "Too many attempts. Please try again later.",
         "Deze uitnodiging klopt niet of is verlopen. Vraag een nieuwe." => "This invitation is not valid or has expired. Ask for a new one.",
         "Dit is je eigen uitnodiging. Stuur hem naar iemand anders." => "This is your own invitation. Send it to someone else.",
+        "Je kunt een recept naar hooguit 20 mensen tegelijk sturen." => "You can send a recipe to at most 20 people at a time.",
         "Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens." => "You've already made a lot of invitations today. Try again tomorrow.",
         "Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens." => "You've already sent a lot of recipes today. Try again tomorrow.",
         "Meldingen werken op dit toestel." => "Notifications work on this device.",

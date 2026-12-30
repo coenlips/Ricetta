@@ -508,3 +508,35 @@ test('Step 1 boven de ingrediënten: de lijst blijft een ingrediëntenlijst', ()
   expect(lees('Cake\nIngredients:\nStep 1\n200 g flour\n2 eggs\nMethod:\nStep 1\nMix.\nStep 2\nBake.')).toMatchObject({ ing: ['200 g flour', '2 eggs'], doe: ['Mix.', 'Bake.'] });
 });
 
+
+test('ronde 7: een maat met een punt voor een naam met hoofdletter ("50 gr. Parmezaanse") knipt het ingrediënt niet door', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const uit = await page.evaluate(() => [
+    'Soep\nIngrediënten: 50 gr. Parmezaanse kaas, 2 el. Griekse yoghurt, 500 g tomaten\nBereiding: Kook.',
+    'Sauce\nIngredients: 1 lb. Italian sausage, 2 tbsp. Dijon mustard, 1 cup cream\nMethod: Cook.',
+    'Dip\nIngredients: 200 g rice, 2 Tbsp. parsley, 1 egg\nMethod: Cook.',
+  ].map(t => Importer.fromCaption(t).ingredients.split('\n')));
+  expect(uit).toEqual([
+    ['50 gr. Parmezaanse kaas', '2 el. Griekse yoghurt', '500 g tomaten'],
+    ['1 lb. Italian sausage', '2 tbsp. Dijon mustard', '1 cup cream'],
+    ['200 g rice', '2 Tbsp. parsley', '1 egg'],
+  ]);
+});
+
+test('ronde 7: "bloem - 200 g, suiker - 100 g" en "Melk: 200 ml" houden de naam bij de hoeveelheid', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const [streep, regels] = await page.evaluate(() => [
+    Importer.fromCaption('Taart\nIngrediënten: bloem - 200 g, suiker - 100 g, boter - 50 g\nBereiding: Bak.').ingredients.split('\n'),
+    Importer.fromCaption('Ontbijt\nHavermout: 50 g\nMelk: 200 ml\nBanaan: 1\nMeng en laat een nacht staan.').ingredients.split('\n'),
+  ]);
+  expect(streep.find(x => x.includes('200'))).toMatch(/bloem/i);
+  expect(streep.find(x => x.includes('100'))).toMatch(/suiker/i);
+  expect(regels.find(x => x.includes('200'))).toMatch(/melk/i);
+});
+
+test('ronde 7: het aantal porties wordt herkend, ook met een punt, bereik of iets erachter', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const uit = await page.evaluate(() => ['Serves 2.', 'Serves 2-3', 'Serves: 2 • 20 min', 'Porties: 2 stuks', 'Servings: 2 (450 kcal each)']
+    .map(s => [s, Importer.fromCaption(`Soup\n${s}\nIngredients:\n200 g rice\n1 egg\nMethod:\nCook.`).servings]));
+  expect(uit.filter(([, n]) => n !== 2)).toEqual([]);
+});

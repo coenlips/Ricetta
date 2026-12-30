@@ -23,6 +23,36 @@ const Samen = (() => {
   const listeners = new Set();
   let can = false, old = false, error = '', checked = 0, tried = 0, epoch = 0;   // epoch: telt op bij uitloggen, zodat een laat antwoord niets meer terugzet
 
+  /* Vangnet: bewaren in de database van het toestel duurt even. Sluit je de app vlak na een tik, dan kan die tik weg zijn.
+     Daarom staat elke wijziging eerst direct in localStorage (dat gaat zonder wachten), tot hij in de database staat.
+     Elke wijziging heeft een eigen kenmerk (k); done onthoudt welke al verwerkt zijn, zodat niets dubbel telt. */
+  const NET = 'ricetta-samen-net-', TAB = NET + Math.random().toString(36).slice(2, 10);
+  function net() {
+    const o = {};
+    inflight.forEach((ops, id) => { if (ops.length) o[id] = ops; });
+    try { if (Object.keys(o).length) localStorage.setItem(TAB, JSON.stringify(o)); else localStorage.removeItem(TAB); } catch { /* vol of geen opslag */ }
+  }
+  let netRead = false;
+  // Bij het openen: wat vorige keer nog in het vangnet stond, alsnog verwerken
+  function readNet() {
+    if (netRead) return;
+    netRead = true;
+    let keys = [];
+    try { keys = Object.keys(localStorage).filter(k => k.startsWith(NET) && k !== TAB); } catch { return; }
+    for (const key of keys) {
+      let o = {};
+      try { o = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* onleesbaar */ }
+      const jobs = Object.entries(o).filter(([id, ops]) => recs.has(id) && Array.isArray(ops)).map(([id, all]) => {
+        const ops = all.filter(x => x && x.k && !(recs.get(id).done || []).includes(x.k));
+        if (!ops.length) return null;
+        inflight.set(id, [...(inflight.get(id) || []), ...ops]);
+        return write(id, ops);
+      });
+      net();
+      Promise.all(jobs).then(() => { try { localStorage.removeItem(key); } catch { /* */ } if (jobs.some(Boolean)) soon(300); }).catch(() => {});
+    }
+  }
+
   const isId = id => String(id).startsWith(PRE);
   const online = () => typeof Sync !== 'undefined' && Sync.status().state === 'on';
   const copy = v => JSON.parse(JSON.stringify(v));
@@ -135,6 +165,7 @@ const Samen = (() => {
       if (p !== (w.p || 0)) o.p = p;
       if (!Object.keys(o).length) continue;
       if ('dq' in o || 'c' in o) o.u = i.unit || '';
+      if ('dq' in o && w.checked) o.w = 1;   // hij was hier al afgevinkt: gewoon het aantal aanpassen
       ops.push({ t: 'set', id: i.id, ...o });
     }
     return { ops, next: { name: l.name || '', emoji: l.emoji || '', color: l.color || '', items: items.map(i => ({ ...copy(i), p: pos.get(i.id) })) } };
@@ -146,21 +177,26 @@ const Samen = (() => {
     if (!prev) return Promise.resolve();
     const { ops, next } = diff(prev, l);
     if (!ops.length) return Promise.resolve();
+    ops.forEach(o => { o.k = rnd(5); });
     prevs.set(l.id, next);
     const list = inflight.get(l.id) || [];
     list.push(...ops); inflight.set(l.id, list);
+    net();
     return write(l.id, ops);
   }
   const write = (id, ops) => lock(id, async () => {
     const rec = await DB.get(id), l = lives.get(id);
     if (rec) {
-      ops.forEach(o => rec.queue.push({ n: ++rec.seq, ...o }));
+      const done = new Set(rec.done || []);
+      ops.filter(o => !done.has(o.k)).forEach(({ k, ...o }) => rec.queue.push({ n: ++rec.seq, ...o }));
+      rec.done = [...(rec.done || []), ...ops.map(o => o.k)].slice(-300);
       rec.local = { sources: copy(l?.sources || []), card: l?.card };
       await DB.rawPut(rec);
       recs.set(id, rec);
     }
     const left = (inflight.get(id) || []).filter(o => !ops.includes(o));
     if (left.length) inflight.set(id, left); else inflight.delete(id);
+    net();
   });
 
   async function save(l) {
@@ -272,9 +308,15 @@ const Samen = (() => {
 
   // Alle gedeelde lijsten, uit de records op het toestel. Wat al in beeld is, blijft hetzelfde object.
   function from(all) {
-    for (const r of all) if (isId(r.id) && !recs.has(r.id) && !lives.has(r.id)) { recs.set(r.id, r); show(r.id); }
+    const fresh = all.filter(r => isId(r.id) && !recs.has(r.id) && !lives.has(r.id));
+    fresh.forEach(r => recs.set(r.id, r));
+    readNet();
+    fresh.forEach(r => show(r.id));
     return [...lives.values()];
   }
+  // Het standaardlijstje verwijst naar een lijst die dit toestel nog niet kent (net gedeeld op een ander toestel): één keer navragen
+  const asked = new Set();
+  function want(id) { if (isId(id) && !lives.has(id) && !asked.has(id)) { asked.add(id); soon(50); } }
   // Voor het uitloggen: is alles verstuurd?
   async function flush() {
     if (!recs.size) return true;
@@ -283,15 +325,18 @@ const Samen = (() => {
   }
   function tell() { listeners.forEach(fn => { try { fn(); } catch { /* */ } }); }
   const clear = DB.clear;
-  DB.clear = async () => { epoch++; [recs, lives, prevs, inflight].forEach(m => m.clear()); can = false; error = ''; return clear(); };
+  DB.clear = async () => {
+    epoch++; [recs, lives, prevs, inflight].forEach(m => m.clear()); asked.clear();
+    try { Object.keys(localStorage).filter(k => k.startsWith(NET)).forEach(k => localStorage.removeItem(k)); } catch { /* */ }
+    can = false; error = ''; return clear(); };
 
   const watching = () => document.visibilityState === 'visible' && location.hash === '#/boodschappen';
   setInterval(() => { if (recs.size && watching() && Date.now() - tried >= EVERY) sync(); }, 3000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (recs.size || Date.now() - checked > 600000)) soon(200); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (recs.size || Date.now() - checked > 60000)) soon(200); });
   addEventListener('hashchange', () => { if (recs.size && watching()) soon(50); });
   addEventListener('online', () => soon(300));
   soon(1500);   // bij het openen van de app: doe je op een ander toestel al mee met een lijst?
 
-  return { PRE, isId, from, save, sync, soon, open, adopt, leave, kick, flush, waiting, newId: () => rnd(12), can: () => can && online(), error: () => error, old: () => old,
+  return { PRE, isId, from, want, save, sync, soon, open, adopt, leave, kick, flush, waiting, newId: () => rnd(12), can: () => can && online(), error: () => error, old: () => old,
     listen: fn => { listeners.add(fn); return () => listeners.delete(fn); }, onChange: null, onGone: null, _diff: diff, _view: view };
 })();

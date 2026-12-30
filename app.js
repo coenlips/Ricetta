@@ -5144,7 +5144,7 @@ async function renderInvite(raw) {
   }
   if (isStale(seq)) return;
   if (ownInvite(name)) { box.innerHTML = `<p class="acc-lead">${tt('Dit is je eigen uitnodiging. Stuur hem naar iemand anders.')}</p>${tt('<a class="btn" href="#/">Naar Ricetta</a>')}`; return; }
-  if (loggedIn() && !Sync.status().user?.mustChange) { askConnect(box, code, name, p => { location.hash = p.list ? '#/boodschappen' : '#/'; }, () => { location.hash = '#/'; }, list); return; }
+  if (loggedIn() && !Sync.status().user?.mustChange) { askConnect(box, code, name, p => location.replace(p.list ? '#/boodschappen' : '#/'), () => location.replace('#/'), list); return; }   // replace: met Terug kom je niet weer op de gebruikte uitnodiging
   box.innerHTML = `<div class="inv-ask">${avatarHtml(name)}<p class="inv-name">${tt('{name} nodigt je uit', { name: esc(name) })}</p>
     <p class="acc-sheet-text">${list ? tt('Met een gratis account gebruiken jullie samen het boodschappenlijstje {l}. Wat de een toevoegt of afvinkt, ziet de ander.', { l: `<b>${esc(list.name)}</b>` }) : tt('Met een gratis account kunnen jullie elkaar recepten sturen en in elkaars kookboek kijken.')}</p>
     <button class="btn" id="invLogin">${tt('Inloggen of account maken')}</button>
@@ -6016,6 +6016,7 @@ Sync.onRemoteChange = async () => {
   if (page === 'settings') renderCourseSettings();
   Importer.checkInbox();
   if (page === 'boodschappen') Shopping.render(view);
+  Samen.soon(200);   // misschien is er op een ander toestel een lijst gedeeld
 };
 
 // Pas starten als alle scripts (ook shopping.js en menus.js) geladen zijn. Bij een trage

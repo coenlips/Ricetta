@@ -79,6 +79,12 @@ try {
   A.do({ t: 'set', id: 'a2', f: { unit: 'g' }, q: 500 }); B.do({ t: 'set', id: 'a2', dq: 1, q: 2, u: '' }); await both();
   same('andere eenheid: niet optellen', 'Halfvolle melk 1*, Eieren 6*, Eieren 4, Kaas 1, Kaas 2, Brood 500');
 
+  A.add('w1', 'Room', 5, 200000); await both();
+  A.do({ t: 'set', id: 'w1', c: 1, bq: 5, u: '' }); await both();
+  B.do({ t: 'set', id: 'w1', dq: 2, q: 7, u: '', w: 1 }); await both();
+  ok('aantal van een al afgevinkte regel aanpassen: geen extra regel', A.show === B.show && A.show.endsWith('Room 7*'), A.show);
+  A.do({ t: 'del', id: 'w1', c: 1 }); await both();
+
   // Antwoord kwijt, dubbel versturen, tegelijk
   A.add('a9', 'Appels', 2, 1); await A.sync({ keep: true }); await A.sync(); await A.sync(); await B.sync();
   ok('antwoord kwijt en opnieuw gestuurd telt één keer', A.show === B.show && A.show.startsWith('Appels 2,') && A.show.split('Appels').length === 2, A.show);

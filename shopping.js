@@ -45,6 +45,7 @@ const Shopping = (() => {
     if (hidden(list)) list = main();
     if (list.id !== curId()) setCur(list.id);
     updateBadge();
+    if (lists[0].main) Samen.want(lists[0].main);
     return list;
   }
   async function save() {
@@ -1476,6 +1477,18 @@ const Shopping = (() => {
     if (src.ticks) t.ticks = { ...t.ticks, ...src.ticks };
     return added;
   }
+  // Samenvoegen terugdraaien op een gedeelde lijst: old = zoals de regel ervoor was, merged = direct erna. Wat er daarna nog
+  // veranderde (afgevinkt, eentje erbij) blijft staan.
+  function unmerge(i, old, merged) {
+    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    for (const k of new Set([...Object.keys(old), ...Object.keys(merged)])) {
+      if (same(old[k], merged[k])) continue;
+      if (k === 'qty' && !same(i.qty, merged.qty)) { const q = Math.round(((i.qty ?? 1) + (old.qty ?? 1) - (merged.qty ?? 1)) * 1000) / 1000; if (q > 0) i.qty = q; continue; }
+      if (k === 'from') { i.from = i.from.filter(f => old.from.includes(f) || !merged.from.includes(f)); continue; }
+      if (!same(i[k], merged[k])) continue;
+      if (old[k] === undefined) delete i[k]; else i[k] = old[k];
+    }
+  }
   /* ---------- Aantal: plus en min alleen na een tik ---------- */
   let qtyOpen = null, qtyTimer = null, qtyNewUntil = 0, goneUntil = 0;
   function showQty(id, view) {
@@ -1573,6 +1586,7 @@ const Shopping = (() => {
         if (e?.cancelable) e.preventDefault();   // geen tik (afvinken) na het vegen
         setTimeout(() => { dragOn = false; }, 0);
         const w = li.offsetWidth;
+        if (!w || !li.isConnected) return;   // intussen opnieuw opgebouwd: deze regel is er niet meer
         li.style.transition = 'transform .2s ease-out';
         if (-dx > w * 0.45 && e) {
           li.style.transform = `translateX(${-w}px)`; bg.style.transition = 'width .2s ease-out'; bg.style.width = w + 'px';
@@ -1676,13 +1690,14 @@ const Shopping = (() => {
           const before = amount(ref) || '1', srcAmt = amount(src) || '1';
           // Voor Ongedaan maken: beide boodschappen zoals ze waren, en waar de gesleepte stond
           const listId = list.id, oldRef = JSON.parse(JSON.stringify(ref)), oldSrc = JSON.parse(JSON.stringify(src)), at = list.items.indexOf(src);
-          const added = mergeInto(ref, src);
+          const added = mergeInto(ref, src), merged = JSON.parse(JSON.stringify(ref));
           list.items = list.items.filter(i => i !== src);
           await save(); redraw();
           const undo = async () => {
             await withList(listId, () => {
               const k = list.items.findIndex(i => i.id === oldRef.id);
-              if (k >= 0) list.items[k] = oldRef; else list.items.push(oldRef);
+              if (list.samen) { if (k >= 0) unmerge(list.items[k], oldRef, merged); }   // de ander kan intussen iets hebben gedaan: alleen het samenvoegen terugdraaien
+              else if (k >= 0) list.items[k] = oldRef; else list.items.push(oldRef);
               if (!list.items.some(i => i.id === oldSrc.id)) list.items.splice(Math.min(at, list.items.length), 0, oldSrc);
             });
             if (location.hash === '#/boodschappen' && view.isConnected) { await load(); redraw(); }
@@ -1862,7 +1877,8 @@ const Shopping = (() => {
           await save();
           clearTimeout(moveTimer);
           moveUntil = Date.now() + 1100;
-          moveTimer = setTimeout(() => { if (view.isConnected && location.hash === '#/boodschappen') draw(); }, 1000);
+          const settle = () => { if (touching()) moveTimer = setTimeout(settle, 150); else if (view.isConnected && location.hash === '#/boodschappen') draw(); };
+          moveTimer = setTimeout(settle, 1000);
         };
       });
       const on = (sel, fn) => { const el = view.querySelector(sel); if (el) el.onclick = fn; };
@@ -2025,18 +2041,32 @@ const Shopping = (() => {
   }
   Samen.listen(() => { const el = document.querySelector('#samenInfo span'); if (el && list.samen && el.textContent !== samenText()) el.textContent = samenText(); });
 
+  // Ligt er een vinger op het scherm (of net los)? Dan de lijst niet opnieuw opbouwen: de tik zou anders verloren gaan
+  let finger = false, releasedAt = 0;
+  const touching = () => finger || Date.now() - releasedAt < 350;
+  for (const [ev, on] of [['touchstart', true], ['touchend', false], ['touchcancel', false], ['mousedown', true], ['mouseup', false]])
+    document.addEventListener(ev, e => { finger = on || !!e.touches?.length; if (!finger) releasedAt = Date.now(); }, { passive: true, capture: true });
+
   // Er kwam iets binnen van een ander. Niet opnieuw opbouwen terwijl iemand sleept of veegt, of net iets afvinkte: dan even later.
   let moveUntil = 0, laterDraw = null;
+  const inView = () => location.hash === '#/boodschappen' && !!swipeView?.isConnected && !!swipeDraw;
+  function redrawNow() {
+    clearTimeout(laterDraw); updateBadge();
+    if (!inView()) return;
+    const box = swipeView.querySelector('.shop-left'), y = box ? box.scrollTop : 0;
+    swipeDraw();
+    if (y) { const n = swipeView.querySelector('.shop-left'); if (n) n.scrollTop = y; }
+  }
   function refresh() {
     updateBadge();
     clearTimeout(laterDraw);
-    if (location.hash !== '#/boodschappen' || !swipeView?.isConnected || !swipeDraw) return;
-    if (dragOn || Date.now() < moveUntil || document.querySelector('.shop-item.swiped, .shop-ghost')) { laterDraw = setTimeout(refresh, 300); return; }
-    const box = swipeView.querySelector('.shop-left'), y = box ? box.scrollTop : 0;
-    swipeDraw();
-    if (y) { const b = swipeView.querySelector('.shop-left'); if (b) b.scrollTop = y; }
+    if (!inView()) return;
+    if (touching() || dragOn || Date.now() < moveUntil || document.querySelector('.shop-item.swiped, .shop-ghost')) laterDraw = setTimeout(refresh, 300);
+    else redrawNow();
   }
-  Samen.onChange = async other => { if (other) await load(); refresh(); };
+  // Hoort het scherm na load() bij een ander (of opnieuw geladen) lijstje, dan meteen opnieuw tekenen: tikken op de oude regels raakt anders weg
+  async function reload() { const was = list; await load(); if (list !== was) redrawNow(); else refresh(); }
+  Samen.onChange = async other => { if (other) await reload(); else refresh(); };
   // Weggehaald door de maker
   Samen.onGone = async l => { const n = nameOf(l); await keepOwn(l); toast(tt('Je doet niet meer mee met {l}. De boodschappen staan nu op een eigen lijstje.', { l: n })); };
 
@@ -2045,6 +2075,7 @@ const Shopping = (() => {
     let l = list;
     if (l.samen) return l;
     if (l.items.some(i => i.refs?.length)) throw new Error(tt('Op dit lijstje staan boodschappen uit je Paklijst. Die kunnen niet op een gedeelde lijst.'));
+    if (l.items.length > 500) throw new Error(tt('Er passen hooguit 500 boodschappen op een gedeelde lijst'));
     const id = l.id, look = { name: nameOf(l), emoji: emojiOf_(l), color: colorKey(l) };
     if (!l.sid) { l.sid = Samen.newId(); await DB.put(l); }
     await Samen.open(l.sid, look);
@@ -2055,7 +2086,7 @@ const Shopping = (() => {
     else await DB.remove(id);
     lists = lists.filter(x => x.id !== id || id === ID); if (!lists.includes(live)) lists.push(live);
     setCur(live.id);
-    await load(); refresh();
+    await reload();
     await Samen.sync();
     return live;
   }
@@ -2116,7 +2147,7 @@ const Shopping = (() => {
         const l = list, n = nameOf(l);
         if (!confirm(others(l).length ? tt('Stoppen met {l}? Wat er nog op staat, wordt een eigen lijstje. De anderen gebruiken de lijst gewoon verder.', { l: n }) : tt('Stoppen met {l}? Wat er op staat, wordt weer een gewoon lijstje.', { l: n }))) return;
         e.currentTarget.disabled = true;
-        try { const kept = await Samen.leave(l); await keepOwn(kept); await load(); s.close(); refresh(); toast(tt('{l} is weer een eigen lijstje', { l: n })); } catch (err) { fail(err); }
+        try { const kept = await Samen.leave(l); await keepOwn(kept); await reload(); s.close(); toast(tt('{l} is weer een eigen lijstje', { l: n })); } catch (err) { fail(err); }
       };
     };
     draw();

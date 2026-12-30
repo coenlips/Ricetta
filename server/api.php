@@ -1005,7 +1005,7 @@ function samen_store(PDO $pdo, string $list, string $item, array $r, int $rev): 
 
 /* Eén wijziging van een toestel verwerken. De app stuurt wat iemand deed, niet de hele lijst:
      add  – nieuwe boodschap (of een verwijderde terug, met Ongedaan maken)
-     set  – f: velden, dq: zoveel erbij of eraf (q: wat er op dat toestel kwam te staan), c: afgevinkt of niet (bq: hoeveel er toen stond), p: plek
+     set  – f: velden, dq: zoveel erbij of eraf (q: wat er op dat toestel kwam te staan), c: afgevinkt of niet (bq: hoeveel er toen stond), p: plek, w: was daar al afgevinkt
      del  – weg (c: hij was daar afgevinkt)
      meta – naam, emoji en kleur van de lijst
    Verhogen jullie allebei, dan telt het op. Vinkt de een af terwijl de ander verhoogde, dan blijft de rest als losse regel staan.
@@ -1062,7 +1062,7 @@ function samen_apply(PDO $pdo, array &$l, int $userId, array $op, int $rev, int 
     $dq = samen_num($op['dq'] ?? null);
     if ($dq !== null) {
         if ((string) ($op['u'] ?? '') !== $unit) { /* de ander koos intussen een andere eenheid: 3 stuks bij 200 gram optellen kan niet */ }
-        elseif ($r['checked']) { if ($dq > 0) $rest($dq); }
+        elseif ($r['checked'] && $dq > 0 && empty($op['w'])) $rest($dq);   // de ander vinkte hem intussen af (w: dat wist dit toestel al)
         else {
             $n = round(($r['qty'] ?? 1) + $dq, 3);
             $r['qty'] = $n > 0 ? $n : $q;

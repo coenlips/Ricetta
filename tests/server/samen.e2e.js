@@ -8,10 +8,12 @@ test.afterAll(async () => { const e = S?.phpErrors() || []; S?.stop(); expect(e)
 
 let nr = 0;
 const nieuw = async naam => { const u = await S.user(`${naam}${++nr}`); S.sql(`UPDATE recepten_users SET onboarded = 1, must_change = 0 WHERE id = ${u.id}`); return { ...u, user: { ...u.user, onboarded: true, mustChange: false } }; };
-const beheerder = () => { S.sql(`UPDATE recepten_users SET onboarded = 1 WHERE id = ${S.admin.id}`); return { ...S.admin, user: { ...S.admin.user, onboarded: true } }; };
+// Elke keer opnieuw inloggen: een eerdere test kan de beheerder hebben uitgelogd
+const beheerder = async () => { S.sql(`UPDATE recepten_users SET onboarded = 1 WHERE id = ${S.admin.id}`); const d = (await S.call('login', { name: 'Coen', password: 'beheer-test-1234' })).data; return { id: S.admin.id, token: d.token, user: { ...d.user, onboarded: true } }; };
 
 // Een telefoon waarop iemand is ingelogd
 async function telefoon(browser, u, { hash = '#/boodschappen' } = {}) {
+  u = await u;
   const ctx = await browser.newContext({ bypassCSP: true, serviceWorkers: 'block' });
   await ctx.addInitScript(({ url, u }) => {
     localStorage.setItem('recepten-sync-config-override', JSON.stringify({ api: url }));
@@ -194,6 +196,110 @@ test('tweede toestel, stoppen en weghalen', async ({ browser }) => {
   expect([...a.fouten, ...b.fouten, ...ipad.fouten]).toEqual([]);
 });
 
+// Twee telefoons die al samen een eigen lijstje hebben
+async function samen(browser, naam, dingen) {
+  // Een eigen beheerder, zodat de lijstjes van eerdere tests niet meedoen
+  const baas = await nieuw('Baas');
+  S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${baas.id}`);
+  const a = await telefoon(browser, baas), b = await telefoon(browser, await nieuw('Bram'));
+  await a.evaluate(async n => { await Shopping.createList(n, { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); }, naam);
+  await expect(a.locator('#shopName')).toHaveText(naam);
+  await typ(a, ...dingen);
+  await delen(a, b);
+  await gelijk(b); await gelijk(a);
+  return { a, b };
+}
+
+// Even vasthouden en op een andere boodschap loslaten: samenvoegen
+const sleepOp = (page, van, naar) => page.evaluate(async ([van, naar]) => {
+  const li = n => [...document.querySelectorAll('.shop-item')].find(x => x.querySelector('.shop-name').textContent === n);
+  const src = li(van), s = src.getBoundingClientRect(), r = li(naar).getBoundingClientRect();
+  const T = (type, y) => { const t = new Touch({ identifier: 1, target: src, clientX: 100, clientY: y }); src.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] })); };
+  T('touchstart', s.y + s.height / 2); await new Promise(z => setTimeout(z, 600));
+  T('touchmove', r.y + r.height / 2); T('touchend', r.y + r.height / 2);
+}, [van, naar]);
+
+test('Ongedaan maken na samenvoegen haalt niet weg wat de ander er intussen bij zette', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Aantal', ['melk', 'yoghurt']);
+  await sleepOp(a, 'yoghurt', 'melk');
+  await gelijk(a); await gelijk(b);
+  await b.evaluate(() => Shopping.addFromRecipe(['3 melk'], 1, '', null, Shopping.listsInfo().find(l => l.name === 'Aantal').id));
+  await gelijk(b); await gelijk(a); await zie(a, 'melk 5', 'Anna ziet er 3 bij');
+  await a.click('.toast-act'); await a.waitForTimeout(500); await gelijk(a); await gelijk(b);
+  await zie(b, 'melk 4, yoghurt', '1 van voor het samenvoegen plus 3 van Bram');
+});
+
+test('Ongedaan maken na samenvoegen houdt het vinkje en de verhoging van de ander', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Terugdraaien', ['melk', 'yoghurt', 'brood']);
+  await sleepOp(a, 'yoghurt', 'melk');
+  await gelijk(a); await gelijk(b);
+  await zie(b, 'melk 2, brood', 'samengevoegd');
+  // Bram vinkt de samengevoegde regel af; daarna tikt Anna op Ongedaan maken
+  await tik(b, 'melk'); await b.waitForTimeout(1200); await gelijk(b); await gelijk(a);
+  await zie(a, 'brood, melk 2*', 'Anna ziet het vinkje');
+  await a.click('.toast-act'); await a.waitForTimeout(500); await gelijk(a); await gelijk(b); await gelijk(a);
+  expect(await lijst(b), 'wat Bram afvinkte, blijft afgevinkt').toMatch(/melk[^,]*\*/);
+});
+
+test('een vinger die net iets opzij gaat terwijl er iets binnenkomt, haalt geen boodschap weg', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Veeg', ['melk', 'brood', 'kaas']);
+  const cdp = await b.context().newCDPSession(b);
+  const r = await b.locator('.shop-item', { hasText: 'melk' }).locator('.shop-text').boundingBox();
+  const x = r.x + r.width / 2, y = r.y + r.height / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await typ(a, 'thee'); await gelijk(a); await gelijk(b); await b.waitForTimeout(200);
+  for (const dx of [6, 12, 18, 25]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - dx, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await b.waitForTimeout(800); await gelijk(b); await gelijk(a);
+  expect(await lijst(a), '25 pixels is geen verwijderen').toContain('melk');
+  expect(await lijst(b)).toContain('melk');
+});
+
+test('een tweede toestel dat al openstond, ziet de gedeelde lijst ook', async ({ browser }) => {
+  const u = await nieuw('Eigenaar');
+  S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${u.id}`);
+  const telefoonA = await telefoon(browser, u), ipad = await telefoon(browser, u);
+  await typ(telefoonA, 'melk', 'brood');
+  await telefoonA.evaluate(() => Sync.syncNow()); await telefoonA.waitForTimeout(500);
+  await ipad.evaluate(() => Sync.syncNow());
+  await zie(ipad, 'melk, brood', 'voor het delen');
+  await delen(telefoonA, await telefoon(browser, await nieuw('Bram')));
+  await telefoonA.evaluate(() => Sync.syncNow()); await telefoonA.waitForTimeout(800);
+  // De iPad komt weer in beeld
+  await ipad.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await ipad.waitForTimeout(5000);
+  await expect.poll(() => lijst(ipad), { message: 'de iPad is niet leeg', timeout: 15000 }).toBe('melk, brood');
+});
+
+test('met de app dicht: wat nog niet verstuurd was gaat later mee, en weggehaald worden kost niets', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Dicht', ['melk', 'brood']);
+  await b.route('**/api.php?action=samen_sync*', r => r.abort());
+  await tik(b, 'melk'); await b.waitForTimeout(1500);
+  const ctx = b.context(); await b.close();
+  const open = async () => { const p = await ctx.newPage(); await p.goto('/#/'); await p.waitForTimeout(4000); return p; };   // beginscherm, niet de boodschappen
+  let p = await open();
+  await gelijk(a);
+  await zie(a, 'brood, melk*', 'het vinkje is verstuurd');
+  await p.close();
+  await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  p = await open();
+  await p.evaluate(() => { location.hash = '#/boodschappen'; });
+  await zie(p, 'brood, melk*', 'eigen kopie');
+  await expect(p.locator('#samenInfo')).toHaveCount(0);
+});
+
+test('oude server zonder samen_sync: de app werkt gewoon, zonder knop', async ({ browser }) => {
+  const u = await nieuw('Oudeserver');
+  const a = await telefoon(browser, u);
+  await a.context().route('**/api.php?action=samen_*', r => r.fulfill({ status: 404, json: { error: 'Onbekende actie.' } }));
+  await a.reload(); await a.waitForTimeout(2500);
+  await typ(a, 'melk'); await tik(a, 'melk'); await zie(a, 'melk*');
+  await a.click('#shopLists');
+  await expect(a.locator('[data-act=samen]')).toHaveCount(0);
+  expect(a.fouten).toEqual([]);
+});
+
+// Als laatste: hier logt de beheerder uit, daarna kan de testserver geen nieuwe accounts meer maken
 test('klantkaarten blijven van jezelf, Paklijst-boodschappen kunnen niet mee, uitloggen wacht op versturen', async ({ browser }) => {
   const a = await telefoon(browser, beheerder());
   await a.evaluate(async () => {
@@ -220,5 +326,32 @@ test('klantkaarten blijven van jezelf, Paklijst-boodschappen kunnen niet mee, ui
   expect(await a.evaluate(() => Sync.signOut())).toBe(true);
   expect(await a.evaluate(async () => (await DB.all()).length)).toBe(0);
   expect(S.sql("SELECT COUNT(*) n FROM recepten_samen_items WHERE data LIKE '%peper%'")[0].n == 1).toBe(true);
+  expect(a.fouten).toEqual([]);
+});
+
+test('app sluiten vlak na een tik: het vinkje blijft, en een aantal telt niet dubbel', async ({ browser }) => {
+  const a = await telefoon(browser, beheerder());
+  await a.evaluate(async () => { await Shopping.createList('Snel', { emoji: '🛒', color: 'olijf' }); Shopping.render(document.querySelector('#view')); });
+  await expect(a.locator('#shopName')).toHaveText('Snel');
+  await typ(a, 'melk', 'brood');
+  await gelijk(a);
+  await a.click('#shopLists'); await a.click('[data-act=samen]'); await a.click('#samenStart');
+  await expect(a.locator('#invCode')).toBeVisible();
+  await a.evaluate(() => document.querySelectorAll('.sheet [data-close]').forEach(x => x.click()));
+  await gelijk(a);
+  // De database van het toestel is te traag: de tik staat er nog niet in als de app dichtgaat
+  await a.evaluate(() => { DB.rawPut = () => new Promise(() => {}); });
+  await tik(a, 'brood');
+  await a.reload();
+  await zie(a, 'melk, brood*', 'het vinkje staat er nog');
+  // Andersom: de tik stond al in de database, maar het vangnet was nog niet opgeruimd
+  await a.evaluate(() => { const weg = Storage.prototype.removeItem; Storage.prototype.removeItem = function (k) { if (!String(k).startsWith('ricetta-samen-net')) weg.call(this, k); };
+    const li = [...document.querySelectorAll('.shop-item')].find(x => x.textContent.includes('melk')); li.querySelector('.shop-qty b').click(); return new Promise(r => setTimeout(() => { document.querySelector(`.shop-item[data-id="${li.dataset.id}"] [data-q="1"]`).click(); setTimeout(r, 300); }, 450)); });
+  await gelijk(a);
+  await a.reload();
+  await zie(a, 'melk 2, brood*');
+  await gelijk(a); await a.reload();
+  await zie(a, 'melk 2, brood*', 'niet dubbel geteld');
+  expect(await a.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ricetta-samen-net')).length)).toBe(0);
   expect(a.fouten).toEqual([]);
 });

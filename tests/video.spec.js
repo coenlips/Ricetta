@@ -324,6 +324,25 @@ test('vierduizend rijtjes in alle schrijfwijzen: elk getal blijft bij zijn eigen
   expect(fout.length + ' ' + JSON.stringify(fout.slice(0, 2))).toBe('0 []');
 });
 
+test('stappen zonder kopje, ingrediënten die op een stap lijken en praatjes met een getal: elk op de goede plek', () => {
+  const R = require('./videoregels.js'), kaal = s => s.toLowerCase().replace(/[.\s]+/g, ''), fout = [];
+  for (const kop of ['Ingrediënten:\n', '']) {
+    for (const punt of ['', '.']) for (const x of R.stappen) {
+      const r = lees('Tomatensoep\n' + kop + '500 g tomaten\n1 ui\n500 ml bouillon\n2 el olie\n' + x + punt + '\nMeng alles goed door elkaar' + punt);
+      if (r.ing.length !== 4 || !kaal(r.doe.join(' ')).includes(kaal(x))) fout.push(['stap', x, r.ing.slice(4)]);
+    }
+    for (const streep of ['', '- ']) for (const x of R.ingredienten) {
+      const r = lees('Curry\n' + kop + ['200 g rijst', '2 uien', x, '3 el olie', '1 tl zout'].map(y => streep + y).join('\n') + '\n\nMeng alles goed door elkaar.');
+      if (r.ing.length !== 5) fout.push(['ingredient', x, r.ing]);
+    }
+  }
+  for (const lijst of ['boter 200 g\nsuiker 150 g\nbloem 300 g', '200 g boter\n150 g suiker\n300 g bloem', 'boter: 200 g\nsuiker: 150 g\nbloem: 300 g']) for (const x of R.praatjes) {
+    const r = lees('Koekjes\n' + x + '\n' + lijst + '\nMeng en bak 12 min.');
+    if (r.ing.length !== 3) fout.push(['praatje', x, r.ing]);
+  }
+  expect(fout).toEqual([]);
+});
+
 test('geen taal, geen tijd en geen aantal: wat op een kopje of hoeveelheid lijkt', () => {
   expect(lees('Omelette Ingredients: 3 to 4 eggs 1 tbsp 5 spice powder 2 (15 oz) cans beans juice of 1 lemon Method: Whisk. Fry until golden.')).toMatchObject({ ing: ['3 to 4 eggs', '1 tbsp 5 spice powder', '2 (15 oz) cans beans', 'juice of 1 lemon'], doe: ['Whisk.', 'Fry until golden.'] });
   expect(lees('Kokosmacarons\nNodig:\n200 g kokos\n3 eiwitten\nsnufje zout\n\nMeng alles en bak 15 min.').ing).toEqual(['200 g kokos', '3 eiwitten', 'snufje zout']);

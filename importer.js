@@ -709,7 +709,7 @@ const Importer = (() => {
         }
       } catch (e) {
         const u = $$('[name=url]').value.trim();
-        if (!/foutmelding \(\d+\)|returned an error \(\d+\)|Plak eerst|Paste an address|Log eerst|Log in first/.test(e.message) && /\S+\.\S+/.test(u)) reportFail(u, 'error');
+        if (e.status !== 429 && !/foutmelding \(\d+\)|returned an error \(\d+\)|Plak eerst|Paste an address|Log eerst|Log in first/.test(e.message) && /\S+\.\S+/.test(u)) reportFail(u, 'error');
         msg(esc(e.message), 'bad');
       } finally {
         busy(false);
@@ -891,7 +891,8 @@ const Importer = (() => {
       // Alleen een adres, of een pagina die de iPhone niet mocht ophalen: via de server proberen
       if (page.blocked || (!page.jsonld && !page.text)) {
         let fetched = null;
-        try { fetched = await Sync.call('fetch', { url: page.url }); } catch { /* geen verbinding */ }
+        try { fetched = await Sync.call('fetch', { url: page.url }); }
+        catch (e) { if (e.status === 429) { toast(e.message); return; } /* daggrens: blijft in het postvak voor morgen; anders geen verbinding */ }
         if (fetched && !fetched.blocked && fetched.status < 400 && findRecipe(fetched.jsonld || [])) {
           Object.assign(page, { jsonld: fetched.jsonld, og: fetched.og, title: fetched.title, text: '' });
         } else {

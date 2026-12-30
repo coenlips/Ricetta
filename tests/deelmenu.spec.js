@@ -150,3 +150,107 @@ test('zonder deelmenu op het toestel (laptop) heet de knop Kopieer recept', asyn
   await expect(page.locator('#toast')).toContainText('Recept gekopieerd');
   expect(await page.evaluate(() => __klembord)).toContain(LINK);
 });
+
+test('html in een naam komt als tekst in de rij en in de knop', async ({ page }) => {
+  const naam = '"><img src=x onerror="window.__xss=1">';
+  await open(page, { people: [naam] });
+  await page.click('[data-pid]');
+  await expect(page.locator('.ppl-name').first()).toHaveText(naam);
+  await expect(page.locator('#sendBtn')).toHaveText(`Stuur naar ${naam}`);
+  await expect(page.locator('.ppl-row img')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+});
+
+test('versturen mislukt: venster, keuze en berichtje blijven staan', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { const call = Sync.call; Sync.call = async (a, b) => { if (a === 'send_recipe') throw new Error('Geen verbinding'); return call(a, b); }; });
+  await page.click('.ppl:has-text("Anna")');
+  await page.fill('#sendMsg', 'Proef');
+  await page.click('#sendBtn');
+  await expect(page.locator('#sendErr')).toHaveText('Geen verbinding');
+  await expect(page.locator('#sendBtn')).toBeEnabled();
+  await expect(page.locator('#sendBtn')).toHaveText('Stuur naar Anna');
+  await expect(page.locator('#sendMsg')).toHaveValue('Proef');
+});
+
+// De link komt pas als de test hem vrijgeeft
+const vasthouden = page => page.evaluate(() => {
+  const call = Sync.call;
+  Sync.call = async (a, b) => { if (a === 'link_create') await new Promise(r => { window.__los = r; }); return call(a, b); };
+});
+
+test('twee knoppen snel na elkaar: één link en alleen de eerste knop gaat door', async ({ page }) => {
+  await open(page);
+  await vasthouden(page);
+  await page.click('#waShare');
+  await expect(page.locator('#waShare')).toHaveText('Link maken…');
+  for (const id of ['#mailShare', '#copyLink', '#pdfShare', '#sysShare']) await page.click(id);
+  await page.evaluate(() => __los());
+  await expect(page.locator('#waShare')).toHaveText('Tik nog eens');
+  expect(await page.evaluate(() => __calls.filter(c => c.action === 'link_create').length)).toBe(1);
+  expect(await page.evaluate(() => [__geopend.length, __shared.length, __klembord])).toEqual([1, 0, null]);
+});
+
+for (const id of ['#waShare', '#mailShare', '#sysShare']) {
+  test(`${id}: sluiten terwijl de link wordt gemaakt opent daarna niets`, async ({ page }) => {
+    const errors = await open(page);
+    await vasthouden(page);
+    await page.click(id);
+    await page.click('.share-menu [data-close]');
+    await expect(page.locator('.share-menu')).toHaveCount(0);
+    await page.evaluate(async () => { __los(); await new Promise(r => setTimeout(r, 100)); });
+    expect(await page.evaluate(() => [__geopend.length, __shared.length])).toEqual([0, 0]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('na intrekken gaat de oude link niet meer mee', async ({ page }) => {
+  await open(page, { status: { token: 'oud1234567', views: 1 } });
+  page.on('dialog', d => d.accept());
+  await page.click('#pdfRevoke');
+  await expect(page.locator('#pdfLink')).toHaveText('De deellink is ingetrokken.');
+  await page.click('#waShare');
+  await expect.poll(() => page.evaluate(() => __geopend.length)).toBe(1);
+  const url = decodeURIComponent(await page.evaluate(() => __geopend[0]));
+  expect(url).toContain(LINK);
+  expect(url).not.toContain('oud1234567');
+});
+
+test('heel lang recept: met een link gaan alleen de naam en de link mee', async ({ page }) => {
+  await open(page, { status: { token: 'oud1234567' } });
+  await page.click('.share-menu [data-close]');
+  await expect(page.locator('.share-menu')).toHaveCount(0);
+  await page.evaluate(async () => {
+    const r = await DB.get('x0');
+    await openShareSheet({ ...r, ingredients: Array.from({ length: 200 }, (_, i) => `100 g ingrediënt ${i}`).join('\n') }, 4, 1);
+  });
+  await expect(page.locator('#pdfLink')).toBeVisible();
+  for (const id of ['#waShare', '#mailShare']) {
+    const href = await page.locator(id).getAttribute('href');
+    expect(href.length).toBeLessThan(2000);
+    expect(decodeURIComponent(href)).toContain('/#/deel/oud1234567');
+    expect(decodeURIComponent(href)).toContain('Recept 00');
+  }
+});
+
+test('terug navigeren sluit het deelmenu, en WhatsApp gaat daarna niet alsnog open', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { const echt = Sync.call; Sync.call = async (a, b) => { if (a === 'link_create') await new Promise(r => setTimeout(r, 700)); return echt(a, b); }; });
+  await page.click('#waShare');
+  await page.evaluate(() => { location.hash = '#/boodschappen'; });
+  await expect(page.locator('.share-menu')).toHaveCount(0);
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => __geopend)).toEqual([]);
+});
+
+test('dubbel tikken op Kopieer link raakt niets op de pagina eronder', async ({ page }) => {
+  await open(page, { status: { token: 'oud1234567' } });
+  await expect(page.locator('#pdfLink')).toBeVisible();
+  await page.evaluate(() => { window.__ernaast = 0; document.querySelector('#view').addEventListener('click', () => { __ernaast++; }, true); });
+  const b = await page.locator('#copyLink').boundingBox();
+  await page.mouse.click(b.x + 20, b.y + 20);
+  await page.waitForTimeout(250);
+  await page.mouse.click(b.x + 20, b.y + 20);
+  await expect(page.locator('.share-menu')).toHaveCount(0);
+  expect(await page.evaluate(() => __ernaast)).toBe(0);
+});

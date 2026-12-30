@@ -5314,6 +5314,7 @@ async function openShareSheet(r, servings, factor) {
     <p class="small-note pdf-link" id="pdfLink" hidden></p>`, tt('Recept delen'));
   s.el.querySelector('.sheet').classList.add('share-menu');
   sheetDrag(s);
+  addEventListener('hashchange', s.close, { once: true });   // terug: het venster gaat mee dicht
   // Alles gaat met de deellink erin. Bestaat die nog niet, dan eerst maken. Dat duurt even, en de iPhone opent een andere
   // app of het deelmenu alleen kort na een tik. Lukt het niet meteen, dan vraagt de knop om nog één tik.
   let shareLink = '', noLink = false, busy = false;
@@ -5373,11 +5374,15 @@ async function openShareSheet(r, servings, factor) {
       ok = true;
     } catch { /* hieronder: link gelukt of niet */ }
     try { await link; } catch (e2) { err = e2; }
+    if (ok) {   // even wachten met sluiten: de tweede tik van dubbel tikken valt anders op de pagina eronder
+      b.classList.remove('busy'); label(b); toast(tt('Link gekopieerd'));
+      setTimeout(s.close, 400);
+      return;
+    }
     busy = false; b.classList.remove('busy'); label(b);
     if (!s.el.isConnected) return;
     setHrefs();
-    if (ok) { s.close(); toast(tt('Link gekopieerd')); }
-    else if (err) toast(shareErr(err));
+    if (err) toast(shareErr(err));
     else if (had) toast(tt('Kopiëren lukte niet'));
     else ready(b, true);
   };

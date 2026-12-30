@@ -268,7 +268,30 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_kv (
         k VARCHAR(64) NOT NULL PRIMARY KEY, v TEXT NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Mensen die elkaar kennen in Ricetta: altijd in beide richtingen. Alleen hun namen zie je; andere accounts blijven onzichtbaar.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_contacts (
+        user_id INT NOT NULL, contact_id INT NOT NULL, created_at BIGINT NOT NULL, PRIMARY KEY (user_id, contact_id), INDEX (contact_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Uitnodigingen (link of code): alleen de hash van de code, een week geldig en hooguit tien keer te gebruiken
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_invites (
+        code_hash CHAR(64) NOT NULL PRIMARY KEY, user_id INT NOT NULL, uses INT NOT NULL DEFAULT 0, max_uses INT NOT NULL,
+        created_at BIGINT NOT NULL, expires_at BIGINT NOT NULL, INDEX (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    fill_contacts_once($pdo);
     return $pdo;
+}
+
+// Eenmalig: wie elkaar ooit een recept stuurde of koos bij het delen, kent elkaar al. Eerst vullen, dan pas afvinken:
+// breekt het halverwege af, dan gaat het de volgende keer gewoon verder.
+function fill_contacts_once(PDO $pdo): void {
+    if ($pdo->query("SELECT 1 FROM recepten_kv WHERE k = 'contacts_v1'")->fetchColumn()) return;
+    foreach ([['recepten_sends', 'from_id', 'to_id'], ['recepten_sends', 'to_id', 'from_id'],
+              ['recepten_book_access', 'owner_id', 'viewer_id'], ['recepten_book_access', 'viewer_id', 'owner_id']] as [$t, $a, $b]) {
+        $pdo->prepare("INSERT IGNORE INTO recepten_contacts (user_id, contact_id, created_at)
+            SELECT DISTINCT x.$a, x.$b, ? FROM $t x JOIN recepten_users u ON u.id = x.$a JOIN recepten_users v ON v.id = x.$b WHERE x.$a <> x.$b")
+            ->execute([now_ms()]);
+    }
+    $pdo->exec("INSERT IGNORE INTO recepten_kv (k, v) VALUES ('contacts_v1', '1')");
 }
 
 /* ---------- Pushmeldingen (Web Push met VAPID, versleuteld volgens RFC 8291; geen extra bibliotheken nodig) ---------- */
@@ -536,6 +559,7 @@ function find_user(int $id): array {
 function throttle(string $key): void {
     $since = now_ms() - 15 * 60 * 1000;
     db()->prepare('DELETE FROM recepten_fails WHERE at < ?')->execute([now_ms() - 24 * 3600 * 1000]);
+    clean_invites();
     $st = db()->prepare('SELECT
         SUM(name_key = ?) AS by_name, SUM(ip = ?) AS by_ip FROM recepten_fails WHERE at > ?');
     $st->execute([$key, client_ip(), $since]);
@@ -563,14 +587,29 @@ function create_user(string $name): array {
     return ['id' => $id, 'name' => $name, 'password' => $pw];
 }
 
+// Pogingen beperken per internetadres (bijv. foute uitnodigingscodes). Los van het inloggen: het adres staat er alleen als hash in.
+function limit_key(string $kind): string { return $kind . ':' . substr(hash('sha256', client_ip() . '|' . APP_PASSWORD), 0, 24); }
+function limit_check(string $kind, int $max, int $minutes): void {
+    $st = db()->prepare('SELECT COUNT(*) FROM recepten_fails WHERE name_key = ? AND at > ?');
+    $st->execute([limit_key($kind), now_ms() - $minutes * 60 * 1000]);
+    if ((int) $st->fetchColumn() >= $max) fail(429, L('Dit is te vaak geprobeerd. Probeer het later nog eens.'));
+}
+function limit_hit(string $kind): void {
+    db()->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES (?, '', ?)")->execute([limit_key($kind), now_ms()]);
+}
+
+// Naam of e-mailadres bestaat al. Zulke pogingen tellen mee, zodat niemand namen of adressen op een rij kan uitproberen.
+function signup_refused(string $message): void { limit_hit('signup'); fail(409, $message); }
+
 // Een gebruiker met alles erop en eraan verwijderen
 function delete_user_all(int $id): void {
     foreach (['recepten', 'recepten_tokens', 'recepten_inbox', 'recepten_feedback', 'recepten_links', 'recepten_import_fails',
-              'recepten_push', 'recepten_push_timers', 'recepten_verify', 'recepten_resets'] as $t) {
+              'recepten_push', 'recepten_push_timers', 'recepten_verify', 'recepten_resets', 'recepten_invites'] as $t) {
         db()->prepare("DELETE FROM $t WHERE user_id = ?")->execute([$id]);
     }
     db()->prepare('DELETE FROM recepten_book_access WHERE owner_id = ? OR viewer_id = ?')->execute([$id, $id]);
     db()->prepare('DELETE FROM recepten_sends WHERE from_id = ? OR to_id = ?')->execute([$id, $id]);
+    db()->prepare('DELETE FROM recepten_contacts WHERE user_id = ? OR contact_id = ?')->execute([$id, $id]);
     db()->prepare('DELETE FROM recepten_users WHERE id = ?')->execute([$id]);
 }
 
@@ -862,6 +901,50 @@ function can_view(array $owner, int $viewerId): bool {
     $st = db()->prepare('SELECT 1 FROM recepten_book_access WHERE owner_id = ? AND viewer_id = ?');
     $st->execute([$owner['id'], $viewerId]);
     return (bool) $st->fetchColumn();
+}
+
+// Iemands kookboek openen. Bestaat de gebruiker niet of deelt die niet met jou: precies hetzelfde antwoord, zodat je niets kunt aflezen.
+function viewable_owner(int $id, int $viewerId): array {
+    $st = db()->prepare('SELECT * FROM recepten_users WHERE id = ?');
+    $st->execute([$id]);
+    $o = $st->fetch();
+    if (!$o || !can_view($o, $viewerId)) fail(403, 'Deze Ricette worden niet (meer) met je gedeeld.');
+    return $o;
+}
+
+// De mensen die je kent: alleen aan hen kun je iets sturen of je recepten laten zien. De beheerder ziet ook de testaccounts.
+function contact_ids(array $u): array {
+    $st = db()->prepare('SELECT u.id FROM recepten_contacts c JOIN recepten_users u ON u.id = c.contact_id WHERE c.user_id = ? AND u.is_test = 0');
+    $st->execute([$u['id']]);
+    $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    if ($u['is_admin']) $ids = array_merge($ids, array_map('intval', db()->query('SELECT id FROM recepten_users WHERE is_test = 1')->fetchAll(PDO::FETCH_COLUMN)));
+    return array_values(array_unique($ids));
+}
+
+// Verlopen uitnodigingen wissen (een dag later, want de telling per dag kijkt ernaar)
+function clean_invites(): void {
+    db()->prepare('DELETE FROM recepten_invites WHERE expires_at < ?')->execute([now_ms() - 86400 * 1000]);
+}
+
+// Uitnodigingscode zoals iemand hem intypt of plakt (ook een hele link) → alleen de tekens die meetellen
+function clean_invite_code($v): string {
+    $c = is_string($v) ? trim($v) : '';
+    if (preg_match('~#/samen/([A-Za-z0-9-]+)~', $c, $m)) $c = $m[1];
+    return strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $c));
+}
+// Geldige uitnodiging met de naam van wie uitnodigt. Fout, verlopen, opgebruikt: altijd dezelfde melding.
+function find_invite(string $code, bool $lock = false): array {
+    limit_check('invite', 10, 15);
+    $st = db()->prepare('SELECT i.*, u.name FROM recepten_invites i JOIN recepten_users u ON u.id = i.user_id
+        WHERE i.code_hash = ? AND i.expires_at > ?' . ($lock ? ' FOR UPDATE' : ''));
+    $st->execute([hash('sha256', $code), now_ms()]);
+    $i = $st->fetch();
+    return $i ?: [];
+}
+function invite_invalid(): void {
+    if (db()->inTransaction()) db()->rollBack();
+    limit_hit('invite');
+    fail(410, L('Deze uitnodiging klopt niet of is verlopen. Vraag een nieuwe.'));
 }
 
 // Alleen echte foto's: een data-URL van jpg, png of webp waarvan de inhoud ook echt zo'n afbeelding is.
@@ -1449,6 +1532,7 @@ switch ($action) {
         $email = clean_email((string) ($b['email'] ?? ''));
         $pw = (string) ($b['password'] ?? '');
         check_new_password($pw);
+        limit_check('signup', 10, 60);
         $pdo = db();
         cleanup_unverified();
         // Hoogstens 3 nieuwe accounts per uur vanaf hetzelfde adres
@@ -1459,13 +1543,13 @@ switch ($action) {
         $st = $pdo->prepare('SELECT id, email_verified FROM recepten_users WHERE email = ?');
         $st->execute([$email]);
         $same = $st->fetchAll();
-        foreach ($same as $r) if ((int) $r['email_verified']) fail(409, 'Er is al een account met dit e-mailadres. Log in, of kies "Wachtwoord vergeten?".');
+        foreach ($same as $r) if ((int) $r['email_verified']) signup_refused('Er is al een account met dit e-mailadres. Log in, of kies "Wachtwoord vergeten?".');
         foreach ($same as $r) delete_user_all((int) $r['id']);
         // Zelfde naam, eerder met een ander (nooit bevestigd) adres en hetzelfde wachtwoord: dat was deze persoon zelf
         $st = $pdo->prepare('SELECT id, pw_hash FROM recepten_users WHERE name_key = ? AND email_verified = 0');
         $st->execute([name_key($name)]);
         foreach ($st->fetchAll() as $r) if (password_verify($pw, $r['pw_hash'])) delete_user_all((int) $r['id']);
-        if (name_taken($name)) fail(409, L('Er is al iemand met de naam {name}. Kies een andere naam, bijvoorbeeld met je achternaam erbij.', ['{name}' => $name]));
+        if (name_taken($name)) signup_refused(L('Er is al iemand met de naam {name}. Kies een andere naam, bijvoorbeeld met je achternaam erbij.', ['{name}' => $name]));
         $pdo->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES ('account:new', ?, ?)")->execute([client_ip(), now_ms()]);
         // Nieuwe gebruikers delen standaard met niemand (aan te passen bij Instellingen → Toevoegen & delen)
         $pdo->prepare("INSERT INTO recepten_users (name, name_key, pw_hash, is_admin, must_change, share_key, created_at, last_seen, book_vis, email, email_verified, lang)
@@ -1562,8 +1646,9 @@ switch ($action) {
     // Is dit adres al bevestigd (bijv. met de link, in een ander venster)? Dan gaat het codescherm vanzelf verder.
     case 'verify_poll': {
         $email = clean_email((string) (body()['email'] ?? ''));
-        $st = db()->prepare('SELECT COUNT(*) FROM recepten_users WHERE email = ? AND email_verified = 1');
-        $st->execute([$email]);
+        // Alleen voor accounts van de laatste week (net aangemaakt): zo is niet na te gaan welke adressen al langer een account hebben
+        $st = db()->prepare('SELECT COUNT(*) FROM recepten_users WHERE email = ? AND email_verified = 1 AND created_at > ?');
+        $st->execute([$email, now_ms() - 7 * 86400 * 1000]);
         out(['verified' => (bool) $st->fetchColumn()]);
     }
 
@@ -1574,15 +1659,16 @@ switch ($action) {
         if (!empty($b['website'])) out(['ok' => true]);   // onzichtbaar veld: alleen robots vullen dat in
         $name = clean_name((string) ($b['name'] ?? ''));
         $email = clean_email((string) ($b['email'] ?? ''));
+        limit_check('signup', 10, 60);
         $pdo = db();
         // Hoogstens 3 nieuwe accounts per uur vanaf hetzelfde adres (bijgehouden in de tabel met mislukte pogingen, 24 uur bewaard)
         $st = $pdo->prepare("SELECT COUNT(*) FROM recepten_fails WHERE name_key = 'account:new' AND ip = ? AND at > ?");
         $st->execute([client_ip(), now_ms() - 3600 * 1000]);
         if ((int) $st->fetchColumn() >= 3) fail(429, 'Je hebt net al een account aangevraagd. Probeer het later nog eens.');
-        if (name_taken($name)) fail(409, L('Er is al iemand met de naam {name}. Kies een andere naam, bijvoorbeeld met je achternaam erbij.', ['{name}' => $name]));
+        if (name_taken($name)) signup_refused(L('Er is al iemand met de naam {name}. Kies een andere naam, bijvoorbeeld met je achternaam erbij.', ['{name}' => $name]));
         $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_users WHERE email = ?');
         $st->execute([$email]);
-        if ((int) $st->fetchColumn()) fail(409, 'Er is al een account met dit e-mailadres. Wachtwoord vergeten? Gebruik dan "Wachtwoord vergeten?" bij het inloggen.');
+        if ((int) $st->fetchColumn()) signup_refused('Er is al een account met dit e-mailadres. Wachtwoord vergeten? Gebruik dan "Wachtwoord vergeten?" bij het inloggen.');
         // Meteen een account maken en de inloggegevens mailen (geen goedkeuring meer nodig)
         $pdo->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES ('account:new', ?, ?)")->execute([client_ip(), now_ms()]);
         $user = create_user($name);
@@ -1860,8 +1946,9 @@ switch ($action) {
         db()->prepare('UPDATE recepten_users SET book_vis = ?, accept_send = ? WHERE id = ?')->execute([$vis, $accept, $u['id']]);
         if (isset($b['people']) && is_array($b['people'])) {
             db()->prepare('DELETE FROM recepten_book_access WHERE owner_id = ?')->execute([$u['id']]);
-            $ins = db()->prepare('INSERT IGNORE INTO recepten_book_access (owner_id, viewer_id) SELECT ?, id FROM recepten_users WHERE id = ? AND id <> ?');
-            foreach (array_slice($b['people'], 0, 500) as $pid) $ins->execute([$u['id'], (int) $pid, $u['id']]);
+            $ins = db()->prepare('INSERT IGNORE INTO recepten_book_access (owner_id, viewer_id) VALUES (?, ?)');
+            // Alleen mensen die je kent: anders kon je met een los nummer iemands naam opvragen
+            foreach (array_intersect(array_map('intval', array_filter($b['people'], 'is_scalar')), contact_ids($u)) as $pid) $ins->execute([$u['id'], $pid]);
         }
         out(['ok' => true]);
     }
@@ -1869,10 +1956,15 @@ switch ($action) {
     // Andere gebruikers (voor versturen en kiezen met wie je deelt), met de 3 met wie je het meest deelt
     case 'people': {
         $u = require_user();
-        // Testaccounts ziet alleen de beheerder
-        $st = db()->prepare('SELECT id, name, accept_send FROM recepten_users WHERE id <> ?' . ($u['is_admin'] ? '' : ' AND is_test = 0') . ' ORDER BY name');
-        $st->execute([$u['id']]);
-        $people = array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name'], 'accept' => (bool) $r['accept_send']], $st->fetchAll());
+        // Alleen mensen die je al kent. Namen van andere accounts gaan nooit mee.
+        $ids = contact_ids($u);
+        $people = [];
+        if ($ids) {
+            $st = db()->prepare('SELECT id, name, accept_send, is_test FROM recepten_users WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY name');
+            $st->execute($ids);
+            $people = array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name'], 'accept' => (bool) $r['accept_send']]
+                + ($r['is_test'] ? ['test' => true] : []), $st->fetchAll());   // testaccounts: alleen bij de beheerder
+        }
         $st = db()->prepare('SELECT to_id AS id, COUNT(*) AS n FROM recepten_sends WHERE from_id = ? GROUP BY to_id');
         $st->execute([$u['id']]);
         $score = [];
@@ -1881,7 +1973,65 @@ switch ($action) {
         $st->execute([$u['id']]);
         foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) $score[(int) $id] = ($score[(int) $id] ?? 0) + 1;
         arsort($score);
-        out(['people' => $people, 'top' => array_slice(array_keys($score), 0, 3)]);
+        // invites: deze server kent uitnodigingen (een oudere niet; dan laat de app die knop weg)
+        out(['people' => $people, 'top' => array_slice(array_values(array_intersect(array_keys($score), $ids)), 0, 3), 'invites' => true]);
+    }
+
+    // Uitnodiging maken: een code voor in een link of om over te typen. Alleen de hash wordt bewaard.
+    case 'invite_create': {
+        $u = require_user();
+        $pdo = db();
+        clean_invites();
+        $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_invites WHERE user_id = ? AND created_at > ?');
+        $st->execute([$u['id'], now_ms() - 86400 * 1000]);
+        if ((int) $st->fetchColumn() >= 20) fail(429, L('Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens.'));
+        $abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // zonder tekens die op elkaar lijken (I, L, O, 0 en 1)
+        $code = '';
+        for ($i = 0; $i < 10; $i++) $code .= $abc[random_int(0, strlen($abc) - 1)];
+        $exp = now_ms() + 7 * 86400 * 1000;
+        $pdo->prepare('INSERT INTO recepten_invites (code_hash, user_id, max_uses, created_at, expires_at) VALUES (?, ?, 10, ?, ?)')
+            ->execute([hash('sha256', $code), $u['id'], now_ms(), $exp]);
+        out(['code' => $code, 'expires' => $exp]);
+    }
+    // Wie nodigt mij uit? Ook zonder inloggen; geeft alleen de naam.
+    case 'invite_info': {
+        $i = find_invite(clean_invite_code(body()['code'] ?? ''));
+        if (!$i || (int) $i['uses'] >= (int) $i['max_uses']) invite_invalid();
+        out(['name' => $i['name']]);
+    }
+    case 'invite_accept': {
+        $u = require_user();
+        $pdo = db();
+        $pdo->beginTransaction();   // de uitnodiging staat op slot tot de telling klopt
+        $i = find_invite(clean_invite_code(body()['code'] ?? ''), true);
+        if (!$i) invite_invalid();
+        if ((int) $i['user_id'] === (int) $u['id']) { $pdo->rollBack(); fail(400, L('Dit is je eigen uitnodiging. Stuur hem naar iemand anders.')); }
+        $st = $pdo->prepare('SELECT 1 FROM recepten_contacts WHERE user_id = ? AND contact_id = ?');
+        $st->execute([$u['id'], $i['user_id']]);
+        $known = (bool) $st->fetchColumn();
+        if (!$known) {
+            if ((int) $i['uses'] >= (int) $i['max_uses']) invite_invalid();
+            $ins = $pdo->prepare('INSERT IGNORE INTO recepten_contacts (user_id, contact_id, created_at) VALUES (?, ?, ?)');
+            // Altijd in dezelfde volgorde: accepteren twee mensen tegelijk elkaars uitnodiging, dan wachten ze netjes op elkaar
+            $pair = [(int) $u['id'], (int) $i['user_id']];
+            sort($pair);
+            $ins->execute([$pair[0], $pair[1], now_ms()]);
+            $new = $ins->rowCount();
+            $ins->execute([$pair[1], $pair[0], now_ms()]);
+            if ($new + $ins->rowCount()) $pdo->prepare('UPDATE recepten_invites SET uses = uses + 1 WHERE code_hash = ?')->execute([$i['code_hash']]);
+        }
+        $pdo->commit();
+        out(['id' => (int) $i['user_id'], 'name' => $i['name'], 'known' => $known]);
+    }
+    // Iemand uit je mensen halen: jullie zien elkaars naam en recepten dan niet meer (behalve wat iemand met iedereen deelt)
+    case 'contact_remove': {
+        $u = require_user();
+        $id = (int) (body()['id'] ?? 0);
+        db()->prepare('DELETE FROM recepten_contacts WHERE (user_id = ? AND contact_id = ?) OR (user_id = ? AND contact_id = ?)')->execute([$u['id'], $id, $id, $u['id']]);
+        db()->prepare('DELETE FROM recepten_book_access WHERE (owner_id = ? AND viewer_id = ?) OR (owner_id = ? AND viewer_id = ?)')->execute([$u['id'], $id, $id, $u['id']]);
+        // Openstaande uitnodigingen vervallen, anders komt diegene met dezelfde code zo weer terug
+        db()->prepare('UPDATE recepten_invites SET expires_at = ? WHERE user_id = ? AND expires_at > ?')->execute([now_ms() - 1, $u['id'], now_ms() - 1]);
+        out(['ok' => true]);
     }
 
     // Een recept naar anderen sturen: komt in hun postvak, zij kiezen of ze het bewaren
@@ -1897,9 +2047,14 @@ switch ($action) {
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         if (strlen($json) > 6 * 1024 * 1024) fail(413, 'Dit recept is te groot om te versturen (te grote foto).');
         $sent = [];
+        // Alleen naar mensen die je kent, hooguit 20 per keer en 50 per dag
+        $to_ids = array_values(array_intersect(array_unique(array_map('intval', array_filter((array) ($b['to'] ?? []), 'is_scalar'))), contact_ids($u)));
+        if (count($to_ids) > 20) fail(400, L('Je kunt een recept naar hooguit 20 mensen tegelijk sturen.'));
+        $st = db()->prepare('SELECT COUNT(*) FROM recepten_sends WHERE from_id = ? AND at > ?');
+        $st->execute([$u['id'], now_ms() - 86400 * 1000]);
+        if ($to_ids && (int) $st->fetchColumn() + count($to_ids) > 50) fail(429, L('Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens.'));
         $find = db()->prepare('SELECT id, name, accept_send FROM recepten_users WHERE id = ?');
-        foreach (array_unique(array_map('intval', (array) ($b['to'] ?? []))) as $to) {
-            if ($to === (int) $u['id']) continue;
+        foreach ($to_ids as $to) {
             $find->execute([$to]);
             $t = $find->fetch();
             if (!$t || !$t['accept_send']) continue;
@@ -1934,8 +2089,7 @@ switch ($action) {
 
     case 'book': {
         $u = require_user();
-        $o = find_user((int) (body()['owner'] ?? 0));
-        if (!can_view($o, (int) $u['id'])) fail(403, 'Deze Ricette worden niet (meer) met je gedeeld.');
+        $o = viewable_owner((int) (body()['owner'] ?? 0), (int) $u['id']);
         out(['owner' => ['id' => (int) $o['id'], 'name' => $o['name']], 'recipes' => shared_recipes((int) $o['id'])]);
     }
 
@@ -1978,8 +2132,7 @@ switch ($action) {
     case 'book_recipe': {
         $u = require_user();
         $b = body();
-        $o = find_user((int) ($b['owner'] ?? 0));
-        if (!can_view($o, (int) $u['id'])) fail(403, 'Deze Ricette worden niet (meer) met je gedeeld.');
+        $o = viewable_owner((int) ($b['owner'] ?? 0), (int) $u['id']);
         backfill_light();
         $st = db()->prepare('SELECT data, updated_at FROM recepten WHERE user_id = ? AND id = ? AND shared = 1 AND deleted = 0');
         $st->execute([(int) $o['id'], (string) ($b['id'] ?? '')]);
@@ -2409,6 +2562,12 @@ function en_texts(): array {
         "Dit recept wordt niet meer gedeeld." => "This recipe is no longer shared.",
         "Open het recept" => "Open the recipe",
         "Naar Ricetta" => "Go to Ricetta",
+        "Dit is te vaak geprobeerd. Probeer het later nog eens." => "Too many attempts. Please try again later.",
+        "Deze uitnodiging klopt niet of is verlopen. Vraag een nieuwe." => "This invitation is not valid or has expired. Ask for a new one.",
+        "Dit is je eigen uitnodiging. Stuur hem naar iemand anders." => "This is your own invitation. Send it to someone else.",
+        "Je kunt een recept naar hooguit 20 mensen tegelijk sturen." => "You can send a recipe to at most 20 people at a time.",
+        "Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens." => "You've already made a lot of invitations today. Try again tomorrow.",
+        "Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens." => "You've already sent a lot of recipes today. Try again tomorrow.",
         "Meldingen werken op dit toestel." => "Notifications work on this device.",
     ];
 }

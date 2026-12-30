@@ -48,7 +48,7 @@ const Sync = (() => {
       throw new Error(tt('De server is tijdelijk niet bereikbaar. Je wijzigingen blijven op dit toestel bewaard; de back-up volgt vanzelf.')
         + (admin ? ` (${tt('Voor de beheerder:')} ${detail})` : ''));
     }
-    if (!res.ok || !data) throw new Error(data && data.error ? tt(data.error) : `${tt('Serverfout')} ${res.status}`);
+    if (!res.ok || !data) throw Object.assign(new Error(data && data.error ? tt(data.error) : `${tt('Serverfout')} ${res.status}`), { status: res.status });
     return data;
   }
 

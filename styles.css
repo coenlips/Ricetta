@@ -294,6 +294,7 @@ body.cook .detail-title { margin-top: 8px; }
   background: var(--text); color: var(--bg);
   padding: 10px 18px; border-radius: 999px; font-size: 15px;
   transition: .25s; max-width: calc(100% - 32px); text-align: center;
+  z-index: 320;   /* boven vensters (50) en de rondleiding (300, 310) */
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.has-act.show { pointer-events: auto; }
@@ -1208,13 +1209,25 @@ body.has-requests:not(.sync-problem) .settings-btn::after {
 .people-head:empty { display: none; }
 .people { list-style: none; margin: 0; padding: 0; }
 .people li { display: flex; align-items: center; gap: 12px; padding: 9px 2px; border-bottom: 1px dashed var(--line); cursor: pointer; }
-.people li b { flex: 1; min-width: 0; font-weight: 600; }
+.people li b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .people li b small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
 .people li.off { opacity: .5; cursor: default; }
 .people .acc-avatar, .inbox-av { width: 36px; height: 36px; font-size: 20px; }
 .people .tick, .rec-pick .tick { width: 24px; height: 24px; flex: none; border: 1.5px solid var(--text); border-radius: 3px; display: grid; place-items: center; color: #fff; font-weight: 700; }
 .people li.on .tick, .rec-pick li.on .tick { background: var(--accent); border-color: var(--accent); }
 .people-none { color: var(--muted); margin: 12px 0; }
+.people-search[hidden] { display: none; }
+.inv-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; margin: 14px 0 6px; }
+.inv-btns .btn { margin: 0; flex: 1 1 210px; }
+.inv-btns .link { padding: 10px 4px; }
+.my-people li { cursor: default; }
+.inv-ask { text-align: center; }
+.inv-ask .acc-avatar { margin: 4px auto 10px; }
+.inv-name { font: 400 24px/1.15 var(--font-title); letter-spacing: .03em; margin: 0 0 8px; overflow-wrap: anywhere; }
+.inv-ask .btn + .btn { margin-top: 10px; }
+.inv-ask .pw-box { text-align: left; margin-top: 22px; }
+.sheet input.inv-input { text-align: center; font: 600 22px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; }
+body.ob-open .sheet-backdrop { z-index: 310; }   /* uitnodigen vanuit de rondleiding: venster boven de rondleiding (300) */
 .share-sheet, .acc-sheet { max-height: 88vh; overflow-y: auto; }
 .msg-in { margin-top: 14px; }
 .share-or { text-align: center; color: var(--muted); font-size: 14px; margin: 12px 0 2px; }

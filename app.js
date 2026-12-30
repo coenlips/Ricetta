@@ -3402,7 +3402,7 @@ function renderSetPassword() {
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
   { v: '1.82.0', date: '30 december 2026', sections: [{ items: [
-    'Je naam is niet meer zichtbaar voor iedereen met een account. Bij delen zie je alleen nog mensen die je kent.',
+    'Bij delen zie je alleen nog mensen die je kent, en niet meer iedereen met een account. Je eigen naam staat dus ook niet meer bij onbekenden in de lijst. Deel je met iedereen in Ricetta? Dan blijft je naam bij je recepten staan. Dat verander je bij Instellingen → Toevoegen & delen.',
     'Nieuw: nodig iemand uit met een link of een code. Tik bij delen op <b>Iemand uitnodigen</b>, of ga naar Instellingen → Toevoegen & delen. Met wie je al eens iets deelde, blijf je verbonden.',
   ] }] },
   { v: '1.81.0', date: '29 december 2026', sections: [{ items: [
@@ -3736,7 +3736,8 @@ function openAccSheet(html, label) {
   document.body.appendChild(wrap);
   requestAnimationFrame(() => wrap.classList.add('open'));
   const close = () => { wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 200); };
-  wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
+  const t0 = Date.now();   // de tweede tik van dubbel tikken valt op de achtergrond: niet meteen weer sluiten
+  wrap.addEventListener('click', e => { if ((e.target === wrap && Date.now() - t0 > 400) || e.target.closest('[data-close]')) close(); });
   return { el: wrap, close, $: s => wrap.querySelector(s) };
 }
 
@@ -5042,7 +5043,7 @@ function peoplePicker(box, { people, top, selected, single = false, disabled = (
    op je beginscherm staat: dan vul je de code in de app in. */
 const INVITE_KEY = 'ricetta-uitnodiging';   // code die wacht tot iemand is ingelogd (hooguit een dag)
 const niceCode = c => `${c.slice(0, 5)}-${c.slice(5)}`;
-const codeOf = v => (String(v || '').match(/#\/samen\/([A-Za-z0-9-]+)/)?.[1] || String(v || '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const codeOf = v => { const s = String(v || ''); return (s.match(/#\/samen\/([A-Za-z0-9-]+)/)?.[1] || s.match(/\b[A-Za-z0-9]{5}-[A-Za-z0-9]{5}\b/)?.[0] || s).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
 const inviteButtonsHtml = () => `<div class="inv-btns"><button type="button" class="btn ghost" data-invite>${ICONS.people} ${tt('Iemand uitnodigen')}</button>
   <button type="button" class="link" data-invcode>${tt('Code invullen')}</button></div>`;
 function bindInviteButtons(box, onDone) {
@@ -5056,6 +5057,7 @@ async function openInviteSheet() {
     <div class="sheet-head"><h3>${tt('Iemand uitnodigen')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
     <p class="acc-sheet-text">${tt('Stuur deze uitnodiging naar iemand die je kent. Gebruikt die hem, dan staan jullie in elkaars lijst. Er wordt dan nog niets gedeeld.')}</p>
     <div id="invBody">${loaderHtml(tt('Uitnodiging maken…'))}</div>`, tt('Iemand uitnodigen'));
+  addEventListener('hashchange', s.close, { once: true });   // terug: het venster gaat mee dicht
   let code;
   try { ({ code } = await Sync.call('invite_create')); }
   catch (err) { if (s.el.isConnected) s.$('#invBody').innerHTML = `<p class="sync-msg">${esc(shareErr(err))}</p>`; return; }
@@ -5078,6 +5080,7 @@ function openInviteCodeSheet(onDone = () => {}) {
     <div id="invBox"><p class="acc-sheet-text">${tt('Vul de code uit de uitnodiging in. De hele link plakken mag ook.')}</p>
     <form id="invForm"><input class="inv-input" name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="300" placeholder="ABCDE-FGHJK" aria-label="${tt('Code')}">
       <p class="sync-msg" id="invErr" hidden></p><button class="btn">${tt('Verder')}</button></form></div>`, tt('Code invullen'));
+  addEventListener('hashchange', s.close, { once: true });
   const form = s.$('#invForm'), err = s.$('#invErr'), btn = form.querySelector('button');
   setTimeout(() => form.code.focus({ preventScroll: true }), 250);
   form.onsubmit = async e => {
@@ -5088,10 +5091,14 @@ function openInviteCodeSheet(onDone = () => {}) {
     try {
       const { name } = await Sync.publicCall('invite_info', { code });
       if (!s.el.isConnected) return;
+      if (ownInvite(name)) throw new Error(tt('Dit is je eigen uitnodiging. Stuur hem naar iemand anders.'));
       askConnect(s.$('#invBox'), code, name, p => { s.close(); onDone(p); }, () => s.close());
     } catch (e2) { err.hidden = false; err.textContent = shareErr(e2); btn.disabled = false; }
   };
 }
+
+// Namen zijn uniek, dus aan de naam is te zien of het je eigen uitnodiging is
+const ownInvite = name => loggedIn() && name === Sync.status().user?.name;
 
 // Altijd eerst vragen, met de naam erbij: niemand komt ongemerkt in je lijst
 function askConnect(box, code, name, onDone, onNo) {
@@ -5121,10 +5128,16 @@ async function renderInvite(raw) {
   let name;
   try { ({ name } = await Sync.publicCall('invite_info', { code })); }
   catch (err) {
-    if (!isStale(seq)) box.innerHTML = `<p class="acc-lead">${esc(shareErr(err))}</p>${tt('<a class="btn" href="#/">Naar Ricetta</a>')}`;
+    if (isStale(seq)) return;
+    const off = navigator.onLine === false;
+    box.innerHTML = `<p class="acc-lead">${off ? tt('Geen internet. Probeer het opnieuw als je weer verbinding hebt.') : esc(shareErr(err))}</p>
+      ${err.status ? '' : `<button class="btn" id="invAgain">${tt('Opnieuw proberen')}</button>`}${tt('<a class="btn" href="#/">Naar Ricetta</a>').replace('class="btn"', err.status ? 'class="btn"' : 'class="btn ghost"')}`;
+    const again = $('#invAgain');
+    if (again) again.onclick = () => route();
     return;
   }
   if (isStale(seq)) return;
+  if (ownInvite(name)) { box.innerHTML = `<p class="acc-lead">${tt('Dit is je eigen uitnodiging. Stuur hem naar iemand anders.')}</p>${tt('<a class="btn" href="#/">Naar Ricetta</a>')}`; return; }
   if (loggedIn() && !Sync.status().user?.mustChange) { askConnect(box, code, name, () => { location.hash = '#/'; }, () => { location.hash = '#/'; }); return; }
   box.innerHTML = `<div class="inv-ask">${avatarHtml(name)}<p class="inv-name">${tt('{name} nodigt je uit', { name: esc(name) })}</p>
     <p class="acc-sheet-text">${tt('Met een gratis account kunnen jullie elkaar recepten sturen en in elkaars kookboek kijken.')}</p>
@@ -5321,6 +5334,7 @@ const shareStore = {
   key: k => `ricetta-cache-${Sync.status().user?.id || 0}-${k}`,
   get(k) { try { return JSON.parse(localStorage.getItem(this.key(k)) || 'null'); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(this.key(k), JSON.stringify(v)); } catch { /* vol of geen opslag */ } },
+  del(k) { try { localStorage.removeItem(this.key(k)); } catch { /* */ } },
   clear() { try { Object.keys(localStorage).filter(k => k.startsWith('ricetta-cache-')).forEach(k => localStorage.removeItem(k)); } catch { /* */ } },
 };
 // Eerst het bewaarde tonen (als dat er is), dan ophalen; alleen opnieuw tekenen als er iets veranderd is.
@@ -5328,7 +5342,13 @@ async function cachedLoad(seq, key, fetcher, show, fail) {
   const old = shareStore.get(key);
   if (old) show(old);
   let fresh;
-  try { fresh = await fetcher(); } catch (err) { if (!old && !isStale(seq)) fail(err); return; }
+  try { fresh = await fetcher(); }
+  catch (err) {
+    // Geen toegang meer (bijv. weggehaald): ook het bewaarde exemplaar niet meer laten zien
+    if (err.status === 403) shareStore.del(key);
+    if ((!old || err.status === 403) && !isStale(seq)) fail(err);
+    return;
+  }
   shareStore.set(key, fresh);
   if (isStale(seq)) return;
   if (!old || JSON.stringify(old) !== JSON.stringify(fresh)) show(fresh);
@@ -5665,7 +5685,7 @@ async function bindShareSettings() {
     bindInviteButtons(el, () => { mine = null; drawPeople(); });
     el.querySelectorAll('[data-gone]').forEach(b => b.onclick = async () => {
       const p = mine.people.find(x => x.id === +b.dataset.gone);
-      if (!p || !confirm(tt('{name} weghalen? Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld.', { name: p.name }))) return;
+      if (!p || !confirm(tt('{name} weghalen? Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld. Uitnodigingen die je eerder stuurde, vervallen.', { name: p.name }))) return;
       try { await Sync.call('contact_remove', { id: p.id }); } catch (err) { toast(shareErr(err)); return; }
       mine = null;
       people = people.filter(id => id !== p.id); st.people = st.people.filter(x => x.id !== p.id);

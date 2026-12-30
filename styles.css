@@ -294,6 +294,7 @@ body.cook .detail-title { margin-top: 8px; }
   background: var(--text); color: var(--bg);
   padding: 10px 18px; border-radius: 999px; font-size: 15px;
   transition: .25s; max-width: calc(100% - 32px); text-align: center;
+  z-index: 320;   /* boven vensters (50) en de rondleiding (300, 310) */
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.has-act.show { pointer-events: auto; }
@@ -1208,7 +1209,7 @@ body.has-requests:not(.sync-problem) .settings-btn::after {
 .people-head:empty { display: none; }
 .people { list-style: none; margin: 0; padding: 0; }
 .people li { display: flex; align-items: center; gap: 12px; padding: 9px 2px; border-bottom: 1px dashed var(--line); cursor: pointer; }
-.people li b { flex: 1; min-width: 0; font-weight: 600; }
+.people li b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .people li b small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
 .people li.off { opacity: .5; cursor: default; }
 .people .acc-avatar, .inbox-av { width: 36px; height: 36px; font-size: 20px; }

@@ -2018,6 +2018,8 @@ switch ($action) {
         $id = (int) (body()['id'] ?? 0);
         db()->prepare('DELETE FROM recepten_contacts WHERE (user_id = ? AND contact_id = ?) OR (user_id = ? AND contact_id = ?)')->execute([$u['id'], $id, $id, $u['id']]);
         db()->prepare('DELETE FROM recepten_book_access WHERE (owner_id = ? AND viewer_id = ?) OR (owner_id = ? AND viewer_id = ?)')->execute([$u['id'], $id, $id, $u['id']]);
+        // Openstaande uitnodigingen vervallen, anders komt diegene met dezelfde code zo weer terug
+        db()->prepare('UPDATE recepten_invites SET expires_at = ? WHERE user_id = ? AND expires_at > ?')->execute([now_ms() - 1, $u['id'], now_ms() - 1]);
         out(['ok' => true]);
     }
 

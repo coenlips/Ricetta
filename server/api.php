@@ -578,10 +578,19 @@ function find_user(int $id): array {
     return $u;
 }
 
+// Inlogpogingen en tellers per dag: na 24 uur weg (zie de privacyverklaring). Ook de cronjob doet dit, voor als er een tijd niemand inlogt
+function clean_fails(): void {
+    db()->prepare('DELETE FROM recepten_fails WHERE at < ?')->execute([now_ms() - 24 * 3600 * 1000]);
+}
+// Mislukte imports: na 90 dagen weg, en bij een video nooit de link (die bewaarden versies voor 1.85 nog wel)
+function clean_import_fails(): void {
+    db()->prepare('DELETE FROM recepten_import_fails WHERE at < ?')->execute([now_ms() - 90 * 86400 * 1000]);
+    db()->exec("UPDATE recepten_import_fails SET url = '' WHERE url <> '' AND site IN ('instagram.com', 'm.instagram.com', 'tiktok.com', 'm.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com')");
+}
 // Remt het raden van wachtwoorden: per naam en per internetadres een maximum per kwartier
 function throttle(string $key): void {
     $since = now_ms() - 15 * 60 * 1000;
-    db()->prepare('DELETE FROM recepten_fails WHERE at < ?')->execute([now_ms() - 24 * 3600 * 1000]);
+    clean_fails();
     clean_invites();
     $st = db()->prepare('SELECT
         SUM(name_key = ?) AS by_name, SUM(ip = ?) AS by_ip FROM recepten_fails WHERE at > ?');
@@ -1361,6 +1370,12 @@ function video_ref(string $url): ?array {
         return [$site, 'https://www.tiktok.com/' . ($m[1] !== '' ? $m[1] : '@') . '/' . ($m[2] === 'photo' ? 'photo' : 'video') . '/' . $m[3], $m[3]];
     }
     return null;
+}
+// Een korte link die niet doorstuurt naar een video: weigert de site ons (foutcode, inlogpagina, of we blijven op de korte link staan),
+// of is het echt geen video (de link bestaat niet meer, gaat naar een profiel of naar een andere site)?
+function video_refused(int $status, string $url): bool {
+    if (video_site($url) === '' || in_array($status, [404, 410], true)) return false;
+    return $status >= 400 || preg_match('~^https?://v[mt]\.|^https?://[^/]+/(share|t|login|accounts/login|challenge)(/|\?|$)~i', $url) === 1;
 }
 // Alleen platte tekst, met regeleinden
 function video_text($v, int $max): string {
@@ -2213,6 +2228,7 @@ switch ($action) {
         $no = fn(string $at) => out(['blocked' => true, 'site' => $site, 'url' => $at]);
         if (db()->query("SELECT v FROM recepten_kv WHERE k = 'video_uit'")->fetchColumn() === '1') $no($url);
         // Grens per account per dag
+        clean_fails();
         $key = 'video:' . $u['id'];
         $st = db()->prepare('SELECT COUNT(*) FROM recepten_fails WHERE name_key = ? AND at > ?');
         $st->execute([$key, now_ms() - 86400 * 1000]);
@@ -2223,6 +2239,7 @@ switch ($action) {
         if (!$ref) {
             $r = http_get($url, 2000, 'text/html', fn($to) => video_site($to) === '' || video_ref($to) !== null);
             $ref = video_site($r['url']) !== '' ? video_ref($r['url']) : null;
+            if (!$ref && video_refused($r['status'], $r['url'])) $no($url);
             if (!$ref) fail(400, L('Deze link gaat niet naar een video. Kopieer de link bij de video zelf.'));
         }
         [$site, $url, $id] = $ref;
@@ -2609,13 +2626,15 @@ switch ($action) {
         $site = strtolower(preg_replace('/^www\./', '', mb_substr(trim((string) ($b['site'] ?? '')), 0, 190)));
         if ($site === '' || !preg_match('/^[a-z0-9.-]+$/', $site)) out(['ok' => true]);
         $reason = in_array($b['reason'] ?? '', ['blocked', 'norecipe', 'http', 'error', 'iphone'], true) ? $b['reason'] : 'error';
+        // Bij een video alleen onthouden dat het misging, niet bij welke (ook als een oudere app de link meestuurt)
+        $link = preg_match('/(^|\.)(instagram|tiktok)\.com$/', $site) ? '' : mb_substr((string) ($b['url'] ?? ''), 0, 500);
         // Mislukte imports hooguit 90 dagen bewaren (zie de privacyverklaring)
-        db()->prepare('DELETE FROM recepten_import_fails WHERE at < ?')->execute([now_ms() - 90 * 86400 * 1000]);
+        clean_import_fails();
         $st = db()->prepare('SELECT COUNT(*) FROM recepten_import_fails WHERE user_id = ? AND at > ?');
         $st->execute([$u['id'], now_ms() - 86400 * 1000]);
         if ((int) $st->fetchColumn() < 100) {
             db()->prepare('INSERT INTO recepten_import_fails (user_id, site, url, reason, status, at) VALUES (?, ?, ?, ?, ?, ?)')
-                ->execute([$u['id'], $site, mb_substr((string) ($b['url'] ?? ''), 0, 500), $reason, (int) ($b['status'] ?? 0), now_ms()]);
+                ->execute([$u['id'], $site, $link, $reason, (int) ($b['status'] ?? 0), now_ms()]);
         }
         out(['ok' => true]);
     }
@@ -2623,7 +2642,7 @@ switch ($action) {
     // Beheerder: per site hoe vaak het misging, waarom, door hoeveel mensen, en het laatste adres
     case 'import_fails': {
         require_admin();
-        db()->prepare('DELETE FROM recepten_import_fails WHERE at < ?')->execute([now_ms() - 90 * 86400 * 1000]);
+        clean_import_fails();
         $rows = db()->query("SELECT site, COUNT(*) AS n, COUNT(DISTINCT user_id) AS users, MAX(at) AS last,
             SUM(reason = 'blocked') AS blocked, SUM(reason = 'norecipe') AS norecipe, SUM(reason = 'http') AS http, SUM(reason = 'error') AS error, SUM(reason = 'iphone') AS iphone
             FROM recepten_import_fails GROUP BY site ORDER BY n DESC, last DESC LIMIT 100")->fetchAll();
@@ -2900,6 +2919,8 @@ switch ($action) {
         $starts = array_slice(array_merge(is_array($starts) ? $starts : [], [$start]), -12);
         db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_starts', ?)")->execute([json_encode($starts)]);
         $mark = db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_last', ?)");
+        clean_fails();
+        clean_import_fails();
         $mail = true;   // weekmail: één keer per run kijken, op een moment dat er geen wekker aankomt
         do {
             $sent += run_due_timers();

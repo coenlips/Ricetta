@@ -122,6 +122,54 @@ test('geweigerd, oude server, te vaak en al bewaard: duidelijke melding', async 
   await zeg(RAMEN, 'staat er al');
 });
 
+test('mislukte video: de server hoort alleen de site, niet welke video het was; bij een website wel het adres', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  const gemeld = async (link, antwoord) => {
+    await server(page, antwoord);
+    await page.evaluate(() => { const c = Sync.call; Sync.call = (a, b) => (a === 'fetch' ? c(a, b).then(() => ({ status: 403, url: b.url })) : c(a, b)); });
+    await plak(page, link);
+    await expect.poll(() => page.evaluate(() => __calls.find(c => c.action === 'import_fail')?.body)).toBeTruthy();
+    await page.evaluate(() => document.querySelectorAll('.sheet-backdrop').forEach(x => x.remove()));
+    return page.evaluate(() => { const { site, url, reason } = __calls.find(c => c.action === 'import_fail').body; return [site, url, reason]; });
+  };
+  const reel = 'https://www.instagram.com/reel/AbC12xyz/';
+  expect(await gemeld(reel, { blocked: true, site: 'Instagram', url: reel })).toEqual(['instagram.com', '', 'blocked']);
+  expect(await gemeld('vm.tiktok.com/ZGabcdefg/', { fout: 'De website reageert niet.' })).toEqual(['vm.tiktok.com', '', 'error']);
+  expect(await gemeld('https://www.voorbeeldkeuken.nl/soep', {})).toEqual(['voorbeeldkeuken.nl', 'https://www.voorbeeldkeuken.nl/soep', 'blocked']);
+});
+
+test.describe('iPhone van voor iOS 16.4, die caption.js niet kan lezen', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/caption.js*', r => r.fulfill({ contentType: 'text/javascript', body: "'use strict'; const Caption = (() => { return /(?<oeps/; })();" }));
+    await openApp(page, { recipes: 1 });
+    expect(await page.evaluate(() => typeof Caption)).toBe('undefined');
+    await onthoud(page);
+  });
+  for (const [naam, tekst, wil] of [
+    ['met kopjes', 'Soep\nIngrediënten\n1 ui\n2 wortels\nBereiding\nKook alles.', { title: 'Soep', ingredients: '1 ui\n2 wortels', steps: 'Kook alles.' }],
+    ['zonder kopjes, zoals in 1.84', 'Pasta pesto\n250 g pasta\n2 el pesto\nKook de pasta.', { title: 'Pasta pesto', steps: '250 g pasta\n2 el pesto\nKook de pasta.' }],
+  ]) test(`tekst plakken ${naam}`, async ({ page }) => {
+    await page.evaluate(() => Importer.openSheet());
+    await page.click('#showText'); await page.fill('#pasteText', tekst); await page.click('#textBtn');
+    await expect.poll(() => hash(page)).toBe('#/new');
+    expect(await draft(page)).toMatchObject(wil);
+  });
+  test('videolink met kopjes in de tekst', async ({ page }) => {
+    await server(page, RAMEN);
+    await plak(page, 'https://www.instagram.com/reel/AbC12xyz/');
+    await expect.poll(() => hash(page)).toBe('#/new');
+    expect(await draft(page)).toMatchObject({ title: 'Snelle ramen 🍜', ingredients: '2 eieren\n200 g noedels', source: 'https://www.instagram.com/reel/AbC12xyz/' });
+  });
+  test('videolink zonder kopjes: melden, en niets kwijt bij bewaren', async ({ page }) => {
+    await server(page, { ...RAMEN, text: 'Pasta pesto\n250 g pasta\n2 el pesto\nKook de pasta.' });
+    await plak(page, 'https://www.instagram.com/reel/AbC12xyz/');
+    await expect(page.locator('#addMsg')).toContainText('Onder deze video staat geen recept');
+    await page.click('#keepVideo');
+    await expect.poll(() => hash(page)).toBe('#/new');
+    expect((await draft(page)).steps).toBe('250 g pasta\n2 el pesto\nKook de pasta.');
+  });
+});
+
 test('tekst van een video plakken in Recepttekst plakken', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   await onthoud(page);

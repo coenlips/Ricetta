@@ -238,6 +238,8 @@ const Importer = (() => {
   const isVideo = u => { try { return /(^|\.)(instagram|tiktok)\.com$/i.test(new URL(u).hostname); } catch { return false; } };
   const real = a => a.filter(l => l[0] !== '#').length;
   function fromCaption(text) {
+    // iPhones en iPads van voor iOS 16.4 kunnen caption.js niet lezen: daar zoals een gewone recepttekst
+    if (typeof Caption === 'undefined') { const d = fromText(text) || { title: '', description: '', categories: [], tags: [], servings: 4, prepTime: '', cookTime: '', ingredients: '', steps: '', notes: '', imageUrl: '' }; return { ...d, recipe: !!(d.ingredients && d.steps), sites: [] }; }
     const c = Caption.read(text), recipe = real(c.ingredients) >= 2 || real(c.steps) >= 2;
     // Geen recept gevonden, en een lange tekst: dan de hele tekst bij de notities, zodat er niets kwijt is
     if (!recipe && c.description.length >= 900) { c.description = ''; c.notes = [Caption.plain(text)]; }
@@ -267,8 +269,9 @@ const Importer = (() => {
   const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   // Mislukte import doorgeven aan de server (de beheerder ziet per site wat er misgaat); stil als dat niet lukt
   const reportFail = (url, reason, status = 0) => {
-    const site = hostOf(/^https?:\/\//i.test(url) ? url : 'https://' + url);
-    if (site) Sync.call('import_fail', { site, url, reason, status }).catch(() => {});
+    const at = /^https?:\/\//i.test(url) ? url : 'https://' + url, site = hostOf(at);
+    // Bij een video alleen de site: we bewaren niet welke video iemand ophaalde (zie de privacyverklaring)
+    if (site) Sync.call('import_fail', { site, url: isVideo(at) ? '' : url, reason, status }).catch(() => {});
   };
 
   async function importUrl(url, status) {

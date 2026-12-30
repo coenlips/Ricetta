@@ -14,6 +14,7 @@ const FILES = [
   'db.js',
   'config.js',
   'sync.js',
+  'samen.js',
   'timer.js',
   'caption.js',
   'importer.js',

@@ -277,6 +277,24 @@ function db(): PDO {
         code_hash CHAR(64) NOT NULL PRIMARY KEY, user_id INT NOT NULL, uses INT NOT NULL DEFAULT 0, max_uses INT NOT NULL,
         created_at BIGINT NOT NULL, expires_at BIGINT NOT NULL, INDEX (user_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    if (!has_column($pdo, 'recepten_invites', 'list_id')) $pdo->exec('ALTER TABLE recepten_invites ADD COLUMN list_id CHAR(24) NULL DEFAULT NULL');
+    // Samen boodschappen doen: de lijst staat hier per boodschap, zodat twee mensen tegelijk iets kunnen wijzigen.
+    // rev telt op bij elke wijziging; de app vraagt alleen wat nieuwer is. min_rev: tot en met hier zijn verwijderde regels opgeruimd.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_samen_lists (
+        id CHAR(24) NOT NULL PRIMARY KEY, owner_id INT NOT NULL, name VARCHAR(60) NOT NULL, emoji VARCHAR(32) NOT NULL DEFAULT '', color VARCHAR(12) NOT NULL DEFAULT '',
+        rev BIGINT NOT NULL DEFAULT 0, min_rev BIGINT NOT NULL DEFAULT 0, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_samen_members (
+        list_id CHAR(24) NOT NULL, user_id INT NOT NULL, joined_at BIGINT NOT NULL, removed TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (list_id, user_id), INDEX (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_samen_items (
+        list_id CHAR(24) NOT NULL, item_id VARCHAR(48) NOT NULL, data MEDIUMTEXT NOT NULL, qty DOUBLE NULL, checked TINYINT(1) NOT NULL DEFAULT 0, pos DOUBLE NOT NULL DEFAULT 0,
+        deleted TINYINT(1) NOT NULL DEFAULT 0, rev BIGINT NOT NULL, added_by INT NOT NULL DEFAULT 0, updated_at BIGINT NOT NULL, PRIMARY KEY (list_id, item_id), INDEX (list_id, rev)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Tot welk volgnummer de wijzigingen van een toestel zijn verwerkt: komt een verzoek dubbel aan, dan telt het één keer
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_samen_seen (
+        list_id CHAR(24) NOT NULL, dev CHAR(16) NOT NULL, seq BIGINT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (list_id, dev)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     fill_contacts_once($pdo);
     return $pdo;
 }
@@ -424,6 +442,11 @@ function shop_badge(int $userId): int {
     $st->execute([$userId]);
     $list = json_decode((string) $st->fetchColumn(), true);
     $n = count(array_filter((array) ($list['items'] ?? []), fn($i) => is_array($i) && empty($i['checked'])));
+    if (is_string($list['main'] ?? null) && str_starts_with($list['main'], '__sl-')) {   // het standaardlijstje is een gedeelde lijst
+        $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_samen_items i JOIN recepten_samen_members m ON m.list_id = i.list_id AND m.user_id = ? AND m.removed = 0 WHERE i.list_id = ? AND i.deleted = 0 AND i.checked = 0');
+        $st->execute([$userId, substr($list['main'], 5, 24)]);
+        if ($c = (int) $st->fetchColumn()) $n = $c;
+    }
     $st = $pdo->prepare('SELECT data FROM recepten_inbox WHERE user_id = ?');
     $st->execute([$userId]);
     foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) { $d = json_decode((string) $json, true); if (($d['kind'] ?? '') === 'shopping' && ($d['v'] ?? 1) !== 2) $n += count((array) ($d['items'] ?? [])); }
@@ -603,6 +626,7 @@ function signup_refused(string $message): void { limit_hit('signup'); fail(409, 
 
 // Een gebruiker met alles erop en eraan verwijderen
 function delete_user_all(int $id): void {
+    samen_forget_user($id);
     foreach (['recepten', 'recepten_tokens', 'recepten_inbox', 'recepten_feedback', 'recepten_links', 'recepten_import_fails',
               'recepten_push', 'recepten_push_timers', 'recepten_verify', 'recepten_resets', 'recepten_invites'] as $t) {
         db()->prepare("DELETE FROM $t WHERE user_id = ?")->execute([$id]);
@@ -924,6 +948,213 @@ function contact_ids(array $u): array {
 // Verlopen uitnodigingen wissen (een dag later, want de telling per dag kijkt ernaar)
 function clean_invites(): void {
     db()->prepare('DELETE FROM recepten_invites WHERE expires_at < ?')->execute([now_ms() - 86400 * 1000]);
+}
+
+/* ---------- Samen boodschappen doen ---------- */
+
+const SAMEN_ITEMS = 500;     // boodschappen per lijst
+const SAMEN_MEMBERS = 10;    // mensen per lijst
+const SAMEN_LISTS = 20;      // gedeelde lijsten per persoon
+const SAMEN_KEEP_DAYS = 60;  // zo lang onthouden we dat iets is verwijderd
+
+// Proef: alleen de beheerder kan een lijst delen. Wie hij uitnodigt, doet volledig mee.
+// Voor iedereen aanzetten: regel 'samen_open' met waarde 1 in recepten_kv.
+function samen_allowed(array $u): bool {
+    return $u['is_admin'] || db()->query("SELECT v FROM recepten_kv WHERE k = 'samen_open'")->fetchColumn() === '1';
+}
+function samen_id($v): string { return is_string($v) && preg_match('/^[a-f0-9]{24}$/', $v) ? $v : ''; }
+function samen_text($v, int $max): string { return is_scalar($v) ? mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $v)), 0, $max) : ''; }
+function samen_num($v): ?float { return is_int($v) || is_float($v) ? (is_finite((float) $v) && abs($v) <= 1e9 ? round((float) $v, 3) : null) : null; }
+function samen_pos($v): float { return (is_int($v) || is_float($v)) && is_finite((float) $v) && abs($v) <= 1e15 ? (float) $v : 0.0; }
+// Naam, emoji en kleur van een lijst
+function samen_look(array $b): array {
+    return ['name' => samen_text($b['name'] ?? '', 60) ?: 'Boodschappen', 'emoji' => mb_substr(samen_text($b['emoji'] ?? '', 16), 0, 8), 'color' => substr((string) preg_replace('/[^a-z]/', '', samen_text($b['color'] ?? '', 12)), 0, 12)];
+}
+// Alleen de velden die bij een boodschap horen; plaatjes alleen als echte kleine foto of van Open Food Facts
+function samen_fields($f): array {
+    $out = [];
+    if (!is_array($f)) return $out;
+    foreach (['name' => 200, 'unit' => 20, 'size' => 60, 'aisle' => 60] as $k => $max) if (array_key_exists($k, $f)) $out[$k] = $f[$k] === null ? null : samen_text($f[$k], $max);
+    if (isset($out['name']) && $out['name'] === '') unset($out['name']);
+    if (array_key_exists('code', $f)) $out['code'] = is_scalar($f['code']) ? (substr((string) preg_replace('/[^0-9A-Za-z]/', '', (string) $f['code']), 0, 40) ?: null) : null;
+    if (array_key_exists('sing', $f)) $out['sing'] = $f['sing'] === null ? null : (bool) $f['sing'];
+    if (array_key_exists('from', $f)) $out['from'] = array_slice(array_values(array_unique(array_filter(array_map(fn($x) => samen_text($x, 160), is_array($f['from']) ? $f['from'] : [])))), 0, 12);
+    if (array_key_exists('img', $f)) {
+        $img = is_string($f['img']) && strlen($f['img']) <= 90000 ? $f['img'] : '';
+        $out['img'] = (preg_match('~^https://images\.openfoodfacts\.org/[A-Za-z0-9/_.%-]{1,300}$~', $img) ? $img : real_image($img)) ?: null;
+    }
+    return $out;
+}
+
+// Lijst op slot, en kijken of deze gebruiker (nog) meedoet. Alleen binnen een transactie.
+function samen_lock(PDO $pdo, string $id, int $userId): ?array {
+    $st = $pdo->prepare('SELECT * FROM recepten_samen_lists WHERE id = ? FOR UPDATE');
+    $st->execute([$id]);
+    $l = $st->fetch();
+    if (!$l) return null;
+    $st = $pdo->prepare('SELECT 1 FROM recepten_samen_members WHERE list_id = ? AND user_id = ? AND removed = 0');
+    $st->execute([$id, $userId]);
+    return $st->fetchColumn() ? $l : null;
+}
+
+function samen_store(PDO $pdo, string $list, string $item, array $r, int $rev): void {
+    $pdo->prepare('INSERT INTO recepten_samen_items (list_id, item_id, data, qty, checked, pos, deleted, rev, added_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE data = VALUES(data), qty = VALUES(qty), checked = VALUES(checked), pos = VALUES(pos), deleted = VALUES(deleted), rev = VALUES(rev), added_by = VALUES(added_by), updated_at = VALUES(updated_at)')
+        ->execute([$list, $item, json_encode($r['data'] ?: new stdClass(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $r['qty'], (int) $r['checked'], $r['pos'], (int) $r['deleted'], $rev, $r['added_by'], now_ms()]);
+}
+
+/* Eén wijziging van een toestel verwerken. De app stuurt wat iemand deed, niet de hele lijst:
+     add  – nieuwe boodschap (of een verwijderde terug, met Ongedaan maken)
+     set  – f: velden, dq: zoveel erbij of eraf (q: wat er op dat toestel kwam te staan), c: afgevinkt of niet (bq: hoeveel er toen stond), p: plek, w: was daar al afgevinkt
+     del  – weg (c: hij was daar afgevinkt)
+     meta – naam, emoji en kleur van de lijst
+   Verhogen jullie allebei, dan telt het op. Vinkt de een af terwijl de ander verhoogde, dan blijft de rest als losse regel staan.
+   Verwijderd blijft verwijderd. Geeft false als de lijst vol is. */
+function samen_apply(PDO $pdo, array &$l, int $userId, array $op, int $rev, int &$count): bool {
+    $t = $op['t'] ?? '';
+    if ($t === 'meta') {
+        $look = samen_look($op);
+        $pdo->prepare('UPDATE recepten_samen_lists SET name = ?, emoji = ?, color = ? WHERE id = ?')->execute([$look['name'], $look['emoji'], $look['color'], $l['id']]);
+        $l = array_merge($l, $look);
+        return true;
+    }
+    $id = $op['id'] ?? '';
+    if (!is_string($id) || !preg_match('/^[a-z0-9~-]{1,48}$/', $id)) return true;
+    $st = $pdo->prepare('SELECT * FROM recepten_samen_items WHERE list_id = ? AND item_id = ?');
+    $st->execute([$l['id'], $id]);
+    $r = $st->fetch() ?: null;
+    if ($r) { $r['data'] = json_decode($r['data'], true) ?: []; $r['qty'] = $r['qty'] === null ? null : (float) $r['qty']; $r['checked'] = (int) $r['checked']; $r['deleted'] = (int) $r['deleted']; $r['pos'] = (float) $r['pos']; }
+
+    if ($t === 'add') {
+        if ($r && !$r['deleted']) return true;
+        if ($count >= SAMEN_ITEMS) return false;
+        $i = is_array($op['i'] ?? null) ? $op['i'] : [];
+        $data = array_filter(samen_fields($i), fn($v) => $v !== null && $v !== '' && $v !== [] && $v !== false);
+        if (!isset($data['name'])) return true;
+        samen_store($pdo, $l['id'], $id, ['data' => $data, 'qty' => samen_num($i['qty'] ?? null), 'checked' => !empty($i['checked']), 'pos' => samen_pos($op['p'] ?? 0), 'deleted' => 0, 'added_by' => $userId], $rev);
+        $count++;
+        return true;
+    }
+    if (!$r || $r['deleted']) return true;
+    if ($t === 'del') {
+        if (!empty($op['c']) && !$r['checked']) return true;   // de ander heeft hem intussen weer uitgevinkt: dan is hij nog nodig
+        samen_store($pdo, $l['id'], $id, ['data' => [], 'qty' => null, 'checked' => 0, 'pos' => $r['pos'], 'deleted' => 1, 'added_by' => $r['added_by']], $rev);
+        $count--;
+        return true;
+    }
+    if ($t !== 'set') return true;
+
+    // De rest van een regel die al is afgevinkt: een eigen regel, op dezelfde plek
+    $rest = function (float $qty) use ($pdo, $l, $id, $rev, &$r, &$count, $userId): void {
+        $rid = substr($id, 0, 30) . '~' . $rev;
+        $st = $pdo->prepare('SELECT qty FROM recepten_samen_items WHERE list_id = ? AND item_id = ? AND deleted = 0');
+        $st->execute([$l['id'], $rid]);
+        $had = $st->fetchColumn();
+        samen_store($pdo, $l['id'], $rid, ['data' => $r['data'], 'qty' => round($qty + (float) $had, 3), 'checked' => 0, 'pos' => $r['pos'], 'deleted' => 0, 'added_by' => $userId], $rev);
+        if ($had === false) $count++;
+    };
+    $unit = (string) ($r['data']['unit'] ?? '');
+    foreach (samen_fields($op['f'] ?? null) as $k => $v) {
+        if ($v === null || $v === '' || $v === [] || $v === false) unset($r['data'][$k]); else $r['data'][$k] = $v;
+    }
+    if (!isset($r['data']['name'])) return true;
+    $q = samen_num($op['q'] ?? null);
+    $dq = samen_num($op['dq'] ?? null);
+    if ($dq !== null) {
+        if ((string) ($op['u'] ?? '') !== $unit) { /* de ander koos intussen een andere eenheid: 3 stuks bij 200 gram optellen kan niet */ }
+        elseif ($r['checked'] && $dq > 0 && empty($op['w'])) $rest($dq);   // de ander vinkte hem intussen af (w: dat wist dit toestel al)
+        else {
+            $n = round(($r['qty'] ?? 1) + $dq, 3);
+            $r['qty'] = $n > 0 ? $n : $q;
+        }
+    } elseif (array_key_exists('q', $op)) $r['qty'] = $q;
+    if (array_key_exists('c', $op)) {
+        $bq = samen_num($op['bq'] ?? null) ?? 1.0;
+        if ($op['c'] && !$r['checked']) {
+            $over = round(($r['qty'] ?? 1) - $bq, 3);
+            if ($over > 0 && $bq > 0 && (string) ($op['u'] ?? '') === (string) ($r['data']['unit'] ?? '')) { $rest($over); $r['qty'] = $bq; }
+        }
+        $r['checked'] = $op['c'] ? 1 : 0;
+    }
+    if (array_key_exists('p', $op)) $r['pos'] = samen_pos($op['p']);
+    samen_store($pdo, $l['id'], $id, $r, $rev);
+    return true;
+}
+
+// Alle wijzigingen van één toestel op één lijst, in één keer: of alles wordt bewaard, of niets
+function samen_ops(PDO $pdo, array &$l, int $userId, string $dev, array $ops): bool {
+    $st = $pdo->prepare('SELECT seq FROM recepten_samen_seen WHERE list_id = ? AND dev = ?');
+    $st->execute([$l['id'], $dev]);
+    $seen = (int) $st->fetchColumn();
+    $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_samen_items WHERE list_id = ? AND deleted = 0');
+    $st->execute([$l['id']]);
+    $count = (int) $st->fetchColumn();
+    $rev = (int) $l['rev'] + 1; $last = $seen; $fits = true;
+    foreach ($ops as $op) {
+        if (!is_array($op) || !is_int($op['n'] ?? null) || $op['n'] <= $last) continue;
+        if (!samen_apply($pdo, $l, $userId, $op, $rev, $count)) $fits = false;
+        $last = $op['n'];
+    }
+    if ($last === $seen) return true;
+    $pdo->prepare('REPLACE INTO recepten_samen_seen (list_id, dev, seq, at) VALUES (?, ?, ?, ?)')->execute([$l['id'], $dev, $last, now_ms()]);
+    // Lang geleden verwijderd: opruimen. Een toestel dat zo lang niet is geweest, krijgt de hele lijst opnieuw.
+    $st = $pdo->prepare('SELECT MAX(rev) FROM recepten_samen_items WHERE list_id = ? AND deleted = 1 AND updated_at < ?');
+    $old = now_ms() - SAMEN_KEEP_DAYS * 86400 * 1000;
+    $st->execute([$l['id'], $old]);
+    if ($gone = (int) $st->fetchColumn()) {
+        $pdo->prepare('DELETE FROM recepten_samen_items WHERE list_id = ? AND deleted = 1 AND updated_at < ?')->execute([$l['id'], $old]);
+        $l['min_rev'] = max((int) $l['min_rev'], $gone);
+    }
+    $l['rev'] = $rev;
+    $pdo->prepare('UPDATE recepten_samen_lists SET rev = ?, min_rev = ?, updated_at = ? WHERE id = ?')->execute([$rev, $l['min_rev'], now_ms(), $l['id']]);
+    return $fits;
+}
+
+// Wat er sinds $since is veranderd op een lijst, zoals de app het krijgt
+function samen_state(PDO $pdo, array $l, int $userId, string $dev, int $since): array {
+    $rev = (int) $l['rev'];
+    $full = $since === 0 || $since > $rev || $since < (int) $l['min_rev'];
+    $st = $pdo->prepare('SELECT item_id, data, qty, checked, pos, deleted FROM recepten_samen_items WHERE list_id = ? AND rev > ?' . ($full ? ' AND deleted = 0' : ''));
+    $st->execute([$l['id'], $full ? 0 : $since]);
+    $items = array_map(fn($r) => $r['deleted'] ? ['id' => $r['item_id'], 'd' => 1]
+        : ['id' => $r['item_id'], 'qty' => $r['qty'] === null ? null : (float) $r['qty'], 'checked' => (bool) $r['checked'], 'p' => (float) $r['pos']] + (json_decode($r['data'], true) ?: []), $st->fetchAll());
+    $st = $pdo->prepare('SELECT m.user_id, m.joined_at, u.name FROM recepten_samen_members m JOIN recepten_users u ON u.id = m.user_id WHERE m.list_id = ? AND m.removed = 0 ORDER BY m.joined_at, m.user_id');
+    $st->execute([$l['id']]);
+    $members = []; $joined = 0;
+    foreach ($st->fetchAll() as $m) { $members[] = ['id' => (int) $m['user_id'], 'name' => $m['name']]; if ((int) $m['user_id'] === $userId) $joined = (int) $m['joined_at']; }
+    $ack = 0;
+    if ($dev !== '') { $st = $pdo->prepare('SELECT seq FROM recepten_samen_seen WHERE list_id = ? AND dev = ?'); $st->execute([$l['id'], $dev]); $ack = (int) $st->fetchColumn(); }
+    return ['id' => $l['id'], 'rev' => $rev, 'name' => $l['name'], 'emoji' => $l['emoji'], 'color' => $l['color'], 'owner' => (int) $l['owner_id'], 'joined' => $joined,
+        'members' => $members, 'items' => $items, 'ack' => $ack] + ($full ? ['full' => true] : []) + ($since > $rev ? ['reset' => true] : []);
+}
+
+// Iemand stopt met een lijst. Was die de maker, dan wordt degene die het langst meedoet de nieuwe. Doet niemand meer mee, dan gaat de lijst weg.
+function samen_leave(PDO $pdo, string $list, int $userId): void {
+    $pdo->prepare('DELETE FROM recepten_samen_members WHERE list_id = ? AND user_id = ?')->execute([$list, $userId]);
+    $st = $pdo->prepare('SELECT user_id FROM recepten_samen_members WHERE list_id = ? ORDER BY removed, joined_at, user_id LIMIT 1');
+    $st->execute([$list]);
+    $next = $st->fetchColumn();
+    if ($next === false) {
+        foreach (['recepten_samen_items', 'recepten_samen_seen', 'recepten_invites'] as $t) $pdo->prepare("DELETE FROM $t WHERE list_id = ?")->execute([$list]);
+        $pdo->prepare('DELETE FROM recepten_samen_lists WHERE id = ?')->execute([$list]);
+        return;
+    }
+    $pdo->prepare('UPDATE recepten_samen_lists SET owner_id = ? WHERE id = ? AND owner_id = ?')->execute([(int) $next, $list, $userId]);
+    $pdo->prepare('UPDATE recepten_invites SET expires_at = ? WHERE list_id = ? AND user_id = ? AND expires_at > ?')->execute([now_ms() - 1, $list, $userId, now_ms() - 1]);
+}
+// Bij het verwijderen van een account: overal uitstappen, en nergens meer onthouden wat diegene toevoegde
+function samen_forget_user(int $id): void {
+    $pdo = db();
+    $st = $pdo->prepare('SELECT list_id FROM recepten_samen_members WHERE user_id = ?');
+    $st->execute([$id]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $list) {
+        $own = !$pdo->inTransaction();
+        if ($own) $pdo->beginTransaction();
+        $pdo->prepare('SELECT id FROM recepten_samen_lists WHERE id = ? FOR UPDATE')->execute([$list]);   // niet tegelijk met iemand die net meedoet
+        samen_leave($pdo, $list, $id);
+        if ($own) $pdo->commit();
+    }
+    $pdo->prepare('UPDATE recepten_samen_items SET added_by = 0 WHERE added_by = ?')->execute([$id]);
 }
 
 // Uitnodigingscode zoals iemand hem intypt of plakt (ook een hele link) → alleen de tekens die meetellen
@@ -2075,6 +2306,16 @@ switch ($action) {
         $u = require_user();
         $pdo = db();
         clean_invites();
+        // Voor een gedeelde boodschappenlijst: alleen de maker nodigt uit, en zo'n uitnodiging werkt voor één persoon
+        $list = null;
+        if (isset(body()['list'])) {
+            $list = samen_id(body()['list']);
+            $st = $pdo->prepare('SELECT l.id, (SELECT COUNT(*) FROM recepten_samen_members m WHERE m.list_id = l.id AND m.removed = 0) AS n FROM recepten_samen_lists l WHERE l.id = ? AND l.owner_id = ?');
+            $st->execute([$list, $u['id']]);
+            $l = $st->fetch();
+            if (!$l) fail(403, L('Alleen wie de lijst heeft gemaakt, kan mensen uitnodigen.'));
+            if ((int) $l['n'] >= SAMEN_MEMBERS) fail(400, L('Een lijst kun je met hooguit 10 mensen gebruiken.'));
+        }
         $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_invites WHERE user_id = ? AND created_at > ?');
         $st->execute([$u['id'], now_ms() - 86400 * 1000]);
         if ((int) $st->fetchColumn() >= 20) fail(429, L('Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens.'));
@@ -2082,15 +2323,21 @@ switch ($action) {
         $code = '';
         for ($i = 0; $i < 10; $i++) $code .= $abc[random_int(0, strlen($abc) - 1)];
         $exp = now_ms() + 7 * 86400 * 1000;
-        $pdo->prepare('INSERT INTO recepten_invites (code_hash, user_id, max_uses, created_at, expires_at) VALUES (?, ?, 10, ?, ?)')
-            ->execute([hash('sha256', $code), $u['id'], now_ms(), $exp]);
+        $pdo->prepare('INSERT INTO recepten_invites (code_hash, user_id, max_uses, created_at, expires_at, list_id) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([hash('sha256', $code), $u['id'], $list ? 1 : 10, now_ms(), $exp, $list]);
         out(['code' => $code, 'expires' => $exp]);
     }
     // Wie nodigt mij uit? Ook zonder inloggen; geeft alleen de naam.
     case 'invite_info': {
         $i = find_invite(clean_invite_code(body()['code'] ?? ''));
         if (!$i || (int) $i['uses'] >= (int) $i['max_uses']) invite_invalid();
-        out(['name' => $i['name']]);
+        $list = null;
+        if ($i['list_id']) {
+            $st = db()->prepare('SELECT name, emoji FROM recepten_samen_lists WHERE id = ?');
+            $st->execute([$i['list_id']]);
+            $list = $st->fetch() ?: invite_invalid();
+        }
+        out(['name' => $i['name']] + ($list ? ['list' => $list] : []));
     }
     case 'invite_accept': {
         $u = require_user();
@@ -2102,8 +2349,29 @@ switch ($action) {
         $st = $pdo->prepare('SELECT 1 FROM recepten_contacts WHERE user_id = ? AND contact_id = ?');
         $st->execute([$u['id'], $i['user_id']]);
         $known = (bool) $st->fetchColumn();
+        $used = (int) $i['uses'] >= (int) $i['max_uses'];
+        // Uitnodiging voor een lijst: ook meedoen met die lijst (wie al meedoet, verandert niets)
+        $joined = 0;
+        if ($i['list_id']) {
+            $st = $pdo->prepare('SELECT id FROM recepten_samen_lists WHERE id = ? FOR UPDATE');
+            $st->execute([$i['list_id']]);
+            if (!$st->fetchColumn()) invite_invalid();
+            $st = $pdo->prepare('SELECT removed FROM recepten_samen_members WHERE list_id = ? AND user_id = ?');
+            $st->execute([$i['list_id'], $u['id']]);
+            $member = $st->fetchColumn();
+            if ($member === false || (int) $member === 1) {
+                if ($used) invite_invalid();
+                $st = $pdo->prepare('SELECT (SELECT COUNT(*) FROM recepten_samen_members WHERE list_id = ? AND removed = 0) AS people, (SELECT COUNT(*) FROM recepten_samen_members WHERE user_id = ? AND removed = 0) AS lists');
+                $st->execute([$i['list_id'], $u['id']]);
+                $n = $st->fetch();
+                if ((int) $n['people'] >= SAMEN_MEMBERS) { $pdo->rollBack(); fail(400, L('Een lijst kun je met hooguit 10 mensen gebruiken.')); }
+                if ((int) $n['lists'] >= SAMEN_LISTS) { $pdo->rollBack(); fail(400, L('Je doet al mee met 20 gedeelde lijsten.')); }
+                $pdo->prepare('REPLACE INTO recepten_samen_members (list_id, user_id, joined_at, removed) VALUES (?, ?, ?, 0)')->execute([$i['list_id'], $u['id'], now_ms()]);
+                $joined = 1;
+            }
+        }
         if (!$known) {
-            if ((int) $i['uses'] >= (int) $i['max_uses']) invite_invalid();
+            if ($used && !$i['list_id']) invite_invalid();
             $ins = $pdo->prepare('INSERT IGNORE INTO recepten_contacts (user_id, contact_id, created_at) VALUES (?, ?, ?)');
             // Altijd in dezelfde volgorde: accepteren twee mensen tegelijk elkaars uitnodiging, dan wachten ze netjes op elkaar
             $pair = [(int) $u['id'], (int) $i['user_id']];
@@ -2111,10 +2379,11 @@ switch ($action) {
             $ins->execute([$pair[0], $pair[1], now_ms()]);
             $new = $ins->rowCount();
             $ins->execute([$pair[1], $pair[0], now_ms()]);
-            if ($new + $ins->rowCount()) $pdo->prepare('UPDATE recepten_invites SET uses = uses + 1 WHERE code_hash = ?')->execute([$i['code_hash']]);
+            $new += $ins->rowCount();
         }
+        if ($i['list_id'] ? $joined : !empty($new)) $pdo->prepare('UPDATE recepten_invites SET uses = uses + 1 WHERE code_hash = ?')->execute([$i['code_hash']]);
         $pdo->commit();
-        out(['id' => (int) $i['user_id'], 'name' => $i['name'], 'known' => $known]);
+        out(['id' => (int) $i['user_id'], 'name' => $i['name'], 'known' => $known] + ($i['list_id'] ? ['list' => $i['list_id']] : []));
     }
     // Iemand uit je mensen halen: jullie zien elkaars naam en recepten dan niet meer (behalve wat iemand met iedereen deelt)
     case 'contact_remove': {
@@ -2125,6 +2394,83 @@ switch ($action) {
         // Openstaande uitnodigingen vervallen, anders komt diegene met dezelfde code zo weer terug
         db()->prepare('UPDATE recepten_invites SET expires_at = ? WHERE user_id = ? AND expires_at > ?')->execute([now_ms() - 1, $u['id'], now_ms() - 1]);
         out(['ok' => true]);
+    }
+
+    // Gedeelde boodschappenlijst maken. De app kiest het id: komt het verzoek dubbel aan, dan blijft het één lijst.
+    case 'samen_create': {
+        $u = require_user();
+        $b = body(); $id = samen_id($b['id'] ?? ''); $pdo = db();
+        if ($id === '') fail(400, 'Ongeldige gegevens.');
+        if (!samen_allowed($u)) fail(403, L('Samen boodschappen doen is nog in de proeffase.'));
+        $pdo->beginTransaction();
+        $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_samen_members WHERE user_id = ? AND removed = 0 AND list_id <> ?');
+        $st->execute([$u['id'], $id]);
+        if ((int) $st->fetchColumn() >= SAMEN_LISTS) { $pdo->rollBack(); fail(400, L('Je doet al mee met 20 gedeelde lijsten.')); }
+        $look = samen_look($b);
+        $st = $pdo->prepare('INSERT IGNORE INTO recepten_samen_lists (id, owner_id, name, emoji, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        $st->execute([$id, $u['id'], $look['name'], $look['emoji'], $look['color'], now_ms(), now_ms()]);
+        if ($st->rowCount()) $pdo->prepare('INSERT INTO recepten_samen_members (list_id, user_id, joined_at) VALUES (?, ?, ?)')->execute([$id, $u['id'], now_ms()]);
+        $l = samen_lock($pdo, $id, (int) $u['id']);
+        if (!$l) { $pdo->rollBack(); fail(409, 'Deze lijst bestaat al.'); }
+        $pdo->commit();
+        out(['ok' => true, 'id' => $id]);
+    }
+
+    // Wijzigingen brengen en halen, voor alle gedeelde lijsten tegelijk
+    case 'samen_sync': {
+        $u = require_user();
+        $pdo = db(); $want = [];
+        foreach (array_slice(is_array(body()['lists'] ?? null) ? body()['lists'] : [], 0, 30) as $w) if (is_array($w) && ($id = samen_id($w['id'] ?? '')) !== '') $want[$id] = $w;
+        $st = $pdo->prepare('SELECT m.list_id, m.removed, l.name FROM recepten_samen_members m JOIN recepten_samen_lists l ON l.id = m.list_id WHERE m.user_id = ?');
+        $st->execute([$u['id']]);
+        $lists = []; $removed = [];
+        foreach ($st->fetchAll() as $m) {
+            if ($m['removed']) { $removed[] = ['id' => $m['list_id'], 'name' => $m['name']]; continue; }
+            $w = $want[$m['list_id']] ?? [];
+            $dev = is_string($w['dev'] ?? null) && preg_match('/^[a-z0-9]{8,16}$/', $w['dev']) ? $w['dev'] : '';
+            $ops = $dev !== '' && is_array($w['ops'] ?? null) ? array_slice($w['ops'], 0, 300) : [];
+            $fits = true;
+            $pdo->beginTransaction();   // de lijst op slot als er iets verandert; anders lezen we één moment
+            if ($ops) {
+                $l = samen_lock($pdo, $m['list_id'], (int) $u['id']);
+                if ($l) $fits = samen_ops($pdo, $l, (int) $u['id'], $dev, $ops);
+            } else {
+                $s2 = $pdo->prepare('SELECT * FROM recepten_samen_lists WHERE id = ?');
+                $s2->execute([$m['list_id']]);
+                $l = $s2->fetch();
+            }
+            if ($l) $lists[] = samen_state($pdo, $l, (int) $u['id'], $dev, max(0, (int) ($w['rev'] ?? 0))) + ($fits ? [] : ['toomany' => true]);
+            $pdo->commit();
+        }
+        out(['lists' => $lists, 'removed' => $removed, 'can' => samen_allowed($u)]);
+    }
+
+    // Stoppen met een lijst, of (alleen de maker) iemand anders weghalen
+    case 'samen_leave': {
+        $u = require_user();
+        $id = samen_id(body()['list'] ?? ''); $who = (int) (body()['user'] ?? $u['id']); $pdo = db();
+        $pdo->beginTransaction();
+        $l = samen_lock($pdo, $id, (int) $u['id']);
+        if ($l && $who !== (int) $u['id']) {
+            if ((int) $l['owner_id'] !== (int) $u['id']) { $pdo->rollBack(); fail(403, L('Alleen wie de lijst heeft gemaakt, kan iemand weghalen.')); }
+            // Eerst een streepje: het toestel van diegene maakt er dan een eigen lijstje van
+            $pdo->prepare('UPDATE recepten_samen_members SET removed = 1 WHERE list_id = ? AND user_id = ?')->execute([$id, $who]);
+            $pdo->prepare('UPDATE recepten_invites SET expires_at = ? WHERE list_id = ? AND expires_at > ?')->execute([now_ms() - 1, $id, now_ms() - 1]);
+        } elseif ($l) samen_leave($pdo, $id, (int) $u['id']);
+        $pdo->commit();
+        out(['ok' => true]);
+    }
+    // Weggehaald door de maker: het eerste toestel dat dit vraagt, bewaart de boodschappen als eigen lijstje
+    case 'samen_keep': {
+        $u = require_user();
+        $id = samen_id(body()['list'] ?? ''); $pdo = db();
+        $pdo->beginTransaction();
+        $st = $pdo->prepare('SELECT 1 FROM recepten_samen_members WHERE list_id = ? AND user_id = ? AND removed = 1 FOR UPDATE');
+        $st->execute([$id, $u['id']]);
+        $mine = (bool) $st->fetchColumn();
+        if ($mine) samen_leave($pdo, $id, (int) $u['id']);
+        $pdo->commit();
+        out(['ok' => $mine]);
     }
 
     // Een recept naar anderen sturen: komt in hun postvak, zij kiezen of ze het bewaren
@@ -2660,6 +3006,11 @@ function en_texts(): array {
         "Deze uitnodiging klopt niet of is verlopen. Vraag een nieuwe." => "This invitation is not valid or has expired. Ask for a new one.",
         "Dit is je eigen uitnodiging. Stuur hem naar iemand anders." => "This is your own invitation. Send it to someone else.",
         "Je kunt een recept naar hooguit 20 mensen tegelijk sturen." => "You can send a recipe to at most 20 people at a time.",
+        "Alleen wie de lijst heeft gemaakt, kan mensen uitnodigen." => "Only the person who made the list can invite people.",
+        "Alleen wie de lijst heeft gemaakt, kan iemand weghalen." => "Only the person who made the list can remove someone.",
+        "Een lijst kun je met hooguit 10 mensen gebruiken." => "You can use a list with at most 10 people.",
+        "Je doet al mee met 20 gedeelde lijsten." => "You are already on 20 shared lists.",
+        "Samen boodschappen doen is nog in de proeffase." => "Shopping together is still being tested.",
         "Dit is geen link van Instagram of TikTok." => "This isn't a link from Instagram or TikTok.",
         "Deze link gaat niet naar een video. Kopieer de link bij de video zelf." => "This link doesn't lead to a video. Copy the link from the video itself.",
         "Je hebt vandaag al veel video’s opgehaald. Probeer het morgen nog eens, of plak de tekst." => "You've already fetched a lot of videos today. Try again tomorrow, or paste the text.",

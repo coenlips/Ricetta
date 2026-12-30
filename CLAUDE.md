@@ -10,6 +10,7 @@ Receptenapp (PWA) voor iPhone en iPad: recepten bewaren en omrekenen, kookstand,
 - `app.js` – schermen, porties omrekenen, instellingen, `APP_VERSION` en het wijzigingsregister `CHANGELOG`
 - `db.js` – opslag op het toestel (IndexedDB)
 - `sync.js`, `config.js` – online back-up (app-kant) en het adres van de server
+- `samen.js` – gedeelde boodschappenlijst (per boodschap heen en weer, niet via de back-up)
 - `shopping.js` – boodschappenlijst; `timer.js` – kookwekker; `menus.js` – menu's
 - `importer.js`, `scanner.js`, `adapt.js` – recepten toevoegen (website, tekst plakken, foto, handmatig)
 - `caption.js` – recept uit de tekst onder een video of uit een rommelige geplakte tekst
@@ -22,6 +23,7 @@ Receptenapp (PWA) voor iPhone en iPad: recepten bewaren en omrekenen, kookstand,
 - `vendor/` – onderdelen van anderen (tesseract, zxing, qrcode), staan in VEILIGHEID.md
 - `server/` – `api.php`, `cron.php`, `deel.php` (pagina bij een deellink), `index.html`, `config.example.php`, uitleg in `server/LEESMIJ.md`
 - `tests/` – Playwright-tests in een nagebootste iPhone en iPad
+- `tests/server/` – tests met de echte server en een lege testdatabase (uitleg in `start.mjs`)
 - `VEILIGHEID.md` – onderdelen van anderen, wat geregeld is, maandelijkse controle
 
 ## Starten en testen

@@ -38,7 +38,7 @@ jobs:
           path: tests/test-results
           retention-days: 7
 
-  # De echte server (server/api.php) met een lege testdatabase
+  # De echte server (server/api.php) met een lege testdatabase: gedeelde boodschappenlijst, ook met twee telefoons tegelijk, en recepten uit een video
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -64,4 +64,14 @@ jobs:
           cache-dependency-path: tests/package-lock.json
       - run: php -v && php -m | grep -E 'pdo_mysql|gd|openssl|curl|mbstring'
       - run: npm ci
+      - run: node server/samen.mjs
       - run: node server/video.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test -c server
+      - name: Bewaar de resultaten als er iets misging
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testresultaten-server
+          path: tests/server/test-results
+          retention-days: 7

@@ -96,8 +96,14 @@ const Sync = (() => {
   // gebruiker niets van jou ziet. Lukt de back-up niet, dan geeft dit false (tenzij force).
   async function signOut({ force = false } = {}) {
     if (session && !force) {
-      await syncNow();
-      if (read(LS.error, null) || read(LS.deletes, []).length) return false;
+      // Eerst de gedeelde boodschappenlijsten: daar kan nog een eigen lijstje uit komen, en dat moet mee in de back-up
+      const S = typeof Samen !== 'undefined' ? Samen : null;
+      for (let n = 0, kept = -1; n < 3 && S?.kept() !== kept; n++) {
+        kept = S?.kept();
+        if (S && !await S.flush()) return false;
+        if (!await syncFresh() || read(LS.deletes, []).length) return false;
+        if (S) await S.settle();   // liep er net nog een ronde? Dan kan er weer iets bij zijn gekomen
+      }
     }
     if (session) api('logout', {}).catch(() => {});
     session = null;
@@ -160,8 +166,9 @@ const Sync = (() => {
     }
 
     // 2. Wat staat er online? (alleen id's en tijden, dus licht)
-    const remote = await api('list');
-    const local = new Map((await DB.all()).map(r => [r.id, r]));
+    const remote = (await api('list')).filter(r => !String(r.id).startsWith('__sl-'));
+    // '__sl-': gedeelde boodschappenlijsten; die gaan per boodschap heen en weer (samen.js), nooit als één geheel
+    const local = new Map((await DB.all()).filter(r => !String(r.id).startsWith('__sl-')).map(r => [r.id, r]));
     const remoteMap = new Map(remote.map(r => [r.id, r]));
 
     const download = [], removeLocal = [], upload = [];

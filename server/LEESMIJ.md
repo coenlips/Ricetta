@@ -55,6 +55,18 @@ Verbinden gaat met een uitnodiging (tabel `recepten_invites`, alleen de hash van
 Bij de eerste aanroep na het uploaden vult de server de tabel één keer: wie elkaar ooit een recept stuurde of koos bij het delen, is al verbonden.
 Verwijder de regel `contacts_v1` uit `recepten_kv` niet: dan vult de server opnieuw en komen ook mensen terug die iemand heeft weggehaald.
 
+## Samen boodschappen doen
+
+Een gedeelde boodschappenlijst staat per boodschap in de database (tabellen `recepten_samen_lists`, `_members`, `_items` en `_seen`;
+ze worden vanzelf aangemaakt). De app stuurt met `samen_sync` wat iemand deed en krijgt terug wat er nieuw is. Een gewone lijst gaat
+nog steeds als één geheel mee met de back-up.
+
+Dit is nog een proef: alleen de beheerder kan een lijst delen, en wie hij uitnodigt doet volledig mee. Voor iedereen aanzetten:
+voeg in `recepten_kv` een regel toe met `k` = `samen_open` en `v` = `1`. Weghalen van die regel zet het delen weer uit; bestaande
+gedeelde lijsten blijven werken.
+
+Testen met een echte database: zie `tests/server/`. Nooit tegen de echte server draaien.
+
 ## Recept uit een video van Instagram of TikTok
 
 Plakt iemand zo'n link, dan haalt `video_info` de openbare tekst onder die ene video op (zonder inloggen, hooguit 40 per account per dag).

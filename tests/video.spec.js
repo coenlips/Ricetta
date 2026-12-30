@@ -550,3 +550,19 @@ test('ronde 7: het aantal porties wordt herkend, ook met een punt, bereik of iet
     .map(s => [s, Importer.fromCaption(`Soup\n${s}\nIngredients:\n200 g rice\n1 egg\nMethod:\nCook.`).servings]));
   expect(uit.filter(([, n]) => n !== 2)).toEqual([]);
 });
+
+test('ronde 8: stappen onder de ingrediënten (zonder kopje "Bereiding") komen niet bij de ingrediënten', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const uit = await page.evaluate(() => [
+    'Tomatensoep\nIngrediënten:\n500 g tomaten\n1 ui\n500 ml bouillon\nUi snipperen en 2 el olie verhitten\nTomaten erbij en 20 min koken\nSpinazie erdoor en 50 g feta erover',
+    'Kuchen\nZutaten:\n200 g Mehl\n2 Eier\nDann 200 ml Sahne dazugeben\nIm Ofen 30 Min backen',
+  ].map(t => Importer.fromCaption(t).ingredients.split('\n')));
+  expect(uit).toEqual([['500 g tomaten', '1 ui', '500 ml bouillon'], ['200 g Mehl', '2 Eier']]);
+});
+
+test('ronde 8: een praatje met een getal boven "boter 200 g" is geen ingrediënt', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const uit = await page.evaluate(() => ['Ik maak er altijd 24 van', 'Dit recept kost maar 5 euro', 'I lost 20 lbs eating this']
+    .map(p => Importer.fromCaption(`Koekjes\n${p}\nboter 200 g\nsuiker 150 g\nbloem 300 g\nMeng en bak 12 min.`).ingredients.split('\n')));
+  for (const ing of uit) expect(ing).toEqual(['boter 200 g', 'suiker 150 g', 'bloem 300 g']);
+});

@@ -44,3 +44,22 @@ module.exports = function maak(begin) {
   const wil = /^eenregel$|tiktok/.test(vorm) ? qty : ing;
   return { vorm, tekst: t, titel, ingredienten: wil, stappen: stap, komma: /komma|kopregel|tiktok/.test(vorm) };
 };
+
+// Dezelfde ingrediënten in alle schrijfwijzen ('200 g bloem', 'bloem - 200 g', 'bloem: 200 g', 'bloem (200 g)') met alle
+// scheidingstekens. Geeft de tekst en per ingrediënt { naam, qty }: die twee horen in dezelfde regel te blijven.
+module.exports.schrijfwijze = function schrijfwijze(begin) {
+  let seed = begin;
+  const R = n => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; };
+  const pick = a => a[R(a.length)], T = pick([
+    { naam: ['bloem', 'suiker', 'roomboter', 'Parmezaanse kaas', 'Griekse yoghurt', 'olijfolie', 'kipfilet', 'rode ui', 'kokosmelk', 'verse gember', 'Hollandse garnalen', 'passata'], maat: ['g', 'gr.', 'g.', 'ml', 'el', 'el.', 'tl.', 'dl', 'kg', 'teentjes', 'blikje', 'EL', 'eetlepel', ''], na: ['', '', '', 'gezeefd', 'in blokjes', '(vol)'],
+      los: ['zout', 'peper en zout', 'snufje zout', 'handje rucola'], ik: ['Ingrediënten', 'Dit heb je nodig', '🛒 Ingrediënten'], bk: ['Bereiding', 'Zo maak je het'], stap: ['Kook de rijst.', 'Alles in een kom doen.', 'De oven voorverwarmen.', 'Zet 20 minuten in de oven op 180 graden.'] },
+    { naam: ['flour', 'sugar', 'Parmesan', 'Greek yogurt', 'olive oil', 'Italian sausage', 'red onion', 'coconut milk', 'Dijon mustard', 'white beans', 'panko', 'honey'], maat: ['g', 'ml', 'cups', 'tbsp', 'tbsp.', 'tsp.', 'Tbsp.', 'oz.', 'lb', 'lb.', 'cloves', 'fl oz', 'c.', ''], na: ['', '', '', 'diced', 'sifted', '(full fat)'],
+      los: ['salt', 'salt and pepper', 'pinch of salt', 'handful of basil'], ik: ['Ingredients', 'What you need', '🛒 Ingredients'], bk: ['Method', 'How to make it'], stap: ['Cook the rice.', 'Mix everything together.', 'Preheat the oven.', 'Bake for 20 minutes at 350F.'] }]);
+  const stijl = pick([(q, n, s) => `${q} ${n} ${s}`, (q, n, s) => `${n} ${q} ${s}`, (q, n, s) => `${n} - ${q} ${s}`, (q, n, s) => `${n}: ${q} ${s}`, (q, n) => `${n} (${q})`]);
+  const teken = pick(['\n', '\n- ', '\n✅ ', ', ', '; ', ' • ', ' + ', ' / ', ' | ']), namen = [...T.naam].sort(() => R(3) - 1).slice(0, 3 + R(4));
+  const items = namen.map((naam, i) => ({ naam, qty: `${pick(['1', '2', '3', '50', '100', '250', '1/2', '½', '1 1/2', '1½', '2-3', '2 - 3', '0.5'])} ${(i < 2 && 'g') || pick(T.maat)}`.trim() }));
+  const rij = items.map(x => stijl(x.qty, x.naam, pick(T.na)).trim());
+  if (R(2)) rij.splice(R(rij.length + 1), 0, pick(T.los));
+  const lijst = (teken[0] === '\n' ? teken.slice(1) : '') + rij.join(teken), stap = [pick(T.stap), pick(T.stap)], kop = R(3);
+  return { items, tekst: kop === 0 ? `Curry\n\n${lijst}\n\n${stap.join('\n')}` : kop === 1 ? `Curry\n${pick(T.ik)}: ${lijst}\n${pick(T.bk)}: ${stap.join(' ')}` : `Curry\n\n${pick(T.ik)}:\n${lijst}\n\n${pick(T.bk)}:\n${stap.join('\n')}` };
+};

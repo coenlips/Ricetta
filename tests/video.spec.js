@@ -314,6 +314,16 @@ test('tweeduizend verzonnen recepten in allerlei vormen: alles komt op de goede 
   expect(fout.slice(0, 3)).toEqual([]);
 });
 
+test('vierduizend rijtjes in alle schrijfwijzen: elk getal blijft bij zijn eigen ingrediënt', () => {
+  const { schrijfwijze } = require('./videotekst.js'), kaal = s => s.toLowerCase().replace(/[\s.]+/g, ''), fout = [];
+  for (let n = 1; n <= 4000; n++) {
+    const m = schrijfwijze(n * 7919), r = lees(m.tekst);
+    if (r.ing.length && !m.items.every(x => r.ing.some(l => kaal(l).includes(kaal(x.naam)) && kaal(l).includes(kaal(x.qty)) && m.items.filter(y => kaal(l).includes(kaal(y.naam))).length === 1))) fout.push({ tekst: m.tekst, ing: r.ing });
+    else if (!r.ing.length) fout.push({ tekst: m.tekst, leeg: true });
+  }
+  expect(fout.length + ' ' + JSON.stringify(fout.slice(0, 2))).toBe('0 []');
+});
+
 test('geen taal, geen tijd en geen aantal: wat op een kopje of hoeveelheid lijkt', () => {
   expect(lees('Omelette Ingredients: 3 to 4 eggs 1 tbsp 5 spice powder 2 (15 oz) cans beans juice of 1 lemon Method: Whisk. Fry until golden.')).toMatchObject({ ing: ['3 to 4 eggs', '1 tbsp 5 spice powder', '2 (15 oz) cans beans', 'juice of 1 lemon'], doe: ['Whisk.', 'Fry until golden.'] });
   expect(lees('Kokosmacarons\nNodig:\n200 g kokos\n3 eiwitten\nsnufje zout\n\nMeng alles en bak 15 min.').ing).toEqual(['200 g kokos', '3 eiwitten', 'snufje zout']);

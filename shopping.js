@@ -8,9 +8,16 @@ const Shopping = (() => {
   let lists = [];   // alle lijstjes: het standaardlijstje eerst, daarna in volgorde van aanmaken
   const isList = r => r && (r.id === ID || String(r.id).startsWith(ID + '-')) && !r.deleted;
   const CUR = 'ricetta-shop-list';   // welk lijstje open staat, per toestel
-  const curId = () => { try { return localStorage.getItem(CUR) || ID; } catch { return ID; } };
-  const setCur = id => { try { if (id === ID) localStorage.removeItem(CUR); else localStorage.setItem(CUR, id); } catch { /* geen opslag */ } };
+  const curId = () => { try { return localStorage.getItem(CUR) || mainId(); } catch { return mainId(); } };
+  const setCur = id => { try { if (id === mainId()) localStorage.removeItem(CUR); else localStorage.setItem(CUR, id); } catch { /* geen opslag */ } };
   const nameOf = l => (l && l.name) || tt('Boodschappen');
+  // Het lijstje met de ster. Dat is het record '__shopping', of een gedeelde lijst (main verwijst daarnaar). De klantkaarten en
+  // de koppeling met de Paklijst blijven altijd bij '__shopping'; is dat leeg en niet het standaardlijstje, dan zie je het niet.
+  const main = () => lists.find(l => l.samen && l.id === lists[0].main) || lists[0] || list;
+  const mainId = () => main().id;
+  const hidden = l => l.id === ID && mainId() !== ID && !l.items.length;
+  const shown = () => lists.filter(l => !hidden(l));
+  const putList = l => (l.samen ? Samen.save(l) : DB.put(l));
   // Kleur en emoji per lijstje, zodat je ze ook zonder titel uit elkaar houdt
   const COLORS = { rood: '#c62d1f', mosterd: '#b08415', teal: '#2f8a84', olijf: '#667a1f', aubergine: '#7a3b6a', blauw: '#2f5f8f' };
   const COLOR_NAMES = { rood: 'Tomaat', mosterd: 'Mosterd', teal: 'Teal', olijf: 'Olijf', aubergine: 'Aubergine', blauw: 'Oceaan' };
@@ -19,10 +26,10 @@ const Shopping = (() => {
   const listColor = l => COLORS[colorKey(l)];
   const emojiOf_ = l => (l && l.emoji) || (l && l.id === ID ? '🛒' : '');
   async function loadAll() {
-    const all = (await DB.all()).filter(isList);
+    const every = await DB.all(), all = every.filter(isList);
     if (!all.some(r => r.id === ID)) all.unshift({ id: ID, items: [] });
     all.forEach(r => { if (!Array.isArray(r.items)) r.items = []; });
-    lists = all.sort((a, b) => a.id === ID ? -1 : b.id === ID ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
+    lists = [...all, ...Samen.from(every)].sort((a, b) => a.id === ID ? -1 : b.id === ID ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
     // Klantkaarten die (in een eerdere versie) bij een ander lijstje zijn gezet: naar het standaardlijstje
     const h = lists[0], stray = lists.slice(1).filter(l => Array.isArray(l.cards) && l.cards.length);
     if (stray.length) {
@@ -34,7 +41,8 @@ const Shopping = (() => {
   }
   async function load() {
     await loadAll();
-    list = lists.find(l => l.id === curId()) || lists[0];
+    list = lists.find(l => l.id === curId()) || main();
+    if (hidden(list)) list = main();
     if (list.id !== curId()) setCur(list.id);
     updateBadge();
     return list;
@@ -42,19 +50,19 @@ const Shopping = (() => {
   async function save() {
     // Gerechten waar geen boodschap meer bij hoort, vergeten
     if (Array.isArray(list.sources)) list.sources = list.sources.filter(s => list.items.some(i => i.from.includes(s.title)));
-    await DB.put(list);   // DB.put zet de tijdstempel en start de back-up
+    await putList(list);   // DB.put zet de tijdstempel en start de back-up
     updateBadge();
   }
   // Iets doen met een ander lijstje dan het open lijstje (toevoegen vanuit een recept of menu)
   async function withList(id, fn) {
     await loadAll();
-    const cur = lists.find(l => l.id === curId()) || lists[0];
-    list = lists.find(l => l.id === id) || lists[0];
+    const cur = lists.find(l => l.id === curId()) || main();
+    list = lists.find(l => l.id === id) || main();
     try { await fn(); await save(); } finally { list = cur; updateBadge(); }
   }
 
   /* ---------- Meerdere lijstjes ---------- */
-  const listsInfo = () => (lists.length ? lists : [list]).map(l => ({ id: l.id, name: nameOf(l), def: l.id === ID, open: l.items.filter(i => !i.checked).length, emoji: emojiOf_(l), color: listColor(l), colorKey: colorKey(l) }));
+  const listsInfo = () => (lists.length ? shown() : [list]).map(l => ({ id: l.id, samen: l.samen ? others(l) : null, name: nameOf(l), def: l.id === mainId(), open: l.items.filter(i => !i.checked).length, emoji: emojiOf_(l), color: listColor(l), colorKey: colorKey(l) }));
   async function switchTo(id) { setCur(id); await load(); }
   async function createList(name, look = {}) {
     const l = { id: `${ID}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, type: 'shoplist', name: name.trim().slice(0, 60), items: [], createdAt: Date.now(), ...look };
@@ -63,18 +71,21 @@ const Shopping = (() => {
   async function renameList(id, name, look = {}) {
     await loadAll(); const l = lists.find(x => x.id === id); if (!l) return;
     Object.assign(l, look);
-    l.name = name.trim().slice(0, 60); await DB.put(l); await load();
+    l.name = name.trim().slice(0, 60); await putList(l); await load();
   }
   // Standaard maken: de inhoud wisselt van plek met het standaardlijstje (dat record blijft het standaardlijstje voor de server)
   async function makeDefault(id) {
     await loadAll();
-    const a = lists.find(x => x.id === ID), b = lists.find(x => x.id === id);
-    if (!a || !b || a === b) return;
+    const a = lists.find(x => x.id === ID), b = lists.find(x => x.id === id), cur = curId();
+    if (!a || !b || b === main()) return;
+    // Een gedeelde lijst kan niet van plek wisselen: het standaardlijstje verwijst er dan naar
+    if (b.samen || a === b) { if (b.samen) a.main = b.id; else delete a.main; await DB.put(a); setCur(cur); await load(); return; }
+    const empty = hidden(a);
+    delete a.main;
     a.name = nameOf(a); a.emoji = emojiOf_(a); a.color = colorKey(a); b.color = colorKey(b);
     for (const k of ['name', 'emoji', 'color', 'card', 'items', 'sources']) { const t = a[k]; if (b[k] === undefined) delete a[k]; else a[k] = b[k]; if (t === undefined) delete b[k]; else b[k] = t; }
-    const wasCur = curId();
-    await DB.put(a); await DB.put(b);
-    setCur(wasCur === id ? ID : wasCur === ID ? id : wasCur);
+    await DB.put(a); if (empty) await DB.remove(b.id); else await DB.put(b);
+    setCur(cur === id ? ID : cur === ID ? id : cur);
     await load();
   }
   async function deleteList(id) {
@@ -84,7 +95,7 @@ const Shopping = (() => {
     const refs = (lists.find(l => l.id === id)?.items || []).filter(i => !i.checked).flatMap(i => i.refs || []);
     if (refs.length) { lists[0].dropped = [...new Set([...(lists[0].dropped || []), ...refs])].slice(-500); await DB.put(lists[0]); }
     await DB.remove(id);
-    if (curId() === id) setCur(ID);
+    if (curId() === id) setCur(mainId());
     await load();
   }
   // Kiezen op welk lijstje iets komt (in de vensters van recept en menu); niets als er maar één lijstje is
@@ -94,7 +105,7 @@ const Shopping = (() => {
     return `<div class="shop-target"><span>${tt('Op lijstje')}</span><div class="chips">${ls.map(l => `<button type="button" class="chip list-chip${l.def ? ' on' : ''}" style="--lc:${l.color}" data-target="${esc(l.id)}" aria-pressed="${l.def}">${l.emoji ? `<span class="lc-emo">${esc(l.emoji)}</span>` : ''}${esc(l.name)}</button>`).join('')}</div></div>`;
   }
   function bindPicker(root) {
-    let target = ID;
+    let target = null;   // niets gekozen: het standaardlijstje
     root.querySelectorAll('[data-target]').forEach(b => b.onclick = () => {
       target = b.dataset.target;
       root.querySelectorAll('[data-target]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
@@ -294,7 +305,7 @@ const Shopping = (() => {
 
   // meta: bij welk recept (en eventueel welk menu en welke gang) deze boodschappen horen.
   // Wordt per receptnaam bewaard in list.sources, voor de kolom Gerechten op laptop en iPad.
-  async function addFromRecipe(lines, factor, title, meta, listId = ID, raw = false) {
+  async function addFromRecipe(lines, factor, title, meta, listId = null, raw = false) {
     await withList(listId, () => {
       lines.forEach(l => addOne(l, factor, title, raw));
       if (meta && title) {
@@ -380,7 +391,7 @@ const Shopping = (() => {
       }
       const add = (m.data.items || []).map(e => typeof e === 'string' ? { text: e } : e).filter(e => e && e.text);
       if (!add.length) continue;
-      let to = lists.find(l => nameOf(l).trim().toLowerCase() === LINK_LIST.toLowerCase());
+      let to = lists.find(l => !l.samen && nameOf(l).trim().toLowerCase() === LINK_LIST.toLowerCase());
       if (!to) {
         // Het id hangt aan het bericht: twee toestellen tegelijk maken zo hetzelfde lijstje, en een verwijderd lijstje komt nooit in de weg
         to = { id: `${ID}-v${m.id}`, type: 'shoplist', name: LINK_LIST, items: [], createdAt: Date.now(), emoji: '🏕️', color: 'blauw' };
@@ -706,7 +717,7 @@ const Shopping = (() => {
     }
     const src = (list.sources || []).filter(x => item.from.includes(x.title));
     if (src.length) { tgt.sources = Array.isArray(tgt.sources) ? tgt.sources : []; src.forEach(x => { if (!tgt.sources.some(y => y.title === x.title)) tgt.sources.push(x); }); }
-    await DB.put(tgt);
+    await putList(tgt);
     await save();
     return tgt;
   }
@@ -715,7 +726,7 @@ const Shopping = (() => {
     const dim = document.createElement('div'); dim.className = 'sort-dim';
     const pop = document.createElement('div'); pop.className = 'sort-pop lists-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', tt('Naar ander lijstje'));
     const close = () => { pop.remove(); dim.remove(); removeEventListener('hashchange', close); };
-    pop.innerHTML = `<h4>${tt('Verplaatsen naar')}</h4>${listsInfo().filter(l => l.id !== list.id).map(l => `<button type="button" role="menuitem" data-to="${esc(l.id)}" style="--lc:${l.color}"><span class="ic lc-ic">${l.emoji ? esc(l.emoji) : LISTS_ICON}</span>
+    pop.innerHTML = `<h4>${tt('Verplaatsen naar')}</h4>${listsInfo().filter(l => l.id !== list.id && !(l.samen && item.refs?.length)).map(l => `<button type="button" role="menuitem" data-to="${esc(l.id)}" style="--lc:${l.color}"><span class="ic lc-ic">${l.emoji ? esc(l.emoji) : LISTS_ICON}</span>
       <span class="t"><b>${esc(l.name)}</b><small>${l.open ? tn(l.open, '{n} te halen', '{n} te halen') : tt('leeg')}</small></span></button>`).join('')}`;
     dim.onclick = close;
     pop.querySelectorAll('[data-to]').forEach(b => b.onclick = async () => {
@@ -1073,8 +1084,8 @@ const Shopping = (() => {
   const CARDS_PLUS = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l8.5-2.5a1.3 1.3 0 0 1 1.6.9l.4 1.6"/><rect x="1.5" y="10" width="16" height="10" rx="2"/><path d="M17.5 13.2h-3.2a1.7 1.7 0 0 0 0 3.4h3.2"/><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';
   // Welke kaart vooraan staat, onthoudt elk lijstje zelf (bijv. Jumbo bij het weekendlijstje, Kruidvat bij de drogist)
   // (de oude keuze per toestel geldt alleen nog voor het standaardlijstje, tot daar een kaart is gekozen)
-  const lastCard = () => { if (list.card) return list.card; if (list.id !== ID) return null; try { return localStorage.getItem(LAST); } catch { return null; } };
-  const rememberCard = id => { if (list.card !== id) { list.card = id; DB.put(list); } };
+  const lastCard = () => { if (list.card) return list.card; if (list.id !== mainId()) return null; try { return localStorage.getItem(LAST); } catch { return null; } };
+  const rememberCard = id => { if (list.card !== id) { list.card = id; putList(list); } };
 
   function railHtml() {
     const cs = cards();
@@ -1272,7 +1283,7 @@ const Shopping = (() => {
 
   // Het bolletje telt het standaardlijstje (net als de server voor het app-icoon)
   function updateBadge() {
-    const d = lists.find(l => l.id === ID) || (list.id === ID ? list : null);
+    const d = lists.length ? main() : list;
     const n = d ? d.items.filter(i => !i.checked).length : 0;
     document.querySelectorAll('.cart-badge').forEach(b => { b.textContent = n; b.hidden = !n; });
     AppBadge.set(n);
@@ -1719,7 +1730,7 @@ const Shopping = (() => {
       const done = list.items.filter(i => i.checked);
       const row = i => `
         <li class="shop-item${i.checked ? ' done' : ''}${i.id === qtyOpen && !i.checked ? ' qty-open' : ''}" data-id="${esc(i.id)}">
-          ${moving && lists.length > 1 && !i.checked ? `<button type="button" class="shop-move" data-move aria-label="${tt('Naar ander lijstje')}" title="${tt('Naar ander lijstje')}">${SWAP}</button>` : '<span class="check"></span>'}
+          ${moving && shown().length > 1 && !i.checked ? `<button type="button" class="shop-move" data-move aria-label="${tt('Naar ander lijstje')}" title="${tt('Naar ander lijstje')}">${SWAP}</button>` : '<span class="check"></span>'}
           ${i.img ? `<img class="shop-img" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : `<span class="shop-emo" aria-hidden="true">${emojiOf(i.name)}</span>`}
           <span class="shop-text">${amount(i) && i.checked ? `<b>${esc(amount(i))}</b> ` : ''}<span class="shop-name">${esc(i.name)}</span>${i.size || i.from.length ? `<small>${[i.size ? esc(i.size) : '', i.from.length ? tt('voor {t}', { t: esc(i.from.join(', ')) }) : ''].filter(Boolean).join(' · ')}</small>` : ''}</span>
           ${i.checked ? '' : `<span class="shop-qty" title="${tt('Aantal aanpassen')}"><button type="button" data-q="-1" aria-label="${canDown(i) ? tt('Minder') : tt('Verwijderen')}">−</button><b role="button" tabindex="0" aria-label="${esc(tt('{a}, aantal aanpassen', { a: amount(i) || '1' }))}">${esc(amount(i) || '1')}</b><button type="button" data-q="1" aria-label="${tt('Meer')}">+${TIK ? '<label for="qtyTik" aria-hidden="true"></label>' : ''}</button></span>`}
@@ -1731,7 +1742,8 @@ const Shopping = (() => {
           <div class="shop-split"><div class="shop-left">
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
           <div class="shop-title-row"><h2 class="page-title shop-list-title">${emojiOf_(list) ? `<span class="lt-emo" aria-hidden="true">${esc(emojiOf_(list))}</span>` : ''}<span id="shopName">${esc(nameOf(list))}</span></h2><button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button><button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button>${lists.length > 1 ? `<button type="button" class="icon-btn shop-share shop-swap${moving ? ' on' : ''}" id="shopMove" aria-pressed="${moving}" aria-label="${tt('Verplaatsen naar ander lijstje')}" title="${tt('Verplaatsen naar ander lijstje')}">${SWAP}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
-          ${lists.length > 1 ? `<div class="shop-dots" aria-hidden="true">${lists.map(l => `<i style="--c:${listColor(l)}"${l.id === list.id ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}
+          ${list.samen ? `<button type="button" class="samen-line" id="samenInfo">${ICONS.people}<span>${esc(samenText())}</span></button>` : ''}
+          ${shown().length > 1 ? `<div class="shop-dots" aria-hidden="true">${shown().map(l => `<i style="--c:${listColor(l)}"${l.id === list.id ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}
           <form class="shop-add" id="shopAdd" autocomplete="off">
             <span class="shop-field"><input name="item" placeholder="${listening ? tt('Zeg wat je nodig hebt…') : tt('Wat heb je nodig?')}" enterkeyhint="done" autocapitalize="sentences"><button type="button" class="search-clear" id="shopClear" aria-label="${tt('Veld leegmaken')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="field-scan" id="shopScan" aria-label="${tt('Product scannen')}" title="${tt('Product scannen')}">${SCAN}</button><button type="button" class="shop-mic field-mic${listening ? ' listening' : ''}" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button><button class="btn small shop-go" aria-label="${tt('Toevoegen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(0 -1.6)"><path d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10"/><path d="M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 13.5v3.5M12 13.5v3.5M15 13.5v3.5"/></g></svg></button></span>
           </form>
@@ -1849,6 +1861,7 @@ const Shopping = (() => {
           if (item.checked && list.items.every(i => i.checked) && Anim.on()) allInBasket(view);
           await save();
           clearTimeout(moveTimer);
+          moveUntil = Date.now() + 1100;
           moveTimer = setTimeout(() => { if (view.isConnected && location.hash === '#/boodschappen') draw(); }, 1000);
         };
       });
@@ -1866,7 +1879,7 @@ const Shopping = (() => {
       // Wisselen tussen lijstjes: knop in de menubalk met een menutje eronder
       acts.querySelector('#shopRoute')?.remove();
       acts.querySelector('#shopLists')?.remove();
-      acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn shop-lists-btn" id="shopLists" aria-haspopup="menu" aria-expanded="false" aria-label="${tt('Boodschappenlijstjes')}" title="${tt('Boodschappenlijstjes')}">${LISTS_ICON}${lists.length > 1 ? `<span class="lists-badge">${lists.length}</span>` : ''}</button>`);
+      acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn shop-lists-btn" id="shopLists" aria-haspopup="menu" aria-expanded="false" aria-label="${tt('Boodschappenlijstjes')}" title="${tt('Boodschappenlijstjes')}">${LISTS_ICON}${shown().length > 1 ? `<span class="lists-badge">${shown().length}</span>` : ''}</button>`);
       acts.querySelector('#shopLists').onclick = e => openListsMenu(e.currentTarget, draw);
       if (!cards().length) {
         acts.insertAdjacentHTML('afterbegin', `<button type="button" class="icon-btn card-toggle" id="cardToggle" aria-label="${tt('Klantkaart toevoegen')}" title="${tt('Klantkaart toevoegen')}">${CARDS_PLUS}</button>`);
@@ -1899,6 +1912,7 @@ const Shopping = (() => {
         else { await navigator.clipboard.writeText(text); toast(tt('Lijst gekopieerd')); }
       };
       on('#shareTop', shareList);
+      on('#samenInfo', () => openSamenSheet());
       bindSwipe(view, draw);
     };
     draw();
@@ -1934,15 +1948,19 @@ const Shopping = (() => {
     function draw() {
       const ls = listsInfo(), cur = list.id;
       pop.innerHTML = `<h4>${tt('Boodschappenlijstjes')}</h4>${ls.map(l => `<button type="button" role="menuitemradio" aria-checked="${l.id === cur}" data-list="${esc(l.id)}" class="${l.id === cur ? 'on' : ''}" style="--lc:${l.color}"><span class="ic lc-ic">${l.emoji ? esc(l.emoji) : LISTS_ICON}</span>
-          <span class="t"><b>${esc(l.name)}${l.def ? `<i class="lc-star" aria-label="${tt('standaard')}">${STAR}</i>` : ''}</b><small>${[l.def ? tt('standaard') : '', l.open ? tn(l.open, '{n} te halen', '{n} te halen') : tt('leeg')].filter(Boolean).join(' · ')}</small></span>${l.id === cur ? tick : ''}</button>`).join('')}
+          <span class="t"><b>${esc(l.name)}${l.def ? `<i class="lc-star" aria-label="${tt('standaard')}">${STAR}</i>` : ''}</b><small>${[l.def ? tt('standaard') : '', l.samen ? (l.samen.length ? tt('samen met {n}', { n: esc(l.samen.join(', ')) }) : tt('gedeeld')) : '', l.open ? tn(l.open, '{n} te halen', '{n} te halen') : tt('leeg')].filter(Boolean).join(' · ')}</small></span>${l.id === cur ? tick : ''}</button>`).join('')}
         <div class="lists-acts">
           <button type="button" class="lists-act" data-act="new">+ ${tt('Nieuw lijstje')}</button>
           <button type="button" class="lists-act" data-act="rename">${tt('Aanpassen')}</button>
-          ${cur !== ID ? `<button type="button" class="lists-act" data-act="default">${tt('Maak standaard')}</button><button type="button" class="lists-act danger" data-act="delete">${tt('Verwijderen')}</button>` : ''}
+          ${list.samen || Samen.can() ? `<button type="button" class="lists-act" data-act="samen">${tt('Samen gebruiken')}</button>` : ''}
+          ${cur !== mainId() ? `<button type="button" class="lists-act" data-act="default">${tt('Maak standaard')}</button>` : ''}
+          ${cur !== ID && !list.samen ? `<button type="button" class="lists-act danger" data-act="delete">${tt('Verwijderen')}</button>` : ''}
         </div>${ls.length > 1 ? `<p class="sort-hint">${tt('Veeg over de lijst om te wisselen. Recepten en menu’s zetten boodschappen standaard op het lijstje met de ster.')}</p>` : ''}`;
       pop.querySelectorAll('[data-list]').forEach(b => b.onclick = async () => { await switchTo(b.dataset.list); close(); after(); });
       pop.querySelector('[data-act=new]').onclick = () => form(tt('Nieuw lijstje'), null, tt('Maak'), (v, look) => createList(v, look));
       pop.querySelector('[data-act=rename]').onclick = () => form(tt('Lijstje aanpassen'), list, tt('Bewaar'), (v, look) => renameList(list.id, v, look));
+      const sam = pop.querySelector('[data-act=samen]');
+      if (sam) sam.onclick = () => { close(); openSamenSheet(); };
       const def = pop.querySelector('[data-act=default]');
       if (def) def.onclick = async () => { const n = nameOf(list); await makeDefault(list.id); close(); after(); toast(tt('{t} is nu het standaardlijstje', { t: n })); };
       const del = pop.querySelector('[data-act=delete]');
@@ -1968,7 +1986,7 @@ const Shopping = (() => {
     const skip = '.topbar, .tabbar, input, textarea, .shop-add, .loyal-wrap, .dishes, .sort-pop, .sort-dim, .sheet-backdrop, .acc-sheet, .page-fab';
     document.addEventListener('touchstart', e => {
       x0 = null;
-      if (location.hash !== '#/boodschappen' || lists.length < 2 || e.touches.length > 1 || !swipeView?.isConnected) return;
+      if (location.hash !== '#/boodschappen' || shown().length < 2 || e.touches.length > 1 || !swipeView?.isConnected) return;
       if (e.target.closest(skip) || document.querySelector('.sort-pop, .sheet-backdrop')) return;
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
     }, { passive: true });
@@ -1982,7 +2000,7 @@ const Shopping = (() => {
     }, { passive: true });
   }
   async function step(dir, view, redraw) {
-    const i = lists.findIndex(l => l.id === list.id), next = lists[i + dir];
+    const all = shown(), i = all.findIndex(l => l.id === list.id), next = all[i + dir];
     // Alles in de lijst schuift mee, behalve het invoerveld: dat staat op de iPhone vast onderaan en zou met een
     // verschuiving van een omliggend blok even op een andere plek komen te staan
     const movers = () => { const area = view.querySelector('.shop-left'); if (!area) return [];
@@ -1996,5 +2014,119 @@ const Shopping = (() => {
   }
 
 
-  return { load, render, addFromRecipe, applyLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT, listsInfo, pickerHtml, bindPicker, switchTo, createList, renameList, makeDefault, deleteList };
+  /* ---------- Samen gebruiken (het heen en weer met de server zit in samen.js) ---------- */
+
+  const meId = () => Sync.status().user?.id;
+  const others = l => (l.members || []).filter(m => m.id !== meId()).map(m => m.name);
+  function samenText() {
+    const n = Samen.waiting(list.id);
+    if (n && (Samen.error() || navigator.onLine === false)) return tn(n, '{n} wijziging nog niet verstuurd', '{n} wijzigingen nog niet verstuurd');
+    return others(list).length ? tt('Samen met {n}', { n: others(list).join(', ') }) : tt('Nog niemand doet mee');
+  }
+  Samen.listen(() => { const el = document.querySelector('#samenInfo span'); if (el && list.samen && el.textContent !== samenText()) el.textContent = samenText(); });
+
+  // Er kwam iets binnen van een ander. Niet opnieuw opbouwen terwijl iemand sleept of veegt, of net iets afvinkte: dan even later.
+  let moveUntil = 0, laterDraw = null;
+  function refresh() {
+    updateBadge();
+    clearTimeout(laterDraw);
+    if (location.hash !== '#/boodschappen' || !swipeView?.isConnected || !swipeDraw) return;
+    if (dragOn || Date.now() < moveUntil || document.querySelector('.shop-item.swiped, .shop-ghost')) { laterDraw = setTimeout(refresh, 300); return; }
+    const box = swipeView.querySelector('.shop-left'), y = box ? box.scrollTop : 0;
+    swipeDraw();
+    if (y) { const b = swipeView.querySelector('.shop-left'); if (b) b.scrollTop = y; }
+  }
+  Samen.onChange = async other => { if (other) await load(); refresh(); };
+  // Weggehaald door de maker
+  Samen.onGone = async l => { const n = nameOf(l); await keepOwn(l); toast(tt('Je doet niet meer mee met {l}. De boodschappen staan nu op een eigen lijstje.', { l: n })); };
+
+  // Dit lijstje gaan delen: de boodschappen verhuizen naar de gedeelde lijst
+  async function startSamen() {
+    let l = list;
+    if (l.samen) return l;
+    if (l.items.some(i => i.refs?.length)) throw new Error(tt('Op dit lijstje staan boodschappen uit je Paklijst. Die kunnen niet op een gedeelde lijst.'));
+    const id = l.id, look = { name: nameOf(l), emoji: emojiOf_(l), color: colorKey(l) };
+    if (!l.sid) { l.sid = Samen.newId(); await DB.put(l); }
+    await Samen.open(l.sid, look);
+    await loadAll();   // opnieuw: intussen kan er iets bij zijn gekomen
+    l = lists.find(x => x.id === id);
+    const live = await Samen.adopt(l, look);
+    if (id === ID) { ['name', 'emoji', 'color', 'card', 'sources', 'sid'].forEach(k => { delete l[k]; }); l.items = []; l.main = live.id; await DB.put(l); }
+    else await DB.remove(id);
+    lists = lists.filter(x => x.id !== id || id === ID); if (!lists.includes(live)) lists.push(live);
+    setCur(live.id);
+    await load(); refresh();
+    await Samen.sync();
+    return live;
+  }
+  // Stoppen: wat erop staat blijft van jou, als eigen lijstje
+  async function keepOwn(l) {
+    await loadAll();
+    const h = lists[0], was = h.main === l.id, cur = curId();
+    const own = { name: l.name, emoji: l.emoji, color: l.color, card: l.card, items: JSON.parse(JSON.stringify(l.items)), sources: JSON.parse(JSON.stringify(l.sources || [])) };
+    let id = ID;
+    if (was) delete h.main;
+    if (was && !h.items.length) Object.assign(h, own);
+    else { id = `${ID}-s${l.id.slice(Samen.PRE.length)}`; await DB.put({ id, type: 'shoplist', createdAt: l.createdAt || Date.now(), ...own }); }
+    if (was) await DB.put(h);
+    if (cur === l.id) { try { if (id === ID) localStorage.removeItem(CUR); else localStorage.setItem(CUR, id); } catch { /* geen opslag */ } }
+  }
+  // Net meegedaan met een lijst via een uitnodiging: die openen. Was je eigen lijstje leeg, dan wordt dit het standaardlijstje.
+  async function joined(listId) {
+    const id = Samen.PRE + listId;
+    await Samen.sync(); await load();
+    if (!lists.some(l => l.id === id)) { await Samen.sync(); await load(); }
+    const l = lists.find(x => x.id === id);
+    if (!l) return null;
+    if (mainId() === ID && !lists[0].items.length) { lists[0].main = id; await DB.put(lists[0]); }
+    await switchTo(id);
+    return l;
+  }
+
+  function openSamenSheet() {
+    const s = openAccSheet(`
+      <div class="sheet-head"><h3>${tt('Samen gebruiken')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div><div id="samenBox"></div>`, tt('Samen gebruiken'));
+    const box = s.$('#samenBox');
+    addEventListener('hashchange', s.close, { once: true });
+    const fail = e => { const m = box.querySelector('[data-err]'); if (m) { m.hidden = false; m.textContent = shareErr(e); } box.querySelectorAll('button').forEach(b => { b.disabled = false; }); };
+    const invite = () => { s.close(); openInviteSheet({ id: list.id.slice(Samen.PRE.length), name: nameOf(list) }); };
+    const draw = () => {
+      if (!list.samen) {
+        box.innerHTML = `<p class="acc-sheet-text">${tt('Gebruik {l} samen met een huisgenoot. Wat de een toevoegt of afvinkt, ziet de ander meestal binnen een kwart minuut.', { l: `<b>${esc(nameOf(list))}</b>` })}</p>
+          <p class="acc-sheet-text">${tt('De ander heeft ook een gratis account nodig. Je klantkaarten en je andere lijstjes blijven van jou alleen.')}</p>
+          <p class="sync-msg" data-err hidden></p><button class="btn" id="samenStart">${ICONS.people} ${tt('Uitnodiging maken')}</button>
+          <p class="small-note">${tt('Dit is een proef. Gaat er iets mis, laat het dan weten.')}</p>`;
+        box.querySelector('#samenStart').onclick = async e => { e.currentTarget.disabled = true; try { await startSamen(); invite(); } catch (err) { fail(err); } };
+        return;
+      }
+      const owner = list.owner === meId(), me = meId();
+      box.innerHTML = `<ul class="people my-people">${(list.members || []).map(m => `<li>${avatarHtml(m.name)}<b>${esc(m.name)}<small>${[m.id === me ? tt('jij') : '', m.id === list.owner ? tt('maker van de lijst') : ''].filter(Boolean).join(' · ')}</small></b>${owner && m.id !== me ? `<button type="button" class="link danger" data-kick="${m.id}">${tt('Weghalen')}</button>` : ''}</li>`).join('')}</ul>
+        <p class="sync-msg" data-err hidden></p>
+        ${owner ? `<button class="btn" id="samenInvite">${ICONS.people} ${tt('Iemand uitnodigen')}</button>` : `<p class="small-note">${tt('Alleen de maker van de lijst kan mensen uitnodigen.')}</p>`}
+        <button class="btn ghost" id="samenStop">${tt('Stoppen met samen gebruiken')}</button>`;
+      const inv = box.querySelector('#samenInvite');
+      if (inv) inv.onclick = invite;
+      box.querySelectorAll('[data-kick]').forEach(b => b.onclick = async () => {
+        const m = list.members.find(x => x.id === +b.dataset.kick);
+        if (!m || !confirm(tt('{n} weghalen? {n} houdt een eigen kopie van de lijst, maar ziet niet meer wat er verandert.', { n: m.name }))) return;
+        b.disabled = true;
+        try { await Samen.kick(list, m.id); draw(); } catch (err) { fail(err); }
+      });
+      box.querySelector('#samenStop').onclick = async e => {
+        const l = list, n = nameOf(l);
+        if (!confirm(others(l).length ? tt('Stoppen met {l}? Wat er nog op staat, wordt een eigen lijstje. De anderen gebruiken de lijst gewoon verder.', { l: n }) : tt('Stoppen met {l}? Wat er op staat, wordt weer een gewoon lijstje.', { l: n }))) return;
+        e.currentTarget.disabled = true;
+        try { const kept = await Samen.leave(l); await keepOwn(kept); await load(); s.close(); refresh(); toast(tt('{l} is weer een eigen lijstje', { l: n })); } catch (err) { fail(err); }
+      };
+    };
+    draw();
+  }
+
+  // Bij het weghalen van iemand: gebruiken jullie nog een lijst samen? (die loopt door)
+  const sharedNote = userId => {
+    const names = lists.filter(l => l.samen && l.members.some(m => m.id === userId)).map(nameOf);
+    return names.length ? '\n\n' + tt('Jullie gebruiken ook een boodschappenlijst samen: {l}. Dat blijft zo. Stoppen doe je bij je boodschappen.', { l: names.join(', ') }) : '';
+  };
+
+  return { joined, sharedNote, load, render, addFromRecipe, applyLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT, listsInfo, pickerHtml, bindPicker, switchTo, createList, renameList, makeDefault, deleteList };
 })();

@@ -98,6 +98,7 @@ const Sync = (() => {
     if (session && !force) {
       await syncNow();
       if (read(LS.error, null) || read(LS.deletes, []).length) return false;
+      if (typeof Samen !== 'undefined' && !await Samen.flush()) return false;   // gedeelde boodschappenlijst: ook alles verstuurd?
     }
     if (session) api('logout', {}).catch(() => {});
     session = null;
@@ -161,7 +162,8 @@ const Sync = (() => {
 
     // 2. Wat staat er online? (alleen id's en tijden, dus licht)
     const remote = await api('list');
-    const local = new Map((await DB.all()).map(r => [r.id, r]));
+    // '__sl-': gedeelde boodschappenlijsten; die gaan per boodschap heen en weer (samen.js), nooit als één geheel
+    const local = new Map((await DB.all()).filter(r => !String(r.id).startsWith('__sl-')).map(r => [r.id, r]));
     const remoteMap = new Map(remote.map(r => [r.id, r]));
 
     const download = [], removeLocal = [], upload = [];

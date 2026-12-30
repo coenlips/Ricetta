@@ -233,21 +233,56 @@ const Importer = (() => {
     };
   }
 
+  /* ---------- Tekst onder een video, of een tekst zonder nette kopjes (caption.js) ---------- */
+
+  const isVideo = u => { try { return /(^|\.)(instagram|tiktok)\.com$/i.test(new URL(u).hostname); } catch { return false; } };
+  const real = a => a.filter(l => l[0] !== '#').length;
+  function fromCaption(text) {
+    // iPhones en iPads van voor iOS 16.4 kunnen caption.js niet lezen: daar zoals een gewone recepttekst
+    if (typeof Caption === 'undefined') { const d = fromText(text) || { title: '', description: '', categories: [], tags: [], servings: 4, prepTime: '', cookTime: '', ingredients: '', steps: '', notes: '', imageUrl: '' }; return { ...d, recipe: !!(d.ingredients && d.steps), sites: [] }; }
+    const c = Caption.read(text), recipe = real(c.ingredients) >= 2 || real(c.steps) >= 2;
+    // Geen recept gevonden, en een lange tekst: dan de hele tekst bij de notities, zodat er niets kwijt is
+    if (!recipe && c.description.length >= 900) { c.description = ''; c.notes = [Caption.plain(text)]; }
+    return {
+      title: c.title, description: c.description, categories: [], tags: [], servings: c.servings || 4, prepTime: '', cookTime: '',
+      ingredients: c.ingredients.join('\n'), steps: c.steps.join('\n'), notes: c.notes.join('\n'), imageUrl: '',
+      foundSections: real(c.ingredients) > 0 && real(c.steps) > 0, recipe, sites: c.sites,
+    };
+  }
+  // Geplakte tekst of een screenshot: eerst zoals een gewone recepttekst. Bleven de ingrediënten of de bereiding leeg, dan zoals
+  // een videotekst. Stonden de ingrediënten er al goed op, dan alleen als er ook een bereiding bij komt.
+  function fromPaste(text) {
+    const tag = '#[\\p{L}\\p{N}_]+';
+    const d = fromText(String(text).replace(new RegExp(`^[ \\t]*${tag}(?:[ \\t,]+${tag})*[ \\t]*$`, 'gmu'), '').replace(/([ \t(])#(?=\p{L})/gu, '$1'));
+    if (!d || (d.ingredients && d.steps)) return d;
+    const { recipe, sites, ...c } = fromCaption(text);
+    // Alles wat nu de bereiding heet, moet bij de ingrediënten hebben gestaan: reacties onderaan een webpagina horen er niet bij
+    const plain = t => t.toLowerCase().replace(/[^\p{L}\d]+/gu, '');
+    const had = plain(d.ingredients), moved = () => c.foundSections && c.steps.split('\n').every(x => had.includes(plain(x)));
+    if (!recipe || (d.ingredients ? !moved() : !c.ingredients)) return d;
+    const site = NOISE.test(c.title);   // een hele webpagina ('Home', 'Menu'): dan waren naam en omschrijving al goed
+    return { ...d, title: (site ? '' : c.title) || d.title, description: site ? d.description : c.description, servings: c.servings, ingredients: c.ingredients, steps: c.steps, notes: c.notes || d.notes, foundSections: c.foundSections };
+  }
+
   /* ---------- Ophalen via de eigen server ---------- */
 
   const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   // Mislukte import doorgeven aan de server (de beheerder ziet per site wat er misgaat); stil als dat niet lukt
   const reportFail = (url, reason, status = 0) => {
-    const site = hostOf(/^https?:\/\//i.test(url) ? url : 'https://' + url);
-    if (site) Sync.call('import_fail', { site, url, reason, status }).catch(() => {});
+    const at = /^https?:\/\//i.test(url) ? url : 'https://' + url, site = hostOf(at);
+    // Bij een video alleen de site: we bewaren niet welke video iemand ophaalde (zie de privacyverklaring)
+    if (site) Sync.call('import_fail', { site, url: isVideo(at) ? '' : url, reason, status }).catch(() => {});
   };
 
   async function importUrl(url, status) {
     url = url.trim();
     if (!url) throw new Error(tt('Plak eerst een adres.'));
+    url = (/https?:\/\/\S+/i.exec(url) || /(?:[a-z0-9-]+\.)+[a-z]{2,}\/\S*/i.exec(url) || [url])[0];   // uit een app gedeeld komt er soms tekst voor de link
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
     const existing = state.recipes.find(r => r.source && r.source.replace(/\/$/, '') === url.replace(/\/$/, ''));
     if (existing) return { duplicate: existing };
+
+    if (isVideo(url)) return importVideo(url, status);
 
     status(tt('Pagina ophalen…'));
     const page = await Sync.call('fetch', { url });
@@ -268,6 +303,27 @@ const Importer = (() => {
       } catch { /* zonder foto verder */ }
     }
     return { draft };
+  }
+
+  // Instagram en TikTok: de server haalt de openbare tekst onder de video op. Geeft { draft }, { duplicate }, { blocked } of
+  // { empty } (er staat geen recept onder; draft is dan de naam, de foto en de link, om toch te kunnen bewaren).
+  async function importVideo(url, status, again = false) {
+    status(tt('Tekst onder de video ophalen…'));
+    let v;
+    try { v = await Sync.call('video_info', { url }); }
+    catch (e) { if (!/Onbekende actie/.test(e.message)) throw e; v = { blocked: true, site: /tiktok/i.test(url) ? 'TikTok' : 'Instagram' }; }   // server nog niet bijgewerkt
+    if (v.blocked) { reportFail(v.url || url, 'blocked'); return { blocked: v.site, video: true, url: v.url || url }; }
+    const same = state.recipes.find(r => r.source && r.source.replace(/\/$/, '') === v.url.replace(/\/$/, ''));
+    if (same && !again) return { duplicate: same };
+    const { recipe, sites, ...draft } = fromCaption(v.text);
+    draft.source = v.url;
+    if (!draft.title) draft.title = v.author ? tt('Video van {n}', { n: v.author }) : tt('Video van {n}', { n: v.site });
+    if (v.author) draft.notes = [draft.notes, tt('Van @{n} op {s}', { n: v.author, s: v.site })].filter(Boolean).join('\n');
+    if (v.image) {
+      status(tt('Foto ophalen…'));
+      try { draft.photo = await resizeImage((await Sync.call('image', { url: v.image })).data); } catch { /* zonder foto verder */ }
+    }
+    return recipe ? { draft, partial: !draft.foundSections } : { empty: draft, site: v.site, sites };
   }
 
   /* ---------- Screenshot omzetten naar tekst (tekstherkenning in de app zelf, geen AI-dienst) ---------- */
@@ -563,12 +619,13 @@ const Importer = (() => {
         </div>
 
         <section class="add-part" id="partUrl">
-          <h4>${tt('Van een website')}</h4>
+          <h4>${tt('Van een website of video')}</h4>
           <form class="add-row" id="urlForm" autocomplete="off">
             <input type="url" name="url" inputmode="url" placeholder="${tt('Plak het adres van het recept')}" autocapitalize="off" autocorrect="off">
             <button type="button" class="btn ghost small" id="pasteBtn">${tt('Plak')}</button>
           </form>
           <button class="btn" id="fetchBtn">${tt('Recept ophalen')}</button>
+          <p class="add-help">${tt('Een link van een video op Instagram of TikTok mag ook.')}</p>
           <p class="add-msg" id="addMsg" hidden></p>
         </section>
 
@@ -598,12 +655,15 @@ const Importer = (() => {
     requestAnimationFrame(() => wrap.classList.add('open'));
 
     const $$ = s => wrap.querySelector(s);
-    const close = () => { wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 200); };
+    let gone = false, link = opts.inboxId && isVideo(opts.url) ? opts.url : '';   // link: de video waarvan je de tekst hier zelf plakt
+    const close = () => { gone = true; wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 200); };
     const msg = (text, kind = '') => { const m = $$('#addMsg'); m.hidden = !text; m.className = 'add-msg ' + kind; m.innerHTML = text; };
     const busy = on => { $$('#fetchBtn').disabled = on; $$('#fetchBtn').textContent = on ? tt('Bezig…') : tt('Recept ophalen'); };
-    const showText = () => { $$('#partText').hidden = false; $$('#showText').hidden = true; $$('#pasteText').focus(); };
+    const showText = (focus = true) => { $$('#partText').hidden = false; $$('#showText').hidden = true; if (focus) $$('#pasteText').focus(); };
     const openDraft = draft => {
       delete draft.imageUrl; delete draft.foundSections; delete draft.fromScreenshot;
+      if (link && !draft.source) draft.source = link;
+      if (opts.inboxId) draft._inboxId = opts.inboxId;   // wordt na 'Bewaar' uit het postvak gehaald
       state.draft = draft;
       close();
       location.hash = '#/new';
@@ -613,19 +673,33 @@ const Importer = (() => {
     if (opts.url) $$('[name=url]').value = opts.url;
     if (opts.message) { msg(opts.message, 'warn'); showText(); }
     $$('#manualBtn').onclick = () => { close(); location.hash = '#/new'; };
-    $$('#showText').onclick = showText;
+    $$('#showText').onclick = () => showText();
 
     $$('#pasteBtn').onclick = async () => {
       try { $$('[name=url]').value = (await navigator.clipboard.readText()).trim(); } catch { $$('[name=url]').focus(); }
     };
 
     const go = async () => {
-      busy(true); msg('');
+      if ($$('#fetchBtn').disabled) return;   // al bezig
+      if (navigator.onLine === false) { msg(tt('Geen internet. Probeer het opnieuw als je weer verbinding hebt.'), 'bad'); return; }
+      busy(true); msg(''); link = '';
       try {
         const res = await importUrl($$('[name=url]').value, t => msg(t));
+        if (gone) return;   // venster intussen gesloten
         if (res.duplicate) {
           msg(`${tt('Dit recept staat er al:')} <a href="#/r/${esc(res.duplicate.id)}">${esc(res.duplicate.title)}</a>.`, 'warn');
           wrap.querySelector('.add-msg a').onclick = close;
+        } else if (res.empty) {
+          link = res.empty.source;
+          // Geen recept in de tekst onder de video
+          const maker = res.sites[0] ? ` ${tt('De maker noemt wel {s}; misschien staat het daar.', { s: `<a href="https://${esc(res.sites[0])}" target="_blank" rel="noopener noreferrer">${esc(res.sites[0])}</a>` })}` : '';
+          msg(`${tt('Onder deze video staat geen recept. Vaak vertelt de maker het in de video zelf.')}${maker}<button type="button" class="btn ghost" id="keepVideo">${tt('Toch bewaren, met foto en link')}</button>`, 'warn');
+          $$('#keepVideo').onclick = () => openDraft(res.empty);
+          showText(false);
+        } else if (res.blocked && res.video) {
+          link = res.url;
+          msg(tt('De tekst onder deze video is nu niet op te halen bij <strong>{s}</strong>. Kopieer de tekst en plak hem hieronder, of kies een screenshot.', { s: esc(res.blocked) }), 'warn');
+          showText();
         } else if (res.blocked) {
           msg(tt('<strong>{s}</strong> laat automatisch ophalen niet toe. Plak de recepttekst hieronder.', { s: esc(res.blocked) }), 'warn');
           showText();
@@ -633,6 +707,7 @@ const Importer = (() => {
           msg(tt('Op deze pagina van <strong>{s}</strong> staat geen recept dat de app kan lezen. Plak de recepttekst hieronder.', { s: esc(res.noRecipe) }), 'warn');
           showText();
         } else {
+          if (res.partial) toast(res.draft.ingredients ? tt('Alleen de ingrediënten stonden onder de video') : tt('Alleen de bereiding stond onder de video'));
           openDraft(res.draft);
         }
       } catch (e) {
@@ -654,7 +729,7 @@ const Importer = (() => {
       $$('#partShot').classList.add('busy');
       try {
         const text = await ocrImages(blobs, t => msg(esc(t)));
-        const draft = fromText(text);
+        const draft = fromPaste(text);
         if (!draft || (!draft.ingredients && !draft.steps)) {
           msg(tt('In deze screenshot vond Ricetta geen recept. De gelezen tekst staat hieronder; pas hem aan of plak zelf de tekst.'), 'warn');
           showText(); $$('#pasteText').value = text;
@@ -694,7 +769,7 @@ const Importer = (() => {
     document.addEventListener('paste', onPaste);
 
     $$('#textBtn').onclick = () => {
-      const draft = fromText($$('#pasteText').value);
+      const draft = fromPaste($$('#pasteText').value);
       if (!draft) { $$('#pasteText').focus(); return; }
       if (!draft.foundSections) toast(tt('Geen kopjes gevonden: controleer ingrediënten en bereiding'));
       openDraft(draft);
@@ -796,6 +871,27 @@ const Importer = (() => {
         return;
       }
       const site = hostOf(page.url);
+      // Een video van Instagram of TikTok die je vanuit die app deelde: de tekst eronder ophalen
+      if (isVideo(page.url)) {
+        let res = null;
+        try { res = await importVideo(page.url, () => {}, !!same); } catch (e) { toast(e.message); return; }
+        const draft = res && (res.draft || res.empty);
+        if (res?.duplicate) {
+          await Sync.call('inbox_delete', { id: item.id }).catch(() => {});
+          inbox = inbox.filter(x => x !== item); renderBanner();
+          toast(tt('Dit recept staat er al:') + ' ' + res.duplicate.title); return;
+        }
+        if (!draft) {   // blijft in het postvak tot je hem bewaart of weggooit
+          openSheet({ url: page.url, inboxId: item.id, message: tt('De tekst onder deze video is nu niet op te halen bij <strong>{s}</strong>. Kopieer de tekst en plak hem hieronder, of kies een screenshot.', { s: esc(res?.blocked || site) }) });
+          return;
+        }
+        if (res.empty) toast(tt('Geen recept gevonden, wel de naam, foto en link'));
+        delete draft.imageUrl; delete draft.foundSections;
+        draft._inboxId = item.id;
+        state.draft = draft;
+        location.hash = '#/new';
+        return;
+      }
       // Alleen een adres, of een pagina die de iPhone niet mocht ophalen: via de server proberen
       if (page.blocked || (!page.jsonld && !page.text)) {
         let fetched = null;
@@ -850,5 +946,5 @@ const Importer = (() => {
     renderBanner();
   }
 
-  return { openSheet, fromText, ocrImages, cleanOcr, findRecipe, fromRecipe, minutes, checkInbox, renderBanner, doneInbox, inboxItem, dropInbox, SHARE_JS };
+  return { openSheet, fromText, fromPaste, fromCaption, importUrl, ocrImages, cleanOcr, findRecipe, fromRecipe, minutes, checkInbox, renderBanner, doneInbox, inboxItem, dropInbox, SHARE_JS };
 })();

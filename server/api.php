@@ -578,10 +578,19 @@ function find_user(int $id): array {
     return $u;
 }
 
+// Inlogpogingen en tellers per dag: na 24 uur weg (zie de privacyverklaring). Ook de cronjob doet dit, voor als er een tijd niemand inlogt
+function clean_fails(): void {
+    db()->prepare('DELETE FROM recepten_fails WHERE at < ?')->execute([now_ms() - 24 * 3600 * 1000]);
+}
+// Mislukte imports: na 90 dagen weg, en bij een video nooit de link (die bewaarden versies voor 1.85 nog wel)
+function clean_import_fails(): void {
+    db()->prepare('DELETE FROM recepten_import_fails WHERE at < ?')->execute([now_ms() - 90 * 86400 * 1000]);
+    db()->exec("UPDATE recepten_import_fails SET url = '' WHERE url <> '' AND site IN ('instagram.com', 'm.instagram.com', 'tiktok.com', 'm.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com')");
+}
 // Remt het raden van wachtwoorden: per naam en per internetadres een maximum per kwartier
 function throttle(string $key): void {
     $since = now_ms() - 15 * 60 * 1000;
-    db()->prepare('DELETE FROM recepten_fails WHERE at < ?')->execute([now_ms() - 24 * 3600 * 1000]);
+    clean_fails();
     clean_invites();
     $st = db()->prepare('SELECT
         SUM(name_key = ?) AS by_name, SUM(ip = ?) AS by_ip FROM recepten_fails WHERE at > ?');
@@ -1286,7 +1295,8 @@ function check_public_url(string $url): array {
 }
 
 // Haalt een adres op (volgt zelf maximaal 5 doorverwijzingen, elke keer opnieuw gecontroleerd).
-function http_get(string $url, int $maxBytes, string $accept): array {
+// $stop: bij een doorverwijzing alvast stoppen als het nieuwe adres genoeg zegt (dan wordt die pagina niet opgehaald)
+function http_get(string $url, int $maxBytes, string $accept, ?callable $stop = null): array {
     for ($hop = 0; $hop < 6; $hop++) {
         $p = check_public_url($url);
         $headers = []; $body = '';
@@ -1320,6 +1330,7 @@ function http_get(string $url, int $maxBytes, string $accept): array {
         if ($ok === false && strlen($body) <= $maxBytes) fail(502, 'De website reageert niet (' . $err . ').');
         if ($status >= 300 && $status < 400 && !empty($headers['location'])) {
             $url = resolve_url($url, $headers['location']);
+            if ($stop && $stop($url)) return ['status' => $status, 'body' => '', 'type' => '', 'url' => $url];
             continue;
         }
         return ['status' => $status, 'body' => substr($body, 0, $maxBytes), 'type' => $headers['content-type'] ?? '', 'url' => $url];
@@ -1335,6 +1346,64 @@ function resolve_url(string $base, string $rel): string {
     if (str_starts_with($rel, '/')) return $origin . $rel;
     $dir = preg_replace('#/[^/]*$#', '/', $b['path'] ?? '/');
     return $origin . $dir . $rel;
+}
+
+/* ---------- Recept uit een video van Instagram of TikTok ----------
+   De maker zet het recept vaak in de tekst onder de video. Die openbare tekst halen we op: één video per keer, alleen als iemand
+   zelf een link plakt, zonder inloggen. Weigert de site, dan stoppen we en vraagt de app om de tekst of een screenshot.
+   Uitzetten kan zonder nieuwe versie: regel 'video_uit' met waarde 1 in recepten_kv. */
+
+const VIDEO_PER_DAY = 40;
+
+function video_site(string $url): string {
+    $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+    return preg_match('/^((www|m)\.)?instagram\.com$/', $host) ? 'Instagram' : (preg_match('/^((www|m|vm|vt)\.)?tiktok\.com$/', $host) ? 'TikTok' : '');
+}
+// Vast adres van een video: ['Instagram', 'https://www.instagram.com/reel/CODE/', 'CODE'], of null als het geen video is
+function video_ref(string $url): ?array {
+    $path = (string) parse_url($url, PHP_URL_PATH);
+    $site = video_site($url);
+    if ($site === 'Instagram' && preg_match('~^/(?:[A-Za-z0-9_.]{1,40}/)?(reels?|p|tv)/([A-Za-z0-9_-]{5,24})(?:/|$)~', $path, $m)) {
+        return [$site, 'https://www.instagram.com/' . ($m[1] === 'p' ? 'p' : ($m[1] === 'tv' ? 'tv' : 'reel')) . '/' . $m[2] . '/', $m[2]];
+    }
+    if ($site === 'TikTok' && preg_match('~/(?:(@[A-Za-z0-9_.]{1,40})/)?(video|photo|v|embed(?:/v2)?)/(\d{15,22})~', $path, $m)) {
+        return [$site, 'https://www.tiktok.com/' . ($m[1] !== '' ? $m[1] : '@') . '/' . ($m[2] === 'photo' ? 'photo' : 'video') . '/' . $m[3], $m[3]];
+    }
+    return null;
+}
+// Een korte link die niet doorstuurt naar een video: weigert de site ons (foutcode, inlogpagina, of we blijven op de korte link staan),
+// of is het echt geen video (de link bestaat niet meer, gaat naar een profiel of naar een andere site)?
+function video_refused(int $status, string $url): bool {
+    if (video_site($url) === '' || in_array($status, [404, 410], true)) return false;
+    return $status >= 400 || preg_match('~^https?://v[mt]\.|^https?://[^/]+/(share|t|login|accounts/login|challenge)(/|\?|$)~i', $url) === 1;
+}
+// Alleen platte tekst, met regeleinden
+function video_text($v, int $max): string {
+    if (!is_string($v)) return '';
+    return mb_substr(trim((string) preg_replace('/[^\S\n]+/u', ' ', str_replace(["\r\n", "\r"], "\n", mb_scrub($v, 'UTF-8')))), 0, $max);
+}
+function video_out(string $text, string $author, $image): array {
+    $image = is_string($image) && preg_match('~^https://[a-z0-9.-]+\.(cdninstagram\.com|fbcdn\.net|tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com)/~i', $image) ? $image : '';
+    return ['text' => video_text($text, 8000), 'author' => mb_substr((string) preg_replace('/[^A-Za-z0-9_.]/', '', $author), 0, 40), 'image' => $image];
+}
+// Instagram: het antwoord waarmee andere websites een bericht tonen (title is de tekst onder de video)
+function instagram_read(string $json): ?array {
+    $d = json_decode($json, true);
+    if (!is_array($d) || !is_string($d['title'] ?? null)) return null;
+    return video_out($d['title'], (string) ($d['author_name'] ?? ''), $d['thumbnail_url'] ?? '');
+}
+// TikTok: de gegevens in de pagina waarmee websites een video tonen, of anders in de gewone pagina
+function tiktok_read(string $html): ?array {
+    if (!preg_match('~<script[^>]+id="(?:__FRONTITY_CONNECT_STATE__|__UNIVERSAL_DATA_FOR_REHYDRATION__)"[^>]*>(.*?)</script>~s', $html, $m)) return null;
+    $find = function ($v, int $depth = 0) use (&$find) {
+        if (!is_array($v) || $depth > 8) return null;
+        if (is_string($v['videoData']['itemInfos']['text'] ?? null)) { $i = $v['videoData']; return [$i['itemInfos']['text'], (string) ($i['authorInfos']['uniqueId'] ?? ''), $i['itemInfos']['covers'][0] ?? '']; }
+        if (is_string($v['itemStruct']['desc'] ?? null)) { $i = $v['itemStruct']; return [$i['desc'], (string) ($i['author']['uniqueId'] ?? ''), $i['video']['cover'] ?? '']; }
+        foreach ($v as $x) if ($r = $find($x, $depth + 1)) return $r;
+        return null;
+    };
+    $r = $find(json_decode($m[1], true));
+    return $r ? video_out(...$r) : null;
 }
 
 // Leesbare tekst van een pagina, met regeleinden, voor pagina's zonder receptgegevens
@@ -2141,9 +2210,50 @@ switch ($action) {
         $url = trim((string) (body()['url'] ?? ''));
         if ($url === '' || strlen($url) > 2000) fail(400, 'Geef een adres op.');
         if (!str_contains($url, '://')) $url = 'https://' . $url;   // 'www.jumbo.com/...' mag ook
+        // Instagram en TikTok gaan via video_info; de pagina zelf halen we niet op (een oudere app vraagt dan om de tekst)
+        if ($site = video_site($url)) out(['status' => 200, 'url' => $url, 'jsonld' => [], 'og' => [], 'title' => $site, 'blocked' => true]);
         $r = http_get($url, 4 * 1024 * 1024, 'text/html,application/xhtml+xml');
         $page = extract_page($r['body']);
         out(['status' => $r['status'], 'url' => $r['url']] + $page);
+    }
+
+    // Tekst onder een video van Instagram of TikTok
+    case 'video_info': {
+        $u = require_user();
+        $url = trim((string) (body()['url'] ?? ''));
+        if (!preg_match('~^https?://~i', $url)) $url = 'https://' . $url;
+        $url = (string) preg_replace('~^http://~i', 'https://', $url);
+        $site = strlen($url) <= 2000 ? video_site($url) : '';
+        if ($site === '') fail(400, L('Dit is geen link van Instagram of TikTok.'));
+        $no = fn(string $at) => out(['blocked' => true, 'site' => $site, 'url' => $at]);
+        if (db()->query("SELECT v FROM recepten_kv WHERE k = 'video_uit'")->fetchColumn() === '1') $no($url);
+        // Grens per account per dag
+        clean_fails();
+        $key = 'video:' . $u['id'];
+        $st = db()->prepare('SELECT COUNT(*) FROM recepten_fails WHERE name_key = ? AND at > ?');
+        $st->execute([$key, now_ms() - 86400 * 1000]);
+        if ((int) $st->fetchColumn() >= VIDEO_PER_DAY) fail(429, L('Je hebt vandaag al veel video’s opgehaald. Probeer het morgen nog eens, of plak de tekst.'));
+        db()->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES (?, '', ?)")->execute([$key, now_ms()]);
+        $ref = video_ref($url);
+        // Korte link (vm.tiktok.com, instagram.com/share): alleen kijken waar hij heen gaat
+        if (!$ref) {
+            $r = http_get($url, 2000, 'text/html', fn($to) => video_site($to) === '' || video_ref($to) !== null);
+            $ref = video_site($r['url']) !== '' ? video_ref($r['url']) : null;
+            if (!$ref && video_refused($r['status'], $r['url'])) $no($url);
+            if (!$ref) fail(400, L('Deze link gaat niet naar een video. Kopieer de link bij de video zelf.'));
+        }
+        [$site, $url, $id] = $ref;
+        $got = null;
+        if ($site === 'Instagram') {
+            $r = http_get('https://www.instagram.com/api/v1/oembed/?url=' . rawurlencode($url), 1024 * 1024, 'application/json');
+            if ($r['status'] === 200) $got = instagram_read($r['body']);
+        } else {
+            $r = http_get('https://www.tiktok.com/embed/v2/' . $id, 4 * 1024 * 1024, 'text/html');
+            if ($r['status'] === 200) $got = tiktok_read($r['body']);
+            if (!$got && $r['status'] < 400) { $r = http_get($url, 4 * 1024 * 1024, 'text/html'); if ($r['status'] === 200) $got = tiktok_read($r['body']); }
+        }
+        if (!$got) $no($url);
+        out($got + ['site' => $site, 'url' => $url]);
     }
 
     case 'image': {
@@ -2516,13 +2626,15 @@ switch ($action) {
         $site = strtolower(preg_replace('/^www\./', '', mb_substr(trim((string) ($b['site'] ?? '')), 0, 190)));
         if ($site === '' || !preg_match('/^[a-z0-9.-]+$/', $site)) out(['ok' => true]);
         $reason = in_array($b['reason'] ?? '', ['blocked', 'norecipe', 'http', 'error', 'iphone'], true) ? $b['reason'] : 'error';
+        // Bij een video alleen onthouden dat het misging, niet bij welke (ook als een oudere app de link meestuurt)
+        $link = preg_match('/(^|\.)(instagram|tiktok)\.com$/', $site) ? '' : mb_substr((string) ($b['url'] ?? ''), 0, 500);
         // Mislukte imports hooguit 90 dagen bewaren (zie de privacyverklaring)
-        db()->prepare('DELETE FROM recepten_import_fails WHERE at < ?')->execute([now_ms() - 90 * 86400 * 1000]);
+        clean_import_fails();
         $st = db()->prepare('SELECT COUNT(*) FROM recepten_import_fails WHERE user_id = ? AND at > ?');
         $st->execute([$u['id'], now_ms() - 86400 * 1000]);
         if ((int) $st->fetchColumn() < 100) {
             db()->prepare('INSERT INTO recepten_import_fails (user_id, site, url, reason, status, at) VALUES (?, ?, ?, ?, ?, ?)')
-                ->execute([$u['id'], $site, mb_substr((string) ($b['url'] ?? ''), 0, 500), $reason, (int) ($b['status'] ?? 0), now_ms()]);
+                ->execute([$u['id'], $site, $link, $reason, (int) ($b['status'] ?? 0), now_ms()]);
         }
         out(['ok' => true]);
     }
@@ -2530,7 +2642,7 @@ switch ($action) {
     // Beheerder: per site hoe vaak het misging, waarom, door hoeveel mensen, en het laatste adres
     case 'import_fails': {
         require_admin();
-        db()->prepare('DELETE FROM recepten_import_fails WHERE at < ?')->execute([now_ms() - 90 * 86400 * 1000]);
+        clean_import_fails();
         $rows = db()->query("SELECT site, COUNT(*) AS n, COUNT(DISTINCT user_id) AS users, MAX(at) AS last,
             SUM(reason = 'blocked') AS blocked, SUM(reason = 'norecipe') AS norecipe, SUM(reason = 'http') AS http, SUM(reason = 'error') AS error, SUM(reason = 'iphone') AS iphone
             FROM recepten_import_fails GROUP BY site ORDER BY n DESC, last DESC LIMIT 100")->fetchAll();
@@ -2695,7 +2807,8 @@ switch ($action) {
                 $html = (string) $b['html'];
             }
             $data = ['url' => $url];
-            if ($html !== '') {
+            if (video_site($url)) $data['title'] = video_site($url);   // de app haalt de tekst onder de video op; de pagina zelf bewaren we niet
+            elseif ($html !== '') {
                 $page = extract_page($html);
                 $data += ['title' => $page['title'], 'jsonld' => $page['jsonld'], 'og' => $page['og'],
                           'text' => page_text($html), 'blocked' => $page['blocked']];
@@ -2806,6 +2919,8 @@ switch ($action) {
         $starts = array_slice(array_merge(is_array($starts) ? $starts : [], [$start]), -12);
         db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_starts', ?)")->execute([json_encode($starts)]);
         $mark = db()->prepare("REPLACE INTO recepten_kv (k, v) VALUES ('cron_last', ?)");
+        clean_fails();
+        clean_import_fails();
         $mail = true;   // weekmail: één keer per run kijken, op een moment dat er geen wekker aankomt
         do {
             $sent += run_due_timers();
@@ -2917,6 +3032,9 @@ function en_texts(): array {
         "Een lijst kun je met hooguit 10 mensen gebruiken." => "You can use a list with at most 10 people.",
         "Je doet al mee met 20 gedeelde lijsten." => "You are already on 20 shared lists.",
         "Samen boodschappen doen is nog in de proeffase." => "Shopping together is still being tested.",
+        "Dit is geen link van Instagram of TikTok." => "This isn't a link from Instagram or TikTok.",
+        "Deze link gaat niet naar een video. Kopieer de link bij de video zelf." => "This link doesn't lead to a video. Copy the link from the video itself.",
+        "Je hebt vandaag al veel video’s opgehaald. Probeer het morgen nog eens, of plak de tekst." => "You've already fetched a lot of videos today. Try again tomorrow, or paste the text.",
         "Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens." => "You've already made a lot of invitations today. Try again tomorrow.",
         "Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens." => "You've already sent a lot of recipes today. Try again tomorrow.",
         "Meldingen werken op dit toestel." => "Notifications work on this device.",

@@ -43,7 +43,7 @@ const SMTP_HOST=''; const SMTP_PORT=25; const SMTP_SECURE='none'; const SMTP_USE
     const got = (await call('login', { name, password: made.password })).data;
     return { id: made.id, name, token: got.token, user: got.user, password: made.password };
   };
-  return { url, call, user, sql: s => JSON.parse(sql(s) || '[]'), admin: { id: admin.user.id, name: 'Coen', token: admin.token, user: admin.user },
+  return { url, dir, call, user, sql: s => JSON.parse(sql(s) || '[]'), admin: { id: admin.user.id, name: 'Coen', token: admin.token, user: admin.user },
     phpErrors: () => log.join('').split('\n').filter(l => /PHP (Warning|Notice|Deprecated|Fatal|Parse)/.test(l)),
     stop: () => { php.kill(); rmSync(dir, { recursive: true, force: true }); } };
 }

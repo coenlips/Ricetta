@@ -562,6 +562,8 @@ details.fold > summary h3 { font: 500 17px var(--font-label); text-transform: up
 .add-msg.warn { color: var(--text); background: var(--accent-soft); padding: 10px 12px; border-radius: 3px; }
 .add-msg.bad { color: #d23b3b; }
 .add-msg a { color: var(--accent); font-weight: 600; }
+.add-msg .btn { margin-top: 12px; }
+#fetchBtn + .add-help { margin: 10px 0 0; }
 .add-help { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
 .add-part textarea {
   width: 100%; font: 16px/1.4 -apple-system, system-ui, sans-serif; color: var(--text); background: var(--surface);

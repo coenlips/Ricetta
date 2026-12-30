@@ -67,6 +67,12 @@ gedeelde lijsten blijven werken.
 
 Testen met een echte database: zie `tests/server/`. Nooit tegen de echte server draaien.
 
+## Recept uit een video van Instagram of TikTok
+
+Plakt iemand zo'n link, dan haalt `video_info` de openbare tekst onder die ene video op (zonder inloggen, hooguit 40 per account per dag).
+Beide sites staan automatisch ophalen volgens hun voorwaarden niet toe. Willen ze dat we stoppen, of gaat er iets mis: voeg in `recepten_kv`
+een regel toe met `k` = `video_uit` en `v` = `1`. De app vraagt dan om de tekst of een screenshot. Een nieuwe versie is daarvoor niet nodig.
+
 ## Deellinks met voorbeeld
 
 Deelt iemand een recept via WhatsApp of mail, dan gaat de link naar `deel.php?r=CODE`. WhatsApp, Facebook en andere apps lezen

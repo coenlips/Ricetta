@@ -1147,7 +1147,13 @@ function samen_forget_user(int $id): void {
     $pdo = db();
     $st = $pdo->prepare('SELECT list_id FROM recepten_samen_members WHERE user_id = ?');
     $st->execute([$id]);
-    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $list) samen_leave($pdo, $list, $id);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $list) {
+        $own = !$pdo->inTransaction();
+        if ($own) $pdo->beginTransaction();
+        $pdo->prepare('SELECT id FROM recepten_samen_lists WHERE id = ? FOR UPDATE')->execute([$list]);   // niet tegelijk met iemand die net meedoet
+        samen_leave($pdo, $list, $id);
+        if ($own) $pdo->commit();
+    }
     $pdo->prepare('UPDATE recepten_samen_items SET added_by = 0 WHERE added_by = ?')->execute([$id]);
 }
 

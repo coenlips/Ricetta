@@ -1,4 +1,5 @@
 server/config.php
 tests/node_modules/
 tests/test-results/
+tests/server/test-results/
 tests/playwright-report/

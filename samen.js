@@ -244,13 +244,19 @@ const Samen = (() => {
     // Weggehaald door de maker: wat erop staat blijft van jou, als eigen lijstje (op één toestel; de rest krijgt het via de back-up)
     for (const g of res.removed || []) {
       const l = lives.get(PRE + g.id);
-      const keep = l && (await Sync.call('samen_keep', { list: g.id })).ok;
-      if (l && keep) await Samen.onGone?.(l);
-      if (l) { await forget(l.id); other = true; }
+      if (!l || going.has(l.id)) continue;
+      await mark(l.id);
+      const keep = (await Sync.call('samen_keep', { list: g.id })).ok;
+      if (keep || waiting(l.id)) await Samen.onGone?.(plain(l));
+      await forget(l.id); other = true;
     }
-    // Op een ander toestel gestopt: hier ook weg
+    // Op een ander toestel gestopt: hier ook weg. Maar niet zomaar als hier nog iets klaarstond, of als wij zelf aan het stoppen waren.
     const now = new Set([...(res.lists || []), ...(res.removed || [])].map(s => PRE + s.id));
-    for (const r of sent) if (!now.has(r.id) && recs.has(r.id)) { await forget(r.id); other = true; }
+    for (const r of sent) if (!now.has(r.id) && recs.has(r.id) && !going.has(r.id)) {
+      const l = lives.get(r.id);
+      if (l && (recs.get(r.id).leaving || waiting(r.id))) await Samen.onGone?.(plain(l));
+      await forget(r.id); other = true;
+    }
     if (changed || other) await Samen.onChange?.(other);
     if (more) again = true;
   }
@@ -282,25 +288,33 @@ const Samen = (() => {
   const open = (sid, look) => Sync.call('samen_create', { id: sid, ...look });
   async function adopt(l, look) {
     const id = PRE + l.sid;
-    if (lives.has(id)) return lives.get(id);
-    await lock(id, async () => {
+    if (!lives.has(id)) await lock(id, async () => {
       const u = Sync.status().user || {};
       const rec = { id, type: 'samen', dev: rnd(8), seq: 0, rev: 0, queue: [], base: {}, ...look, owner: u.id, members: [{ id: u.id, name: u.name }], joined: Date.now(), local: { sources: copy(l.sources || []), card: l.card } };
       await DB.rawPut(rec);
       recs.set(id, rec); show(id);
     });
-    const live = lives.get(id);
-    live.items = copy(l.items);
+    // Bestaat de lijst al (het antwoord van de server viel de vorige keer weg)? Dan alles erop wat er nog niet op staat.
+    const live = lives.get(id), there = new Set(live.items.map(i => i.id));
+    live.items = [...live.items, ...copy(l.items.filter(i => !there.has(i.id)))];
     await save(live);
     return live;
   }
-  async function leave(l) {
+  // Eerst een merkje op het toestel, dan pas de server. Valt het antwoord weg, dan ziet run() aan het merkje dat er nog een eigen
+  // lijstje van gemaakt moet worden. Het record gaat pas weg als dat eigen lijstje er is.
+  const going = new Set();
+  const mark = id => lock(id, async () => { const rec = await DB.get(id); if (rec) { rec.leaving = true; await DB.rawPut(rec); recs.set(id, rec); } });
+  const plain = l => ({ ...l, items: copy(l.items), sources: copy(l.sources || []) });
+  async function leave(l, keepOwn) {
     await sync(); if (waiting(l.id)) await sync();
     if (waiting(l.id)) throw new Error(tt('Nog niet alles is verstuurd. Probeer het zo opnieuw.'));
-    await Sync.call('samen_leave', { list: l.id.slice(PRE.length) });
-    const kept = { ...l, items: copy(l.items), sources: copy(l.sources || []) };
-    await forget(l.id);
-    return kept;
+    going.add(l.id);
+    try {
+      await mark(l.id);
+      await Sync.call('samen_leave', { list: l.id.slice(PRE.length) });
+      await keepOwn(plain(l));
+      await forget(l.id);
+    } finally { going.delete(l.id); }
   }
   const kick = (l, user) => Sync.call('samen_leave', { list: l.id.slice(PRE.length), user }).then(sync);
 

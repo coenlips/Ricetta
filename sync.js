@@ -161,7 +161,7 @@ const Sync = (() => {
     }
 
     // 2. Wat staat er online? (alleen id's en tijden, dus licht)
-    const remote = await api('list');
+    const remote = (await api('list')).filter(r => !String(r.id).startsWith('__sl-'));
     // '__sl-': gedeelde boodschappenlijsten; die gaan per boodschap heen en weer (samen.js), nooit als één geheel
     const local = new Map((await DB.all()).filter(r => !String(r.id).startsWith('__sl-')).map(r => [r.id, r]));
     const remoteMap = new Map(remote.map(r => [r.id, r]));

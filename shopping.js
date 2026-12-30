@@ -46,6 +46,9 @@ const Shopping = (() => {
     if (list.id !== curId()) setCur(list.id);
     updateBadge();
     if (lists[0].main) Samen.want(lists[0].main);
+    // Delen dat halverwege bleef steken (het antwoord viel weg, of de app ging dicht): alsnog afmaken
+    const half = lists.find(l => l.sid && lists.some(x => x.id === Samen.PRE + l.sid));
+    if (half) finishSamen(half.id).then(reload, () => {});
     return list;
   }
   async function save() {
@@ -1756,7 +1759,7 @@ const Shopping = (() => {
           <div class="loyal-wrap${cards().length && cardsHidden() ? ' closed' : ''}${ScrollFold.hidden('cardToggle') ? ' scroll-away' : ''}${cards().length ? '' : ' none'}" id="loyalWrap"><div class="loyal-in">${railHtml()}</div></div>
           <div class="shop-split"><div class="shop-left">
           <div class="shop-fix${addHidden ? ' add-hidden' : ''}">
-          <div class="shop-title-row"><h2 class="page-title shop-list-title">${emojiOf_(list) ? `<span class="lt-emo" aria-hidden="true">${esc(emojiOf_(list))}</span>` : ''}<span id="shopName">${esc(nameOf(list))}</span></h2><button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button><button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button>${lists.length > 1 ? `<button type="button" class="icon-btn shop-share shop-swap${moving ? ' on' : ''}" id="shopMove" aria-pressed="${moving}" aria-label="${tt('Verplaatsen naar ander lijstje')}" title="${tt('Verplaatsen naar ander lijstje')}">${SWAP}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
+          <div class="shop-title-row"><h2 class="page-title shop-list-title">${emojiOf_(list) ? `<span class="lt-emo" aria-hidden="true">${esc(emojiOf_(list))}</span>` : ''}<span id="shopName">${esc(nameOf(list))}</span></h2><button type="button" class="icon-btn shop-share shop-route${routeOn() ? ' on' : ''}" id="shopRoute" aria-pressed="${routeOn()}" aria-label="${tt('Sorteren op supermarktroute')}" title="${tt('Sorteren op supermarktroute')}">${ROUTE_ICON}</button><button type="button" class="icon-btn shop-share" id="shareTop" aria-label="${tt('Lijst delen')}" title="${tt('Lijst delen')}">${ICONS.share}</button>${shown().length > 1 ? `<button type="button" class="icon-btn shop-share shop-swap${moving ? ' on' : ''}" id="shopMove" aria-pressed="${moving}" aria-label="${tt('Verplaatsen naar ander lijstje')}" title="${tt('Verplaatsen naar ander lijstje')}">${SWAP}</button>` : ''}<button type="button" class="icon-btn shop-share shop-mic title-mic${listening ? ' listening' : ''}" id="shopMic" aria-label="${listening ? tt('Stop met luisteren') : tt('Inspreken')}" title="${listening ? tt('Stop met luisteren') : tt('Inspreken')}">${MIC}</button></div>
           ${list.samen ? `<button type="button" class="samen-line" id="samenInfo">${ICONS.people}<span>${esc(samenText())}</span></button>` : ''}
           ${shown().length > 1 ? `<div class="shop-dots" aria-hidden="true">${shown().map(l => `<i style="--c:${listColor(l)}"${l.id === list.id ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}
           <form class="shop-add" id="shopAdd" autocomplete="off">
@@ -2053,15 +2056,17 @@ const Shopping = (() => {
   function redrawNow() {
     clearTimeout(laterDraw); updateBadge();
     if (!inView()) return;
-    const box = swipeView.querySelector('.shop-left'), y = box ? box.scrollTop : 0;
+    const box = swipeView.querySelector('.shop-left'), y = box ? box.scrollTop : 0, field = swipeView.querySelector('#shopAdd [name=item]'), typed = field?.value;
     swipeDraw();
+    const now = swipeView.querySelector('#shopAdd [name=item]');
+    if (typed && now && now !== field) { now.value = typed; now.dispatchEvent(new Event('input')); }   // half getypt en even weggetikt: laten staan
     if (y) { const n = swipeView.querySelector('.shop-left'); if (n) n.scrollTop = y; }
   }
   function refresh() {
     updateBadge();
     clearTimeout(laterDraw);
     if (!inView()) return;
-    if (touching() || dragOn || Date.now() < moveUntil || document.querySelector('.shop-item.swiped, .shop-ghost')) laterDraw = setTimeout(refresh, 300);
+    if (listening || touching() || dragOn || Date.now() < moveUntil || document.querySelector('.shop-item.swiped, .shop-ghost')) laterDraw = setTimeout(refresh, 300);
     else redrawNow();
   }
   // Hoort het scherm na load() bij een ander (of opnieuw geladen) lijstje, dan meteen opnieuw tekenen: tikken op de oude regels raakt anders weg
@@ -2079,16 +2084,25 @@ const Shopping = (() => {
     const id = l.id, look = { name: nameOf(l), emoji: emojiOf_(l), color: colorKey(l) };
     if (!l.sid) { l.sid = Samen.newId(); await DB.put(l); }
     await Samen.open(l.sid, look);
+    await finishSamen(id);
+    await reload();
+    await Samen.sync();
+    return list;
+  }
+  // De boodschappen naar de gedeelde lijst, en dan pas het gewone lijstje weg
+  let finishing = null;
+  function finishSamen(id) {
+    return finishing = (finishing || Promise.resolve()).catch(() => {}).then(() => moveToSamen(id));
+  }
+  async function moveToSamen(id) {
     await loadAll();   // opnieuw: intussen kan er iets bij zijn gekomen
-    l = lists.find(x => x.id === id);
-    const live = await Samen.adopt(l, look);
+    const l = lists.find(x => x.id === id);
+    if (!l?.sid) return;   // al gebeurd
+    const live = await Samen.adopt(l, { name: nameOf(l), emoji: emojiOf_(l), color: colorKey(l) });
     if (id === ID) { ['name', 'emoji', 'color', 'card', 'sources', 'sid'].forEach(k => { delete l[k]; }); l.items = []; l.main = live.id; await DB.put(l); }
     else await DB.remove(id);
     lists = lists.filter(x => x.id !== id || id === ID); if (!lists.includes(live)) lists.push(live);
-    setCur(live.id);
-    await reload();
-    await Samen.sync();
-    return live;
+    if (curId() === id) setCur(live.id);
   }
   // Stoppen: wat erop staat blijft van jou, als eigen lijstje
   async function keepOwn(l) {
@@ -2096,6 +2110,7 @@ const Shopping = (() => {
     const h = lists[0], was = h.main === l.id, cur = curId();
     const own = { name: l.name, emoji: l.emoji, color: l.color, card: l.card, items: JSON.parse(JSON.stringify(l.items)), sources: JSON.parse(JSON.stringify(l.sources || [])) };
     let id = ID;
+    if (!was && own.items.length && own.items.every(i => h.items.some(x => x.id === i.id))) return;   // stond er al (de app ging dicht net voor het opruimen)
     if (was) delete h.main;
     if (was && !h.items.length) Object.assign(h, own);
     else { id = `${ID}-s${l.id.slice(Samen.PRE.length)}`; await DB.put({ id, type: 'shoplist', createdAt: l.createdAt || Date.now(), ...own }); }
@@ -2147,7 +2162,7 @@ const Shopping = (() => {
         const l = list, n = nameOf(l);
         if (!confirm(others(l).length ? tt('Stoppen met {l}? Wat er nog op staat, wordt een eigen lijstje. De anderen gebruiken de lijst gewoon verder.', { l: n }) : tt('Stoppen met {l}? Wat er op staat, wordt weer een gewoon lijstje.', { l: n }))) return;
         e.currentTarget.disabled = true;
-        try { const kept = await Samen.leave(l); await keepOwn(kept); await reload(); s.close(); toast(tt('{l} is weer een eigen lijstje', { l: n })); } catch (err) { fail(err); }
+        try { await Samen.leave(l, keepOwn); await reload(); s.close(); toast(tt('{l} is weer een eigen lijstje', { l: n })); } catch (err) { fail(err); }
       };
     };
     draw();

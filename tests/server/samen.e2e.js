@@ -288,6 +288,124 @@ test('met de app dicht: wat nog niet verstuurd was gaat later mee, en weggehaald
   await expect(p.locator('#samenInfo')).toHaveCount(0);
 });
 
+// Het verzoek komt aan op de server, maar het antwoord valt weg (slecht bereik)
+async function antwoordWeg(page, actie) {
+  let keer = 0;
+  await page.route(`**/api.php?action=${actie}*`, async r => {
+    if (r.request().method() !== 'POST' || keer++) return r.continue();
+    await r.fetch(); await r.abort();
+  });
+  return () => keer;
+}
+const eigenLijst = async (page, naam) => (await page.evaluate(() => DB.all())).filter(r => r.id.startsWith('__shopping') && r.name === naam).map(r => r.items.map(i => i.name).join());
+
+for (const [soort, naam] of [['een eigen lijstje', 'Weekend'], ['het standaardlijstje', '']]) test(`antwoord valt weg bij het delen van ${soort}: alles blijft staan`, async ({ browser }) => {
+  const baas = await nieuw('Baas'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${baas.id}`);
+  const a = await telefoon(browser, baas), b = await telefoon(browser, await nieuw('Bram'));
+  if (naam) { await a.evaluate(async n => { await Shopping.createList(n, { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); }, naam); await expect(a.locator('#shopName')).toHaveText(naam); }
+  await typ(a, 'melk', 'brood', 'kaas');
+  await gelijk(a);
+  const keer = await antwoordWeg(a, 'samen_create');
+  await a.click('#shopLists'); await a.click('[data-act=samen]'); await a.click('#samenStart');
+  await expect(a.locator('[data-err]')).toContainText('Geen verbinding');
+  expect(keer()).toBe(1);
+  await a.evaluate(() => document.querySelectorAll('.sheet [data-close]').forEach(x => x.click()));
+  await zie(a, 'melk, brood, kaas', 'meteen na de fout');
+  await gelijk(a);
+  await zie(a, 'melk, brood, kaas', 'na de volgende ronde');
+  await a.reload();
+  await zie(a, 'melk, brood, kaas', 'na opnieuw openen');
+  await gelijk(a);
+  // Nog een keer: nu lukt het
+  await expect(a.locator('#samenInfo')).toBeVisible();
+  await a.click('#samenInfo'); await a.click('#samenInvite');
+  await expect(a.locator('#invCode')).toBeVisible();
+  const code = await a.locator('#invCode').textContent();
+  await b.evaluate(c => { location.hash = '#/samen/' + c; }, code.replace('-', ''));
+  await b.click('[data-yes]');
+  await zie(b, 'melk, brood, kaas', 'Bram ziet alles');
+  expect((await a.evaluate(() => Shopping.listsInfo())).length, 'niet dubbel').toBe(naam ? 2 : 1);
+  expect([...a.fouten, ...b.fouten]).toEqual([]);
+});
+
+test('app dicht vlak voor de boodschappen op de gedeelde lijst staan: daarna staat alles er, één keer', async ({ browser }) => {
+  const baas = await nieuw('Baas'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${baas.id}`);
+  const a = await telefoon(browser, baas);
+  await a.evaluate(async () => { await Shopping.createList('Halverwege', { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); });
+  await expect(a.locator('#shopName')).toHaveText('Halverwege');
+  await typ(a, 'melk', 'brood');
+  await gelijk(a);
+  // Alles is klaar, alleen het gewone lijstje is nog niet weg
+  await a.evaluate(() => { DB.remove = () => new Promise(() => {}); });
+  await a.click('#shopLists'); await a.click('[data-act=samen]'); await a.click('#samenStart');
+  await a.waitForTimeout(1500);
+  await a.reload(); await gelijk(a);
+  await zie(a, 'melk, brood');
+  await expect(a.locator('#samenInfo')).toBeVisible();
+  expect((await a.evaluate(() => Shopping.listsInfo())).filter(l => l.name === 'Halverwege').length).toBe(1);
+});
+
+test('antwoord valt weg bij het stoppen: het wordt een eigen lijstje, ook als het de laatste was', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Stoppen', ['thee', 'koffie']);
+  for (const [p, dingen] of [[b, 'thee, koffie'], [a, 'thee, koffie']]) {
+    const keer = await antwoordWeg(p, 'samen_leave');
+    await p.click('#samenInfo'); await p.click('#samenStop');
+    await expect.poll(keer).toBe(1);
+    await p.waitForTimeout(500);
+    await p.evaluate(() => document.querySelectorAll('.sheet [data-close]').forEach(x => x.click()));
+    await zie(p, dingen, 'meteen na de fout');
+    await gelijk(p); await gelijk(p);
+    await zie(p, dingen, 'na de volgende rondes');
+    await p.reload(); await zie(p, dingen, 'na opnieuw openen');
+    await expect(p.locator('#samenInfo')).toHaveCount(0);
+    expect(await eigenLijst(p, 'Stoppen')).toEqual(['thee,koffie']);
+    expect(await p.evaluate(async () => (await DB.all()).filter(r => r.id.startsWith('__sl-')).length)).toBe(0);
+  }
+  expect(S.sql("SELECT COUNT(*) n FROM recepten_samen_lists WHERE name = 'Stoppen'")[0].n == 0).toBe(true);
+  expect([...a.fouten, ...b.fouten]).toEqual([]);
+});
+
+test('antwoord valt weg als je bent weggehaald: je houdt een eigen kopie', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Weggehaald', ['thee', 'koffie']);
+  const keer = await antwoordWeg(b, 'samen_keep');
+  await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await gelijk(b); await gelijk(b);
+  expect(keer()).toBeGreaterThan(0);
+  await zie(b, 'thee, koffie');
+  await b.reload(); await zie(b, 'thee, koffie', 'na opnieuw openen');
+  await expect(b.locator('#samenInfo')).toHaveCount(0);
+  expect(await eigenLijst(b, 'Weggehaald')).toEqual(['thee,koffie']);
+  expect([...a.fouten, ...b.fouten]).toEqual([]);
+});
+
+test('op een ander toestel gestopt terwijl hier nog iets klaarstond: dat blijft staan', async ({ browser }) => {
+  const u = await nieuw('Baas'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${u.id}`);
+  const tel = await telefoon(browser, u);
+  await tel.evaluate(async () => { await Shopping.createList('Klaar', { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); });
+  await expect(tel.locator('#shopName')).toHaveText('Klaar');
+  await typ(tel, 'melk'); await delen(tel, await telefoon(browser, await nieuw('Bram')));
+  await tel.evaluate(() => Sync.syncNow());
+  const ipad = await telefoon(browser, u);
+  await ipad.evaluate(async () => { await Samen.sync(); await Shopping.switchTo(Shopping.listsInfo().find(l => l.name === 'Klaar').id); Shopping.render(document.querySelector('#view')); });
+  await zie(ipad, 'melk', 'iPad');
+  await ipad.context().setOffline(true);
+  await typ(ipad, 'taart');
+  await tel.click('#samenInfo'); await tel.click('#samenStop'); await expect(tel.locator('#samenInfo')).toHaveCount(0);
+  await ipad.context().setOffline(false);
+  await gelijk(ipad);
+  await zie(ipad, 'melk, taart');
+  await ipad.evaluate(() => Sync.syncNow());
+  expect((await eigenLijst(ipad, 'Klaar')).join('|')).toContain('taart');
+});
+
+test('half getypte tekst blijft staan als er iets van de ander binnenkomt', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Typen', ['melk']);
+  await b.fill('#shopAdd [name=item]', 'pinda'); await b.evaluate(() => document.activeElement.blur());
+  await typ(a, 'thee'); await gelijk(a); await gelijk(b);
+  await zie(b, 'melk, thee');
+  await expect(b.locator('#shopAdd [name=item]')).toHaveValue('pinda');
+});
+
 test('oude server zonder samen_sync: de app werkt gewoon, zonder knop', async ({ browser }) => {
   const u = await nieuw('Oudeserver');
   const a = await telefoon(browser, u);

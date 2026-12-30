@@ -322,11 +322,11 @@ test('geen taal, geen tijd en geen aantal: wat op een kopje of hoeveelheid lijkt
   expect(lees('Bami (4 pers.)\n250 gr mie\n400 gr kipdij\nWok de kip gaar.')).toMatchObject({ titel: 'Bami', pers: 4, ing: ['250 gr mie', '400 gr kipdij'] });
 });
 
-test('twee sauzen onder elkaar, tips bij de notities, praatjes achter de laatste stap weg', () => {
+test('twee sauzen onder elkaar, tips bij de notities, praatjes achter de laatste stap ook', () => {
   expect(lees('Twee sauzen\nKnoflooksaus:\n200 g yoghurt\n2 tenen knoflook\nMeng alles door elkaar.\n\nCocktailsaus:\n100 g mayonaise\n2 el ketchup\nRoer glad.')).toMatchObject({
     ing: ['# Knoflooksaus', '200 g yoghurt', '2 tenen knoflook', '# Cocktailsaus', '100 g mayonaise', '2 el ketchup'], doe: ['Meng alles door elkaar.', '# Cocktailsaus', 'Roer glad.'] });
   const c = Caption.read('Hummus\nIngrediënten:\n1 blik kikkererwten\n2 el tahin\nTip: gebruik wat vocht uit het blik.\nBereiding:\n1. Mix alles glad. Wat zou jij erbij eten? 👇 Volg @kok voor meer');
-  expect([c.ingredients, c.steps, c.notes]).toEqual([['1 blik kikkererwten', '2 el tahin'], ['Mix alles glad.'], ['Tip: gebruik wat vocht uit het blik.']]);
+  expect([c.ingredients, c.steps, c.notes]).toEqual([['1 blik kikkererwten', '2 el tahin'], ['Mix alles glad.'], ['Tip: gebruik wat vocht uit het blik.', 'Wat zou jij erbij eten?']]);
 });
 
 test('eigen kopje met een hekje blijft een kopje bij plakken', async ({ page }) => {
@@ -381,10 +381,11 @@ test('een vreemde regel tussen het recept verdwijnt nooit, en de rest van het re
   expect(fout.slice(0, 3)).toEqual([]);
 });
 
-test('zinnen die op een oproep lijken blijven staan; echte oproepen gaan weg', () => {
+test('zinnen die op een oproep lijken blijven stappen; echte oproepen komen bij de notities, alleen vaste kreten gaan weg', () => {
   const pizza = ['Deel het deeg in 4.', 'Laat het deeg 1 uur rijzen.', 'Bewaar het deeg tot morgen.', 'Like a pro: draai de pizza halverwege.', 'Ga door tot de bodem krokant is.', 'Wat je over hebt, vries je in.', 'Wie van pittig houdt, doet er chili bij.', 'Deel deze in 8 porties.'];
   const r = Caption.read('Pizza\nIngrediënten:\n500 g bloem\n300 ml water\nBereiding:\n' + pizza.join('\n') + '\nSla dit recept op voor later!\nDeel deze post met een vriend\nVolg @kok voor meer\nGebruik code KOK10\nWie gaat dit maken?\nEet smakelijk!');
-  expect([r.steps, r.servings, r.notes]).toEqual([pizza, 0, []]);
+  expect([r.steps, r.servings]).toEqual([pizza, 0]);
+  expect(r.notes).toEqual(['Deel deze post met een vriend', 'Gebruik code KOK10', 'Wie gaat dit maken?']);
 });
 
 test('een tweede recept in dezelfde tekst staat bij de notities', () => {
@@ -418,3 +419,31 @@ test('een vlaggetje als versiering of een regel "En:" laat de rest niet verdwijn
   expect(alles('Carbonara\nIngredienti:\n200 g spaghetti\n2 uova\n🇮🇹\nProcedimento:\nCuocete la pasta.')).toContain('Cuocete la pasta');
   expect(alles('Salade\nIngrediënten:\n2 tomaten\n1 komkommer\nEn:\n50 g feta\nBereiding:\nMeng alles.')).toContain('50 g feta');
 });
+
+test('een andere taal of een tweede recept eronder: naar de notities, en een vlaggetje als versiering verandert niets', () => {
+  const r = Caption.read('Tzatziki\nIngrediënten:\n500 g yoghurt\n1 komkommer\nBereiding:\nRasp de komkommer.\n🇬🇧\nIngredients:\n500 g yogurt\n1 cucumber\nMethod:\nGrate the cucumber.');
+  expect([r.ingredients, r.steps]).toEqual([['500 g yoghurt', '1 komkommer'], ['Rasp de komkommer.']]);
+  expect(r.notes).toEqual(expect.arrayContaining(['500 g yogurt', '1 cucumber', 'Grate the cucumber.']));
+  expect(lees('Carbonara\nIngredienti:\n200 g spaghetti\n2 uova\n🇮🇹\nProcedimento:\nCuocete la pasta.')).toMatchObject({ ing: ['200 g spaghetti', '2 uova'], doe: ['Cuocete la pasta.'] });
+  expect(lees('Taart\nIngrediënten deeg:\n200 g bloem\n100 g boter\nBereiding:\nKneed het deeg.\nIngrediënten vulling:\n4 appels\n50 g suiker\nBereiding:\nVul de taart.')).toMatchObject({ ing: ['# Deeg', '200 g bloem', '100 g boter', '# Vulling', '4 appels', '50 g suiker'], doe: ['Kneed het deeg.', '# Vulling', 'Vul de taart.'] });
+});
+
+test('regels van twee recepten door elkaar gehusseld: elk woord en elke hoeveelheid staat nog ergens', () => {
+  const maak = require('./videotekst.js'), woorden = s => s.toLowerCase().match(/\p{L}{2,}|\d+(?=\s*\p{L})|[½¼¾]/gu) || [], fout = [];
+  let seed = 7; const R = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  for (let n = 1; n <= 1500; n++) {
+    const twee = [maak(n * 101), maak(n * 7907)], regels = twee.flatMap(m => m.tekst.split('\n'));
+    for (let i = regels.length - 1; i > 0; i--) { const j = R(i + 1); [regels[i], regels[j]] = [regels[j], regels[i]]; }
+    const c = Caption.read(regels.join('\n')), tel = new Map(), mis = [];
+    for (const w of woorden([c.title, c.description, ...c.ingredients, ...c.steps, ...c.notes].join(' '))) tel.set(w, (tel.get(w) || 0) + 1);
+    for (const w of woorden(twee.flatMap(m => [...m.ingredienten.filter(x => x[0] !== '#'), ...m.stappen]).join(' '))) { const x = tel.get(w) || 0; if (x) tel.set(w, x - 1); else mis.push(w); }
+    if (mis.length) fout.push({ tekst: regels.join('\n'), mis });
+  }
+  expect(fout.slice(0, 2)).toEqual([]);
+});
+
+test('gewone zinnen die met een kopwoord beginnen zijn geen kopje', () => {
+  const zinnen = ['Ingrediënten mengen in een kom.', 'Instructies van de oven volgen.', 'Stappen herhalen tot het deeg op is.', 'Bereiding duurt 20 minuten.', 'Zo maak je het extra krokant.'];
+  expect(lees('Taart\nIngrediënten:\n200 g bloem\n3 eieren\nBereiding:\n' + zinnen.join('\n')).doe).toEqual(zinnen);
+});
+

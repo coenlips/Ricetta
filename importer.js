@@ -258,7 +258,8 @@ const Importer = (() => {
     const plain = t => t.toLowerCase().replace(/[^\p{L}\d]+/gu, '');
     const had = plain(d.ingredients), moved = () => c.foundSections && c.steps.split('\n').every(x => had.includes(plain(x)));
     if (!recipe || (d.ingredients ? !moved() : !c.ingredients)) return d;
-    return { ...d, title: (NOISE.test(c.title) ? '' : c.title) || d.title, description: c.description, servings: c.servings, ingredients: c.ingredients, steps: c.steps, notes: c.notes || d.notes, foundSections: c.foundSections };
+    const site = NOISE.test(c.title);   // een hele webpagina ('Home', 'Menu'): dan waren naam en omschrijving al goed
+    return { ...d, title: (site ? '' : c.title) || d.title, description: site ? d.description : c.description, servings: c.servings, ingredients: c.ingredients, steps: c.steps, notes: c.notes || d.notes, foundSections: c.foundSections };
   }
 
   /* ---------- Ophalen via de eigen server ---------- */

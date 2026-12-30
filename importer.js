@@ -251,10 +251,13 @@ const Importer = (() => {
   // een videotekst. Stonden de ingrediënten er al goed op, dan alleen als er ook een bereiding bij komt.
   function fromPaste(text) {
     const tag = '#[\\p{L}\\p{N}_]+';
-    const d = fromText(String(text).replace(new RegExp(`^[ \\t]*${tag}(?:[ \\t,]+${tag})*[ \\t]*$`, 'gmu'), '').replace(/(^|[\s(])#(?=\p{L})/gu, '$1'));
+    const d = fromText(String(text).replace(new RegExp(`^[ \\t]*${tag}(?:[ \\t,]+${tag})*[ \\t]*$`, 'gmu'), '').replace(/([ \t(])#(?=\p{L})/gu, '$1'));
     if (!d || (d.ingredients && d.steps)) return d;
     const { recipe, sites, ...c } = fromCaption(text);
-    if (!recipe || (d.ingredients ? !c.foundSections : !c.ingredients)) return d;
+    // Alles wat nu de bereiding heet, moet bij de ingrediënten hebben gestaan: reacties onderaan een webpagina horen er niet bij
+    const plain = t => t.toLowerCase().replace(/[^\p{L}\d]+/gu, '');
+    const had = plain(d.ingredients), moved = () => c.foundSections && c.steps.split('\n').every(x => had.includes(plain(x)));
+    if (!recipe || (d.ingredients ? !moved() : !c.ingredients)) return d;
     return { ...d, title: c.title || d.title, description: c.description, servings: c.servings, ingredients: c.ingredients, steps: c.steps, notes: c.notes || d.notes, foundSections: c.foundSections };
   }
 

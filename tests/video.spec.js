@@ -302,3 +302,35 @@ test('hele webpagina met reacties eronder: de naam en de ingrediënten blijven',
   const tekst = 'Home\nRecepten\nStamppot\nEen heerlijke winterse stamppot waar iedereen blij van wordt, ook de kinderen.\nIngrediënten\n1 kg aardappelen\n500 g boerenkool\n1 rookworst\nVoedingswaarden\nenergie 600 kcal\nReacties\nLekker! Ik kook de aardappelen altijd in bouillon, doe dat ook eens.\nVoeg er 2 el mosterd aan toe.';
   expect(await page.evaluate(t => Importer.fromPaste(t).title, tekst)).toBe('Stamppot');
 });
+
+test('tweeduizend verzonnen recepten in allerlei vormen: alles komt op de goede plek', () => {
+  const maak = require('./videotekst.js'), kaal = s => s.toLowerCase().replace(/[.!]+(?=\s|$)/g, '').replace(/\s+/g, ' ').trim(), fout = [];
+  for (let n = 1; n <= 2000; n++) {
+    const m = maak(n * 7919), r = lees(m.tekst);
+    // In een rijtje met komma's kan '3 tomaten, in blokjes' niet anders dan geknipt worden: daar telt alleen of alles er staat
+    const zelf = a => (m.komma ? kaal(a.join(', ')) : a.map(kaal).join('|'));
+    if (zelf(r.ing) !== zelf(m.ingredienten) || kaal(r.doe.join(' ')) !== kaal(m.stappen.join(' ')) || kaal(r.titel) !== kaal(m.titel)) fout.push({ tekst: m.tekst, ...r });
+  }
+  expect(fout.slice(0, 3)).toEqual([]);
+});
+
+test('geen taal, geen tijd en geen aantal: wat op een kopje of hoeveelheid lijkt', () => {
+  expect(lees('Omelette Ingredients: 3 to 4 eggs 1 tbsp 5 spice powder 2 (15 oz) cans beans juice of 1 lemon Method: Whisk. Fry until golden.')).toMatchObject({ ing: ['3 to 4 eggs', '1 tbsp 5 spice powder', '2 (15 oz) cans beans', 'juice of 1 lemon'], doe: ['Whisk.', 'Fry until golden.'] });
+  expect(lees('Kokosmacarons\nNodig:\n200 g kokos\n3 eiwitten\nsnufje zout\n\nMeng alles en bak 15 min.').ing).toEqual(['200 g kokos', '3 eiwitten', 'snufje zout']);
+  expect(lees('3 ingredient pancakes! 🥞 2 eggs, 1 banana, 50g oats. Blend, fry, enjoy!')).toMatchObject({ titel: '3 ingredient pancakes', ing: ['2 eggs', '1 banana', '50g oats'] });
+  expect(lees('Mijn top 5 keukenspullen\n1. goed mes\n2. snijplank\n3. pan\n4. maatbeker\n5. garde')).toMatchObject({ ing: [], doe: [] });
+  expect(lees('Bami (4 pers.)\n250 gr mie\n400 gr kipdij\nWok de kip gaar.')).toMatchObject({ titel: 'Bami', pers: 4, ing: ['250 gr mie', '400 gr kipdij'] });
+});
+
+test('twee sauzen onder elkaar, tips bij de notities, praatjes achter de laatste stap weg', () => {
+  expect(lees('Twee sauzen\nKnoflooksaus:\n200 g yoghurt\n2 tenen knoflook\nMeng alles door elkaar.\n\nCocktailsaus:\n100 g mayonaise\n2 el ketchup\nRoer glad.')).toMatchObject({
+    ing: ['# Knoflooksaus', '200 g yoghurt', '2 tenen knoflook', '# Cocktailsaus', '100 g mayonaise', '2 el ketchup'], doe: ['Meng alles door elkaar.', '# Cocktailsaus', 'Roer glad.'] });
+  const c = Caption.read('Hummus\nIngrediënten:\n1 blik kikkererwten\n2 el tahin\nTip: gebruik wat vocht uit het blik.\nBereiding:\n1. Mix alles glad. Wat zou jij erbij eten? 👇 Volg @kok voor meer');
+  expect([c.ingredients, c.steps, c.notes]).toEqual([['1 blik kikkererwten', '2 el tahin'], ['Mix alles glad.'], ['Tip: gebruik wat vocht uit het blik.']]);
+});
+
+test('eigen kopje met een hekje blijft een kopje bij plakken', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const d = await page.evaluate(() => Importer.fromPaste('Wraps\nIngrediënten\n300 g kip\n#Voor de saus\n100 g #volle yoghurt\nBereiding\nBak de kip.'));
+  expect(d.ingredients).toBe('300 g kip\n#Voor de saus\n100 g volle yoghurt');
+});

@@ -663,6 +663,11 @@ const Importer = (() => {
       location.hash = '#/new';
     };
 
+    // De tweede tik van dubbel tikken op de plusknop valt in dit venster: dan niet meteen sluiten of naar Zelf invullen gaan
+    const t0 = Date.now();
+    wrap.addEventListener('click', e => {
+      if (e.detail && Date.now() - t0 < 500 && (e.target === wrap || e.target.closest('[data-close], #manualBtn'))) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
     wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
     sheetDrag({ el: wrap, close });
     if (opts.url) $$('[name=url]').value = opts.url;

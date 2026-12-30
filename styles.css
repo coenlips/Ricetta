@@ -572,9 +572,11 @@ details.fold > summary h3 { font: 500 17px var(--font-label); text-transform: up
 }
 /* Vaste plekken voor vijf knoppen, net als in het deelmenu: links uitgelijnd, rechts is ruimte voor een volgende */
 #addOpts { display: grid; grid-template-columns: repeat(5, minmax(0, 66px)); }
+@media (max-width: 389.98px) { #addOpts .share-lb { font-size: 12px; } }
+@media (max-width: 369.98px) { #addOpts .share-lb { font-size: 11.5px; } }
 @media (max-width: 359.98px) { #addOpts { grid-template-columns: repeat(4, minmax(0, 66px)); } }   /* smal scherm: anders raken de woorden elkaar */
 #addOpts .share-opt { cursor: pointer; }
-#addOpts.busy { opacity: .45; pointer-events: none; }
+#addOpts.busy :is(#shotPick, #shotPaste) { opacity: .45; pointer-events: none; }   /* tijdens het lezen niet nog een keer starten */
 #showText[aria-expanded=true] .share-ic { background: var(--accent); border-color: var(--accent); color: #fff8ee; }
 #partText { margin-top: 16px; }
 .btn:disabled { opacity: .6; }

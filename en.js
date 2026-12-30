@@ -1591,5 +1591,5 @@ const I18N_EN = {
   "Nieuw deelmenu bij een recept: bovenaan een rij met de mensen die je kent in Ricetta, daaronder knoppen voor WhatsApp, Mail, link kopiëren en pdf. <b>Meer</b> opent het deelmenu van je toestel.": "New share menu for recipes: at the top a row with the people you know in Ricetta, below it buttons for WhatsApp, Mail, copying the link and PDF. <b>More</b> opens your device's share menu.",
   "Plak tekst": "Paste text",
   "Recept toevoegen ziet er nu uit als het deelmenu: bovenaan plak je een link, daaronder staan knoppen voor een screenshot, geplakte tekst en zelf invullen. Je sluit het menu ook door het omlaag te trekken.": "Add recipe now looks like the share menu: paste a link at the top, with buttons below for a screenshot, pasted text and filling it in yourself. You can also close the menu by pulling it down.",
-  "Plak hier de link": "Paste the link here",
+  "Plak hier de link": "Paste link here",
 };

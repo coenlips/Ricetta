@@ -61,7 +61,7 @@ test('sluiten: omlaag trekken, en Zelf invullen gaat naar het invulscherm', asyn
   });
   await expect(page.locator('.add-sheet')).toHaveCount(0);
   await page.click('#addBtn');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(600);   // een tik binnen een halve seconde telt niet (dubbel tikken op de plusknop)
   await page.click('#manualBtn');
   await expect(page).toHaveURL(/#\/new$/);
   await expect(page.locator('.add-sheet')).toHaveCount(0);
@@ -74,4 +74,55 @@ test('een adres zonder https:// mag ook met de knop Toevoegen', async ({ page })
   await page.click('#fetchBtn');
   await expect(page.locator('#addMsg')).toContainText('Geen verbinding');
   expect((await page.evaluate(() => __acties)).some(([, url]) => url === 'https://voorbeeld.nl/recept')).toBe(true);
+});
+
+test('op een iPhone van 360 en 375 breed lopen de woorden onder de knoppen niet in elkaar', async ({ page }) => {
+  await open(page);
+  for (const width of [360, 375]) {
+    await page.setViewportSize({ width, height: 667 });
+    // de echte breedte van de woorden, niet die van het vakje eromheen
+    const ruimte = await page.evaluate(() => {
+      const w = [...document.querySelectorAll('#addOpts .share-lb')].map(l => {
+        const r = document.createRange(); r.selectNodeContents(l);
+        const a = [...r.getClientRects()];
+        return { l: Math.min(...a.map(x => x.left)), r: Math.max(...a.map(x => x.right)) };
+      });
+      return w.slice(1).map((x, i) => x.l - w[i].r);
+    });
+    expect.soft(Math.min(...ruimte), `ruimte tussen de woorden bij ${width} px`).toBeGreaterThanOrEqual(4);
+  }
+});
+
+test('dubbel tikken op de plusknop opent niet per ongeluk Zelf invullen', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  const b = await page.locator('#addBtn').boundingBox();
+  const x = b.x + b.width * 0.25, y = b.y + b.height * 0.75;   // linksonder op de knop
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(300);
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => location.hash)).not.toBe('#/new');
+});
+
+test('zonder internet meldt Toevoegen dat, en er wordt niets opgehaald', async ({ page, context }) => {
+  const errors = await open(page);
+  await context.setOffline(true);
+  await page.fill('.add-sheet [name=url]', 'voorbeeld.nl/recept');
+  await page.press('.add-sheet [name=url]', 'Enter');
+  await expect(page.locator('#addMsg')).toContainText('Geen internet');
+  await expect(page.locator('#fetchBtn')).toHaveText('Toevoegen');
+  await expect(page.locator('#fetchBtn')).toBeEnabled();
+  await context.setOffline(false);
+  noErrors(errors);
+});
+
+test('vanuit het postvak: link ingevuld, melding zichtbaar en het tekstvak open', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await page.evaluate(() => Importer.openSheet({ url: 'https://voorbeeld.nl/recept', message: 'Plak de tekst hier.' }));
+  await expect(page.locator('.add-sheet [name=url]')).toHaveValue('https://voorbeeld.nl/recept');
+  await expect(page.locator('#addMsg')).toHaveText('Plak de tekst hier.');
+  await expect(page.locator('#partText')).toBeVisible();
+  await expect(page.locator('#showText')).toHaveAttribute('aria-expanded', 'true');
+  expect(await opacity(page)).toBe(1);
+  noErrors(errors);
 });

@@ -109,3 +109,26 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 844]]) test(`postva
   expect(await msg.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('melding.png') });
 });
+
+// Het venster hoort bij het bericht in het postvak: na Bewaar is het postvak leeg, langs beide wegen, en niet eerder
+for (const [way, finish] of [
+  ['tekst plakken', async page => {
+    await page.fill('#pasteText', 'Testsoep\n\nIngrediënten\n1 ui\n\nBereiding\nKook 20 minuten.');
+    await page.click('#textBtn');
+  }],
+  ['Toevoegen als de server weer werkt', async page => {
+    await fetchGives(page, reply(200, RECEPT));
+    await page.click('#fetchBtn');
+  }],
+]) test(`postvak: na de daggrens ${way} en bewaren haalt het uit het postvak`, async ({ page }) => {
+  const server = await open(page, SOEP());
+  await page.click('#inboxOpen');
+  await expect(page.locator('.add-msg')).toHaveText(VOL);
+  await finish(page);
+  await expect(page.locator('#saveBtn')).toBeVisible();
+  expect(server.inbox, 'al uit het postvak voordat er bewaard is').toHaveLength(1);
+  await page.click('#saveBtn');
+  await expect(page).toHaveURL(/#\/r\//);
+  await expect.poll(() => server.inbox.length, { message: 'bewaard, maar het bericht staat nog in het postvak' }).toBe(0);
+  expect(server.calls).not.toContain('import_fail');
+});

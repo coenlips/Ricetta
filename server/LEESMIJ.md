@@ -85,7 +85,7 @@ Links zoals `ricetta-app.nl/?via=instagram` laten zien via welk kanaal nieuwe me
 De kanalen staan in `VIA_CHANNELS` in `api.php` en in `via.js` van de app. In de tabel `recepten_via` staan alleen de
 toestelcode, het kanaal en de dag; na ruim een jaar wordt dat gewist.
 
-Elke zondag vanaf 18:00 stuurt `cron.php` een mail met de totalen naar `ADMIN_EMAIL` (of anders naar het e-mailadres van de
+Elke zaterdag vanaf 18:00 stuurt `cron.php` een mail met de totalen naar `ADMIN_EMAIL` (of anders naar het e-mailadres van de
 beheerder). Daarvoor moet de cronjob voor de wekkers draaien en moet mail versturen werken. Er staan geen namen in.
 
 ## Pushmeldingen

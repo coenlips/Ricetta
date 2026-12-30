@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.86.0 · 30 december 2026';
+const APP_VERSION = '1.86.1 · 31 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2848,8 +2848,7 @@ function stPage(k, sub) {
   if (k === 'app' && sub === 'beginscherm') return `${stCrumb(g, tt('Op je beginscherm'))}${stHead('', tt('Op je beginscherm zetten'))}
     <div class="card-box st-card"><ol class="howto">
       <li>${tt('Open deze pagina in <strong>Safari</strong>.')}</li>
-      <li>${tt('Tik op de deelknop {i}.', { i: ICONS.share })}</li>
-      <li>${tt('Kies <strong>Zet op beginscherm</strong>.')}</li>
+      ${iosInstallSteps(s => OS_ICONS[s]).map(s => `<li>${s}</li>`).join('')}
     </ol></div>`;
   if (k === 'app') return `${stHead(ST_ICONS.device, 'App')}
     ${stList([
@@ -3252,10 +3251,15 @@ const OS_ICONS = {
   windows: '<svg viewBox="0 0 24 24" class="os-logo" aria-hidden="true"><path fill="currentColor" stroke="none" d="M3 5.2l7.4-1v7.2H3zM11.4 4l9.6-1.4v8.8h-9.6zM3 12.6h7.4v7.2l-7.4-1zM11.4 12.6H21v8.8L11.4 20z"/></svg>',
 };
 OS_ICONS.dotsV = OS_ICONS.dots;
+OS_ICONS.lines = '<svg viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></svg>';
+OS_ICONS.more = '<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg>';
 const ua = navigator.userAgent;
 const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/i.test(ua);
 const iosOtherBrowser = isIOS && /CriOS|FxiOS|EdgiOS/.test(ua);
+// Versie van Safari. Niet het nummer van iOS in de user agent: dat staat sinds iOS 26 stil. 0 = niet te zien (bijv. een andere app of een ander toestel)
+const safariVersion = isIOS && !iosOtherBrowser ? +(/Version\/(\d+)/.exec(ua)?.[1] || 0) : 0;
+const isIPad = isIOS && !/iPhone|iPod/.test(ua);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 // Chrome op Android: eigen installatievenster (bewaren tot iemand op de knop tikt)
 let installPrompt = null;
@@ -3264,6 +3268,23 @@ addEventListener('beforeinstallprompt', e => {
   document.querySelectorAll('.install-now').forEach(b => { b.hidden = false; });
 });
 addEventListener('appinstalled', () => { document.querySelectorAll('.install-card').forEach(c => c.remove()); });
+// De stappen om Ricetta op het beginscherm te zetten (inlogscherm, rondleiding en Instellingen). De deelknop zit per Safari ergens anders:
+// tot en met 18 onderin, in 26 achter ⋯ rechts van de adresbalk, vanaf 27 achter ≡ links ervan, op de iPad altijd rechtsboven.
+// Wie de tabbladen anders heeft ingesteld, ziet Deel ook in 26 en 27 meteen staan. key(naam) geeft het icoon in de opmaak van dat scherm.
+function iosInstallSteps(key) {
+  const k = key('share'), old = safariVersion > 0 && safariVersion < 26;
+  const seen = ` ${tt('Zie je {k} al staan? Tik daar dan meteen op.', { k })}`;
+  const share = iosOtherBrowser ? tt('Tik rechtsboven op {k} <b>Deel</b>', { k })
+    : isIPad ? tt('Tik in Safari rechtsboven op {k} <b>Deel</b>', { k })
+    : old ? tt('Tik in Safari onderin op {k} <b>Deel</b>', { k })
+    : safariVersion === 26 ? tt('Tik in Safari rechts naast de adresbalk op {m} en dan op {k} <b>Deel</b>.', { m: key('dotsH'), k }) + seen
+    : safariVersion ? tt('Tik in Safari links naast de adresbalk op {m} en dan op {k} <b>Deel</b>.', { m: key('lines'), k }) + seen
+    : tt('Tik in Safari naast de adresbalk op {m} of {d} en dan op {k} <b>Deel</b>.', { m: key('lines'), d: key('dotsH'), k }) + seen;
+  return [share,
+    old ? tt('Scroll omlaag en kies {k} <b>Zet op beginscherm</b>', { k: key('plusSq') })
+      : tt('Kies {k} <b>Zet op beginscherm</b>. Niet te zien? Tik op {m} <b>Meer</b> of scroll omlaag.', { k: key('plusSq'), m: key('more') }),
+    old || iosOtherBrowser ? tt('Tik rechtsboven op <b>Voeg toe</b>') : tt('Laat <b>Open als webapp</b> aan staan en tik op <b>Voeg toe</b>')];
+}
 const INSTALL_OPEN = 'ricetta-install-open';   // in- of uitgeklapt (onthouden)
 
 const isMac = !isIOS && /Mac/.test(ua + ' ' + (navigator.platform || ''));
@@ -3293,9 +3314,7 @@ function bindInstallCard() {
         <p class="why install-more">${tt('Geen icoon in de adresbalk? Open het menu {k} en kies <b>Opslaan en delen → Ricetta installeren</b> (Chrome)', { k: key(os === 'mac' ? 'dotsV' : 'dotsH') })}${os === 'win' ? tt(' of <b>Apps → Deze site als app installeren</b> (Edge)') : ''}.</p>`;
     let body;
     if (os === 'ios') body = `<ol class="install-steps">
-          <li><span>${iosOtherBrowser ? tt('Tik rechtsboven op {k} <b>Deel</b>', { k: key('share') }) : tt('Tik in Safari onderin op {k} <b>Deel</b>', { k: key('share') })}</span></li>
-          <li><span>${tt('Scroll omlaag en kies {k} <b>Zet op beginscherm</b>', { k: key('plusSq') })}</span></li>
-          <li><span>${tt('Tik rechtsboven op <b>Voeg toe</b>')}</span></li>
+          ${iosInstallSteps(key).map(s => `<li><span>${s}</span></li>`).join('')}
         </ol>`;
     else if (os === 'android') body = `${installBtn(tt('Ricetta installeren'))}
         <p class="why install-or">${installPrompt ? tt('Of zelf in Chrome:') : tt('In Chrome:')}</p>
@@ -3834,6 +3853,7 @@ function privacyHtml() {
       <li>${tt('<b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam of het e-mailadres en het IP-adres, om raden van wachtwoorden tegen te gaan. Ook als je een account aanmaakt of een nieuw wachtwoord aanvraagt, bewaren we je IP-adres, om misbruik te beperken. Dit alles wordt na 24 uur gewist. Bij een oudere accountaanvraag (die de beheerder moest goedkeuren) bewaren we ook het IP-adres; dat verdwijnt samen met de aanvraag na goedkeuren of afwijzen.')}</li>
       <li>${tt('<b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina voor je op. Lukt dat niet, dan bewaren we het adres van de pagina en de reden, met je account, zodat we de app kunnen verbeteren. Dit wordt na 90 dagen gewist.')}</li>
       <li>${tt('<b>Video van Instagram of TikTok</b>: plak je zo’n link, dan haalt onze server de openbare tekst en de foto van die ene video voor je op. Instagram en TikTok zien daarbij onze server, niet jou. We bewaren alleen wat je zelf als recept opslaat. Dat je een video ophaalde, onthouden we 24 uur, zonder welke, om het aantal per dag te beperken. Lukt het ophalen niet, dan bewaren we 90 dagen, met je account, dat het bij Instagram of TikTok misging, ook zonder welke video.')}</li>
+      <li>${tt('<b>Recept van een website</b>: plak je een link, dan haalt onze server die pagina en de foto voor je op. Dat je iets ophaalde, onthouden we 24 uur, zonder welke pagina, om het aantal per dag te beperken.')}</li>
       <li>${tt('<b>Fouten en ideeën</b>: stuur je een melding, dan bewaren we je tekst, de versie van de app en het soort toestel en browser. De beheerder krijgt je naam en tekst ook per mail. De melding blijft bewaard tot de beheerder hem verwijdert, en uiterlijk tot je account wordt verwijderd.')}</li>
       <li>${tt('<b>Postvak</b>: recepten en boodschappen die je via een opdracht op je iPhone naar Ricetta stuurt, en recepten die anderen je sturen, staan in je postvak op de server tot je ze verwerkt of verwijdert.')}</li>
       <li>${tt('<b>Pushmeldingen</b>: zet je meldingen aan (bijvoorbeeld voor de boodschappenlijst of de kookwekker), dan bewaart de server per toestel een abonnement: het adres bij de pushdienst van Apple, Google, Mozilla of Microsoft en de sleutels van dat toestel. Van lopende wekkers bewaren we de naam en de eindtijd, tot de wekker is afgegaan. De meldingen gaan via die pushdiensten; de inhoud is versleuteld. Zet je de meldingen in de app uit, dan wordt het abonnement verwijderd.')}</li>
@@ -3977,7 +3997,6 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
   const share0 = sharing?.visibility || 'none';
   const pick = { start: starter ? 'yes' : 'no', share: share0, timer: Timers.getMode() || 'app', push: canPush, people: new Set((sharing?.people || []).map(p => p.id)), nutri: Nutri.on() ? 'yes' : 'no' };
   let peopleData = null;
-  const plusSq = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
   const ov = document.createElement('div');
   ov.className = 'ob'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', tt('Welkom bij Ricetta'));
   document.body.append(ov); document.body.classList.add('ob-open');
@@ -4038,7 +4057,7 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
         <p class="lead">${tt('Dan werkt Ricetta als een echte app: schermvullend, ook zonder internet en met meldingen voor je kookwekker.')}</p>
         <ol class="ob-steps">${isAndroid
           ? `<li><span class="n">1</span><span>${tt('Tik in Chrome op het menu <b>⋮</b>')}</span></li><li><span class="n">2</span><span>${tt('Kies <b>App installeren</b> of <b>Toevoegen aan startscherm</b>')}</span></li>`
-          : `<li><span class="n">1</span><span>${tt('Tik in Safari onderin op')} <span class="k">${ICONS.share}</span> ${tt('<b>Deel</b>')}</span></li><li><span class="n">2</span><span>${tt('Kies')} <span class="k">${plusSq}</span> ${tt('<b>Zet op beginscherm</b>')}</span></li><li><span class="n">3</span><span>${tt('Tik rechtsboven op <b>Voeg toe</b>')}</span></li>`}
+          : iosInstallSteps(s => `<span class="k" aria-hidden="true">${OS_ICONS[s]}</span>`).map((s, n) => `<li><span class="n">${n + 1}</span><span>${s}</span></li>`).join('')}
           <li><span class="n">${isAndroid ? 3 : 4}</span><span>${isAndroid ? tt('Open Ricetta vanaf je startscherm en log in met je e-mailadres. Daar gaat de rondleiding verder.') : tt('Open Ricetta vanaf je beginscherm en log in. Tik op het e-mailveld: je iPhone vult je e-mailadres en wachtwoord voor je in. Daar gaat de rondleiding verder.')}</span></li></ol>
         <p class="ob-note">${tt('Liever eerst hier rondkijken? Tik op Volgende.')}</p>`;
     ov.innerHTML = `<div class="ob-card">

@@ -35,6 +35,7 @@ Geen `.htaccess` gebruiken: veel hostingpakketten staan de instelling `Options` 
 `api.php` kan ook receptpagina's en foto's ophalen voor de app (acties `fetch` en `image`, alleen na inloggen).
 Daarvoor moet PHP de extensie **curl** hebben (standaard bij de meeste hosters). De server haalt alleen openbare
 webadressen op (http/https), nooit adressen binnen het eigen netwerk, en maximaal 4 MB per pagina en 8 MB per foto.
+Per account haalt de server hooguit 100 pagina's en 200 foto's per dag op (`PAGES_PER_DAY` en `IMAGES_PER_DAY` in `api.php`), tegen misbruik.
 
 ## Postvak (delen vanuit Safari)
 

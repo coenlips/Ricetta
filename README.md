@@ -32,7 +32,7 @@ Zie [`server/LEESMIJ.md`](server/LEESMIJ.md). Kort: upload `server/api.php` met 
 ## Op je iPhone installeren
 
 1. Open die link in **Safari**.
-2. Tik op de deelknop en kies **Zet op beginscherm**.
+2. Tik op Deel en kies **Zet op beginscherm**. Op nieuwere iPhones zit Deel achter de knop ≡ (iOS 27) of ⋯ (iOS 26) naast de adresbalk.
 
 ## Lokaal draaien
 

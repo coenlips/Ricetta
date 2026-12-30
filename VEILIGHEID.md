@@ -35,7 +35,7 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 - Elke gebruiker ziet alleen de eigen recepten. Gedeelde Ricette alleen met toestemming (`can_view`).
 - CORS alleen voor de eigen app (en de Paklijst voor het postvak).
 - Foto's alleen als echte jpg, png of webp (`real_image`). Uitzondering: de foto bij een afbeelding met naam in een menu controleert alleen de app (`okPhoto` in menus.js, alleen data:jpeg/png/webp) en wordt altijd ge-escaped; alleen de eigenaar ziet zijn menu's.
-- Recepten van websites ophalen: alleen openbare adressen, elke doorverwijzing opnieuw gecontroleerd.
+- Recepten van websites ophalen: alleen openbare adressen, elke doorverwijzing opnieuw gecontroleerd. Hooguit 100 pagina's en 200 foto's per account per dag (sinds 1.86.1).
 - Tekst onder een video (Instagram, TikTok, sinds 1.85.0): alleen vaste adressen van die twee sites, geen inloggegevens of cookies, hooguit 40 per account per dag. De app ontvangt platte tekst en een foto-adres van hun eigen fotoservers; tekst wordt ge-escaped. Lukt het ophalen niet, dan bewaren we alleen bij welke site, niet welke video. Uitzetten kan met `video_uit` in `recepten_kv`.
 - `config.php` (met het databasewachtwoord) staat niet in git.
 - Bij delen zijn alleen namen zichtbaar van mensen die elkaar kennen (`recepten_contacts`, sinds 1.82.0). Verder is een naam te zien bij wie met iedereen in Ricetta deelt, en voor wie een deellink of uitnodiging van diegene opent. Verbinden gaat met een uitnodiging: de code staat alleen als hash in de database, werkt een week en hooguit tien keer. Foute codes en geweigerde aanmeldingen zijn beperkt per internetadres.

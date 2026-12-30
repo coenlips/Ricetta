@@ -61,10 +61,10 @@ const Caption = (() => {
     + '|monta(?:te|re)|mescola(?:te|re)?|aggiung(?:i|ete|ere)|cuoc(?:i|ete|ere)|taglia(?:te|re)?|versa(?:te|re)?|mett(?:i|ete|ere)|inforna(?:te|re)?|servi(?:te|re)?|unire|unite|scola(?:te|re)?|soffrigg(?:i|ete|ere)|impasta(?:te|re)'
     + `|mezclar?|a[nñ]ad(?:e|ir)|cortar?|cocinar?|hornear?|calienta|calentar|sirve|servir|precalienta|agregar?|bat(?:e|ir))${END}`, 'i');
   // Eindigt met wat je moet doen: 'Ui fruiten.', 'Spätzle kochen'. 'Olie om te bakken' is een ingrediënt.
-  const DO = 'fruiten|toevoegen|pureren|mengen|vermengen|koken|bakken|braden|snijden|hakken|roeren|doorroeren|kloppen|raspen|schillen|smelten|verwarmen|voorverwarmen|verhitten|serveren|bestrooien|strooien|invetten|afgieten|aanbakken|uitlekken|wassen|pellen|persen|stomen|grillen|roosteren|frituren|laten (?:\\S+ )?(?:staan|rusten|rijzen|koken|sudderen|afkoelen|intrekken|trekken|garen)|sudderen|kneden|uitrollen|verdelen|garneren|gieten|leggen|marineren|prakken|afmaken|opdienen|smullen|toedoen|doen|schudden|blenden|mixen|opwarmen|ontdooien|weken|koelen|invriezen|omdraaien|draaien|pruttelen|garen|bestrijken|besprenkelen|afblussen|blussen|binden|inkoken|overgieten|spatelen|onderspatelen|opkloppen|stampen|samenvoegen|kochen|braten|backen|schneiden|mischen|vermischen|r[uü]hren|verr[uü]hren|hinzuf[uü]gen|dazugeben|servieren|w[uü]rzen|sch[aä]len|vorheizen|anbraten|gie[sß]+en|k[oö]cheln|p[uü]rieren|dazugie[sß]+en|unterr[uü]hren|zugeben|erhitzen|umr[uü]hren|abl[oö]schen|loskloppen|omscheppen|meebakken|meekoken|blancheren|karamelliseren';
+  const DO = 'maken|(?:k[oö]cheln|ruhen|gehen|ziehen|abk[uü]hlen|kochen|einkochen) lassen|fruiten|toevoegen|pureren|mengen|vermengen|koken|bakken|braden|snijden|hakken|roeren|doorroeren|kloppen|raspen|schillen|smelten|verwarmen|voorverwarmen|verhitten|serveren|bestrooien|strooien|invetten|afgieten|aanbakken|uitlekken|wassen|pellen|persen|stomen|grillen|roosteren|frituren|laten (?:\\S+ )?(?:staan|rusten|rijzen|koken|sudderen|afkoelen|intrekken|trekken|garen)|sudderen|kneden|uitrollen|verdelen|garneren|gieten|leggen|marineren|prakken|afmaken|opdienen|smullen|toedoen|doen|schudden|blenden|mixen|opwarmen|ontdooien|weken|koelen|invriezen|omdraaien|draaien|pruttelen|garen|bestrijken|besprenkelen|afblussen|blussen|binden|inkoken|overgieten|spatelen|onderspatelen|opkloppen|stampen|samenvoegen|kochen|braten|backen|schneiden|mischen|vermischen|r[uü]hren|verr[uü]hren|hinzuf[uü]gen|dazugeben|servieren|w[uü]rzen|sch[aä]len|vorheizen|anbraten|gie[sß]+en|k[oö]cheln|p[uü]rieren|dazugie[sß]+en|unterr[uü]hren|zugeben|erhitzen|umr[uü]hren|abl[oö]schen|loskloppen|omscheppen|meebakken|meekoken|blancheren|karamelliseren';
   const VERB_END = new RegExp(`(?<!(?:^|\\s)(?:te|het|zum|zu|voor|om|for|to|de|der|die))\\s(?:${DO})[.!]?$`, 'i');
   // Het werkwoord middenin ('ui fruiten in 2 el olie'), of een begin dat alleen bij een stap hoort ('daarna 200 ml room erbij')
-  const VERB_MID = new RegExp(`^(?:daarna|dan|vervolgens|als laatste|tot slot|then|next|finally|dann|danach|zum schluss|poi|infine|puis|ensuite|luego|despu[eé]s)\\s+(?=\\S+\\s)|(?<!(?:^|\\s)(?:te|het|zum|zu|voor|om|for|to|de|der|die))(?:^|\\s)(?:${DO})\\s+(?:in|op|met|tot|en|onder|volgens|totdat|mit|bis|und|auf|bei)\\s|\\s(?:erbij|erdoor|erop|erover|erin)\\s+(?:en|tot|,)\\s|\\s(?:until|totdat)\\s`, 'i');
+  const VERB_MID = new RegExp(`^(?:daarna|dan|vervolgens|als laatste|tot slot|then|next|finally|dann|danach|zum schluss|poi|infine|puis|ensuite|luego|despu[eé]s)\\s+(?=\\S+\\s)|(?<!(?:^|\\s)(?:te|het|zum|zu|voor|om|for|to|de|der|die))(?:^|\\s)(?:${DO})\\s+(?:in|op|met|van|tot|en|onder|volgens|totdat|mit|bis|und|auf|bei)\\s|\\s(?:erbij|erdoor|erop|erover|erin)\\s+(?:en|tot|,)\\s|\\s(?:until|totdat)\\s`, 'i');
   // Oproepen aan de volgers: die horen niet bij de stappen maar bij de notities
   const WHAT = '(?:recept(?:je)?|post|video|reel|filmpje|recipe|ricetta)';
   const PROMO = new RegExp(`^(?:p\\.?s\\.?:?\\s*)?(?:(?:sla|bewaar) (?:dit |deze |hem |het |’m |'m )?(?:${WHAT} )?(?:zeker |even |snel |alvast |gerust )?(?:op(?=\\s*(?:voor|om|zodat|want|[.!]|$))|voor later(?=\\s*(?:[.!]|$|of |en |want)))|(?:sla|bewaar) (?:dit|deze) ${WHAT}|opslaan(?: voor later)?[.!]*$|volgt? (?:me|mij|ons|mijn|onze|@|voor meer)|volg\\b.{0,25}voor meer`
@@ -139,7 +139,7 @@ const Caption = (() => {
   }
   // Waar de eerste zin ophoudt: [plek van de punt, begin van de volgende zin], of null
   function endAt(x) {
-    for (const m of x.matchAll(NEW)) if (m[0][0] !== '.' || !isShort(x.slice(Math.max(0, m.index - 250), m.index), x.slice(m.index + m[0].length, m.index + 60))) return [m.index, m.index + m[0].length];
+    for (const m of x.matchAll(NEW)) if (m[0][0] !== '.' || !isShort(x.slice(Math.max(0, m.index - 160), m.index), x.slice(m.index + m[0].length, m.index + 60))) return [m.index, m.index + m[0].length];
     return null;
   }
   // Alles met de naam voorop. Een paar stukjes zonder hoeveelheid ('zout', 'snufje peper') mogen ertussen.
@@ -165,7 +165,7 @@ const Caption = (() => {
   // Een hele rij hoeveelheden achter elkaar, zonder kopje: 'Pasta pesto! 250 g pasta 2 el pesto 100 ml room Kook de pasta.'
   function sentence(l) {
     if (isNutri(strip(l), false)) return [l];
-    if (isIng(l) || STEPNO.test(l) || VERB.test(l.replace(BULLET, '')) || new RegExp(`^(?:${ING_WORD}|${STEP_WORD})${END}`, 'i').test(strip(l))) return [l];
+    if (isIng(l) || STEPNO.test(l) || VERB.test(l.replace(BULLET, '')) || (!/[.!?…:]\s|\p{Extended_Pictographic}/u.test(l) && isVerb(l.replace(BULLET, ''))) || new RegExp(`^(?:${ING_WORD}|${STEP_WORD})${END}`, 'i').test(strip(l))) return [l];
     // 'Snelle wraps! Kwark 100 g, ei 2, honing 1 el. Mix alles.'
     const open = /^(.{3,60}?(?:[!?.…]|\p{Extended_Pictographic}[\u{FE0F}\u{1F3FB}-\u{1F3FF}]*))\s+(?=\p{L})/u.exec(l), run = open && l.slice(open[0].length);
     if (open && !AT_END.test(open[1]) && nameRun(run)) { const end = endAt(run) || [run.length, run.length]; return [open[1], `Ingredients: ${run.slice(0, end[0])}`, run.slice(end[1])].filter(Boolean); }
@@ -477,7 +477,10 @@ const Caption = (() => {
       const name = people && part === 'head' ? t.replace(PEOPLE, ' ').replace(/[().]/g, ' ').replace(/(?:^|\s)(?:voor|for|per|recept|recipe|ongeveer|circa|ca|serves|makes|pour|f[uü]r|para|di|de|ricetta)(?=\s|$|:)/gi, ' ').replace(/[\s:]+/g, ' ').trim() : '';
       if (words(t) <= 8 && !head.length && /\p{L}{3}/u.test(name) && !isIng(name)) { head.push(name); if (isIng(next)) { part = 'ing'; bullets = BULLET.test(next); } continue; }   // 'Bami (4 pers.)'
       if (people && words(t) <= 6 && !isIng(t.replace(people[0], '').trim() || 'x')) { if (part === 'head' && isIng(next)) { part = 'ing'; bullets = BULLET.test(next); } continue; }
-      if (words(t) <= 4 && !STEPNO.test(t) && (part === 'head' ? isFact(t) : part === 'ing' && isTime(t) && !/[.!]$/.test(t))) { facts.push(t); continue; }
+      if (words(t) <= 4 && !STEPNO.test(t) && (part === 'head' ? isFact(t) : part === 'ing' && isTime(t) && !/[.!]$/.test(t) && !isVerb(t))) {
+        if (part === 'ing' && count(ing) >= 2 && /^oven\s/i.test(t) && k > lastHead) { part = 'steps'; addStep(l); } else facts.push(t);   // 'Oven op 200 graden' is de eerste stap
+        continue;
+      }
 
       if (part === 'head') {
         // Zonder kopje: twee regels achter elkaar die met een hoeveelheid beginnen, of een opsomming

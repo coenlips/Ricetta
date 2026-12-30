@@ -37,5 +37,22 @@ ok('TikTok: pagina voor websites', call('tiktok_read', embed({ source: { data: {
 ok('TikTok: gewone pagina', call('tiktok_read', `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.video-detail': { itemInfo: { itemStruct: { desc: 'Soep\nmet ui', author: { uniqueId: 'kok' }, video: { cover } } } } } })}</script>`), { text: 'Soep\nmet ui', author: 'kok', image: cover });
 ok('TikTok: video weg', call('tiktok_read', embed({ source: { data: { '/embed/v2/77': { isError: true } } } })), null);
 ok('TikTok: controlepagina', call('tiktok_read', '<html>Verify to continue</html>'), null);
+
+// De actie zelf, met een account en een echte database. Geen van deze gevallen gaat naar Instagram of TikTok.
+const { start } = await import('./start.mjs');
+const S = await start({ port: 8895 });
+try {
+  const reel = 'https://www.instagram.com/reel/AbC12xyz/', u = await S.user('Kok');
+  ok('zonder inloggen: nee', (await S.call('video_info', { url: reel })).status, 401);
+  ok('andere site: nee', (await S.call('video_info', { url: 'https://kwaad.nl/instagram.com/reel/AbC12xyz/' }, u.token)).status, 400);
+  S.sql("INSERT INTO recepten_kv (k, v) VALUES ('video_uit', '1')");
+  ok('uitgezet door de beheerder', (await S.call('video_info', { url: 'instagram.com/reel/AbC12xyz' }, u.token)).data, { blocked: true, site: 'Instagram', url: 'https://instagram.com/reel/AbC12xyz' });
+  ok('uitgezet telt niet mee', S.sql(`SELECT COUNT(*) n FROM recepten_fails WHERE name_key = 'video:${u.id}'`)[0].n == 0, true);
+  S.sql("DELETE FROM recepten_kv WHERE k = 'video_uit'");
+  S.sql(`INSERT INTO recepten_fails (name_key, ip, at) VALUES ${Array(40).fill(`('video:${u.id}', '', ${Date.now()})`).join()}`);
+  ok('na veertig keer op een dag: nee', (await S.call('video_info', { url: reel }, u.token)).status, 429);
+  ok('de pagina zelf wordt niet opgehaald', (await S.call('fetch', { url: reel }, u.token)).data.blocked, true);
+  ok('geen waarschuwingen van PHP', S.phpErrors(), []);
+} finally { S.stop(); }
 console.log(bad ? `\n${bad} fout` : '\nAlles goed');
 process.exit(bad ? 1 : 0);

@@ -269,3 +269,36 @@ test('postvak: geweigerd blijft staan, en zelf geplakte tekst krijgt de link mee
   await expect.poll(() => hash(page)).toBe('#/new');
   expect(await draft(page)).toMatchObject({ source: RAMEN.url, _inboxId: 5, ingredients: '250 g pasta\n2 el pesto' });
 });
+
+/* ---------- Tester, ronde 2 ---------- */
+
+test('onderdeelkopje dat met De of En begint is geen andere taal: niets valt weg', () => {
+  const r = lees('Burgers\nIngrediënten:\n500 g gehakt\n4 broodjes\nDe saus:\n3 el mayonaise\n1 el mosterd\nBereiding:\nBak de burgers.\nMeng de saus.');
+  expect(r.ing).toEqual(['500 g gehakt', '4 broodjes', '# De saus', '3 el mayonaise', '1 el mosterd']);
+  expect(r.doe).toEqual(['Bak de burgers.', 'Meng de saus.']);
+  expect(lees('Traybake\nIngrediënten:\n600 g aardappel\n1 ui\nBereiding:\nSnijd alles.\nDe oven in.\n30 minuten bakken.').doe).toEqual(['Snijd alles.', 'De oven in.', '30 minuten bakken.']);
+});
+
+test('een bereik met spaties houdt beide getallen', () => {
+  expect(lees('Soep\nIngrediënten:\n2 - 3 el olie\n1 - 2 tenen knoflook\nBereiding:\nFruit de knoflook.').ing).toEqual(['2 - 3 el olie', '1 - 2 tenen knoflook']);
+});
+
+test('alles op één regel met kopjes in kleine letters', () => {
+  const r = lees('easy tuna pasta ingredients: 200g pasta, 1 can tuna, 2 tbsp mayo method: boil pasta. mix it all.');
+  expect(r.ing).toEqual(['200g pasta', '1 can tuna', '2 tbsp mayo']);
+  expect(r.doe.length).toBeGreaterThan(0);
+});
+
+test('warm water en stir fry sauce zijn ingrediënten, geen stap', () => {
+  expect(lees('Flatbread\nIngredients:\n300g flour\nwarm water to knead\nstir fry sauce\nsalt\nMethod:\nKnead and fry.').ing).toEqual(['300g flour', 'warm water to knead', 'stir fry sauce', 'salt']);
+});
+
+test('korte stappen met het werkwoord achteraan staan niet bij de ingrediënten', () => {
+  expect(lees('Pompoensoep\nIngrediënten:\n1 pompoen\n1 ui\n500 ml bouillon\n\nUi fruiten.\nPompoen toevoegen.\nAlles pureren.').ing).toEqual(['1 pompoen', '1 ui', '500 ml bouillon']);
+});
+
+test('hele webpagina met reacties eronder: de naam en de ingrediënten blijven', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const tekst = 'Home\nRecepten\nStamppot\nEen heerlijke winterse stamppot waar iedereen blij van wordt, ook de kinderen.\nIngrediënten\n1 kg aardappelen\n500 g boerenkool\n1 rookworst\nVoedingswaarden\nenergie 600 kcal\nReacties\nLekker! Ik kook de aardappelen altijd in bouillon, doe dat ook eens.\nVoeg er 2 el mosterd aan toe.';
+  expect(await page.evaluate(t => Importer.fromPaste(t).title, tekst)).toBe('Stamppot');
+});

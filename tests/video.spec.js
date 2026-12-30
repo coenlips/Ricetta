@@ -473,3 +473,27 @@ test('een kreet achter een zin hapt geen letters weg, en een hoeveelheid blijft 
   expect(lees('Kaasding! ± 250 g kaas 2 el olie 1 tl zout Bak alles in de oven.').ing).toEqual(['± 250 g kaas', '2 el olie', '1 tl zout']);
 });
 
+
+test('ronde 6: "geniet" of "enjoy" als werkwoord aan het eind van een zin blijft staan', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  // gewoon plakken zonder kopjes: main houdt de zin heel
+  expect(await page.evaluate(() => Importer.fromPaste('Pasta\n250 g pasta\n100 g kaas\nTop with whatever toppings you enjoy.').steps)).toContain('you enjoy');
+  expect(await page.evaluate(() => Importer.fromCaption('Pasta\nIngrediënten:\n250 g pasta\nBereiding:\nServeer met het brood waar je van geniet').steps)).toContain('van geniet');
+});
+
+test('ronde 6: een hoeveelheid als "1 cup plus 2 tbsp", "2 to 3" of "1 and 1/2" wordt niet in tweeën geknipt', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const uit = await page.evaluate(() => [
+    Importer.fromPaste('Pancakes\n1 cup plus 2 tbsp flour, 1 egg, 1 cup milk\nFry.'),
+    Importer.fromCaption('Soup\nIngredients:\n2 to 3 tbsp cheese, 1/4 cup milk, 200 g flour\nMethod:\nBoil.'),
+    Importer.fromCaption('Cake\nIngredients:\n1 and 1/2 cups flour, 2 eggs, 100 g sugar\nMethod:\nBake.'),
+  ].map(r => r.ingredients.split('\n')[0]));
+  expect(uit).toEqual(['1 cup plus 2 tbsp flour', '2 to 3 tbsp cheese', '1 and 1/2 cups flour']);
+});
+
+test('ronde 6: naam voor de hoeveelheid ("bloem 200 g, suiker 100 g") houdt elk getal bij zijn eigen ingrediënt', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const ing = await page.evaluate(() => Importer.fromCaption('Taart\nIngrediënten:\nbloem 200 g, suiker 100 g, boter 50 g\nBereiding:\nBak.').ingredients.split('\n'));
+  expect(ing.find(x => x.includes('200'))).toContain('bloem');
+  expect(ing.find(x => x.includes('100'))).toContain('suiker');
+});

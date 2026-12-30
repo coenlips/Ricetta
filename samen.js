@@ -245,20 +245,33 @@ const Samen = (() => {
     for (const g of res.removed || []) {
       const l = lives.get(PRE + g.id);
       if (!l || going.has(l.id)) continue;
+      const again = !!recs.get(l.id).leaving;   // vorige keer viel het antwoord weg: misschien was dit toestel toen aan de beurt
+      if (!await Sync.syncFresh()) { stuck.add(l.id); continue; }   // eerst zeker weten dat het eigen lijstje bewaard kan worden
       await mark(l.id);
       const keep = (await Sync.call('samen_keep', { list: g.id })).ok;
-      if (keep || waiting(l.id)) await Samen.onGone?.(plain(l));
-      await forget(l.id); other = true;
+      if (await gone(l.id, keep || again)) other = true;
     }
-    // Op een ander toestel gestopt: hier ook weg. Maar niet zomaar als hier nog iets klaarstond, of als wij zelf aan het stoppen waren.
+    // Op een ander toestel gestopt: hier ook weg. Waren wij zelf aan het stoppen, dan wordt het hier een eigen lijstje.
     const now = new Set([...(res.lists || []), ...(res.removed || [])].map(s => PRE + s.id));
     for (const r of sent) if (!now.has(r.id) && recs.has(r.id) && !going.has(r.id)) {
-      const l = lives.get(r.id);
-      if (l && (recs.get(r.id).leaving || waiting(r.id))) await Samen.onGone?.(plain(l));
-      await forget(r.id); other = true;
+      if (await gone(r.id, !!recs.get(r.id).leaving)) other = true;
     }
     if (changed || other) await Samen.onChange?.(other);
     if (more) again = true;
+  }
+
+  // Je doet niet meer mee. all: van de hele lijst een eigen lijstje maken; anders alleen van wat hier nog niet was verstuurd.
+  // Lukt dat nu niet (geen verbinding voor de back-up), dan blijft alles staan tot de volgende ronde.
+  async function gone(id, all) {
+    const l = lives.get(id), rec = recs.get(id);
+    if (l && rec) {
+      const mine = new Set([...rec.queue, ...(inflight.get(id) || [])].filter(o => o.t === 'add').map(o => o.id));
+      if (await Samen.onGone?.(plain(l), { all, dev: rec.dev, unsent: copy(l.items.filter(i => mine.has(i.id))) }) === false) { stuck.add(id); return false; }
+      kept++;
+    }
+    stuck.delete(id);
+    await forget(id);
+    return true;
   }
 
   const take = (s, mine) => lock(PRE + s.id, async () => {
@@ -266,6 +279,7 @@ const Samen = (() => {
     const id = PRE + s.id;
     const rec = await DB.get(id) || { id, type: 'samen', dev: rnd(8), seq: 0, rev: 0, queue: [], base: {}, local: {} };
     rec.queue = rec.queue.filter(o => o.n > s.ack);
+    if (rec.leaving && !going.has(id) && Date.now() - rec.leaving > 60000) delete rec.leaving;   // stoppen was niet gelukt: je doet nog gewoon mee
     if (s.reset || s.rev >= rec.rev) {   // een antwoord dat later binnenkomt dan een nieuwer: overslaan
       if (s.full) rec.base = {};
       for (const i of s.items) if (i.d) delete rec.base[i.id]; else rec.base[i.id] = i;
@@ -297,17 +311,22 @@ const Samen = (() => {
     // Bestaat de lijst al (het antwoord van de server viel de vorige keer weg)? Dan alles erop wat er nog niet op staat.
     const live = lives.get(id), there = new Set(live.items.map(i => i.id));
     live.items = [...live.items, ...copy(l.items.filter(i => !there.has(i.id)))];
+    if (!live.sources?.length) live.sources = copy(l.sources || []);
+    if (!live.card) live.card = l.card;
     await save(live);
     return live;
   }
   // Eerst een merkje op het toestel, dan pas de server. Valt het antwoord weg, dan ziet run() aan het merkje dat er nog een eigen
   // lijstje van gemaakt moet worden. Het record gaat pas weg als dat eigen lijstje er is.
   const going = new Set();
-  const mark = id => lock(id, async () => { const rec = await DB.get(id); if (rec) { rec.leaving = true; await DB.rawPut(rec); recs.set(id, rec); } });
+  const stuck = new Set();   // lijsten waar nog een eigen lijstje van gemaakt moet worden, maar dat lukte net niet
+  let kept = 0;   // hoe vaak er hier een eigen lijstje is gemaakt: dan moet er voor het uitloggen nog een back-up
+  const mark = id => lock(id, async () => { const rec = await DB.get(id); if (rec) { rec.leaving = Date.now(); await DB.rawPut(rec); recs.set(id, rec); } });
   const plain = l => ({ ...l, items: copy(l.items), sources: copy(l.sources || []) });
   async function leave(l, keepOwn) {
     await sync(); if (waiting(l.id)) await sync();
     if (waiting(l.id)) throw new Error(tt('Nog niet alles is verstuurd. Probeer het zo opnieuw.'));
+    if (!await Sync.syncFresh()) throw new Error(tt('Geen verbinding met de server.'));   // eerst gelijk met je andere toestellen
     going.add(l.id);
     try {
       await mark(l.id);
@@ -331,16 +350,17 @@ const Samen = (() => {
   // Het standaardlijstje verwijst naar een lijst die dit toestel nog niet kent (net gedeeld op een ander toestel): één keer navragen
   const asked = new Set();
   function want(id) { if (isId(id) && !lives.has(id) && !asked.has(id)) { asked.add(id); soon(50); } }
-  // Voor het uitloggen: is alles verstuurd?
+  // Voor het uitloggen: is alles verstuurd, en is er niets dat nog een eigen lijstje moet worden?
   async function flush() {
     if (!recs.size) return true;
     await sync(); if ([...recs.keys()].some(waiting)) await sync();
-    return ![...recs.keys()].some(waiting);
+    return ![...recs.values()].some(r => waiting(r.id) || stuck.has(r.id) || (r.leaving && error));
   }
+  const settle = async () => { while (busy) await busy; };
   function tell() { listeners.forEach(fn => { try { fn(); } catch { /* */ } }); }
   const clear = DB.clear;
   DB.clear = async () => {
-    epoch++; [recs, lives, prevs, inflight].forEach(m => m.clear()); asked.clear();
+    epoch++; [recs, lives, prevs, inflight, stuck].forEach(m => m.clear()); asked.clear();
     try { Object.keys(localStorage).filter(k => k.startsWith(NET)).forEach(k => localStorage.removeItem(k)); } catch { /* */ }
     can = false; error = ''; return clear(); };
 
@@ -351,6 +371,6 @@ const Samen = (() => {
   addEventListener('online', () => soon(300));
   soon(1500);   // bij het openen van de app: doe je op een ander toestel al mee met een lijst?
 
-  return { PRE, isId, from, want, save, sync, soon, open, adopt, leave, kick, flush, waiting, newId: () => rnd(12), can: () => can && online(), error: () => error, old: () => old,
+  return { PRE, isId, from, want, save, sync, soon, open, adopt, leave, kick, flush, settle, kept: () => kept, drop: sid => Sync.call('samen_leave', { list: sid }).catch(() => {}), waiting, newId: () => rnd(12), can: () => can && online(), error: () => error, old: () => old,
     listen: fn => { listeners.add(fn); return () => listeners.delete(fn); }, onChange: null, onGone: null, _diff: diff, _view: view };
 })();

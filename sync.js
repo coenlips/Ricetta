@@ -96,9 +96,14 @@ const Sync = (() => {
   // gebruiker niets van jou ziet. Lukt de back-up niet, dan geeft dit false (tenzij force).
   async function signOut({ force = false } = {}) {
     if (session && !force) {
-      await syncNow();
-      if (read(LS.error, null) || read(LS.deletes, []).length) return false;
-      if (typeof Samen !== 'undefined' && !await Samen.flush()) return false;   // gedeelde boodschappenlijst: ook alles verstuurd?
+      // Eerst de gedeelde boodschappenlijsten: daar kan nog een eigen lijstje uit komen, en dat moet mee in de back-up
+      const S = typeof Samen !== 'undefined' ? Samen : null;
+      for (let n = 0, kept = -1; n < 3 && S?.kept() !== kept; n++) {
+        kept = S?.kept();
+        if (S && !await S.flush()) return false;
+        if (!await syncFresh() || read(LS.deletes, []).length) return false;
+        if (S) await S.settle();   // liep er net nog een ronde? Dan kan er weer iets bij zijn gekomen
+      }
     }
     if (session) api('logout', {}).catch(() => {});
     session = null;

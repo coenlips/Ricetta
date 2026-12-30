@@ -342,7 +342,8 @@ test('app dicht vlak voor de boodschappen op de gedeelde lijst staan: daarna sta
   await a.reload(); await gelijk(a);
   await zie(a, 'melk, brood');
   await expect(a.locator('#samenInfo')).toBeVisible();
-  expect((await a.evaluate(() => Shopping.listsInfo())).filter(l => l.name === 'Halverwege').length).toBe(1);
+  await expect.poll(async () => (await a.evaluate(async () => (await DB.all()).filter(r => r.name === 'Halverwege').length))).toBe(1);
+  await zie(a, 'melk, brood', 'na het opruimen');
 });
 
 test('antwoord valt weg bij het stoppen: het wordt een eigen lijstje, ook als het de laatste was', async ({ browser }) => {
@@ -393,9 +394,135 @@ test('op een ander toestel gestopt terwijl hier nog iets klaarstond: dat blijft 
   await tel.click('#samenInfo'); await tel.click('#samenStop'); await expect(tel.locator('#samenInfo')).toHaveCount(0);
   await ipad.context().setOffline(false);
   await gelijk(ipad);
-  await zie(ipad, 'melk, taart');
-  await ipad.evaluate(() => Sync.syncNow());
-  expect((await eigenLijst(ipad, 'Klaar')).join('|')).toContain('taart');
+  await zie(ipad, 'taart', 'wat nog niet verstuurd was, op een eigen lijstje');
+  await expect(ipad.locator('#shopName')).toHaveText('Klaar (van dit toestel)');
+  await backup(tel); await backup(ipad); await backup(tel);
+  expect(await alles(ipad)).toBe('melk,taart'); expect(await alles(tel)).toBe('melk,taart');
+});
+
+// Alle lijstjes op een toestel, en wat er na het uitloggen en opnieuw inloggen (dus uit de back-up) nog staat
+const alles = page => page.evaluate(async () => (await DB.all()).filter(r => r.id.startsWith('__shopping')).flatMap(r => r.items || []).map(i => i.name).sort().join());
+const backup = async page => { await page.evaluate(async () => { await Sync.syncFresh(); await Sync.syncFresh(); }); };
+
+// Telefoon en iPad van dezelfde persoon. De iPad loopt achter; de telefoon gaat door, stopt met delen en gaat weer door.
+for (const [soort, naam] of [['gewoon lijstje', 'Weekend'], ['standaardlijstje', '']])
+  for (const [reden, taart] of [['er stond nog iets klaar', true], ['alleen een vinkje stond klaar', false], ['stoppen was hier eerder mislukt', false]])
+    for (const volgorde of ['lijst eerst', 'back-up eerst', 'app openen']) test(`tweede toestel loopt achter (${soort}, ${reden}, ${volgorde}): niets van de telefoon raakt weg`, async ({ browser }) => {
+      const u = await nieuw('Baas'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${u.id}`);
+      const tel = await telefoon(browser, u);
+      if (naam) { await tel.evaluate(async n => { await Shopping.createList(n, { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); }, naam); await expect(tel.locator('#shopName')).toHaveText(naam); }
+      await typ(tel, 'melk'); await delen(tel, await telefoon(browser, await nieuw('Bram'))); await gelijk(tel); await backup(tel);
+      const ipad = await telefoon(browser, u);
+      await gelijk(ipad); await backup(ipad);
+      await ipad.evaluate(async () => { await Shopping.switchTo(Shopping.listsInfo().find(l => l.samen).id); Shopping.render(document.querySelector('#view')); });
+      await zie(ipad, 'melk', 'iPad');
+      if (reden.startsWith('stoppen')) {
+        await ipad.route('**/api.php?action=samen_leave*', r => r.abort());
+        await ipad.click('#samenInfo'); await ipad.click('#samenStop'); await expect(ipad.locator('[data-err]')).toBeVisible();
+        await ipad.evaluate(() => document.querySelectorAll('.sheet [data-close]').forEach(x => x.click()));
+      }
+      await ipad.context().setOffline(true);
+      if (taart) await typ(ipad, 'taart'); else if (reden.startsWith('alleen')) await tik(ipad, 'melk');
+      await typ(tel, 'kaas'); await gelijk(tel);
+      await tel.click('#samenInfo'); await tel.click('#samenStop'); await expect(tel.locator('#samenInfo')).toHaveCount(0);
+      await typ(tel, 'wijn'); await backup(tel);
+      await ipad.waitForTimeout(50);
+      if (volgorde === 'app openen') { await ipad.waitForTimeout(400); await ipad.context().setOffline(false); await ipad.reload(); await ipad.waitForTimeout(3500); }
+      else { await ipad.context().setOffline(false); await ipad.evaluate(async lijst => { if (lijst) { await Samen.sync(); await Sync.syncFresh(); } else { await Sync.syncFresh(); await Samen.sync(); } }, volgorde === 'lijst eerst'); }
+      await gelijk(ipad); await backup(ipad); await backup(tel); await backup(ipad);
+      const wil = ['kaas', 'melk', ...(taart ? ['taart'] : []), 'wijn'].join();
+      expect(await alles(tel), 'telefoon').toBe(wil);
+      expect(await alles(ipad), 'iPad').toBe(wil);
+      expect([...tel.fouten, ...ipad.fouten]).toEqual([]);
+    });
+
+test('opnieuw meedoen en weer stoppen: het eigen lijstje van de vorige keer blijft ook', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Twee keer', ['thee']);
+  await typ(b, 'eigen'); await gelijk(b);
+  await b.click('#samenInfo'); await b.click('#samenStop'); await expect(b.locator('#samenInfo')).toHaveCount(0);
+  await typ(b, 'alleen van mij');
+  await gelijk(a);
+  await a.click('#samenInfo'); await a.click('#samenInvite'); await expect(a.locator('#invCode')).toBeVisible();
+  const code = await a.locator('#invCode').textContent();
+  await b.evaluate(c => { location.hash = '#/samen/' + c; }, code.replace('-', '')); await b.click('[data-yes]');
+  await expect(b.locator('#samenInfo')).toBeVisible();
+  await typ(b, 'tweede keer'); await gelijk(b);
+  await b.click('#samenInfo'); await b.click('#samenStop'); await expect(b.locator('#samenInfo')).toHaveCount(0);
+  expect(await alles(b)).toBe('alleen van mij,eigen,eigen,thee,thee,tweede keer');
+});
+
+test('uitloggen terwijl je net bent weggehaald: je eigen kopie zit in de back-up', async ({ browser }) => {
+  const baas = await nieuw('Baas'), bram = await nieuw('Bram'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${baas.id}`);
+  const a = await telefoon(browser, baas), b = await telefoon(browser, bram);
+  await a.evaluate(async () => { await Shopping.createList('Uit', { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); });
+  await expect(a.locator('#shopName')).toHaveText('Uit');
+  await typ(a, 'thee', 'koffie'); await delen(a, b); await gelijk(b); await backup(b);
+  await b.route('**/api.php?action=samen_sync*', r => r.abort());   // Bram merkt het nog niet
+  await gelijk(a); await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await b.unroute('**/api.php?action=samen_sync*');
+  expect(await b.evaluate(() => Sync.signOut())).toBe(true);
+  const later = (await S.call('login', { name: bram.name, password: bram.password })).data;
+  const nieuwToestel = await telefoon(browser, { ...bram, token: later.token });
+  await backup(nieuwToestel);
+  expect(await alles(nieuwToestel)).toBe('koffie,thee');
+});
+
+test('uitloggen na een weggevallen antwoord op stoppen: alles zit in de back-up', async ({ browser }) => {
+  const u = await nieuw('Baas'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${u.id}`);
+  const a = await telefoon(browser, u);
+  await a.evaluate(async () => { await Shopping.createList('Laatste', { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); });
+  await expect(a.locator('#shopName')).toHaveText('Laatste');
+  await typ(a, 'thee', 'koffie'); await gelijk(a);
+  await a.click('#shopLists'); await a.click('[data-act=samen]'); await a.click('#samenStart'); await expect(a.locator('#invCode')).toBeVisible();
+  await a.evaluate(() => document.querySelectorAll('.sheet [data-close]').forEach(x => x.click()));
+  await gelijk(a);
+  const keer = await antwoordWeg(a, 'samen_leave');
+  await a.click('#samenInfo'); await a.click('#samenStop'); await expect.poll(keer).toBe(1);
+  await expect(a.locator('[data-err]')).toBeVisible();
+  expect(await a.evaluate(() => Sync.signOut())).toBe(true);
+  const later = (await S.call('login', { name: u.name, password: u.password })).data;
+  const b = await telefoon(browser, { ...u, token: later.token });
+  await backup(b);
+  expect(await alles(b)).toBe('koffie,thee');
+});
+
+test('half gelukt delen: een late boodschap, gerechten en klantkaart gaan mee, en standaard maken of verwijderen gaat goed', async ({ browser }) => {
+  const u = await nieuw('Baas'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${u.id}`);
+  const a = await telefoon(browser, u);
+  const klaar = async naam => { await a.evaluate(async n => { await Shopping.createList(n, { emoji: '🛒', color: 'rood', card: 'c1' }); Shopping.render(document.querySelector('#view')); }, naam); await expect(a.locator('#shopName')).toHaveText(naam); };
+  const mislukt = async () => {
+    await a.context().route('**/api.php?action=samen_sync*', r => r.abort());
+    let keer = 0;
+    await a.context().route('**/api.php?action=samen_create*', async r => { if (r.request().method() === 'POST' && !keer++) { await r.fetch(); await r.abort(); } else await r.continue(); });
+    await a.click('#shopLists'); await a.click('[data-act=samen]'); await a.click('#samenStart'); await expect(a.locator('[data-err]')).toBeVisible();
+    await a.evaluate(() => document.querySelectorAll('.sheet [data-close]').forEach(x => x.click()));
+    await a.context().unroute('**/api.php?action=samen_create*');
+  };
+  const verder = async () => { await a.context().unroute('**/api.php?action=samen_sync*'); await a.evaluate(async () => { await Samen.sync(); }); await a.waitForTimeout(1500); await gelijk(a); };
+  // Gerechten en klantkaart
+  await klaar('Eten');
+  await a.evaluate(() => Shopping.addFromRecipe(['400 g pasta'], 1, 'Pasta pesto', { recipeId: 'x1', servings: 4 }, Shopping.listsInfo().find(l => l.name === 'Eten').id));
+  await gelijk(a); await mislukt();
+  // Er komt iets bij terwijl het delen wordt afgemaakt: precies tussen lezen en weghalen
+  await a.evaluate(() => { const put = DB.rawPut; let een = true; DB.rawPut = async r => { if (een && r.id.startsWith('__sl-') && r.queue?.length) { een = false; const p = (await DB.all()).find(x => x.name === 'Eten' && x.sid); if (p) { p.items.push({ id: 'laat1', name: 'laat', qty: null, unit: '', checked: false, from: [] }); await put(p); } } return put(r); }; });
+  await verder();
+  const l = await a.evaluate(async () => { await Shopping.load(); const s = Samen.from(await DB.all()).find(x => x.name === 'Eten'); return { items: s.items.map(i => i.name).sort(), card: s.card, bron: s.sources.map(x => x.title) }; });
+  expect(l).toEqual({ items: ['laat', 'pasta'], card: 'c1', bron: ['Pasta pesto'] });
+  // Standaard maken: het goede lijstje wordt gedeeld
+  await a.evaluate(async () => { await Shopping.switchTo('__shopping'); Shopping.render(document.querySelector('#view')); }); await expect(a.locator('#shopName')).toHaveText('Boodschappen');
+  await typ(a, 'prive');
+  await klaar('Delen'); await typ(a, 'samen'); await gelijk(a); await mislukt();
+  await a.evaluate(async () => { await Shopping.makeDefault(Shopping.listsInfo().find(x => x.name === 'Delen').id); });
+  await verder();
+  expect(await a.evaluate(async () => Samen.from(await DB.all()).filter(x => x.name === 'Delen').map(s => s.items.map(i => i.name).join()))).toEqual(['samen']);
+  expect((await a.evaluate(async () => (await DB.all()).filter(r => r.id.startsWith('__shopping') && r.name === 'Boodschappen').map(r => r.items.map(i => i.name).join())))).toEqual(['prive']);
+  // Verwijderen: er blijft geen lege gedeelde lijst over
+  await klaar('Weg'); await typ(a, 'x'); await gelijk(a); await mislukt();
+  await a.evaluate(async () => { await Shopping.deleteList(Shopping.listsInfo().find(x => x.name === 'Weg').id); });
+  await expect.poll(() => Number(S.sql("SELECT COUNT(*) n FROM recepten_samen_lists WHERE name = 'Weg'")[0].n)).toBe(0);
+  await verder();
+  expect(await a.evaluate(() => Shopping.listsInfo().map(x => x.name))).not.toContain('Weg');
+  expect(a.fouten).toEqual([]);
 });
 
 test('half getypte tekst blijft staan als er iets van de ander binnenkomt', async ({ browser }) => {

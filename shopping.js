@@ -48,7 +48,7 @@ const Shopping = (() => {
     if (lists[0].main) Samen.want(lists[0].main);
     // Delen dat halverwege bleef steken (het antwoord viel weg, of de app ging dicht): alsnog afmaken
     const half = lists.find(l => l.sid && lists.some(x => x.id === Samen.PRE + l.sid));
-    if (half) finishSamen(half.id).then(reload, () => {});
+    if (half && !finishing) Sync.syncFresh().then(ok => ok && finishSamen(half.id).then(reload)).catch(() => {});   // eerst gelijk met je andere toestellen
     return list;
   }
   async function save() {
@@ -87,7 +87,7 @@ const Shopping = (() => {
     const empty = hidden(a);
     delete a.main;
     a.name = nameOf(a); a.emoji = emojiOf_(a); a.color = colorKey(a); b.color = colorKey(b);
-    for (const k of ['name', 'emoji', 'color', 'card', 'items', 'sources']) { const t = a[k]; if (b[k] === undefined) delete a[k]; else a[k] = b[k]; if (t === undefined) delete b[k]; else b[k] = t; }
+    for (const k of ['name', 'emoji', 'color', 'card', 'items', 'sources', 'sid']) { const t = a[k]; if (b[k] === undefined) delete a[k]; else a[k] = b[k]; if (t === undefined) delete b[k]; else b[k] = t; }
     await DB.put(a); if (empty) await DB.remove(b.id); else await DB.put(b);
     setCur(cur === id ? ID : cur === ID ? id : cur);
     await load();
@@ -98,6 +98,8 @@ const Shopping = (() => {
     await loadAll();
     const refs = (lists.find(l => l.id === id)?.items || []).filter(i => !i.checked).flatMap(i => i.refs || []);
     if (refs.length) { lists[0].dropped = [...new Set([...(lists[0].dropped || []), ...refs])].slice(-500); await DB.put(lists[0]); }
+    const sid = lists.find(l => l.id === id)?.sid;
+    if (sid) Samen.drop(sid);   // delen was half gelukt: de lege gedeelde lijst ook weg
     await DB.remove(id);
     if (curId() === id) setCur(mainId());
     await load();
@@ -2073,10 +2075,28 @@ const Shopping = (() => {
   async function reload() { const was = list; await load(); if (list !== was) redrawNow(); else refresh(); }
   Samen.onChange = async other => { if (other) await reload(); else refresh(); };
   // Weggehaald door de maker
-  Samen.onGone = async l => { const n = nameOf(l); await keepOwn(l); toast(tt('Je doet niet meer mee met {l}. De boodschappen staan nu op een eigen lijstje.', { l: n })); };
+  // Weggehaald of gestopt. De back-up gaat steeds om hele lijstjes en de laatste wint. Daarom eerst kijken of een ander toestel van jou
+  // er al een eigen lijstje van maakte (kept), en dat nooit overschrijven: wat hier nog niet was verstuurd, krijgt dan een eigen lijstje.
+  Samen.onGone = async (l, { all, dev, unsent }) => {
+    const n = nameOf(l);
+    if (all) {
+      if (!await Sync.syncFresh()) return false;
+      await loadAll();
+      if (!lists[0].kept?.includes(keptKey(l))) { await keepOwn(l); toast(tt('Je doet niet meer mee met {l}. De boodschappen staan nu op een eigen lijstje.', { l: n })); return true; }
+    }
+    if (unsent.length) {
+      const id = `${ID}-s${l.id.slice(Samen.PRE.length)}-${dev}`;
+      await DB.put({ id, type: 'shoplist', createdAt: Date.now(), name: tt('{l} (van dit toestel)', { l: n }).slice(0, 60), emoji: l.emoji, color: l.color, items: unsent, sources: [] });
+      if (curId() === l.id) setCur(id);
+      toast(tt('Je doet niet meer mee met {l}. Wat hier nog niet was verstuurd, staat op een eigen lijstje.', { l: n }));
+    }
+    return true;
+  };
 
   // Dit lijstje gaan delen: de boodschappen verhuizen naar de gedeelde lijst
   async function startSamen() {
+    if (list.samen) return list;
+    if (!await Sync.syncFresh()) throw new Error(tt('Geen verbinding met de server.'));   // eerst gelijk met je andere toestellen
     let l = list;
     if (l.samen) return l;
     if (l.items.some(i => i.refs?.length)) throw new Error(tt('Op dit lijstje staan boodschappen uit je Paklijst. Die kunnen niet op een gedeelde lijst.'));
@@ -2092,29 +2112,37 @@ const Shopping = (() => {
   // De boodschappen naar de gedeelde lijst, en dan pas het gewone lijstje weg
   let finishing = null;
   function finishSamen(id) {
-    return finishing = (finishing || Promise.resolve()).catch(() => {}).then(() => moveToSamen(id));
+    const p = finishing = (finishing || Promise.resolve()).catch(() => {}).then(() => moveToSamen(id));
+    p.catch(() => {}).then(() => { if (finishing === p) finishing = null; });
+    return p;
   }
   async function moveToSamen(id) {
     await loadAll();   // opnieuw: intussen kan er iets bij zijn gekomen
     const l = lists.find(x => x.id === id);
     if (!l?.sid) return;   // al gebeurd
-    const live = await Samen.adopt(l, { name: nameOf(l), emoji: emojiOf_(l), color: colorKey(l) });
+    const look = { name: nameOf(l), emoji: emojiOf_(l), color: colorKey(l) }, live = await Samen.adopt(l, look);
+    const now = await DB.get(id);   // intussen nog iets bij gekomen? Dat gaat ook mee
+    if (now?.items?.some(i => !l.items.some(x => x.id === i.id))) await Samen.adopt({ ...now, sid: l.sid }, look);
     if (id === ID) { ['name', 'emoji', 'color', 'card', 'sources', 'sid'].forEach(k => { delete l[k]; }); l.items = []; l.main = live.id; await DB.put(l); }
     else await DB.remove(id);
     lists = lists.filter(x => x.id !== id || id === ID); if (!lists.includes(live)) lists.push(live);
     if (curId() === id) setCur(live.id);
   }
+  // Per keer dat je meedoet een andere sleutel (createdAt is hier het moment van meedoen): na opnieuw meedoen en stoppen is het een nieuw lijstje
+  const keptKey = l => `${l.id.slice(Samen.PRE.length)}-${Number(l.createdAt || 0).toString(36)}`;
   // Stoppen: wat erop staat blijft van jou, als eigen lijstje
   async function keepOwn(l) {
     await loadAll();
     const h = lists[0], was = h.main === l.id, cur = curId();
     const own = { name: l.name, emoji: l.emoji, color: l.color, card: l.card, items: JSON.parse(JSON.stringify(l.items)), sources: JSON.parse(JSON.stringify(l.sources || [])) };
     let id = ID;
-    if (!was && own.items.length && own.items.every(i => h.items.some(x => x.id === i.id))) return;   // stond er al (de app ging dicht net voor het opruimen)
+    const key = keptKey(l);
+    if (h.kept?.includes(key)) return;   // al gedaan (de app ging dicht net voor het opruimen)
+    h.kept = [...(h.kept || []), key].slice(-30);   // je andere toestellen zien hieraan dat dit al gebeurd is
     if (was) delete h.main;
     if (was && !h.items.length) Object.assign(h, own);
-    else { id = `${ID}-s${l.id.slice(Samen.PRE.length)}`; await DB.put({ id, type: 'shoplist', createdAt: l.createdAt || Date.now(), ...own }); }
-    if (was) await DB.put(h);
+    else { id = `${ID}-s${key}`; await DB.put({ id, type: 'shoplist', createdAt: l.createdAt || Date.now(), ...own }); }
+    await DB.put(h);
     if (cur === l.id) { try { if (id === ID) localStorage.removeItem(CUR); else localStorage.setItem(CUR, id); } catch { /* geen opslag */ } }
   }
   // Net meegedaan met een lijst via een uitnodiging: die openen. Was je eigen lijstje leeg, dan wordt dit het standaardlijstje.

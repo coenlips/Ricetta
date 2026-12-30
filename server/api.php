@@ -1493,11 +1493,11 @@ function timer_soon(): bool {
     return (bool) $st->fetchColumn();
 }
 
-// Elke zondag vanaf 18:00 (Nederlandse tijd) één mail naar de beheerder. Wordt aangeroepen door de cronjob.
+// Elke zaterdag vanaf 18:00 (Nederlandse tijd) één mail naar de beheerder, zodat de cijfers er zondagochtend zijn. Wordt aangeroepen door de cronjob.
 // Lukt versturen niet, dan nog hooguit twee keer proberen, met minstens een half uur ertussen.
 function send_week_mail(?DateTimeImmutable $now = null): string {
     $now ??= new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam'));
-    if ($now->format('N') !== '7' || (int) $now->format('G') < 18) return 'nog niet';
+    if ($now->format('N') !== '6' || (int) $now->format('G') < 18) return 'nog niet';
     $pdo = db();
     $to = defined('ADMIN_EMAIL') && ADMIN_EMAIL ? (string) ADMIN_EMAIL
         : (string) ($pdo->query("SELECT email FROM recepten_users WHERE is_admin = 1 AND email IS NOT NULL ORDER BY id LIMIT 1")->fetchColumn() ?: '');

@@ -334,3 +334,30 @@ test('eigen kopje met een hekje blijft een kopje bij plakken', async ({ page }) 
   const d = await page.evaluate(() => Importer.fromPaste('Wraps\nIngrediënten\n300 g kip\n#Voor de saus\n100 g #volle yoghurt\nBereiding\nBak de kip.'));
   expect(d.ingredients).toBe('300 g kip\n#Voor de saus\n100 g volle yoghurt');
 });
+
+/* ---------- Tester, ronde 3 ---------- */
+
+test('een stap die op een oproep lijkt blijft staan', () => {
+  expect(lees('Meringue\nIngrediënten:\n3 eiwitten\n150 g suiker\nBereiding:\nSla het eiwit stijf.\nBak 1 uur.\nDeel deze in 8 porties.').doe).toEqual(['Sla het eiwit stijf.', 'Bak 1 uur.', 'Deel deze in 8 porties.']);
+  expect(lees('Ramen\nIngredients:\n2 packs noodles\n2 eggs\nMethod:\nFollow the packet instructions for the noodles.\nTop with the eggs.').doe).toEqual(['Follow the packet instructions for the noodles.', 'Top with the eggs.']);
+});
+
+test('ingrediënten die met whole beginnen blijven staan', () => {
+  expect(lees('Porridge\nIngredients:\n50g oats\nwhole milk\nwhole almonds\nhoney\nMethod:\nCook gently.').ing).toEqual(['50g oats', 'whole milk', 'whole almonds', 'honey']);
+});
+
+test('eiwit, protein en kcal achter een ingrediënt: het blijft een ingrediënt', () => {
+  expect(lees('Macarons\nIngrediënten:\n100 g eiwit\n120 g amandelmeel\nBereiding:\nKlop het eiwit stijf.').ing).toEqual(['100 g eiwit', '120 g amandelmeel']);
+  expect(lees('Protein ice cream\nIngredients:\n30g protein\n1 frozen banana\nMethod:\nBlend it all.').ing).toEqual(['30g protein', '1 frozen banana']);
+  expect(lees('Wrap\nIngredients:\n1 tortilla (180 kcal)\n150g chicken breast (165 kcal)\nlettuce\nMethod:\nFill the wrap.').ing).toEqual(['1 tortilla (180 kcal)', '150g chicken breast (165 kcal)', 'lettuce']);
+});
+
+test('een onderdeel met de ingrediënten achter de dubbele punt komt niet bij de bereiding', () => {
+  expect(lees('Kapsalon\nIngrediënten:\n800 g friet\nSaus: 3 el mayo, 2 el yoghurt, 1 teen knoflook\nBereiding:\nBak de friet.').doe).toEqual(['Bak de friet.']);
+});
+
+test('webpagina zonder kopje Bereiding: de naam blijft die van het recept', async ({ page }) => {
+  await openApp(page, { recipes: 0 });
+  const tekst = 'Home\nStamppot\nIngrediënten\n1 kg aardappelen\n500 g boerenkool\nKook de aardappelen 20 minuten.\nStamp alles fijn.\nReacties\nLekker!';
+  expect(await page.evaluate(t => Importer.fromPaste(t).title, tekst)).toBe('Stamppot');
+});

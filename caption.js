@@ -3,7 +3,8 @@
 /* Recept uit de tekst onder een video (Instagram, TikTok) of uit een rommelige geplakte tekst.
    Zulke teksten hebben zelden nette kopjes: emoji's, hashtags, een praatje vooraf, 'sla op voor later' achteraf, en de
    ingrediënten soms op één regel. Alles gebeurt op het toestel, zonder AI-dienst en zonder te vertalen.
-   read(tekst) geeft { title, description, servings, ingredients, steps, notes } met lege velden als er iets niet gevonden is. */
+   read(tekst) geeft { title, description, servings, ingredients, steps, notes } met lege velden als er iets niet gevonden is.
+   Bij twijfel gaat er niets weg: elke regel die nergens terechtkwam, staat aan het eind bij de notities (zie 'Niets kwijt'). */
 const Caption = (() => {
   const EMOJI = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\u{200D}\u{FE0F}\u{20E3}\u{E0020}-\u{E007F}])+/gu;
   const L = 'A-Za-zÀ-ÿ', END = `(?![${L}])`;
@@ -32,7 +33,14 @@ const Caption = (() => {
   const WEIGHT = new RegExp(`(?:^|[\\s(])${NUM}\\s*${UNIT}${END}`, 'i');
   // Tijd, oventemperatuur en voedingswaarde: geen ingrediënt
   const TIME = /^\D{0,14}?\d+(?:\s*[-–]\s*\d+)?\s*(?:min(?:uten|uut|utes?|uti|s)?|uur|uren|u|hours?|hrs?|h|ore|ora|stunden?|heures?|horas?|graden|grad|degrees?|gradi|degr[eé]s|°|º|kcal|cal(?:ories|orie[eë]n)?)(?![A-Za-zÀ-ÿ])/i;
-  const NUTRI = /(?:\d\s*kcal\b|^\d+\s*g(?:r|ram)?\s*(?:eiwit(?:ten)?|protein|koolhydraten|carbs|vet(?:ten)?|fat|vezels|fib(?:er|re))$|^(?:macro['’]?s?|voedingswaarden?|calorie[eë]n|calories|kcal|eiwit(?:ten)?|protein|koolhydraten|carbs|vetten?|fat)(?![A-Za-zÀ-ÿ])[^A-Za-z]*(?:per\b.*|\d.*|:.*)$)/i;
+  // '450 kcal | 40g eiwit | 35g koolhydraten': alleen als er niets anders in de regel staat. '100 g eiwit' is een ingrediënt.
+  const NUTRI_WORD = /^(?:k?cal|kj|calorie[eë]n|calories|eiwit(?:ten)?|protein|koolhydraten|carbs|vet(?:ten)?|fat|vezels|fib(?:er|re)|suikers?|sugars?|macro['’]?s?|voedingswaarden?|energie|energy|totaal|total|per|portie|serving|persoon|stuk|wrap|kom|bowl|bord|voor|gram|ongeveer|circa|ca|en|and|het|de|hele|recept|nutrition|info|of|g|gr)$/i;
+  function isNutri(t, before) {
+    const w = t.match(/\p{L}[\p{L}'’]*/gu) || [];
+    if (!/\d/.test(t) || !w.length || !w.every(x => NUTRI_WORD.test(x))) return false;
+    const kinds = new Set(w.map(x => x.toLowerCase()).filter(x => /^(?:eiwit|protein|kool|carb|vet|fat|vezel|fib)/.test(x)));
+    return /\b(?:k?cal|kj|calor|macro|voedings|nutrition)/i.test(t) || kinds.size >= 2 || /^(?:eiwit|protein|kool|carb|vet|fat|vezel|fib)\p{L}*\s*:/iu.test(t) || (before && kinds.size > 0);
+  }
   const TASTE = '(?:to taste|for (?:garnish|garnishing|serving|topping)|naar smaak|(?:ter|voor|als|om te) garne\\w+|optional|optioneel|q\\.?\\s?b\\.?|zum garnieren|nach geschmack|au go[uû]t|pour servir|al gusto)';
 
   const STEPNO = /^(?:stap|step|schritt|[eé]tape|paso)?\s*(\d{1,2})\s*(?:[.):](?!\d)|[-–](?=\s+[^\d\s]))\s*/i;
@@ -41,7 +49,7 @@ const Caption = (() => {
   const NO_VERB = '(?:stir[- ]?fry|freeze[- ]dried|roast(?:ed)? (?:beef|chicken|pork|lamb|potato|pepper|garlic|tomato|red|peanut)|warm (?:water|melk|milk|broth|bouillon)|top (?:quality|sirloin|round)|bake?ing|bak en braad|bak ?(?:meel|boter|poeder)|roer ?bak|kook ?room|melt cheese|use by|season(?:ing|ed)|cook(?:ing|ed)|vet ?vrij|vries ?droog|snij ?bo(?:on|nen)|fruit (?:naar|van|to|of|for))';
   // Begint met wat je moet doen. 'Rasp van 1 citroen' en 'mix van sla' zijn wel ingrediënten.
   const VERB = new RegExp(`^(?:en |dan |daarna |vervolgens |ondertussen |intussen |tot slot |als laatste |and |then |next |finally |meanwhile |first |now )?(?!(?:rasp|schil|mix|rol|bak|slice|cut|dice|pers|week|vet|drizzle|spread|top)\\s+(?:van|of|voor)\\b|${NO_VERB})(?:`
-    + 'verwarm|snijd?|snipper|hak|rasp|schil|pel|was|kook|bak|braad|rooster|grill|frituur|gril|fruit|verhit|smelt|meng|mix|klop|roer|doe|voeg|schep|leg|laat|zet|haal|giet|breng|strooi|bestrooi|besprenkel|serveer|maak|neem|vul|rol|kneed|blend|pureer|halveer|verdeel|bestrijk|dek|spoel|marineer|garneer|week|plet|pers|vouw|stort|steek|houd|zorg|prak|prik|stoom|stoof|ontpit|ontdooi|pocheer|blancheer|karamelliseer|wok|sauteer|druk|spuit|spatel|hussel|duw|draai|keer|wrijf|dep|droog|koel|vries|zeef|gebruik|begin|start|verkruimel|bekleed|beleg|besmeer|smeer|verwijder|wacht|proef|bereid|herhaal|wikkel|knijp|kruid|vet'
+    + 'verwarm|deel|snijd?|snipper|hak|rasp|schil|pel|was|kook|bak|braad|rooster|grill|frituur|gril|fruit|verhit|smelt|meng|mix|klop|roer|doe|voeg|schep|leg|laat|zet|haal|giet|breng|strooi|bestrooi|besprenkel|serveer|maak|neem|vul|rol|kneed|blend|pureer|halveer|verdeel|bestrijk|dek|spoel|marineer|garneer|week|plet|pers|vouw|stort|steek|houd|zorg|prak|prik|stoom|stoof|ontpit|ontdooi|pocheer|blancheer|karamelliseer|wok|sauteer|druk|spuit|spatel|hussel|duw|draai|keer|wrijf|dep|droog|koel|vries|zeef|gebruik|begin|start|verkruimel|bekleed|beleg|besmeer|smeer|verwijder|wacht|proef|bereid|herhaal|wikkel|knijp|kruid|vet'
     + '|preheat|heat|cook|add|stir|chop|cut|slice|dice|bake|place|pour|bring|serve|combine|whisk|boil|fry|season|drain|grate|melt|simmer|spread|sprinkle|toss|peel|roast|let|put|take|remove|fold|knead|mash|crush|mince|beat|marinate|coat|cover|flip|reduce|rinse|soak|garnish|sa[uü]t[eé]|sear|steam|rub|press|begin|make|grease|spoon|scoop|drizzle|repeat|allow|turn|lower|transfer|use|assemble|layer|top|chill|refrigerate|freeze|strain|finish|warm'
     + '|schneide|koche|gib|mische|r[uü]hre|backe|erhitze|brate|w[uü]rze|serviere|lass|verr[uü]hre|vermische|sch[aä]le|heize'
     + '|m[eé]langez|ajoutez|coupez|pr[eé]chauffez|versez|enfournez|laissez|servez|mettez|faites|[eé]pluchez|m[eé]langer|ajouter|couper|pr[eé]chauffer|verser|faire'
@@ -50,9 +58,17 @@ const Caption = (() => {
   // Eindigt met wat je moet doen: 'Ui fruiten.', 'Spätzle kochen'. 'Olie om te bakken' is een ingrediënt.
   const VERB_END = new RegExp(`(?<!(?:^|\\s)(?:te|het|zum|zu|voor|om|for|to|de|der|die))\\s(?:fruiten|toevoegen|pureren|mengen|vermengen|koken|bakken|braden|snijden|hakken|roeren|doorroeren|kloppen|raspen|schillen|smelten|verwarmen|voorverwarmen|verhitten|serveren|bestrooien|strooien|invetten|afgieten|aanbakken|uitlekken|wassen|pellen|persen|stomen|grillen|roosteren|frituren|laten (?:\\S+ )?(?:staan|rusten|rijzen|koken|sudderen|afkoelen|intrekken|trekken|garen)|sudderen|kneden|uitrollen|verdelen|garneren|gieten|leggen|marineren|prakken|afmaken|opdienen|smullen|toedoen|doen|schudden|blenden|mixen|opwarmen|ontdooien|weken|koelen|invriezen|omdraaien|draaien|pruttelen|garen|bestrijken|besprenkelen|afblussen|blussen|binden|inkoken|overgieten|spatelen|onderspatelen|opkloppen|stampen|samenvoegen|kochen|braten|backen|schneiden|mischen|vermischen|r[uü]hren|verr[uü]hren|hinzuf[uü]gen|dazugeben|servieren|w[uü]rzen|sch[aä]len|vorheizen|anbraten|gie[sß]+en|k[oö]cheln|p[uü]rieren)[.!]?$`, 'i');
   // Praatjes die niet bij het recept horen: opslaan, volgen, reageren, reclame, eet smakelijk
-  const PROMO = /^(?:p\.?s\.?:?\s*)?(?:sla (?:dit|deze|hem|het|op)|bewaar (?:dit recept|deze|hem voor|voor later)|opslaan|volg(?: me| mij| ons| @|\b.{0,25}voor meer)|follow|folgt?\b|suivez|seguimi|seguite|save (?:this|it|for)|speicher|tag (?:je|iemand|a|your|someone)|deel (?:dit|deze|met)|stuur (?:dit|deze|door)|share (?:this|with)|like\b|reageer|laat (?:het )?(?:me |ons |hieronder |in de )|comment(?! faire)|link in|recept in|meer recepten|voor meer (?:recepten|inspiratie)|for more|(?:het )?(?:volledige |hele )?recept (?:vind|staat|in|hieronder|onder)|(?:full |the )?recipe (?:is )?(?:below|in|down|on)|op (?:mijn|onze|m'n) (?:site|website|blog)|kijk (?:hieronder|op)|eet ?smakelijk|smakelijk|smullen|guten app?etit|lasst es euch|buon appetito|bon app[eé]tit|buen provecho|enjoy|geniet|groetjes|liefs|xoxo|fijne? (?:weekend|dag|avond|zondag|feest)|happy (?:cooking|baking|weekend)|salva (?:il|la|questo|per)|guarda|sauvegarde|enregistre|abonnier|super simple|wat (?:zou|vind|is jouw)|wie (?:gaat|zou|lust)|welk\b.{0,60}\?|ga (?:je|jij)|have you|would you|what (?:do|would)|who|(?:gebruik (?:mijn |de )?|met (?:mijn |de )?|use (?:my )?)?(?:kortings?|discount )?code\b|(?:in )?(?:betaalde )?samenwerking|gesponsord|sponsored|advertentie|\*?ad\*?$)/i;
-  const NOTE = /^(?:tips?|notes?|notities|opmerking(?:en)?|let op|bewaar(?:tips?|advies)|serveertips?|variatie(?:tips?)?|hinweis|tipp|consiglio|astuce)\s*(?::\s*(.*)|)$/i;
-  const CODE = /\b(?:kortingscode|discount code|gebruik (?:mijn |de )?code|use (?:my )?code)\b/i;
+  const WHAT = '(?:recept(?:je)?|post|video|reel|filmpje|recipe|ricetta)';
+  const PROMO = new RegExp(`^(?:p\\.?s\\.?:?\\s*)?(?:(?:sla|bewaar) (?:dit |deze |hem |het |’m |'m )?(?:${WHAT} )?(?:zeker |even |snel |alvast |gerust )?(?:op\\b|voor (?:later|straks|de volgende))|(?:sla|bewaar) (?:dit|deze) ${WHAT}|opslaan(?: voor.*)?[.!]*$|volg(?:t)? (?:me|mij|ons|mijn|onze|@|voor)|volg\\b.{0,25}voor meer`
+    + `|follow (?:me|us|along|for|my|our|@)|follow[.!]*$|folgt? (?:mir|uns|f[uü]r)|suivez[- ](?:moi|nous)|segui(?:mi|ci|temi|teci)\\b|save (?:this |it |the )?(?:${WHAT} )?(?:for (?:later|next)|now|[.!]*$)|speicher\\b.{0,30}(?:ab|sp[aä]ter)|tag (?:je|iemand|a|your|someone|mij|me|die)\\b`
+    + `|deel (?:dit |deze |het |mijn )?(?:${WHAT}|met (?:je|iemand|een))|stuur (?:dit|deze|hem|het)\\b.{0,30}(?:door|naar|vriend)|share (?:this|with|it|your)\\b|like (?:en|and|&|deze|dit|this|als|if|for|voor)\\b|like[.!]*$|reageer\\b|laat (?:het |iets )?(?:me |ons |mij |hieronder )?(?:even |zeker )?(?:weten|achter in)|let me know|comment(?! faire)\\b|drop a\\b`
+    + `|link in|(?:het |volledige |hele )*recept (?:vind|staat|in de|hieronder|onder(?:aan)?\\b)|(?:the |full )*recipe (?:is )?(?:below|in (?:the )?(?:bio|caption|comments|description)|down|on)|meer recepten|voor meer (?:recepten|inspiratie|lekkers)|for more\\b|op (?:mijn|onze|m'n) (?:site|website|blog)|kijk (?:hieronder|op (?:mijn|onze|www|de))`
+    + `|(?:eet ?smakelijk|smakelijk|smullen|enjoy|geniet)(?!(?:\\s+\\S+){5})|veel (?:bak|kook|eet)?plezier|guten app?etit|lasst es euch|buon appetito|bon app[eé]tit|buen provecho|groetjes|liefs|xoxo|fijne? (?:weekend|dag|avond|zondag|feest)|happy (?:cooking|baking|weekend)|salva (?:il post|la ricetta|per|questo post|questa ricetta)|sauvegarde(?:z)?\\b|enregistre(?:z)? (?:ce|cette)|abonnier`
+    + `|wat (?:zou|vind|is jouw)|wie (?:gaat|zou|lust|wil|maakt)|welke?\\b.{0,60}\\?|ga (?:je|jij)\\b|have you|would you|what (?:do|would)|who(?:['’]s| is| would| wants| else)\\b|(?:gebruik (?:mijn |de )?|met (?:mijn |de )?|use (?:my )?)?(?:kortings|discount |promo ?)code\\b|(?:in )?(?:betaalde )?samenwerking|gesponsord|sponsored|advertentie|ad\\b\\W*$)`, 'i');
+  const NOTE = /^(?:tips?|notes?|notities|opmerking(?:en)?|let op|bewaar(?:tips?|advies)|serveertips?|variatie(?:tips?)?|hinweis|tipp|consiglio|astuce|reacties|comments|beoordelingen|reviews)\s*(?::\s*(.*)|)$/i;
+  const CODE = /\b(?:[Kk]ortingscode|[Dd]iscount code|[Pp]romo ?code|(?:[Gg]ebruik|[Mm]et|[Uu]se|[Ww]ith)(?: mijn| de| my)? code|[Cc]ode:?\s+["'“‘]?[A-Z][A-Z0-9]{2,})/;
+  // Een vraag aan de volgers. Een andere vraag ('Geen venkel?') gaat naar de notities.
+  const ASK = /^(?:en )?(?:wie|wat|welke?|heb|hebben|ga|gaan|zou|zouden|maak|lust|wil|willen|zin|ken|who|what|which|would|have|do|did|are|will|ready)\b.*\?$/i;
 
   /* ---------- Regels maken ---------- */
 
@@ -70,6 +86,7 @@ const Caption = (() => {
   const words = s => s.split(/\s+/).filter(Boolean).length;
   const capital = s => (s ? s[0].toLocaleUpperCase('nl') + s.slice(1) : s);
   const loud = s => s === s.toLocaleUpperCase('nl') && (s.match(/\p{Lu}/gu) || []).length >= 7;
+  const loudHead = s => /\p{Lu}{4}/u.test(s) && !/\p{Ll}|\d/u.test(s) && s.split(/\s+/).length <= 4;
   const calm = s => (s.length > 6 && s === s.toLocaleUpperCase('nl') && /[A-ZÀ-Ý]{4}/.test(s) ? capital(s.toLocaleLowerCase('nl')) : s);   // GEEN GESCHREEUW
 
   // Een rijtje hashtags mag weg. Eén hashtag midden in een zin is een gewoon woord: '250 g #pasta' wordt '250 g pasta'.
@@ -119,7 +136,7 @@ const Caption = (() => {
       l = l.replace(/(^|\s)[*_]+(?=\p{L})/gu, '$1').replace(/(?<=[\p{L}:!?.)])[*_]+(?=[\s:]|$)/gu, '');
       l = tags(l).replace(/(^|[\s(])@[A-Za-z0-9_.]{2,}/g, '$1').replace(/\s+/g, ' ').trim();
       if (!l) { if (!had && out.length && out[out.length - 1]) out.push(''); continue; }
-      for (const piece of byHeading(l).flatMap(numbered)) {
+      for (const piece of byHeading(l).flatMap(x => (WEIGHT.test(x) ? x.split(/\s+(?:👉|➡|→|⬇|👩‍🍳|👨‍🍳|🧑‍🍳)[\u{FE0F}\u{1F3FB}-\u{1F3FF}]*\s*(?=\p{L}+\s+\p{L}+)/u) : [x])).flatMap(numbered)) {
         let parts = piece.split(/\s+[•▪●◦·]\s*(?=\S)/);
         if (parts.length < 3) {   // 'Overnight oats - 50 g havermout - 150 ml melk'
           parts = piece.split(/(?<!\d)\s+[-–]\s+(?=\S)/);
@@ -183,6 +200,7 @@ const Caption = (() => {
   const maybeIng = l => isIng(l) || COUNT_END.test(bare(l));
   const isVerb = t => (VERB.test(t) && (words(t) >= 3 || (words(t) === 2 && /[.!]$/.test(t)))) || (VERB_END.test(t) && (!QTY.test(t) || isTime(t)));
   // De praatjes aan het eind van een regel weg: 'Laat afkoelen. Wat zou jij erbij eten? Volg ons'. Leeg als er niets overblijft.
+  const isChat = x => PROMO.test(x) || CODE.test(x) || ASK.test(x);
   function noChat(t) {
     const all = t.split(/(?<=[.!?])\s+/);
     while (all.length) { const x = all[all.length - 1]; if (PROMO.test(x) || CODE.test(x) || (/\?$/.test(x) && !STEPNO.test(x) && words(x) >= 4)) all.pop(); else break; }
@@ -203,7 +221,8 @@ const Caption = (() => {
     const raw = String(text), lines = toLines(raw), list = [], gap = new Set();   // gap: hiervoor stond een lege regel
     lines.forEach((l, i) => { if (l) { if (i && !lines[i - 1]) gap.add(list.length); list.push(l); } });
     const ing = [], steps = [], head = [], notes = [], facts = [];
-    let part = 'head', ingOk = false, servings = 0, sub = '', bullets = false, promo = false;
+    let part = 'head', ingOk = false, servings = 0, sub = '', bullets = false, nutri = false;
+    const dropped = new Set();   // regels die echt weg mogen: praatjes voor de volgers, en dezelfde tekst in een andere taal
     const count = a => a.filter(x => x[0] !== '#').length;
 
     const addIng = l => {
@@ -252,7 +271,8 @@ const Caption = (() => {
     const listFrom = k => {
       let n = 0, qty = 0;
       for (let j = k; j < Math.min(list.length, k + 60) && isPoint(list[j]); j++) { if (isVerb(bare(list[j])) || (!BULLET.test(strip(list[j])) && !isIng(list[j]) && !noun(list[j]))) break; n++; if (isIng(list[j])) qty++; }
-      return n >= 3 && qty >= 1;
+      const after = list[k + n];
+      return n >= 3 && (qty >= 1 || (n >= 4 && !!after && isDoing(strip(after), false)));
     };
 
     for (let k = 0; k < list.length; k++) {
@@ -264,6 +284,7 @@ const Caption = (() => {
             const nl = read(list.slice(k + 1).join('\n'));
             if (nl.ingredients.length >= 2) return { ...nl, title: nl.title || read(list.slice(0, k).join('\n')).title, servings: nl.servings || servings, sites: sitesIn(raw) };
           }
+          for (let j = k; j < list.length; j++) dropped.add(j);
           break;
         }
         if (FLAGS.test(l)) continue;
@@ -282,7 +303,7 @@ const Caption = (() => {
         const sentence = !/:/.test(m[2]) && words(tail) > 5;   // 'Ingrediënten uit je voorraadkast zijn genoeg': geen kopje
         if (!sentence) {
           const more = /^(?:verder|ook|nog|extra)\s/i.test(t);
-          if (ing.length && steps.length && !about2 && !more) break;   // nog eens een gewoon kopje: de vertaling
+          if (ing.length && steps.length && !about2 && !more) { notes.push(...list.slice(k).map(strip)); break; }   // nog eens een gewoon kopje: de vertaling, of een tweede recept
           if (more && count(ing)) ing.push('# ' + capital(t.replace(/\s*:.*$/, '')));
           part = 'ing'; ingOk = true;
           bullets = BULLET.test(next);
@@ -303,10 +324,13 @@ const Caption = (() => {
       if (RECIPE.test(t)) { if (part === 'ing' && count(ing) >= 2 && !isIng(next)) part = 'steps'; continue; }   // 'La recette :' onder de ingrediënten
       m = NOTE.exec(t);
       if (m && part !== 'head') { if (m[1]) notes.push(t); else part = 'notes'; continue; }
-      if (NUTRI.test(t) && words(t) <= 25) { notes.push(t); continue; }
+      if (isNutri(t, nutri)) { notes.push(t); nutri = true; continue; }
+      nutri = false;
+      const serves = /(?:serves|servings?|porties|personen|yields?)\s*:?\s*(\d{1,2})(?!\d|\s*(?:min|g\b))/i.exec(t);
+      if (serves && !servings && part !== 'steps') servings = +serves[1];
 
       // 'Voor 4 personen:' vlak boven de lijst, of met de hele lijst erachter
-      const people = PEOPLE.exec(t);
+      const people = part === 'steps' || isVerb(t) ? null : PEOPLE.exec(t);   // 'Deel het deeg in 8 porties' is een stap
       if (people && !servings) servings = +people[1];
       if (part === 'head') {
         const two = /\S\s(?:voor|for) (\d{1,2})\s*[:.!]?$/i.exec(t);   // 'Shakshuka voor 2:'
@@ -336,19 +360,24 @@ const Caption = (() => {
         head.push(l);
         continue;
       }
-      if (PROMO.test(t) || CODE.test(t) || !noChat(t)) { promo = part === 'steps'; continue; }
-      if (part === 'notes') { notes.push(t); continue; }
+      if (!noChat(t)) { if (words(t) <= 10 && t.split(/(?<=[.!?])\s+/).every(isChat)) dropped.add(k); continue; }
+      if (part === 'notes' && !STEPNO.test(t) && !(gap.has(k) && isVerb(t))) { notes.push(t); continue; }
+      if (part === 'notes') part = 'steps';
       if (part === 'ing') {
         sub = /^(.{2,40}):$/.exec(t);
         if (sub && !isIng(l)) { ing.push('# ' + capital(sub[1])); continue; }
+        // 'Saus: 3 el mayo, 2 el yoghurt' of 'Topping: kaas, sla, tomaat'
+        sub = STEPNO.test(t) ? null : /^([^:\d]{2,40}):\s*(.+)$/.exec(t);
+        const parts = sub ? pieces(sub[2].replace(/\.$/, '')) : [];
+        if (sub && !VERB.test(sub[2]) && !NEW.test(sub[2]) && (isIng(sub[2]) || (parts.length >= 2 && parts.every(x => words(x) <= 4 && !isVerb(x))))) { ing.push('# ' + capital(sub[1])); parts.forEach(addIng); continue; }
+        // KOPJE IN HOOFDLETTERS tussen gewone regels
+        if (loudHead(t) && isIng(next) && !isIng(l) && /\p{Ll}{3}/u.test(raw)) { ing.push('# ' + capital(t.toLocaleLowerCase('nl'))); continue; }
         if (FOR.test(t) && words(t) <= 5 && isIng(next)) { ing.push('# ' + capital(t)); continue; }
         const sure = k < lastHead;
         if (count(ing) && ((isDoing(strip(l), bullets, sure) && (STEPNO.test(t) || !moreIng(k))) || (!sure && gap.has(k) && doingBlock(k)))) { part = 'steps'; addStep(l); continue; }
         addIng(l);
         continue;
       }
-      if (promo && !STEPNO.test(t) && !VERB.test(t)) continue;   // na 'sla op voor later' komt meestal alleen nog praat
-      promo = false;
       if (/^\(.+\)$/.test(t)) { notes.push(t.slice(1, -1)); continue; }
       sub = /^(.{2,40}):$/.exec(t);
       if (sub && isIng(next) && !isVerb(bare(next)) && !/[.!]$/.test(bare(next))) { part = 'ing'; bullets = BULLET.test(next); ing.push('# ' + capital(sub[1])); steps.push('# ' + capital(sub[1])); continue; }   // de volgende saus
@@ -363,7 +392,7 @@ const Caption = (() => {
     }
 
     // '5 tips' of een top 5 is ook genummerd: zonder ingrediënten en zonder iets om te doen is het geen recept
-    if (!ing.length && steps.length && !steps.some(t => isVerb(t) || VERB.test(t) || (words(t) >= 4 && /[.!]$/.test(t)))) head.push(...steps.splice(0));
+    if (!ing.length && steps.length && !steps.some(t => isVerb(t) || (VERB.test(t) && words(t) >= 2) || (words(t) >= 4 && /[.!]$/.test(t)))) head.push(...steps.splice(0));
 
     // Kopjes zonder iets eronder weg
     const tidy = a => a.filter((x, i) => x[0] !== '#' || (a[i + 1] && a[i + 1][0] !== '#'));
@@ -391,10 +420,20 @@ const Caption = (() => {
     }
     const about = head.map(strip).filter(l => l && !PROMO.test(l) && !CODE.test(l)).join(' ');
     const at = about.toLocaleLowerCase('nl').indexOf(title.toLocaleLowerCase('nl'));
-    const description = (title && at >= 0 ? about.slice(0, at) + about.slice(at + title.length) : about).replace(/\s+([!?.,])/g, '$1').replace(/^[\s:,;.!?\-–]+/, '').slice(0, 1000).trim();
-    return { title, description: words(description) > 1 ? capital(description) : '', servings, ingredients, steps: doing, notes, sites: sitesIn(raw) };
+    const about2 = (title && at >= 0 ? about.slice(0, at) + about.slice(at + title.length) : about).replace(/\s+([!?.,])/g, '$1').replace(/^[\s:,;.!?\-–]+/, '').slice(0, 1000).trim(), description = words(about2) > 1 ? capital(about2) : '';
+    // Niets kwijt: staat een woord uit een regel nergens, dan gaat die regel naar de notities
+    const seen = new Set((`${title} ${description} ` + [...ingredients, ...doing, ...notes].join(' ')).toLowerCase().match(/\p{L}+|\d+|[½¼¾⅓⅔]/gu));
+    list.forEach((l, k) => {
+      const t = bare(l);
+      if (dropped.has(k) || (NOTE.test(t) && !NOTE.exec(t)[1])) return;
+      const rest = t.split(/(?<=[.!?])\s+/).filter(x => !(isChat(x) && words(x) <= 10)).join(' ').replace(/[*_]/g, '')
+        .replace(ING, (all, word, tail) => tail).replace(STEP, (all, word, tail) => tail).replace(PEOPLE, ' ').replace(RECIPE, ' ').replace(STEPNO, ' ').replace(BYE, ' ');
+      if ((rest.toLowerCase().match(/\p{L}{3,}|\d+(?=\s*\p{L})|[½¼¾⅓⅔]/gu) || []).some(w => !seen.has(w) && !SMALL.test(w))) notes.push(t);
+    });
+    return { title, description, servings, ingredients, steps: doing, notes, sites: sitesIn(raw) };
   }
 
+  const SMALL = /^(?:voor|for|per|pour|f[uü]r|para|stap|step|schritt|paso|recept|recipe|the|het|ongeveer|circa|serves|makes|adv|advertentie|reclame)$/i;
   const sitesIn = raw => [...new Set((raw.match(/\b(?:www\.)?[a-z0-9-]{3,40}\.(?:nl|be|com|eu|net|org|it|de|fr)\b(?!@)/gi) || []).map(x => x.toLowerCase().replace(/^www\./, '')))].filter(x => !/instagram|tiktok|youtube/.test(x)).slice(0, 1);
   // De hele tekst, leesbaar: voor als er geen recept in te vinden was
   const plain = text => toLines(text).join('\n').trim();

@@ -258,7 +258,7 @@ const Importer = (() => {
     const plain = t => t.toLowerCase().replace(/[^\p{L}\d]+/gu, '');
     const had = plain(d.ingredients), moved = () => c.foundSections && c.steps.split('\n').every(x => had.includes(plain(x)));
     if (!recipe || (d.ingredients ? !moved() : !c.ingredients)) return d;
-    return { ...d, title: c.title || d.title, description: c.description, servings: c.servings, ingredients: c.ingredients, steps: c.steps, notes: c.notes || d.notes, foundSections: c.foundSections };
+    return { ...d, title: (NOISE.test(c.title) ? '' : c.title) || d.title, description: c.description, servings: c.servings, ingredients: c.ingredients, steps: c.steps, notes: c.notes || d.notes, foundSections: c.foundSections };
   }
 
   /* ---------- Ophalen via de eigen server ---------- */

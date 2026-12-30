@@ -361,3 +361,40 @@ test('webpagina zonder kopje Bereiding: de naam blijft die van het recept', asyn
   const tekst = 'Home\nStamppot\nIngrediënten\n1 kg aardappelen\n500 g boerenkool\nKook de aardappelen 20 minuten.\nStamp alles fijn.\nReacties\nLekker!';
   expect(await page.evaluate(t => Importer.fromPaste(t).title, tekst)).toBe('Stamppot');
 });
+
+/* ---------- Bij twijfel gaat er niets weg ---------- */
+
+test('een vreemde regel tussen het recept verdwijnt nooit, en de rest van het recept blijft heel', () => {
+  const maak = require('./videotekst.js'), woorden = s => s.toLowerCase().match(/\p{L}{3,}|\d+|[½¼¾]/gu) || [], fout = [];
+  const VREEMD = ['Deel het deeg in 4 stukken.', 'Bewaar het restant in de koelkast.', 'Like a pro: draai de pan halverwege.', 'Wat overblijft kan in de vriezer.', 'Volg de aanwijzingen op het pak.', 'Laat het gerecht even op temperatuur komen.', 'Zuurkool mag ook', 'De korst:', 'En nu het geheim', 'Save some pasta water.', 'Follow the instructions on the packet.', 'whole milk', 'Whole grain mustard', '100 g eiwit', '30 g protein powder', '2 - 3 druppels tabasco', 'Extra: feta, rozijnen, munt', 'Oven 180 graden', 'Bereid 1 dag van tevoren', 'Voor 12 stuks', '(of gebruik kokosmelk)', 'per portie ongeveer 420 kcal', 'Italiaanse kruiden', 'French mustard', 'Sla (gewassen)', 'Kom kommer', 'NB. bevat noten!', 'Let op: het deeg plakt.', 'Tip van oma: beetje suiker erbij', '~ 25 minuten', 'Totale tijd 1 uur en 10 minuten', 'Allergenen: gluten, melk', 'Zie foto 3', 'Enjoy the crispy edges while they are hot and fresh.', 'Geniet van een langzaam gegaarde saus die urenlang pruttelt.', 'Kun je geen venkel vinden?', '1 hele kabeljauw', 'Stap 2 kun je overslaan', 'Who knew cabbage could taste like this', 'Code rood: heet!'];
+  for (let n = 1; n <= 3000; n++) {
+    const m = maak(n * 31337), regels = m.tekst.split('\n');
+    if (regels.length < 4) continue;
+    const vreemd = VREEMD[n % VREEMD.length];
+    regels.splice(1 + (n * 7) % regels.length, 0, vreemd);
+    const c = Caption.read(regels.join('\n')), uit = [c.title, c.description, ...c.ingredients, ...c.steps, ...c.notes].join(' ');
+    const tel = new Map(); for (const w of woorden(uit)) tel.set(w, (tel.get(w) || 0) + 1);
+    const mis = woorden(vreemd).filter(w => /\p{L}/u.test(w) && !tel.has(w));
+    for (const w of woorden([...m.ingredienten.filter(x => x[0] !== '#'), ...m.stappen].join(' '))) { const x = tel.get(w) || 0; if (x) tel.set(w, x - 1); else mis.push(w); }
+    if (mis.length) fout.push({ tekst: regels.join('\n'), mis });
+  }
+  expect(fout.slice(0, 3)).toEqual([]);
+});
+
+test('zinnen die op een oproep lijken blijven staan; echte oproepen gaan weg', () => {
+  const pizza = ['Deel het deeg in 4.', 'Laat het deeg 1 uur rijzen.', 'Bewaar het deeg tot morgen.', 'Like a pro: draai de pizza halverwege.', 'Ga door tot de bodem krokant is.', 'Wat je over hebt, vries je in.', 'Wie van pittig houdt, doet er chili bij.', 'Deel deze in 8 porties.'];
+  const r = Caption.read('Pizza\nIngrediënten:\n500 g bloem\n300 ml water\nBereiding:\n' + pizza.join('\n') + '\nSla dit recept op voor later!\nDeel deze post met een vriend\nVolg @kok voor meer\nGebruik code KOK10\nWie gaat dit maken?\nEet smakelijk!');
+  expect([r.steps, r.servings, r.notes]).toEqual([pizza, 0, []]);
+});
+
+test('een tweede recept in dezelfde tekst staat bij de notities', () => {
+  const r = Caption.read('Twee recepten vandaag!\nHummus\nIngrediënten:\n1 blik kikkererwten\n2 el tahin\nBereiding:\nMix alles.\nTzatziki\nIngrediënten:\n200 g yoghurt\n1 komkommer\nBereiding:\nRasp de komkommer.');
+  expect(r.ingredients).toEqual(['1 blik kikkererwten', '2 el tahin']);
+  expect(r.notes).toEqual(expect.arrayContaining(['200 g yoghurt', '1 komkommer', 'Rasp de komkommer.', 'Hummus']));
+});
+
+test('kopjes in hoofdletters, een lijst zonder hoeveelheden en een pijltje op één regel', () => {
+  expect(lees('Lasagna\nINGREDIENTS\n1 lb beef\n1 onion\nWHITE SAUCE\n2 tbsp butter\n2 cups milk\nMETHOD\nBrown the beef.').ing).toEqual(['1 lb beef', '1 onion', '# White sauce', '2 tbsp butter', '2 cups milk']);
+  expect(lees('Chicken alfredo\n- chicken\n- fettuccine\n- cream\n- garlic\nCook the pasta and stir everything together.')).toMatchObject({ ing: ['chicken', 'fettuccine', 'cream', 'garlic'], doe: ['Cook the pasta and stir everything together.'] });
+  expect(lees('Ovenpasta 😍 500 g cherrytomaten 1 boursin 250 g pasta scheutje olie 👉 alles in een ovenschaal, 25 min op 200 graden')).toMatchObject({ titel: 'Ovenpasta', ing: ['500 g cherrytomaten', '1 boursin', '250 g pasta', 'scheutje olie'], doe: ['Alles in een ovenschaal, 25 min op 200 graden'] });
+});

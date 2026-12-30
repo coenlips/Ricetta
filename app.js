@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.85.0 · 30 december 2026';
+const APP_VERSION = '1.86.0 · 30 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -60,6 +60,8 @@ const ICONS = {
   search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4 6.5h16"/><path d="M9.5 6.5V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v1.5"/><path d="M6 6.5l.9 12.6a2 2 0 0 0 2 1.9h6.2a2 2 0 0 0 2-1.9L18 6.5"/><path d="M10 10.5v6M14 10.5v6"/></svg>',
   camera: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.7" cy="9.6" r="1.6"/><path d="M4 17l4.8-4.6 3.4 3.2 3.2-3.6 5 5"/></svg>',
+  pasteImage: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v1.5H9z"/><path d="M7.8 17.5l3-3.4 2 2 1.6-1.9 2.2 3.3z"/></svg>',
 };
 
 // Een recept kan meerdere categorieën hebben. Oudere recepten hebben nog één 'category'.
@@ -3405,6 +3407,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.86.0', date: '30 december 2026', sections: [{ items: [
+    'Recept toevoegen ziet er nu uit als het deelmenu: bovenaan plak je een link, daaronder staan knoppen voor een screenshot, geplakte tekst en zelf invullen. Je sluit het menu ook door het omlaag te trekken.',
+  ] }] },
   { v: '1.85.0', date: '30 december 2026', sections: [{ items: [
     'Nieuw: plak bij Recept toevoegen een link van een video op Instagram of TikTok. Staat het recept in de tekst onder de video, dan zet Ricetta de ingrediënten en de bereiding op hun plek, met de foto en de link erbij.',
     'Staat er geen recept onder, dan zegt Ricetta dat. Je kunt de video dan toch bewaren met de naam, de foto en de link.',

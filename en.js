@@ -1555,6 +1555,7 @@ const I18N_EN = {
   "Samen met {n}": "Shared with {n}",
   "Nog niemand doet mee": "No one has joined yet",
   "Je doet niet meer mee met {l}. Wat hier nog niet was verstuurd, staat op een eigen lijstje.": "You're no longer on {l}. What hadn't been sent from here yet is now on a list of your own.",
+  "Dit lijstje is er niet meer.": "This list no longer exists.",
   "{l} (van dit toestel)": "{l} (from this device)",
   "Je doet niet meer mee met {l}. De boodschappen staan nu op een eigen lijstje.": "You're no longer on {l}. The items are now on a list of your own.",
   "Op dit lijstje staan boodschappen uit je Paklijst. Die kunnen niet op een gedeelde lijst.": "This list has items from your Paklijst. Those can't go on a shared list.",

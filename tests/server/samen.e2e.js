@@ -6,6 +6,10 @@ test.setTimeout(60_000);
 test.beforeAll(async () => { S = await (await import('./start.mjs')).start({ port: 8896, origins: ['http://localhost:8123'] }); });
 test.afterAll(async () => { const e = S?.phpErrors() || []; S?.stop(); expect(e).toEqual([]); });
 
+// Telefoons na elke test sluiten: anders loopt het geheugen vol
+const open = [];
+test.afterEach(async () => { await Promise.all(open.splice(0).map(c => c.close().catch(() => {}))); });
+
 let nr = 0;
 const nieuw = async naam => { const u = await S.user(`${naam}${++nr}`); S.sql(`UPDATE recepten_users SET onboarded = 1, must_change = 0 WHERE id = ${u.id}`); return { ...u, user: { ...u.user, onboarded: true, mustChange: false } }; };
 // Elke keer opnieuw inloggen: een eerdere test kan de beheerder hebben uitgelogd
@@ -15,6 +19,7 @@ const beheerder = async () => { S.sql(`UPDATE recepten_users SET onboarded = 1 W
 async function telefoon(browser, u, { hash = '#/boodschappen' } = {}) {
   u = await u;
   const ctx = await browser.newContext({ bypassCSP: true, serviceWorkers: 'block' });
+  open.push(ctx);
   await ctx.addInitScript(({ url, u }) => {
     localStorage.setItem('recepten-sync-config-override', JSON.stringify({ api: url }));
     if (!localStorage.getItem('test-klaar')) {
@@ -523,6 +528,85 @@ test('half gelukt delen: een late boodschap, gerechten en klantkaart gaan mee, e
   await verder();
   expect(await a.evaluate(() => Shopping.listsInfo().map(x => x.name))).not.toContain('Weg');
   expect(a.fouten).toEqual([]);
+});
+
+// Snel achter elkaar typen, en onthouden wat er echt is toegevoegd
+async function doortypen(page, ms) {
+  const namen = [], eind = Date.now() + ms;
+  for (let i = 0; Date.now() < eind; i++) { const n = 'ding' + String.fromCharCode(97 + Math.floor(i / 26), 97 + i % 26); await page.fill('#shopAdd [name=item]', n).then(() => page.press('#shopAdd [name=item]', 'Enter')).then(() => namen.push(n), () => {}); await page.waitForTimeout(90); }
+  return namen;
+}
+const traag = (page, actie, ms) => page.route(`**/api.php?action=${actie}*`, async r => { await new Promise(x => setTimeout(x, ms)); await r.continue().catch(() => {}); });
+
+for (const [wat, ms] of [['weggehaald', 0], ['weggehaald', 300], ['weggehaald', 1200], ['stoppen zonder antwoord', 300], ['op een ander toestel gestopt', 300]]) test(`doortypen terwijl de lijst een eigen lijstje wordt (${wat}, ${ms} ms): niets raakt kwijt`, async ({ browser }) => {
+  const baas = await nieuw('Baas'), bram = await nieuw('Bram'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${baas.id}`);
+  const a = await telefoon(browser, baas), b = await telefoon(browser, bram);
+  await a.evaluate(async () => { await Shopping.createList('Typen', { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); });
+  await expect(a.locator('#shopName')).toHaveText('Typen');
+  await typ(a, 'melk'); await delen(a, b); await gelijk(b); await backup(b);
+  const id = await b.evaluate(async () => (await DB.all()).find(r => r.id.startsWith('__sl-')).id.slice(5));
+  if (ms) await traag(b, 'list', ms);
+  if (wat === 'weggehaald') await S.call('samen_leave', { list: id, user: bram.id }, baas.token);
+  else if (wat.startsWith('stoppen')) { await antwoordWeg(b, 'samen_leave'); await b.click('#samenInfo'); await b.click('#samenStop'); await expect(b.locator('[data-err]')).toBeVisible(); await b.evaluate(() => document.querySelectorAll('.sheet [data-close]').forEach(x => x.click())); await b.waitForTimeout(300); }
+  else await S.call('samen_leave', { list: id }, bram.token);
+  await b.evaluate(() => { Samen.sync(); });
+  const namen = await doortypen(b, 2 * ms + 2500);
+  await b.waitForTimeout(2 * ms + 800); await gelijk(b); await backup(b);
+  const er = (await alles(b)).split(',');
+  expect(namen.length).toBeGreaterThan(8);
+  expect(namen.filter(n => !er.includes(n))).toEqual([]);
+  if (wat !== 'op een ander toestel gestopt') expect(er).toContain('melk');
+  expect(new Set(er).size, 'niets dubbel').toBe(er.length);
+  await b.reload(); await gelijk(b); expect((await alles(b)).split(',').sort()).toEqual(er.sort());
+  expect(b.fouten).toEqual([]);
+});
+
+test('van twee lijsten tegelijk weggehaald terwijl de verbinding hapert: niets kwijt', async ({ browser }) => {
+  const baas = await nieuw('Baas'), bram = await nieuw('Bram'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${baas.id}`);
+  const a = await telefoon(browser, baas), b = await telefoon(browser, bram);
+  for (const n of ['Een', 'Twee']) { await a.evaluate(async n => { await Shopping.createList(n, { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); }, n); await expect(a.locator('#shopName')).toHaveText(n); await typ(a, 'uit ' + n); await delen(a, b); await expect(b.locator('#shopName')).toHaveText(n); }
+  await gelijk(b); await backup(b);
+  await b.evaluate(async () => { await Shopping.switchTo(Shopping.listsInfo().find(l => l.name === 'Een').id); Shopping.render(document.querySelector('#view')); });
+  for (const id of await b.evaluate(async () => (await DB.all()).filter(r => r.id.startsWith('__sl-')).map(r => r.id.slice(5)))) await S.call('samen_leave', { list: id, user: bram.id }, baas.token);
+  let keer = 0; await b.route('**/api.php?action=samen_keep*', async r => { if (r.request().method() === 'POST' && ++keer === 2) await r.abort(); else await r.continue(); });
+  await b.evaluate(() => Samen.sync());
+  await typ(b, 'taart'); await b.waitForTimeout(500);
+  await gelijk(b); await gelijk(b);
+  expect(await alles(b)).toBe('taart,uit Een,uit Twee');
+});
+
+test('delen starten en intussen een ander lijstje openen: het goede lijstje wordt gedeeld', async ({ browser }) => {
+  const baas = await nieuw('Baas'); S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${baas.id}`);
+  const a = await telefoon(browser, baas);
+  for (const n of ['Prive', 'Samen']) { await a.evaluate(async n => { await Shopping.createList(n, { emoji: '🛒', color: 'rood' }); Shopping.render(document.querySelector('#view')); }, n); await expect(a.locator('#shopName')).toHaveText(n); await typ(a, 'uit ' + n); }
+  await gelijk(a); await backup(a); await traag(a, 'list', 1200);
+  await a.click('#shopLists'); await a.click('[data-act=samen]'); await a.click('#samenStart');
+  await a.waitForTimeout(200); await a.evaluate(() => document.querySelector('.sheet [data-close]').click()); await a.waitForTimeout(300);
+  await a.evaluate(async () => { await Shopping.switchTo(Shopping.listsInfo().find(l => l.name === 'Prive').id); Shopping.render(document.querySelector('#view')); });
+  await expect.poll(async () => (await a.evaluate(async () => (await DB.all()).filter(r => r.id.startsWith('__sl-')).map(r => r.name))), { timeout: 15000 }).toEqual(['Samen']);
+  await expect(a.locator('#shopName')).toHaveText('Prive');
+  await expect(a.locator('#invCode')).toHaveCount(0);
+});
+
+test('uitloggen tijdens het omzetten: er blijft niets op het toestel staan', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Weg ermee', ['geheim']);
+  await traag(b, 'list', 800);
+  await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await b.evaluate(() => { Samen.sync(); }); await b.waitForTimeout(400);
+  await b.evaluate(() => Sync.signOut({ force: true })); await b.waitForTimeout(2500);
+  expect(await b.evaluate(async () => (await DB.all()).length)).toBe(0);
+});
+
+test('weggehaald, back-up lukt niet, opnieuw uitgenodigd: uitloggen kan weer', async ({ browser }) => {
+  const { a, b } = await samen(browser, 'Terug', ['thee']);
+  await b.route('**/api.php?action=list*', r => r.abort());
+  await a.click('#samenInfo'); await a.click('[data-kick]'); await expect(a.locator('[data-kick]')).toHaveCount(0);
+  await b.evaluate(() => Samen.sync());
+  expect(await b.evaluate(() => Sync.signOut())).toBe(false);
+  await a.click('#samenInvite'); const code = await a.locator('#invCode').textContent();
+  await b.evaluate(c => { location.hash = '#/samen/' + c; }, code.replace('-', '')); await b.click('[data-yes]');
+  await b.unroute('**/api.php?action=list*'); await gelijk(b);
+  expect(await b.evaluate(() => Sync.signOut())).toBe(true);
 });
 
 test('half getypte tekst blijft staan als er iets van de ander binnenkomt', async ({ browser }) => {

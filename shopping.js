@@ -17,6 +17,7 @@ const Shopping = (() => {
   const mainId = () => main().id;
   const hidden = l => l.id === ID && mainId() !== ID && !l.items.length;
   const shown = () => lists.filter(l => !hidden(l));
+  const dup = x => JSON.parse(JSON.stringify(x));
   const putList = l => (l.samen ? Samen.save(l) : DB.put(l));
   // Kleur en emoji per lijstje, zodat je ze ook zonder titel uit elkaar houdt
   const COLORS = { rood: '#c62d1f', mosterd: '#b08415', teal: '#2f8a84', olijf: '#667a1f', aubergine: '#7a3b6a', blauw: '#2f5f8f' };
@@ -2074,40 +2075,60 @@ const Shopping = (() => {
   // Hoort het scherm na load() bij een ander (of opnieuw geladen) lijstje, dan meteen opnieuw tekenen: tikken op de oude regels raakt anders weg
   async function reload() { const was = list; await load(); if (list !== was) redrawNow(); else refresh(); }
   Samen.onChange = async other => { if (other) await reload(); else refresh(); };
-  // Weggehaald door de maker
   // Weggehaald of gestopt. De back-up gaat steeds om hele lijstjes en de laatste wint. Daarom eerst kijken of een ander toestel van jou
   // er al een eigen lijstje van maakte (kept), en dat nooit overschrijven: wat hier nog niet was verstuurd, krijgt dan een eigen lijstje.
-  Samen.onGone = async (l, { all, dev, unsent }) => {
+  Samen.onGone = async (l, { all, dev, unsent, still }) => {   // l is de lijst zelf, geen kopie: tijdens het wachten kan er nog iets bij komen
     const n = nameOf(l);
     if (all) {
-      if (!await Sync.syncFresh()) return false;
+      if (!await Sync.syncFresh() || !still()) return false;
       await loadAll();
+      if (!still()) return false;
       if (!lists[0].kept?.includes(keptKey(l))) { await keepOwn(l); toast(tt('Je doet niet meer mee met {l}. De boodschappen staan nu op een eigen lijstje.', { l: n })); return true; }
     }
-    if (unsent.length) {
-      const id = `${ID}-s${l.id.slice(Samen.PRE.length)}-${dev}`;
-      await DB.put({ id, type: 'shoplist', createdAt: Date.now(), name: tt('{l} (van dit toestel)', { l: n }).slice(0, 60), emoji: l.emoji, color: l.color, items: unsent, sources: [] });
+    const mine = new Set(unsent()), items = dup(l.items), id = `${ID}-s${l.id.slice(Samen.PRE.length)}-${dev}`;
+    const own = { id, type: 'shoplist', createdAt: Date.now(), name: tt('{l} (van dit toestel)', { l: n }).slice(0, 60), emoji: l.emoji, color: l.color, sources: [], items: [] };
+    Samen.late.set(l.id, { own, items });
+    if (mine.size) {
+      await DB.put({ ...own, items: items.filter(i => mine.has(i.id)) });
       if (curId() === l.id) setCur(id);
       toast(tt('Je doet niet meer mee met {l}. Wat hier nog niet was verstuurd, staat op een eigen lijstje.', { l: n }));
     }
     return true;
   };
+  // Wat je nog deed terwijl de lijst een eigen lijstje werd: ook daarop zetten. own: het eigen lijstje, items: wat er toen op stond.
+  let lateBusy = Promise.resolve();
+  Samen.onLate = l => (lateBusy = lateBusy.catch(() => {}).then(async () => {
+    const t = Samen.late.get(l.id); if (!t) return;
+    const was = new Map(t.items.map(i => [i.id, JSON.stringify(i)])), items = dup(l.items), has = new Set(items.map(i => i.id));
+    const changed = items.filter(i => was.get(i.id) !== JSON.stringify(i)), gone = new Set(t.items.map(i => i.id).filter(id => !has.has(id)));
+    if (!changed.length && !gone.size) return;
+    t.items = items;
+    const there = await DB.get(t.own.id), rec = there || { ...t.own, items: [] };
+    if (Samen.late.get(l.id) !== t) return;   // intussen uitgelogd
+    for (const i of changed) { const k = rec.items.findIndex(x => x.id === i.id); if (k >= 0) rec.items[k] = i; else if (!was.has(i.id)) rec.items.push(i); }
+    rec.items = rec.items.filter(i => !gone.has(i.id));
+    if (there || rec.items.length) { await DB.put(rec); if (curId() === l.id) setCur(rec.id); }
+    await reload();
+  }));
 
   // Dit lijstje gaan delen: de boodschappen verhuizen naar de gedeelde lijst
   async function startSamen() {
-    if (list.samen) return list;
+    const id = list.id;   // het lijstje van de tik, ook als je tijdens het wachten een ander lijstje opent
     if (!await Sync.syncFresh()) throw new Error(tt('Geen verbinding met de server.'));   // eerst gelijk met je andere toestellen
-    let l = list;
-    if (l.samen) return l;
+    await reload();
+    const l = lists.find(x => x.id === id);
+    if (l && hidden(l)) return main();   // op een ander toestel al gedeeld
+    if (!l) throw new Error(tt('Dit lijstje is er niet meer.'));
     if (l.items.some(i => i.refs?.length)) throw new Error(tt('Op dit lijstje staan boodschappen uit je Paklijst. Die kunnen niet op een gedeelde lijst.'));
     if (l.items.length > 500) throw new Error(tt('Er passen hooguit 500 boodschappen op een gedeelde lijst'));
-    const id = l.id, look = { name: nameOf(l), emoji: emojiOf_(l), color: colorKey(l) };
+    const look = { name: nameOf(l), emoji: emojiOf_(l), color: colorKey(l) };
     if (!l.sid) { l.sid = Samen.newId(); await DB.put(l); }
-    await Samen.open(l.sid, look);
+    const sid = l.sid;
+    await Samen.open(sid, look);
     await finishSamen(id);
     await reload();
     await Samen.sync();
-    return list;
+    return lists.find(x => x.id === Samen.PRE + sid);
   }
   // De boodschappen naar de gedeelde lijst, en dan pas het gewone lijstje weg
   let finishing = null;
@@ -2134,14 +2155,16 @@ const Shopping = (() => {
   async function keepOwn(l) {
     await loadAll();
     const h = lists[0], was = h.main === l.id, cur = curId();
-    const own = { name: l.name, emoji: l.emoji, color: l.color, card: l.card, items: JSON.parse(JSON.stringify(l.items)), sources: JSON.parse(JSON.stringify(l.sources || [])) };
+    const own = { name: l.name, emoji: l.emoji, color: l.color, card: l.card, items: dup(l.items), sources: dup(l.sources || []) };
     let id = ID;
     const key = keptKey(l);
-    if (h.kept?.includes(key)) return;   // al gedaan (de app ging dicht net voor het opruimen)
+    const later = to => Samen.late.set(l.id, { own: { id: to, type: 'shoplist', createdAt: Date.now(), name: own.name, emoji: own.emoji, color: own.color, sources: [] }, items: dup(own.items) });
+    if (h.kept?.includes(key)) { later(`${ID}-s${key}`); return; }   // al gedaan (de app ging dicht net voor het opruimen)
     h.kept = [...(h.kept || []), key].slice(-30);   // je andere toestellen zien hieraan dat dit al gebeurd is
     if (was) delete h.main;
     if (was && !h.items.length) Object.assign(h, own);
     else { id = `${ID}-s${key}`; await DB.put({ id, type: 'shoplist', createdAt: l.createdAt || Date.now(), ...own }); }
+    later(id);
     await DB.put(h);
     if (cur === l.id) { try { if (id === ID) localStorage.removeItem(CUR); else localStorage.setItem(CUR, id); } catch { /* geen opslag */ } }
   }
@@ -2163,14 +2186,14 @@ const Shopping = (() => {
     const box = s.$('#samenBox');
     addEventListener('hashchange', s.close, { once: true });
     const fail = e => { const m = box.querySelector('[data-err]'); if (m) { m.hidden = false; m.textContent = shareErr(e); } box.querySelectorAll('button').forEach(b => { b.disabled = false; }); };
-    const invite = () => { s.close(); openInviteSheet({ id: list.id.slice(Samen.PRE.length), name: nameOf(list) }); };
+    const invite = l => { if (!l || !box.isConnected) return; s.close(); openInviteSheet({ id: l.id.slice(Samen.PRE.length), name: nameOf(l) }); };
     const draw = () => {
       if (!list.samen) {
         box.innerHTML = `<p class="acc-sheet-text">${tt('Gebruik {l} samen met een huisgenoot. Wat de een toevoegt of afvinkt, ziet de ander meestal binnen een kwart minuut.', { l: `<b>${esc(nameOf(list))}</b>` })}</p>
           <p class="acc-sheet-text">${tt('De ander heeft ook een gratis account nodig. Je klantkaarten en je andere lijstjes blijven van jou alleen.')}</p>
           <p class="sync-msg" data-err hidden></p><button class="btn" id="samenStart">${ICONS.people} ${tt('Uitnodiging maken')}</button>
           <p class="small-note">${tt('Dit is een proef. Gaat er iets mis, laat het dan weten.')}</p>`;
-        box.querySelector('#samenStart').onclick = async e => { e.currentTarget.disabled = true; try { await startSamen(); invite(); } catch (err) { fail(err); } };
+        box.querySelector('#samenStart').onclick = async e => { e.currentTarget.disabled = true; try { invite(await startSamen()); } catch (err) { fail(err); } };
         return;
       }
       const owner = list.owner === meId(), me = meId();
@@ -2179,7 +2202,7 @@ const Shopping = (() => {
         ${owner ? `<button class="btn" id="samenInvite">${ICONS.people} ${tt('Iemand uitnodigen')}</button>` : `<p class="small-note">${tt('Alleen de maker van de lijst kan mensen uitnodigen.')}</p>`}
         <button class="btn ghost" id="samenStop">${tt('Stoppen met samen gebruiken')}</button>`;
       const inv = box.querySelector('#samenInvite');
-      if (inv) inv.onclick = invite;
+      if (inv) inv.onclick = () => invite(list);
       box.querySelectorAll('[data-kick]').forEach(b => b.onclick = async () => {
         const m = list.members.find(x => x.id === +b.dataset.kick);
         if (!m || !confirm(tt('{n} weghalen? {n} houdt een eigen kopie van de lijst, maar ziet niet meer wat er verandert.', { n: m.name }))) return;

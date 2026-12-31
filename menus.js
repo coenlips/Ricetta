@@ -214,13 +214,14 @@ const Menus = (() => {
       <p>${wk ? tt('Zet voor zeven dagen klaar wat je gaat eten.') : tt('Kies de gerechten per gang. Ricetta zet de boodschappen voor je klaar.')}</p>
       <button type="button" class="btn" data-new="${{ alles: 'kies', diners: 'anders', weken: 'week' }[filter]}">${wk ? tt('Week plannen') : tt('Menu maken')}</button></div>`;
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
-      <h2 class="page-title">${tt('Menu\'s')}</h2>
+      <h2 class="page-title">${tt('Menu\'s')}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}
       <div class="mm-new" role="group" aria-label="${tt('Filter')}">${[['alles', tt('Alles')], ['diners', tt('Diners')], ['weken', tt('Weken')]].map(([k, l]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
       ${invite}${upcoming.length ? `<div class="mm-h">${tt('Binnenkort')}</div>${upcoming.map(item).join('')}` : ''}
         ${past.length ? `<details class="mm-past"${pastOpen ? ' open' : ''}><summary class="mm-h">${tt('Geweest')}<span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>${past.map(item).join('')}</details>` : ''}
     </aside>`;
   }
-  function bindStrip(view, beforeLeave, page, id) {
+  function bindStrip(view, beforeLeave, page, id, menus) {
+    Weeks.bindToday(view, menus.filter(x => x.week).map(x => x.week));
     const strip = view.querySelector('.mm-side');
     view.querySelectorAll('.mm-side [data-new]').forEach(b => b.onclick = async () => { if (beforeLeave) await beforeLeave(); const k = b.dataset.new; k === 'kies' ? openNew() : k === 'week' ? Weeks.openDate() : create(k); });
     view.querySelectorAll('.mm-side [data-filter]').forEach(b => b.onclick = async () => { filter = b.dataset.filter; stripScroll = 0; await renderSplit(view, id); view.querySelector(`[data-filter="${filter}"]`)?.focus({ preventScroll: true }); });
@@ -279,12 +280,12 @@ const Menus = (() => {
       </div>`;
     }
     if (one && !m) {
-      view.innerHTML = `<div class="mm-one">${side}</div>`; bindStrip(view, null, true, null);
+      view.innerHTML = `<div class="mm-one">${side}</div>`; bindStrip(view, null, true, null, menus);
       const vb = document.getElementById('mmView');
       if (vb) vb.onclick = () => { try { localStorage.setItem('ricetta-menu-view', bigView() ? 'compact' : 'ruim'); } catch { /* geen opslag */ } renderSplit(view, null); };
     }
     else if (one) view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${m ? `<span class="crumb-acts">${acts_html}</span>` : ''}</div>${main}</div>`;
-    else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view, null, false, id); }
+    else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view, null, false, id, menus); }
     if (m) {
       view.querySelectorAll('a.mm-dish').forEach(el => el.addEventListener('click', () => {
         state.fromMenu = m.id; state.fromMenuKey = ''; state.fromMenuTitle = m.title || tt('Menu'); state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
@@ -299,7 +300,7 @@ const Menus = (() => {
   function renderWeek(view, menus, m, one) {
     const w = m.week, mode = Weeks.viewMode(), label = tt('Week aanpassen'), btn = cls => `<button type="button" class="${cls}" data-wkedit aria-label="${label}" title="${label}">${ICONS.edit}</button>`,
       ib = (attr, l, icon) => `<button type="button" class="icon-btn" ${attr} aria-label="${l}" title="${l}">${icon}</button>`,
-      acts = ib('data-wkshop', tt('Boodschappen op de lijst zetten'), ICONS.basketPlus);
+      acts = ib('data-wkshop', tt('Boodschappen op de lijst zetten'), ICONS.basketPlus) + ib('data-wkshare', tt('Week delen'), ICONS.share);
     if (mode === 'land') {   // iPhone liggend: eigen smalle balk, zonder kopbalk en tabbladen
       document.body.dataset.page = 'week';
       setHeader({ title: Weeks.title(w), back: true, timer: false });
@@ -314,7 +315,7 @@ const Menus = (() => {
       if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn'), mode);
       else {
         view.innerHTML = `<div class="mm">${stripHtml(menus, m.id)}${Weeks.mainHtml(w, `<a class="wk-all" href="${Weeks.hashOf(w.id, true)}">${tt('Hele week')}</a>${acts}${btn('icon-btn')}`, mode)}</div>`;
-        bindStrip(view, null, false, m.id);
+        bindStrip(view, null, false, m.id, menus);
       }
     }
     Weeks.bind(view, w);
@@ -624,13 +625,39 @@ ${blocks.join('\n\n---\n\n')}
         const ls = pick.filter(x => x.gr === gr);
         if (!ls.length) continue;
         did.add(gr.dish);
-        await Shopping.addFromRecipe(ls.map(x => x.line), gr.serv / gr.base, gr.title, { ...(gr.item ? {} : { recipeId: gr.src.id, servings: gr.serv }), sub: gr.sub || '', ...o.meta(gr) }, target(), gr.item ? (gr.count ? gr.serv : true) : false);
+        await Shopping.addFromRecipe(ls.map(x => x.line), gr.item ? 1 : gr.serv / gr.base, gr.title, { ...(gr.item ? {} : { recipeId: gr.src.id, servings: gr.serv }), sub: gr.sub || '', ...o.meta(gr) }, target(), gr.item ? (gr.count ? gr.serv : true) : false);
       }
       await rememberPantry(rows.filter(x => !x.gr.item && !x.gr.was && active(x.gr)).map(x => ({ line: x.line, buy: x.buy })));
       if (o.done) await o.done(did);
       s.close(); Shopping.updateBadge();
       toast(tn(pick.length, '{n} item op de lijst', '{n} items op de lijst'));
     };
+  }
+
+  // Een gemaakte foto of pdf laten zien, met de knoppen om hem te delen of te bewaren (menu en weekplanning)
+  function showFile(s, blob, name, text, img, title) {
+    if (!s.el.isConnected) return;
+    const file = new File([blob], name, { type: img ? 'image/jpeg' : 'application/pdf' }), href = URL.createObjectURL(blob);
+    s.$('#pdfBody').innerHTML = `
+      <p class="acc-sheet-text">${text}</p>
+      ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} ${tt('Delen…')}</button>` : ''}
+      ${img ? `<img class="mk-img" src="${href}" alt="${esc(title || tt('Menukaart'))}">` : ''}
+      <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${img ? `${ICONS.camera} ${tt('Afbeelding bekijken of bewaren')}` : `${ICONS.pdf} ${tt('Pdf bekijken of bewaren')}`}</a>`;
+    const send = s.$('#pdfSend');
+    if (send) send.onclick = async () => { try { await navigator.share({ files: [file], title }); s.close(); } catch { /* geannuleerd */ } };
+  }
+  // Recepten voor in een pdf ([{ r, persons }]): ingrediënten omgerekend (het recept zelf blijft zoals het is) en per recept
+  // een deellink voor de QR-code (ingelogd); anders verwijst de code naar Ricetta zelf
+  async function forPdf(list, s) {
+    const tmp = document.createElement('div');
+    const scaled = ({ r, persons }) => { const base = Math.max(1, +r.servings || 1), f = (+persons || base) / base;
+      if (f === 1) return r;
+      const ing = String(r.ingredients || '').split('\n').map(l => { if (/^\s*#/.test(l) || !l.trim()) return l; tmp.innerHTML = scaleLine(l.trim(), f); return tmp.textContent; }).join('\n');
+      return { ...r, servings: +persons, ingredients: ing }; };
+    const urls = {}, rs = [...new Set(list.map(x => x.r))];
+    if (loggedIn()) await Promise.all(rs.map(async r => { try { const { token } = await Sync.call('link_create', { recipe: r }); urls[r.id] = `${APP_URL()}#/deel/${token}`; } catch { /* dan de app zelf */ } }));
+    return { recipes: list.map(scaled), opts: { from: Sync.status().user?.name || '', urlOf: r => urls[r.id] || APP_URL(), placeholderOf: r => placeholder(r.id),
+      onStep: (i, n) => { const w = s.$('#pdfWait'); if (w) w.innerHTML = loaderHtml(tt('Recept {i} van {n}…', { i, n })); } } };
   }
 
   async function openPdf(m, dishes, courses) {   // dishes: recepten en afbeeldingen met een naam
@@ -646,17 +673,7 @@ ${blocks.join('\n\n---\n\n')}
       </div>`, tt('Menu delen'));
     const groups = () => courses.map(c => ({ course: c, dishes: dishes.filter(d => d.course === c).map(d => ({ ...d.r, _ph: placeholder(d.r.id) })) }));
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
-    const ready = (blob, name, text, img = false) => {
-      const file = new File([blob], name, { type: img ? 'image/jpeg' : 'application/pdf' }), href = URL.createObjectURL(blob);
-      if (!s.el.isConnected) return;
-      s.$('#pdfBody').innerHTML = `
-        <p class="acc-sheet-text">${text}</p>
-        ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} ${tt('Delen…')}</button>` : ''}
-        ${img ? `<img class="mk-img" src="${href}" alt="${tt('Menukaart')}">` : ''}
-        <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${img ? `${ICONS.camera} ${tt('Afbeelding bekijken of bewaren')}` : `${ICONS.pdf} ${tt('Pdf bekijken of bewaren')}`}</a>`;
-      const send = s.$('#pdfSend');
-      if (send) send.onclick = async () => { try { await navigator.share({ files: [file], title: m.title }); s.close(); } catch { /* geannuleerd */ } };
-    };
+    const ready = (blob, name, text, img = false) => showFile(s, blob, name, text, img, m.title);
     const fail = err => { if (s.el.isConnected) s.$('#pdfBody').innerHTML = `<p class="sync-msg">${esc(err.message)}</p>`; };
     s.$('#pdfImg').onclick = async () => {
       s.$('#pdfBody').innerHTML = loaderHtml(tt('Menukaart maken…'));
@@ -669,20 +686,9 @@ ${blocks.join('\n\n---\n\n')}
     if (s.$('#pdfBook')) s.$('#pdfBook').onclick = async () => {
       s.$('#pdfBody').innerHTML = `<div id="pdfWait">${loaderHtml(tt('Pdf maken…'))}</div>`;
       try {
-        // Ingrediënten omgerekend naar het aantal personen van het menu (het recept zelf blijft zoals het is)
-        const tmp = document.createElement('div');
-        const scaled = r => { const base = Math.max(1, +r.servings || 1), f = (+m.persons || base) / base;
-          if (f === 1) return r;
-          const ing = String(r.ingredients || '').split('\n').map(l => { if (/^\s*#/.test(l) || !l.trim()) return l; tmp.innerHTML = scaleLine(l.trim(), f); return tmp.textContent; }).join('\n');
-          return { ...r, servings: +m.persons, ingredients: ing }; };
         const list = courses.flatMap(c => dishes.filter(d => d.course === c && !d.r.item).map(d => d.r));
-        // Per recept een deellink voor de QR-code (ingelogd); anders verwijst de code naar Ricetta zelf
-        const urls = {};
-        if (loggedIn()) await Promise.all(list.map(async r => { try { const { token } = await Sync.call('link_create', { recipe: r }); urls[r.id] = `${APP_URL()}#/deel/${token}`; } catch { /* dan de app zelf */ } }));
-        const blob = await RecipePdf.book({ ...m, dateText: fmtDate(m.date) }, groups(), list.map(scaled), {
-          from: Sync.status().user?.name || '', urlOf: r => urls[r.id] || APP_URL(), placeholderOf: r => placeholder(r.id),
-          onStep: (i, n) => { const w = s.$('#pdfWait'); if (w) w.innerHTML = loaderHtml(`Recept ${i} van ${n}…`); },
-        });
+        const { recipes, opts } = await forPdf(list.map(r => ({ r, persons: m.persons })), s);
+        const blob = await RecipePdf.book({ ...m, dateText: fmtDate(m.date) }, groups(), recipes, opts);
         ready(blob, `menu-${slug}-recepten.pdf`, tt('De pdf van <strong>{t}</strong> is klaar: de menukaart met alle {n} recepten ({k} kB).', { t: esc(m.title), n: list.length, k: Math.max(1, Math.round(blob.size / 1024)) }));
       } catch (err) { fail(err); }
     };
@@ -947,5 +953,5 @@ ${blocks.join('\n\n---\n\n')}
     if (wide) { view.querySelector('#meQ').oninput = drawPanel; setTimeout(() => dragHint(view), 500); }
   }
 
-  return { create, openNew, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter, shopSheet };
+  return { create, openNew, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter, shopSheet, showFile, forPdf };
 })();

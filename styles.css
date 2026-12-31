@@ -3854,7 +3854,8 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 .wk-del { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 16px; color: var(--accent); font: 500 14px var(--font-label); letter-spacing: .1em; text-transform: uppercase; }
 
 /* Weekplanning: de zeven dagen */
-.wk-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 74px; padding: 9px 4px; text-align: left; color: var(--text); border-bottom: 1px solid var(--line); }
+.wk-row { display: flex; align-items: center; padding: 0; border-bottom: 1px solid var(--line); }
+.wk-rb { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 74px; padding: 9px 4px; text-align: left; color: var(--text); }
 .wk-row:active { background: var(--accent-soft); }
 .wk-row.now { background: var(--accent-soft); }
 .wk-d { flex: none; width: 34px; text-align: center; font: 400 23px/1 var(--font-title); }
@@ -4036,3 +4037,53 @@ body[data-page=week] { min-height: 0 !important; height: 100vh; height: 100dvh; 
 .wk-sdays button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .wk-sdays button:disabled { opacity: .4; }
 .mx-shop-head small.wk-sd { font: 500 12px var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--mustard); }
+
+/* Weekplanning: koksmuts per dag, en bovenaan Menu's wat je vandaag eet */
+.wk-hat { flex: none; color: var(--accent); }
+.wk-ch .wk-hat { width: 40px; height: 40px; margin: -6px -8px -6px 0; }
+.wk-today { background: var(--surface); border: 1.5px solid var(--accent); border-radius: 8px; overflow: hidden; margin: 0 0 14px; }
+.wk-tl { display: block; color: var(--text); text-decoration: none; }
+.wk-tph { display: flex; gap: 4px; height: 124px; }
+.wk-tph img { flex: 1; min-width: 0; height: 100%; object-fit: cover; }
+.wk-tph img:first-child:not(:only-child) { flex: 1.4; }
+.wk-tk { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 4px; }
+.wk-tk small { font: 500 12px var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--mustard); }
+.wk-tk > span { display: inline-flex; align-items: center; gap: 4px; font: 500 16px var(--font-label); }
+.wk-tk svg { width: 18px; height: 18px; }
+.wk-tl > b { display: block; padding: 0 12px; font: 500 19px/1.2 var(--font-label); text-transform: uppercase; overflow-wrap: anywhere; }
+.wk-tf { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 12px; flex-wrap: wrap; }
+.wk-tf span { flex: 1 1 110px; min-width: 0; font-size: 14px; color: var(--muted); }
+.wk-tf .btn { width: auto; flex: none; margin: 0; min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; }
+.wk-tf .btn svg { width: 22px; height: 22px; }
+
+/* Weekplanning: voorstel voor de lege dagen, en een eerdere week kopiëren */
+.wk-fill { flex: none; min-height: 40px; padding: 0 14px; margin-right: 6px; border: 1.5px solid var(--accent); border-radius: 4px; color: var(--accent); font: 500 14px var(--font-label); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.wk > .wk-fill { display: block; min-height: 44px; margin: 12px 0; }
+.wk-fill[hidden] { display: none; }
+.wk-pbar { display: flex; align-items: center; gap: 4px 10px; min-height: 52px; }
+.wk-pbar h2 { margin: 0; font: 400 30px/1 var(--font-title); letter-spacing: .03em; text-transform: uppercase; color: var(--accent); }
+.wk-pbar p { flex: 1; min-width: 0; margin: 4px 0 0; font-size: 15px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-pbar .text-btn { min-height: 44px; flex: none; }
+.wk-pbar .btn { width: auto; flex: none; min-height: 42px; margin: 0; padding: 0 14px; white-space: nowrap; }
+.wk-proposing .wk-bar { display: none; }
+.wk > .wk-pbar { flex-wrap: wrap; padding: 8px 0; }
+.wk-board > .wk-pbar { flex-wrap: nowrap; padding: 0; }
+.wk-land > .wk-pbar { flex: none; flex-wrap: nowrap; padding: 0 var(--r) 0 var(--l); }
+body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en kruisje blijven vrij */
+@media (max-width: 480px) and (orientation: portrait) { .wk > .wk-pbar p { flex: 1 1 50%; } .wk > .wk-pbar .btn { flex: 1; } }
+.wk-prop { background: var(--accent-soft); }
+.wk-card.wk-prop { border: 2px dashed var(--accent); padding: 7px; }
+.wk-prop em { font-size: 13px; line-height: 1.2; font-style: normal; font-weight: 400; text-transform: none; color: var(--muted); }
+.wk-cb > em { flex: none; }
+.wk-prop .wk-ch .wk-x { width: 40px; height: 40px; margin: -6px -6px -6px 0; }
+.wk-prop .wk-x { flex: none; }
+.wk-again { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 10px; background: var(--surface); border: 1.5px solid var(--accent); border-radius: 4px; color: var(--accent); font: 500 14px var(--font-label); letter-spacing: .06em; text-transform: uppercase; }
+.wk-again svg { width: 18px; height: 18px; }
+.wk-copy { display: grid; gap: 12px; margin-bottom: 14px; }
+.wk-copy button { padding: 12px; text-align: left; background: var(--surface); border: 2px solid var(--line); border-radius: 8px; color: var(--text); min-width: 0; }
+.wk-copy button.on { border-color: var(--accent); }
+.wk-copy span { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.wk-copy b { font: 500 18px/1.1 var(--font-label); text-transform: uppercase; color: var(--accent); }
+.wk-copy small { font-size: 14px; color: var(--muted); }
+.wk-copy .wk-mini { justify-content: flex-start; gap: 6px; margin-top: 10px; }
+.wk-mini img { flex: 0 1 38px; min-width: 0; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }

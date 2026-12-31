@@ -2073,6 +2073,7 @@ async function renderDetail(id, opts = {}) {
       const ok = await setWakeLock(state.cookMode);
       if (state.cookMode && (!ok || !('wakeLock' in navigator))) toast(tt('Scherm-aan wordt niet ondersteund op dit toestel'));
     });
+    if (state.startCook) { state.startCook = false; if (!state.cookMode) setCookMode(true); setWakeLock(true); }   // vanuit de weekplanning: meteen de kookstand
     view.querySelectorAll('[data-fav]').forEach(b => b.onclick = toggleFav);
     if ($('#shareBtn')) $('#shareBtn').onclick = () => openShareSheet(r, servings, factor);
     view.querySelectorAll('[data-share]').forEach(b => b.onclick = () => openShareSheet(r, servings, factor));
@@ -3432,6 +3433,11 @@ const CHANGELOG = [
   { v: '1.87.0', date: '31 december 2026', sections: [{ items: [
     'Nieuw: een weekplanning. Tik bij Menu’s op de plusknop, kies <b>Weekplanning</b> en kies per dag een of meer gerechten en het aantal porties. Je aantal porties wordt onthouden voor je volgende week.',
     'Eet je iets zonder recept, zoals pizza? Voeg dan alleen een naam en een foto toe. Je kunt het elke week opnieuw kiezen.',
+    'Draai je iPhone om de dagen naast elkaar te zien. Houd een dag of gerecht even vast om te slepen. Wat niet meer past, zet je in het vakje <b>Later</b>.',
+    'Alle boodschappen van de week zet je in één keer op je lijst. Je kiest zelf voor welke dagen.',
+    'Bovenaan Menu’s zie je wat je vandaag eet, met een knop om meteen te koken.',
+    'Deel je week via WhatsApp, als foto of als pdf, met of zonder alle recepten.',
+    'Weinig inspiratie? Kopieer een eerdere week, of tik op <b>Vul lege dagen</b> voor een voorstel uit je eigen hoofdgerechten.',
     'Je diners en weken staan in één lijst, met een filter. Kerst, Pasen en Etentje kies je voortaan in het menu zelf.',
   ] }] },
   { v: '1.86.0', date: '30 december 2026', sections: [{ items: [
@@ -5955,6 +5961,7 @@ async function route() {
   state.pendingBack = backY > 0 ? { hash, y: backY } : null;   // wordt direct na het tekenen teruggezet (zie hashchange)
 
   if (page !== 'r' && state.cookMode) setCookMode(false);
+  if (page !== 'r') state.startCook = false;
   if (page !== 'r') state.backStack = [];
   if (hash !== state.cookTabFor) state.cookTabFor = null;   // recept verlaten: kookstand begint weer bij de ingrediënten
   document.getElementById('cookServings')?.remove();   // hoort bij het vorige recept

@@ -119,7 +119,7 @@ const RecipePdf = (() => {
     return { placed, rest: [] };
   }
 
-  function promo(ctx, url, from) {
+  function promo(ctx, url, from, txt = {}) {
     const x = mm(14), w = mm(182), h = mm(28), y = H - mm(14) - h;   // ruimte eronder voor de bronregel
     ctx.fillStyle = C.paper; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = C.teal; ctx.lineWidth = mm(.3);
@@ -132,9 +132,9 @@ const RecipePdf = (() => {
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(qx + c * cell, qy + r * cell, cell + .6, cell + .6);
     const tx = qx + size + mm(5), tw = mm(102);
     ctx.fillStyle = C.mustard; ctx.font = `500 ${pt(8)}px Oswald`; spaced(ctx, tt('SCAN EN KOOK MEE'), tx, y + mm(7), pt(8) * .2);
-    ctx.fillStyle = C.ink; ctx.font = `400 ${pt(13.5)}px "Bebas Neue"`; spaced(ctx, tt('ZET DIT RECEPT MET ÉÉN TIK IN JE EIGEN RICETTA'), tx, y + mm(12.6), pt(13.5) * .04);
+    ctx.fillStyle = C.ink; ctx.font = `400 ${pt(13.5)}px "Bebas Neue"`; spaced(ctx, txt.head || tt('ZET DIT RECEPT MET ÉÉN TIK IN JE EIGEN RICETTA'), tx, y + mm(12.6), pt(13.5) * .04);
     ctx.fillStyle = C.muted; ctx.font = `400 ${pt(7.6)}px ${SANS}`;
-    wrap(ctx, tt('Scan de code met je telefoon. Heb je Ricetta nog niet? Dan maak je meteen kennis met de app: al je recepten bij elkaar, een kookstand met timers, een slimme boodschappenlijst en recepten delen met vrienden.'), tw)
+    wrap(ctx, txt.body || tt('Scan de code met je telefoon. Heb je Ricetta nog niet? Dan maak je meteen kennis met de app: al je recepten bij elkaar, een kookstand met timers, een slimme boodschappenlijst en recepten delen met vrienden.'), tw)
       .slice(0, 3).forEach((t, i) => ctx.fillText(t, tx, y + mm(17) + i * pt(7.6) * 1.35));
     ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = mm(.3); ctx.setLineDash([mm(1), mm(.8)]); ctx.beginPath(); ctx.moveTo(x + w - mm(44), y + mm(5)); ctx.lineTo(x + w - mm(44), y + h - mm(5)); ctx.stroke(); ctx.restore();
     wordmark(ctx, x + w - mm(5), y + mm(14.5), pt(26), 'right');
@@ -355,8 +355,8 @@ const RecipePdf = (() => {
     return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error(tt('De afbeelding maken lukte niet.'))), 'image/jpeg', 0.9));
   }
   // Menukaart met daarachter alle volledige recepten, in één pdf
-  async function book(m, groups, recipes, { from, urlOf, placeholderOf, onStep }) {
-    const pages = [await menuCanvas(m, groups)], links = [];
+  const book = async (m, groups, recipes, opts) => bookOf([await menuCanvas(m, groups)], [], recipes, opts, m.title || tt('Menu'));
+  async function bookOf(pages, links, recipes, { from, urlOf, placeholderOf, onStep }, title) {
     for (const [i, r] of recipes.entries()) {
       onStep && onStep(i + 1, recipes.length);
       const url = urlOf(r);
@@ -364,8 +364,46 @@ const RecipePdf = (() => {
       out.links.forEach(l => links.push({ ...l, page: l.page + pages.length, url }));
       pages.push(...out.pages);
     }
-    return toPdf(pages, links, '', m.title || tt('Menu'));
+    return toPdf(pages, links, '', title);
   }
 
-  return { make, render, menu, menuImage, book };
+  // Weekplanning (A4): zeven dagen onder elkaar, met onderaan het logo en de QR-code naar Ricetta
+  const PEOPLE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#7a6a5c" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a6 6 0 0 1 3 6"/></svg>');
+  async function weekCanvas(d, { url, from }) {
+    await Promise.all([...['400 40px "Bebas Neue"', '500 20px Oswald'].map(f => document.fonts.load(f).catch(() => {})), loadFork(), loadQr()]);
+    const { cv, ctx } = newPage(), L = mm(14), R = W - mm(14), people = await loadImg(PEOPLE);
+    ctx.fillStyle = C.mustard; ctx.font = `500 ${pt(12)}px Oswald`; spaced(ctx, tt('Dit eten we').toUpperCase(), W / 2, mm(16.5), pt(12) * .22, 'center');
+    ctx.fillStyle = C.red; ctx.font = `400 ${pt(62)}px "Bebas Neue"`; spaced(ctx, d.title.toUpperCase(), W / 2, mm(36), pt(62) * .04, 'center');
+    ctx.fillStyle = C.muted; ctx.font = `400 ${pt(14)}px ${SANS}`; ctx.textAlign = 'center'; ctx.fillText(d.sub, W / 2, mm(45)); ctx.textAlign = 'left';
+    ctx.fillStyle = C.ink; ctx.fillRect(L, mm(50), R - L, mm(.45));
+    const h = mm(28), ph = mm(24.2);
+    for (const [i, day] of d.days.entries()) {
+      const y = mm(50.6) + i * h, cy = y + h / 2;
+      if (i) { ctx.save(); ctx.strokeStyle = '#cbbd9f'; ctx.lineWidth = mm(.25); ctx.setLineDash([mm(1), mm(.8)]); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); ctx.restore(); }
+      ctx.fillStyle = C.mustard; ctx.font = `500 ${pt(11)}px Oswald`; spaced(ctx, day.name.toUpperCase(), L, cy - mm(3), pt(11) * .16);
+      ctx.fillStyle = C.red; ctx.font = `400 ${pt(29)}px "Bebas Neue"`; ctx.fillText(day.date.toUpperCase(), L, cy + mm(6.5));
+      const px = mm(57), pw = mm(45), n = Math.min(2, day.dishes.length), one = n === 2 ? (pw - mm(1.6)) / 2 : pw;
+      for (let k = 0; k < n; k++) { const im = rasterImg(await loadImg(day.dishes[k].img)); if (im) drawCover(ctx, im, px + k * (one + mm(1.6)), y + (h - ph) / 2, one, ph); }
+      const tx = mm(108.5), tw = mm(69);
+      if (!day.dishes.length) { ctx.fillStyle = C.muted; ctx.font = `400 ${pt(12)}px ${SANS}`; ctx.fillText(tt('Nog niets gepland'), px, cy + mm(1.5)); continue; }
+      // Zo groot als past: bij veel of lange namen kleiner, en als het dan nog niet past 'en n meer'
+      let fs = pt(day.dishes.length > 1 ? 15 : 18), lines;
+      for (;; fs *= .93) { ctx.font = `500 ${fs}px Oswald`; lines = day.dishes.map(x => wrap(ctx, String(x.title || '').toUpperCase(), tw)); if (lines.flat().length * fs * 1.24 <= mm(25) || fs < pt(8.5)) break; }
+      const max = Math.floor(mm(25) / (fs * 1.24)); let left = lines.length; const out = [];
+      for (const l of lines) { if (out.length + l.length > max - (left > 1 ? 1 : 0)) break; out.push(...l); left--; }
+      if (left) out.push(tt('en {n} meer', { n: left }).toUpperCase());
+      ctx.fillStyle = C.ink; out.forEach((t, k) => ctx.fillText(t, tx, cy + (k - (out.length - 1) / 2) * fs * 1.24 + fs * .36));
+      ctx.fillStyle = C.muted; ctx.font = `500 ${pt(15)}px Oswald`; const c = String(day.persons), cw = ctx.measureText(c).width;
+      ctx.fillText(c, R - cw, cy + pt(15) * .36); if (people) ctx.drawImage(people, R - cw - mm(7), cy - mm(2.9), mm(5.6), mm(5.6));
+    }
+    const { qr } = promo(ctx, url, from, { head: tt('PLAN JE EIGEN WEEK IN RICETTA'), body: tt('Scan de code met je telefoon. Al je recepten bij elkaar, een weekplanning, een kookstand met timers en een slimme boodschappenlijst.') });
+    return { cv, links: [{ page: 0, qr, url }] };
+  }
+  async function weekImage(d, opts) {
+    const { cv } = await weekCanvas(d, opts);
+    return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error(tt('De afbeelding maken lukte niet.'))), 'image/jpeg', 0.9));
+  }
+  async function week(d, recipes, opts) { const { cv, links } = await weekCanvas(d, opts); return bookOf([cv], links, recipes, opts, d.title); }
+
+  return { make, render, menu, menuImage, book, week, weekImage };
 })();

@@ -140,7 +140,7 @@ test.describe('iPad liggend', () => {
 
 test('boodschappen van de hele week: dagen uitzetten, naam × porties, en de tweede keer niet dubbel', async ({ page }) => {
   const errors = await setup(page, { days: [['x0'], ['p'], ['x1'], [], ['p'], [], []], start: '2030-01-07' });
-  const items = () => page.evaluate(async () => (await DB.all()).filter(x => String(x.id).startsWith('__shopping')).flatMap(l => l.items || []).map(i => ({ name: i.name, qty: i.qty })));
+  const items = () => page.evaluate(async () => (await DB.all()).filter(x => String(x.id).startsWith(Shopping.ID)).flatMap(l => (l.lists ? l.lists.flatMap(q => q.items) : l.items) || []).map(i => ({ name: i.name, qty: i.qty })));
   await page.click('[data-wkshop]');
   await expect(page.locator('.wk-sdays .on')).toHaveCount(4); await expect(page.locator('.wk-sdays button:disabled')).toHaveCount(3);
   await expect(page.locator('.shop-row', { hasText: '2 × Pizza' })).toHaveCount(1); await expect(page.locator('.shop-row', { hasText: '5 × Pizza' })).toHaveCount(1);
@@ -148,16 +148,94 @@ test('boodschappen van de hele week: dagen uitzetten, naam × porties, en de twe
   await page.click('[data-sday="d2"]'); await expect(page.locator('.shop-group', { hasText: 'Recept 01' })).toHaveCount(0);
   await page.locator('.shop-group', { hasText: '2 × Pizza' }).locator('[data-min]').click();
   await page.locator('#shopAdd').dblclick(); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
-  let l = await items(); expect(l.filter(i => i.name === 'Pizza')).toEqual([{ name: 'Pizza', qty: 6 }]);   // 1 + 5
+  let l = await items(); expect(l.filter(i => /Pizza/.test(i.name)).map(i => i.qty)).toEqual([6]);   // 1 + 5
   const n = l.length;
   // tweede keer: alleen de dag die nog niet op de lijst stond is aan
   await page.click('[data-wkshop]');
   await expect(page.locator('.wk-sdays .on')).toHaveCount(1); await expect(page.locator('.shop-group')).toContainText(['Recept 01']);
   await page.click('[data-sday="d1"]'); await expect(page.locator('.shop-group', { hasText: 'Al op je lijst gezet' }).locator('.shop-row.on')).toHaveCount(0);
-  await page.click('.sheet [data-close]'); expect((await items()).length).toBe(n);
+  await page.click('.sheet [data-close]'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); expect((await items()).length).toBe(n);
   // het merkje gaat mee bij verplaatsen
   await drag(page, day(page, 1), day(page, 3)); await page.waitForTimeout(200);
   expect(await page.evaluate(async () => (await DB.get('__week-a')).days[3].dishes[0].shop)).toBe(1);
   await page.evaluate(() => { location.hash = '#/boodschappen'; }); await expect(page.locator('.shop-item').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('kookstand per dag, en bovenaan Menu\'s wat we vandaag eten', async ({ page }) => {
+  const iso = await (async () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const errors = await setup(page, { start: iso, days: [['x0', 'x1', 'p'], ['p'], [], [], [], [], ['x2']] });
+  await expect(day(page, 1).locator('[data-hat]')).toHaveCount(0);   // alleen een naam: geen kookstand
+  await day(page, 0).locator('[data-hat]').click();
+  await expect(page.locator('body')).toHaveClass(/\bcook\b/); await expect(page.locator('.mr-card')).toHaveCount(2);
+  await page.evaluate(() => document.querySelector('#backBtn').click()); await expect(page.locator('body')).not.toHaveClass(/\bcook\b/);
+  await page.evaluate(() => document.querySelector('#backBtn').click()); await expect(page.locator('.wk-row')).toHaveCount(7);
+  await page.evaluate(() => { location.hash = '#/menus'; });
+  await expect(page.locator('.wk-today')).toContainText('Recept 00 + Recept 01 + Pizza'); await expect(page.locator('.wk-today')).toContainText('Morgen: Pizza');
+  if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: process.env.SHOTS + '/s2-vandaag.png' }); }
+  await page.click('[data-tcook]'); await expect(page.locator('body')).toHaveClass(/\bcook\b/);
+  // gewoon een recept openen begint niet in de kookstand
+  await page.evaluate(() => { location.hash = '#/r/x5'; }); await page.evaluate(() => { location.hash = '#/'; }); await page.waitForTimeout(200); await page.evaluate(() => { location.hash = '#/r/x5'; });
+  await expect(page.locator('.detail-title')).toHaveText('Recept 05'); await expect(page.locator('body')).not.toHaveClass(/\bcook\b/);
+  expect(errors).toEqual([]);
+});
+
+const pic = async (page, name) => { if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOTS}/s3-${name}.png` }); } };
+test('week delen: tekst, WhatsApp, foto en pdf', async ({ page }) => {
+  await page.addInitScript(() => { window.clip = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.clip = t; } } }); const make = URL.createObjectURL; URL.createObjectURL = b => { window.lastBlob = b; return make.call(URL, b); }; });
+  const errors = await setup(page);
+  const open = async () => { await page.click('[data-wkshare]'); await page.waitForTimeout(450); };
+  await open(); await expect(page.locator('.share-menu h3')).toHaveText('Week 1 delen'); await pic(page, 'delen');
+  const wa = decodeURIComponent(await page.locator('#wsWa').getAttribute('href'));
+  expect(wa).toContain('https://wa.me/?text='); expect(wa).toContain('Woensdag 6 januari (3 personen): Recept 02 + Recept 03 + Recept 04'); expect(wa).toContain('Pizza'); expect(wa).not.toContain('Zaterdag');
+  await page.click('#wsCopy'); expect(await page.evaluate(() => window.clip)).toContain('week 1 (4 t/m 10 januari)');
+  await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+  const bytes = () => page.evaluate(async () => { const b = await window.lastBlob.arrayBuffer(), u = new Uint8Array(b); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); });
+  await open(); await page.click('#wsImg'); await expect(page.locator('#pdfOpen')).toHaveAttribute('download', 'week-1.jpg', { timeout: 15000 });
+  const jpg = Buffer.from(await bytes(), 'base64'); expect(jpg.length).toBeGreaterThan(50000); if (process.env.SHOTS) require('fs').writeFileSync(process.env.SHOTS + '/week.jpg', jpg);
+  await page.click('.sheet [data-close]'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+  for (const [knop, n] of [['#wpWeek', 1], ['#wpAll', 8]]) {   // zeven recepten plus de week zelf
+    await open(); await page.click('#wsPdf'); await page.click(knop); await expect(page.locator('#pdfOpen')).toHaveAttribute('download', 'week-1.pdf', { timeout: 20000 });
+    const pdf = Buffer.from(await bytes(), 'base64').toString('latin1'); expect(pdf.startsWith('%PDF')).toBe(true); expect(+pdf.match(/\/Count (\d+)/)[1]).toBeGreaterThanOrEqual(n); if (n === 1) expect(pdf).toContain('/Count 1 '); expect(pdf).toContain('/URI (');
+    await page.click('.sheet [data-close]'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('een eerdere week kopiëren: gerechten en porties mee, boodschappenmerkjes niet', async ({ page }) => {
+  const errors = await setup(page);
+  await page.evaluate(async () => { const w = await DB.get('__week-a'); w.days[0].dishes[0].shop = 1; w.days[1].dishes = [{ id: 'weg' }]; w.later = [{ id: 'x8' }]; await DB.put(w); location.hash = '#/menus'; });
+  await expect(page.locator('.wk-row')).toHaveCount(0); await page.evaluate(() => Weeks.openDate());
+  await page.waitForTimeout(450); await page.click('#wkCopy'); await page.waitForTimeout(450); await pic(page, 'kopie');
+  await expect(page.locator('#wcGo')).toHaveText('Gebruik week 1'); await page.click('#wcGo'); await page.waitForTimeout(450); await page.click('#wkGo');
+  await expect(page.locator('.wk-row')).toHaveCount(7);
+  const [a, b] = await page.evaluate(async () => { const l = await Weeks.all(), a = l.find(x => x.id === '__week-a'); return [a, l.find(x => x !== a)]; });
+  expect(b.start).not.toBe(a.start); expect(b.days.map(d => d.persons)).toEqual([1, 2, 3, 4, 5, 6, 7]); expect(b.days[0].dishes).toEqual([{ id: 'x0' }]); expect(b.days[1].dishes).toEqual([]);
+  expect(b.days[4].dishes).toEqual([{ dish: '__dish-p', title: 'Pizza' }]); expect(b.later).toEqual([]); expect(b.days.some(d => a.days.some(x => x.id === d.id))).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+for (const [naam, size, sub] of [['staand', null, ''], ['liggend', LAND, ''], ['iPad liggend', { width: 1180, height: 820 }, '/week'], ['iPad naast de lijst', { width: 1180, height: 820 }, ''], ['iPad staand', { width: 820, height: 1180 }, '']]) test(`lege dagen vullen: voorstel, ander, overslaan en pas na akkoord bewaren (${naam})`, async ({ page }) => {
+  const errors = await openApp(page, { recipes: 9 });
+  await page.evaluate(async () => { for (const r of await DB.all()) if (r.ingredients) await DB.put({ ...r, courses: [/^x[0-6]$/.test(r.id) ? 'Hoofdgerecht' : 'Voorgerecht'] });
+    const d = (l, n) => Array.from({ length: 7 }, (_, i) => ({ id: n + i, persons: 2, dishes: l[i] ? [{ id: l[i] }] : [] }));
+    await DB.put({ id: '__week-oud', type: 'week', start: '2026-11-23', persons: 2, createdAt: 1, days: d(['x1', 'x2', 'x3', 'x4'], 'o') });
+    await DB.put({ id: '__week-a', type: 'week', start: '2027-01-04', persons: 2, createdAt: 2, days: d(['x0', '', 'x8', '', 'x7', '', ''], 'd') }); sessionStorage.setItem('ricetta-draaien', '1'); });
+  await page.reload(); await page.waitForFunction(() => typeof state !== 'undefined' && state.recipes.length >= 9);
+  if (size) await page.setViewportSize(size);
+  await page.evaluate(s => { location.hash = '#/menu/__week-a' + s; }, sub); await page.waitForTimeout(400);
+  const ids = () => page.evaluate(async () => (await DB.get('__week-a')).days.map(d => d.dishes.map(x => x.id).join()));
+  await page.click('[data-wkfill]:visible'); await expect(page.locator('.wk-prop')).toHaveCount(4);
+  const titles = await page.locator('.wk-prop b:not(:has(i))').allTextContents();
+  expect([...titles.slice(0, 2)].sort()).toEqual(['Recept 05', 'Recept 06']); expect(new Set(titles).size).toBe(4);   // nog nooit gepland eerst, niets dubbel
+  await expect(page.locator('.wk-prop em').first()).toHaveText('Nog nooit gepland'); await expect(page.locator('.wk-prop em').nth(2)).toHaveText(/\d weken niet gepland/);
+  await expect(page.locator('[data-pgo]')).toHaveText('Zet 4 in je week'); await pic(page, 'vul-' + naam.replace(/ /g, '-'));
+  await page.locator('.wk-prop [data-pnext]').first().click(); expect(titles).not.toContain(await page.locator('.wk-prop b:not(:has(i))').first().textContent());
+  await page.locator('.wk-prop [data-pskip]').nth(1).click(); await expect(page.locator('[data-pgo]')).toHaveText('Zet 3 in je week');
+  expect(await ids()).toEqual(['x0', '', 'x8', '', 'x7', '', '']);   // nog niets bewaard
+  await page.click('[data-pgo]'); await expect(page.locator('.wk-prop')).toHaveCount(0); await expect(page.locator('.wk-pbar')).toHaveCount(0);
+  await expect.poll(async () => (await ids()).filter(Boolean).length).toBe(6); expect((await ids())[3]).toBe('');
+  await page.click('#toast button'); await expect.poll(ids).toEqual(['x0', '', 'x8', '', 'x7', '', '']);
+  await page.click('[data-wkfill]:visible'); await page.click('[data-pno]'); await expect(page.locator('.wk-prop')).toHaveCount(0); expect(await ids()).toEqual(['x0', '', 'x8', '', 'x7', '', '']);
   expect(errors).toEqual([]);
 });

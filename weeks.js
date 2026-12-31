@@ -90,18 +90,35 @@ const Weeks = (() => {
   }
   const overlaps = (w, s) => w.start <= addDays(s, 6) && endOf(w) >= s;
 
+  /* ---------- Een eerdere week kopiëren: gerechten en porties, zonder vinkjes en boodschappenmerkjes ---------- */
+  const mini = w => w.days.map(d => entries(d)[0]).filter(Boolean).map(e => `<img src="${esc(e.img)}" alt="" loading="lazy">`).join('');
+  async function openCopy(e) {
+    const weeks = (await all()).filter(w => allEntries(w).length).sort((a, b) => b.start.localeCompare(a.start)).slice(0, 12); if (!weeks.length) return;
+    let from = weeks.find(w => w.start <= today()) || weeks[0];
+    const s = openAccSheet(`<div class="sheet-head"><h3>${tt('Kopieer een week')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+      <p class="acc-sheet-text">${tt('Gerechten en porties gaan mee. Daarna verander je wat anders moet.')}</p>
+      <div class="wk-copy">${weeks.map(w => `<button type="button" data-w="${esc(w.id)}"><span><b>${esc(title(w))}</b><small>${esc(range(w.start))}</small></span><span class="wk-mini">${mini(w)}</span></button>`).join('')}</div>
+      <button type="button" class="btn" id="wcGo"></button>`, tt('Kopieer een week'));
+    sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
+    const draw = () => { s.el.querySelectorAll('[data-w]').forEach(b => { const on = b.dataset.w === from.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); s.$('#wcGo').textContent = tt('Gebruik {t}', { t: title(from).toLowerCase() }); };
+    s.el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { from = weeks.find(w => w.id === b.dataset.w); draw(); });
+    s.$('#wcGo').onclick = x => { s.close(); openDate(null, x, from); };
+    draw();
+  }
+
   /* ---------- Begindatum kiezen: nieuwe week, of een bestaande week verplaatsen ---------- */
-  async function openDate(w = null, e) {
+  async function openDate(w = null, e, copy = null) {
     const weeks = (await all()).filter(x => !w || x.id !== w.id);
     let start = w ? w.start : nextStart(weeks), persons = usualPersons(weeks), month = start.slice(0, 7) + '-01', busy = false;
     const s = openAccSheet(`<div class="sheet-head"><h3>${w ? tt('Week aanpassen') : tt('Wanneer begint je week?')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
       <div class="wk-cal"><div class="wk-cal-h"><button type="button" class="icon-btn" id="wkPrev" aria-label="${tt('Vorige maand')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="wkMonth" aria-live="polite"></b><button type="button" class="icon-btn" id="wkNext" aria-label="${tt('Volgende maand')}"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
         <div class="wk-cal-g" id="wkGrid"></div></div>
       <div class="wk-sum"><div><small>${tt('Jouw week')}</small><b id="wkRange"></b></div>
-        ${w ? '' : `<span class="stepper" role="group" aria-label="${tt('Aantal porties')}"><button type="button" id="wkMin" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i id="wkPers"></i></span><button type="button" id="wkPlus" aria-label="${tt('Meer porties')}">+</button></span>`}</div>
+        ${w || copy ? '' : `<span class="stepper" role="group" aria-label="${tt('Aantal porties')}"><button type="button" id="wkMin" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i id="wkPers"></i></span><button type="button" id="wkPlus" aria-label="${tt('Meer porties')}">+</button></span>`}</div>
       <p class="acc-sheet-text wk-note" id="wkNote" hidden>${tt('Je hebt al een week in deze periode.')}</p>
-      ${w ? '' : `<p class="acc-sheet-text">${tt('Ricetta onthoudt je aantal porties. Je volgende week begint daar weer mee.')}</p>`}
+      ${copy ? `<p class="acc-sheet-text">${tt('Gerechten en porties komen uit {t}.', { t: esc(title(copy).toLowerCase()) })}</p>` : w ? '' : `<p class="acc-sheet-text">${tt('Ricetta onthoudt je aantal porties. Je volgende week begint daar weer mee.')}</p>`}
       <button type="button" class="btn" id="wkGo">${w ? tt('Bewaar') : tt('Maak weekplanning')}</button>
+      ${!w && !copy && weeks.some(x => allEntries(x).length) ? `<button type="button" class="wk-del" id="wkCopy">${tt('Kopieer een eerdere week')}</button>` : ''}
       ${w ? `<button type="button" class="wk-del" id="wkDel">${tt('Week verwijderen')}</button>` : ''}`, w ? tt('Week aanpassen') : tt('Wanneer begint je week?'));
     sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
     const draw = () => {
@@ -112,14 +129,15 @@ const Weeks = (() => {
         + Array.from({ length: n }, (_, i) => { const d = addDays(month, i), on = d >= start && d <= end;
           return `<button type="button" data-d="${d}" class="${[on && 'in', d === start && 'first', d === end && 'last', d === t && 'now'].filter(Boolean).join(' ')}" aria-pressed="${d === start}" aria-label="${esc(loc(toDate(d), { weekday: 'long', day: 'numeric', month: 'long' }))}">${i + 1}</button>`; }).join('');
       s.$('#wkRange').textContent = range(start);
-      if (!w) s.$('#wkPers').textContent = persons;
+      if (s.$('#wkPers')) s.$('#wkPers').textContent = persons;
       s.$('#wkNote').hidden = !weeks.some(x => overlaps(x, start));
     };
     const step = n => { const d = toDate(month); d.setMonth(d.getMonth() + n); month = iso(d); draw(); };
     s.$('#wkPrev').onclick = () => step(-1);
     s.$('#wkNext').onclick = () => step(1);
     s.$('#wkGrid').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; start = b.dataset.d; draw(); s.el.querySelector(`[data-d="${start}"]`)?.focus({ preventScroll: true }); };
-    if (!w) {
+    if (s.$('#wkCopy')) s.$('#wkCopy').onclick = x => { s.close(); openCopy(x); };
+    if (copy) { /* porties komen uit de gekopieerde week */ } else if (!w) {
       s.$('#wkMin').onclick = () => { persons = Math.max(1, persons - 1); draw(); };
       s.$('#wkPlus').onclick = () => { persons = Math.min(99, persons + 1); draw(); };
     } else s.$('#wkDel').onclick = async () => {
@@ -129,25 +147,87 @@ const Weeks = (() => {
     };
     s.$('#wkGo').onclick = async () => {
       if (busy) return; busy = true;   // dubbel tikken maakt geen twee weken
-      if (w) { await change(w, x => { x.start = start; }); s.close(); return route(); }
-      const x = { id: PRE + uid(), type: 'week', start, persons, days: Array.from({ length: 7 }, () => ({ id: uid(), persons, dishes: [] })), later: [], createdAt: Date.now() };
-      await DB.put(x); s.close();
+      if (w) { await change(w, x => { x.start = start; }); s.close(); const h = hashOf(w.id); if (location.hash === h) route(); else location.hash = h; return; }   // op de iPad staat hij soms alleen naast de lijst: dan zijn eigen adres, anders komt er een ander menu in beeld
+      const x = { id: PRE + uid(), type: 'week', start, persons: copy ? copy.persons : persons, later: [], createdAt: Date.now(),
+        days: Array.from({ length: 7 }, (_, i) => { const d = copy && copy.days[i]; return { id: uid(), persons: d ? d.persons : persons, dishes: d ? d.dishes.filter(y => entries({ dishes: [y] }).length).map(({ shop, ...y }) => y) : [] }; }) };
+      try { await DB.put(x); } catch (err) { busy = false; return toast(err.message); }
+      s.close();
       location.hash = hashOf(x.id, true);
     };
     draw();
   }
 
+  /* ---------- Vul lege dagen: een voorstel uit je eigen hoofdgerechten; pas na akkoord in de week ---------- */
+  let prop = null;   // { id: week, picks: dag-id → recept-id, seen: recepten die al voorbij kwamen }
+  addEventListener('hashchange', () => { prop = null; });
+  const AGAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-3.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.5 3.5M20 20v-4.5h-4.5"/></svg>';
+  const emptyDays = w => w.days.filter(d => !entries(d).length);
+  const propOf = (w, day) => { if (!prop || prop.id !== w.id || entries(day).length) return null; const r = recipeById(prop.picks.get(day.id)); return r || null; };
+  const propCount = w => w.days.filter(d => propOf(w, d)).length;
+  // Wanneer stond een recept in een andere week? Het langst niet gepland komt eerst; nooit gepland vóór alles.
+  const gap = (r, date) => { const l = prop.dates.get(String(r.id)); return l ? Math.min(...l.map(d => Math.abs(toDate(d) - toDate(date)) / 864e5)) : Infinity; };
+  function lastText(r, date) {
+    const l = prop.dates.get(String(r.id)); if (!l) return tt('Nog nooit gepland');
+    const n = l.some(d => d > date) ? 0 : Math.floor(gap(r, date) / 7); return n ? tn(n, '{n} week niet gepland', '{n} weken niet gepland') : '';
+  }
+  // Volgend recept voor een dag: niet wat al in de week staat of wordt voorgesteld. Zijn ze allemaal geweest, dan begint de rij opnieuw.
+  function nextPick(w, day) {
+    const date = addDays(w.start, w.days.indexOf(day)), used = new Set([...w.days.flatMap(d => d.dishes), ...(w.later || [])].map(keyOf)); prop.picks.forEach(id => used.add(String(id)));
+    const free = state.recipes.filter(r => main(r) && !used.has(String(r.id))); let list = free.filter(r => !prop.seen.has(String(r.id)));
+    if (!list.length) { prop.seen.clear(); list = free; }
+    list = list.map(r => [gap(r, date), prop.order.get(String(r.id)) || 0, r]).sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : b[0] - a[0]));
+    const r = list[0] && list[0][2]; if (r) { prop.seen.add(String(r.id)); prop.picks.set(day.id, r.id); } return !!r;
+  }
+  async function startFill(view, w) {
+    const dates = new Map(); (await all()).forEach(x => { if (x.id !== w.id) x.days.forEach((d, i) => d.dishes.forEach(y => { if (y.id) dates.set(String(y.id), [...(dates.get(String(y.id)) || []), addDays(x.start, i)]); })); });
+    if (!onScreen(w)) return;
+    drop(view);
+    prop = { id: w.id, picks: new Map(), seen: new Set(), dates, order: new Map(state.recipes.map(r => [String(r.id), Math.random()])) };
+    emptyDays(w).forEach(d => nextPick(w, d));
+    if (!prop.picks.size) { prop = null; return toast(tt('Geen hoofdgerechten gevonden. Kies bij een recept de gang Hoofdgerecht.')); }
+    redraw(view, w); view.querySelector('.wk-pbar [data-pgo]')?.focus({ preventScroll: true });
+  }
+  // De balk boven de week: met een voorstel de knoppen daarvan, anders 'Vul lege dagen' als er lege dagen zijn
+  function drawProp(view, w) {
+    const n = propCount(w); if (prop && prop.id === w.id && !n) prop = null;
+    const on = n > 0; view.classList.toggle('wk-proposing', on);
+    view.querySelectorAll('[data-wkfill]').forEach(b => { b.hidden = on || !emptyDays(w).length || !state.recipes.length; b.onclick = () => startFill(view, w); });
+    let bar = view.querySelector('.wk-pbar');
+    if (!on) { if (bar) bar.remove(); return; }
+    if (!bar) {
+      view.querySelector('.wk-bar, .wk .mm-head').insertAdjacentHTML('afterend', `<div class="wk-pbar" role="group" aria-label="${tt('Voorstel')}"><h2>${tt('Voorstel')}</h2><p>${tt('voor je lege dagen')}</p><button type="button" class="text-btn" data-pno>${tt('Annuleer')}</button><button type="button" class="btn" data-pgo></button></div>`);
+      bar = view.querySelector('.wk-pbar');
+      bar.querySelector('[data-pno]').onclick = () => { prop = null; redraw(view, w); };
+      bar.querySelector('[data-pgo]').onclick = () => {
+        const picks = w.days.map(d => [d.id, propOf(w, d)]).filter(x => x[1]).map(([id, r]) => [id, { id: r.id }]); prop = null;
+        editWeek(view, w, x => picks.forEach(([id, item]) => { const d = x.days[at(x, id)]; if (d && !d.dishes.length) d.dishes = [item]; }), tn(picks.length, '{n} gerecht in je week gezet', '{n} gerechten in je week gezet'));
+      };
+    }
+    bar.querySelector('[data-pgo]').textContent = tt('Zet {n} in je week', { n });
+  }
+  const propBtns = name => `<button type="button" class="wk-x" data-pskip aria-label="${esc(tt('Geen voorstel voor {d}', { d: name.toLowerCase() }))}">${CROSS}</button>`;
+  const again = name => `<button type="button" class="wk-again" data-pnext aria-label="${esc(tt('Ander gerecht voor {d}', { d: name.toLowerCase() }))}">${AGAIN} <span>${tt('Ander')}</span></button>`;
+
   /* ---------- De week: zeven dagen onder elkaar ---------- */
   const tickKey = (w, d) => `${w.id}/${d.id}`;   // vinkjes per dag: hetzelfde recept op twee dagen telt apart
   const dayName = (w, i) => cap(loc(toDate(addDays(w.start, i)), { weekday: 'long', day: 'numeric', month: 'long' }));
+  // Koksmuts: de kookstand met de recepten van die dag. Niet als er alleen gerechten zonder recept zijn.
+  const cookBtn = (w, i) => entries(w.days[i]).some(e => e.r) ? `<button type="button" class="icon-btn wk-hat" data-hat aria-label="${esc(tt('Koken: {t}', { t: dayName(w, i) }))}" title="${tt('Start koken')}">${ICONS.cook}</button>` : '';
+  function startCook(w, i) {
+    const day = w.days[i], first = entries(day).find(e => e.r); if (!first) return;
+    state.startCook = true; openRecipe(w, day, i, first.key);
+  }
   function rowHtml(w, i) {
     const day = w.days[i], es = entries(day), date = addDays(w.start, i), d = toDate(date);
-    return `<button type="button" class="wk-row${es.length ? '' : ' empty'}${date === today() ? ' now' : ''}" data-day="${i}" aria-label="${esc(`${dayName(w, i)}: ${es.length ? es.map(e => e.title).join(', ') : tt('Kies een gerecht')}`)}">
+    const p = propOf(w, day), name = dayName(w, i);
+    if (p) return `<div class="wk-row wk-prop" data-day="${i}"><button type="button" class="wk-rb" data-pick aria-label="${esc(`${name}: ${tt('Voorstel')} ${p.title}`)}"><span class="wk-d"><i>${esc(short(d))}</i> ${d.getDate()}</span>
+      <span class="wk-ph"><img src="${esc(p.photo || placeholder(p.id))}" alt=""></span><span class="wk-t"><b>${esc(p.title)}</b><em>${lastText(p, date)}</em></span></button>${again(name)}${propBtns(name)}</div>`;
+    return `<div class="wk-row${es.length ? '' : ' empty'}${date === today() ? ' now' : ''}" data-day="${i}"><button type="button" class="wk-rb" data-pick aria-label="${esc(`${dayName(w, i)}: ${es.length ? es.map(e => e.title).join(', ') : tt('Kies een gerecht')}`)}">
       <span class="wk-d"><i>${esc(short(d))}</i> ${d.getDate()}</span>
       ${es.length ? `<span class="wk-ph${es.length > 1 ? ' two' : ''}">${es.slice(0, 2).map(e => `<img src="${esc(e.img)}" alt="" loading="lazy">`).join('')}</span>
         <span class="wk-t">${es.slice(0, 2).map(e => `<b>${esc(e.title)}</b>`).join('')}${es.length > 2 ? `<small>${tt('en {n} meer', { n: es.length - 2 })}</small>` : ''}</span>
         <span class="wk-p">${ICONS.people} ${day.persons}</span>`
-        : `<span class="wk-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="wk-t">${tt('Kies een gerecht')}</span>`}</button>`;
+        : `<span class="wk-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="wk-t">${tt('Kies een gerecht')}</span>`}</button>${cookBtn(w, i)}</div>`;
   }
   /* Weergaven: rijen (iPhone staand, en naast de strook op de iPad), kaartjes 4 + 3 (iPad staand), kaartjes naast elkaar met een
      eigen smalle balk (iPhone liggend) en alle zeven naast elkaar (iPad liggend en laptop, #/menu/…/week) */
@@ -161,7 +241,10 @@ const Weeks = (() => {
   const PLUS_BIG = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
   function cardHtml(w, i) {
     const day = w.days[i], es = entries(day), date = addDays(w.start, i), d = toDate(date), name = dayName(w, i);
-    return `<section class="wk-card${date === today() ? ' now' : ''}" data-day="${i}" aria-label="${esc(name)}"><div class="wk-ch"><b><i>${esc(short(d))}</i> ${d.getDate()}</b></div>
+    const p = propOf(w, day);
+    if (p) return `<section class="wk-card wk-prop" data-day="${i}" aria-label="${esc(name)}"><div class="wk-ch"><b><i>${esc(short(d))}</i> ${d.getDate()}</b>${propBtns(name)}</div>
+      <button type="button" class="wk-cb" data-pick aria-label="${esc(`${name}: ${tt('Voorstel')} ${p.title}`)}"><span class="wk-ci"><img src="${esc(p.photo || placeholder(p.id))}" alt=""></span><b>${esc(p.title)}</b><em>${lastText(p, date)}</em></button>${again(name)}</section>`;
+    return `<section class="wk-card${date === today() ? ' now' : ''}" data-day="${i}" aria-label="${esc(name)}"><div class="wk-ch"><b><i>${esc(short(d))}</i> ${d.getDate()}</b>${cookBtn(w, i)}</div>
       ${es.length ? `<button type="button" class="wk-cb${es.length > 1 ? ' two' : ''}" data-pick aria-label="${esc(`${name}: ${es.map(e => e.title).join(', ')}`)}">${es.slice(0, 2).map(e => `<span class="wk-ci"><img src="${esc(e.img)}" alt="" loading="lazy">${e.free ? `<em>${tt('Zonder recept')}</em>` : ''}</span><b>${esc(e.title)}</b>`).join('')}${es.length > 2 ? `<small>${tt('en {n} meer', { n: es.length - 2 })}</small>` : ''}</button>`
         : `<button type="button" class="wk-cb wk-ce" data-pick aria-label="${esc(`${name}: ${tt('Kies een gerecht')}`)}">${PLUS_BIG}</button>`}
       <span class="stepper" role="group" aria-label="${esc(`${tt('Aantal porties')}, ${name}`)}"><button type="button" data-min aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i>${day.persons}</i></span><button type="button" data-plus aria-label="${tt('Meer porties')}">+</button></span></section>`;
@@ -170,8 +253,8 @@ const Weeks = (() => {
   function mainHtml(w, acts, mode = viewMode()) {
     const cards = () => w.days.map((d, i) => cardHtml(w, i)).join('');
     if (mode === 'land' || mode === 'board') return `<div class="wk-wrap"><div class="mm-main wk wk-${mode}" data-week="${esc(w.id)}"><header class="wk-bar"><button type="button" class="icon-btn" data-back aria-label="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h1>${esc(title(w))}</h1><p>${esc(range(w.start))}</p><span class="wk-acts">${acts}</span></header><div class="wk-cards">${cards()}${mode === 'land' ? laterHtml(w) : ''}</div></div>${mode === 'board' ? stripHtml() : ''}</div>`;
-    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht"><h1>${esc(title(w))}</h1><p>${esc(countText(w))}</p></div>${acts ? `<div class="mm-acts">${acts}</div>` : ''}</div>
+      <h1>${esc(title(w))}</h1><p>${esc(range(w.start))}</p><span class="wk-acts"><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>${acts}</span></header><div class="wk-cards">${cards()}${mode === 'land' ? laterHtml(w) : ''}</div></div>${mode === 'board' ? stripHtml() : ''}</div>`;
+    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht"><h1>${esc(title(w))}</h1><p>${esc(countText(w))}</p></div>${acts ? `<div class="mm-acts">${acts}</div>` : ''}</div><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>
       ${mode === 'grid' ? `<div class="wk-cards wk-grid">${cards()}${laterHtml(w)}</div>` : `<div class="wk-rows">${w.days.map((d, i) => rowHtml(w, i)).join('')}</div>${laterHtml(w, true)}`}</div>${mode === 'grid' ? stripHtml() : ''}`;
   }
   // Het vakje Later: gerechten die deze week niet meer passen. Vasthouden en slepen, of aantikken en dan een dag kiezen.
@@ -320,7 +403,7 @@ const Weeks = (() => {
     };
     const grab = (e, cx, cy) => {
       const el = e.target.closest('.wk [data-day], [data-item]'); src = null;
-      if (!el || e.target.closest('.stepper, .wk-x, input')) return false;
+      if (!el || e.target.closest('.stepper, .wk-x, .wk-hat, input')) return false;
       if ('day' in el.dataset) { const day = w.days[+el.dataset.day]; if (!day.dishes.length) return false; src = { el, day }; }
       else { const p = itemOf(w, el); if (!p) return false; src = { el, p }; }
       x = x0 = cx; y = y0 = cy; return true;
@@ -352,7 +435,11 @@ const Weeks = (() => {
   let open = null, scroll = { id: '', x: 0 };   // open: de week die nu op het scherm staat, met het dagvenster als dat open is
   function bindDay(view, w, i) {
     const el = view.querySelector(`.wk [data-day="${i}"]`); if (!el) return;
-    const pick = el.matches('.wk-row') ? el : el.querySelector('[data-pick]');
+    const pick = el.querySelector('[data-pick]'), hat = el.querySelector('[data-hat]');
+    if (hat) hat.onclick = () => startCook(w, i);
+    const skip = el.querySelector('[data-pskip]'), next = el.querySelector('[data-pnext]');
+    if (skip) skip.onclick = () => { prop.picks.delete(w.days[i].id); refresh(view, w, i); };
+    if (next) next.onclick = () => { const d = w.days[i], was = prop.picks.get(d.id); if (!nextPick(w, d) || prop.picks.get(d.id) === was) toast(tt('Je hebt geen ander hoofdgerecht meer')); refresh(view, w, i); view.querySelector(`.wk [data-day="${i}"] [data-pnext]`)?.focus({ preventScroll: true }); };
     pick.onclick = e => { if (picked) { const p = picked; drop(view); placeOn(view, w, i, p); } else openDay(view, w, i, e); };
     [['[data-min]', -1], ['[data-plus]', 1]].forEach(([q, n]) => { const b = el.querySelector(q); if (b) b.onclick = () => {
       const p = okPersons(Math.max(1, w.days[i].persons + n));
@@ -361,7 +448,8 @@ const Weeks = (() => {
   function bind(view, w) {
     open = { view, w, day: open && open.w.id === w.id ? open.day : null };   // draaien met een open dagvenster: dat venster hoort nog bij deze week
     w.days.forEach((d, i) => bindDay(view, w, i));
-    drop(view); bindStrip(view, w); bindMove(view, w);
+    drop(view); bindStrip(view, w); bindMove(view, w); drawProp(view, w);
+    document.querySelectorAll('[data-wkshare]').forEach(b => b.onclick = e => openShare(w, e));
     document.querySelectorAll('[data-wkedit]').forEach(b => b.onclick = e => openDate(w, e));
     document.querySelectorAll('[data-wkshop]').forEach(b => b.onclick = () => openShop(w));
     const mode = viewMode(); if (mode === 'board' || mode === 'split') boardWas = mode === 'board';
@@ -414,6 +502,7 @@ const Weeks = (() => {
     const stack = view.querySelector('.mm-week.on .mm-stack'); if (stack) stack.innerHTML = stackHtml(w);   // iPad: het kaartje in de strook
     if (p) p.textContent = countText(w);
     if (r) r.textContent = range(w.start);
+    drawProp(view, w);
   }
   // Alle dagen en het vakje Later opnieuw tekenen
   function redraw(view, w) {
@@ -513,6 +602,61 @@ const Weeks = (() => {
     };
     drawPhoto(); check(); draw();
   }
+  /* ---------- Bovenaan Menu's: wat eten we vandaag (en morgen) ---------- */
+  function todayOf(weeks) {
+    const on = date => { for (const w of weeks) { const i = w.days.findIndex((d, k) => addDays(w.start, k) === date); if (i >= 0 && entries(w.days[i]).length) return { w, i, es: entries(w.days[i]) }; } return null; };
+    return { now: on(today()), next: on(addDays(today(), 1)) };
+  }
+  function todayHtml(weeks) {
+    const { now, next } = todayOf(weeks); if (!now) return '';
+    return `<section class="wk-today" aria-label="${tt('Vandaag eten we')}"><a href="${hashOf(now.w.id)}" class="wk-tl"><span class="wk-tph">${now.es.slice(0, 3).map(e => `<img src="${esc(e.img)}" alt="">`).join('')}</span>
+      <span class="wk-tk"><small>${tt('Vandaag eten we')}</small><span>${ICONS.people} ${now.w.days[now.i].persons}</span></span><b>${now.es.map(e => esc(e.title)).join(' + ')}</b></a>
+      <div class="wk-tf">${next ? `<span>${tt('Morgen: {t}', { t: esc(next.es.map(e => e.title).join(' + ')) })}</span>` : '<span></span>'}${now.es.some(e => e.r) ? `<button type="button" class="btn" data-tcook>${ICONS.cook} ${tt('Start koken')}</button>` : ''}</div></section>`;
+  }
+  function bindToday(view, weeks) { const b = view.querySelector('[data-tcook]'), { now } = todayOf(weeks); if (b && now) b.onclick = () => startCook(now.w, now.i); }
+
+  /* ---------- Week delen: als tekst, foto of pdf ---------- */
+  const asText = w => { const l = w.days.map((d, i) => { const es = entries(d); return es.length ? `${dayName(w, i)} (${tn(d.persons, '{n} persoon', '{n} personen')}): ${es.map(e => e.title).join(' + ')}` : ''; }).filter(Boolean);
+    return `${tt('Dit eten we')}: ${title(w).toLowerCase()} (${range(w.start)})\n\n${l.join('\n')}\n\n${tt('Gepland met Ricetta:')} ${APP_URL()}`; };
+  function openShare(w, e) {
+    if (!allEntries(w).length) return toast(tt('Kies eerst gerechten voor je week.'));
+    const opt = (id, icon, label, tag = 'button type="button"') => `<${tag} class="share-opt" id="${id}"><span class="share-ic">${icon}</span><span class="share-lb">${label}</span></${tag.split(' ')[0]}>`;
+    const name = title(w), text = asText(w), slug = name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase(), recipes = allEntries(w).some(x => x.r);
+    const s = openAccSheet(`<div class="sheet-head"><h3>${tt('{t} delen', { t: esc(name) })}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+      <div id="pdfBody"><div class="share-opts">
+        ${opt('wsWa', ICONS.whatsapp, 'WhatsApp', `a href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener"`)}
+        ${opt('wsImg', PICTURE, tt('Foto'))}
+        ${opt('wsPdf', ICONS.pdf, tt('Pdf met QR-code'))}
+        ${opt('wsCopy', ICONS.copy, tt('Kopieer tekst'))}
+        ${navigator.share ? opt('wsMore', ICONS.share, tt('Meer')) : ''}</div></div>`, tt('{t} delen', { t: name }));
+    s.el.querySelector('.sheet').classList.add('share-menu'); sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
+    const y = toDate(endOf(w)).getFullYear(), body = s.$('#pdfBody'), from = Sync.status().user?.name || '';
+    const data = () => ({ title: name, sub: `${range(w.start)} ${y}`, days: w.days.map((d, i) => { const t = toDate(addDays(w.start, i));
+      return { name: loc(t, { weekday: 'long' }), date: loc(t, { day: 'numeric', month: 'short' }).replace('.', ''), persons: d.persons, dishes: entries(d).map(x => ({ title: x.title, img: x.img })) }; }) });
+    const wait = t => { body.innerHTML = `<div id="pdfWait">${loaderHtml(t)}</div>`; };
+    const fail = err => { if (s.el.isConnected) body.innerHTML = `<p class="sync-msg">${esc(err.message)}</p>`; };
+    s.$('#wsWa').onclick = () => setTimeout(s.close, 400);
+    s.$('#wsImg').onclick = async () => { wait(tt('Foto maken…')); try { Menus.showFile(s, await RecipePdf.weekImage(data(), { url: APP_URL(), from }), `${slug}.jpg`, tt('Je week is klaar als foto.'), true, name); } catch (err) { fail(err); } };
+    s.$('#wsCopy').onclick = async () => { try { await navigator.clipboard.writeText(text); toast(tt('Tekst gekopieerd')); setTimeout(s.close, 400); } catch { toast(tt('Kopiëren lukte niet')); } };
+    if (s.$('#wsMore')) s.$('#wsMore').onclick = async () => { try { await navigator.share({ title: name, text }); s.close(); } catch { /* geannuleerd */ } };
+    const pdf = async all => {
+      wait(tt('Pdf maken…'));
+      try {
+        // Elk recept één keer per aantal porties, ook als het op meer dagen staat
+        const seen = new Set(), list = all ? w.days.flatMap(d => entries(d).filter(x => x.r).map(x => ({ r: x.r, persons: d.persons }))).filter(x => { const k = `${x.r.id}/${x.persons}`; return !seen.has(k) && seen.add(k); }) : [];
+        const { recipes: rs, opts } = await Menus.forPdf(list, s);
+        const blob = await RecipePdf.week(data(), rs, { ...opts, url: APP_URL() });
+        Menus.showFile(s, blob, `${slug}.pdf`, all ? tt('De pdf is klaar: je week met alle recepten.') : tt('De pdf van je week is klaar.'), false, name);
+      } catch (err) { fail(err); }
+    };
+    s.$('#wsPdf').onclick = () => {
+      if (!recipes) return pdf(false);
+      body.innerHTML = `<p class="acc-sheet-text">${tt('Wat wil je in de pdf?')}</p><button type="button" class="btn" id="wpWeek">${ICONS.pdf} ${tt('Alleen de week')}</button><button type="button" class="btn ghost" id="wpAll">${ICONS.pdf} ${tt('Met alle recepten')}</button>`;
+      s.$('#wpWeek').onclick = () => pdf(false); s.$('#wpAll').onclick = () => pdf(true);
+    };
+  }
+  const PICTURE = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4.5 17l4.5-4 3 2.5 3.5-4 4.5 5"/></svg>';
+
   /* ---------- Alle boodschappen van de week in één keer ---------- */
   // Wat op de lijst is gezet krijgt een merkje (shop) bij het gerecht; dat gaat mee als je het verplaatst. De volgende keer staat het uit.
   function openShop(w) {
@@ -533,5 +677,5 @@ const Weeks = (() => {
     location.hash = `#/r/${encodeURIComponent(id)}`;
   }
 
-  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, remote, closeOnLeave, ignoreDouble };
+  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, todayHtml, bindToday, remote, closeOnLeave, ignoreDouble };
 })();

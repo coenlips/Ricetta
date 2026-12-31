@@ -306,3 +306,46 @@ test('zelfde dag op twee toestellen tegelijk: beide keuzes blijven, ook als de m
   await expect(page.locator('#wdPers')).toHaveText('7');
   expect((await weeks(page))[0].days[0]).toMatchObject({ persons: 7, dishes: [{ id: 'x1' }, { id: 'x0' }] });
 });
+
+test('razendsnel gerechten en porties tikken, met een melding van een ander toestel ertussen: niets gaat verloren', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 6 });
+  await go(page, '#/menus'); await makeWeek(page);
+  await page.locator('.wk-row').first().click(); await expect(page.locator('#wdList')).toBeVisible();
+  await page.evaluate(async () => {
+    const w = (await DB.all()).find(x => x.type === 'week'); w.days[1].dishes = [{ id: 'x5' }]; await DB.put(w);
+    const melding = Sync.onRemoteChange(), c = s => document.querySelector(s).click();
+    for (const i of [0, 1, 2, 3]) c(`#wdList [data-mp="x${i}"]`);
+    for (let i = 0; i < 7; i++) c('#wdPlus');
+    c('#wdMin'); c('#wdList [data-mp="x1"]'); c('.wk-pick [data-rm="x2"]');
+    for (let i = 0; i < 3; i++) c('#wdList [data-mp="x4"]');
+    await melding;
+  });
+  await expect.poll(async () => (await weeks(page))[0].days.slice(0, 2).map(d => [d.persons, d.dishes.map(x => x.id)]))
+    .toEqual([[10, ['x0', 'x3', 'x4']], [4, ['x5']]]);
+  await expect(page.locator('.wk-pick b')).toHaveText(['Recept 00', 'Recept 03', 'Recept 04']);
+  await expect(page.locator('#wdPers')).toHaveText('10');
+  await expect(page.locator('.wk-row').nth(1)).toContainText('Recept 05');
+  await expect(page.locator('.wk .mm-head p')).toContainText('4 gerechten');
+  expect(errors).toEqual([]);
+});
+
+test.describe('iPad, week elders verwijderd terwijl hij naast de strook staat', () => {
+  test.use({ viewport: { width: 1180, height: 820 } });
+  for (const venster of [false, true]) test(venster ? 'met het aanpasvenster open' : 'zonder venster', async ({ page }) => {
+    await openApp(page, { recipes: 1 });
+    await go(page, '#/menus'); await makeWeek(page); await go(page, '#/menus'); await expect(page.locator('.wk-row')).toHaveCount(7);
+    if (venster) await page.click('[data-wkedit]');
+    await page.evaluate(async () => { const w = (await DB.all()).find(x => x.type === 'week'); await DB.rawRemove(w.id); await Sync.onRemoteChange(); });
+    await expect(page.locator('.wk-row')).toHaveCount(0);
+    await expect(page.locator('.mm-week')).toHaveCount(0);
+    await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+  });
+});
+
+test('dubbel tikken op het potlood van een week laat het venster openstaan', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await go(page, '#/menus'); await makeWeek(page);
+  const b = await page.locator('[data-wkedit]').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.click(x, y); await page.waitForTimeout(250); await page.mouse.click(x, y); await page.waitForTimeout(500);
+  await expect(page.locator('#wkDel')).toBeVisible();
+});

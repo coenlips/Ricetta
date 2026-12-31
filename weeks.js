@@ -90,7 +90,7 @@ const Weeks = (() => {
   const overlaps = (w, s) => w.start <= addDays(s, 6) && endOf(w) >= s;
 
   /* ---------- Begindatum kiezen: nieuwe week, of een bestaande week verplaatsen ---------- */
-  async function openDate(w = null) {
+  async function openDate(w = null, e) {
     const weeks = (await all()).filter(x => !w || x.id !== w.id);
     let start = w ? w.start : nextStart(weeks), persons = usualPersons(weeks), month = start.slice(0, 7) + '-01', busy = false;
     const s = openAccSheet(`<div class="sheet-head"><h3>${w ? tt('Week aanpassen') : tt('Wanneer begint je week?')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
@@ -102,7 +102,7 @@ const Weeks = (() => {
       ${w ? '' : `<p class="acc-sheet-text">${tt('Ricetta onthoudt je aantal porties. Je volgende week begint daar weer mee.')}</p>`}
       <button type="button" class="btn" id="wkGo">${w ? tt('Bewaar') : tt('Maak weekplanning')}</button>
       ${w ? `<button type="button" class="wk-del" id="wkDel">${tt('Week verwijderen')}</button>` : ''}`, w ? tt('Week aanpassen') : tt('Wanneer begint je week?'));
-    sheetDrag(s); closeOnLeave(s);
+    sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
     const draw = () => {
       const first = toDate(month), n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), lead = (first.getDay() + 6) % 7, end = addDays(start, 6), t = today();
       s.$('#wkMonth').textContent = loc(first, { month: 'long', year: 'numeric' });
@@ -155,7 +155,7 @@ const Weeks = (() => {
   function bind(view, w) {
     open = { view, w, day: null };
     view.querySelectorAll('.wk-row').forEach(b => b.onclick = e => openDay(view, w, +b.dataset.day, e));
-    document.querySelectorAll('[data-wkedit]').forEach(b => b.onclick = () => openDate(w));
+    document.querySelectorAll('[data-wkedit]').forEach(b => b.onclick = e => openDate(w, e));
   }
   // Rondjes met de gerechten en de telling, voor het kaartje in het overzicht
   const stackHtml = w => { const es = allEntries(w); return `${es.slice(0, 5).map(e => `<img src="${esc(e.img)}" alt="" loading="lazy">`).join('')}<span>${es.length ? tn(es.length, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>`; };

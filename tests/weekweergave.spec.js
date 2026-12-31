@@ -137,3 +137,27 @@ test.describe('iPad liggend', () => {
     await day(page, 0).locator('[data-pick]').click(); await expect(page.locator('.sheet-backdrop')).toHaveCount(1);   // daarna werkt tikken weer
   });
 });
+
+test('boodschappen van de hele week: dagen uitzetten, naam × porties, en de tweede keer niet dubbel', async ({ page }) => {
+  const errors = await setup(page, { days: [['x0'], ['p'], ['x1'], [], ['p'], [], []], start: '2030-01-07' });
+  const items = () => page.evaluate(async () => (await DB.all()).filter(x => String(x.id).startsWith('__shopping')).flatMap(l => l.items || []).map(i => ({ name: i.name, qty: i.qty })));
+  await page.click('[data-wkshop]');
+  await expect(page.locator('.wk-sdays .on')).toHaveCount(4); await expect(page.locator('.wk-sdays button:disabled')).toHaveCount(3);
+  await expect(page.locator('.shop-row', { hasText: '2 × Pizza' })).toHaveCount(1); await expect(page.locator('.shop-row', { hasText: '5 × Pizza' })).toHaveCount(1);
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/s2-boodschappen.png' });
+  await page.click('[data-sday="d2"]'); await expect(page.locator('.shop-group', { hasText: 'Recept 01' })).toHaveCount(0);
+  await page.locator('.shop-group', { hasText: '2 × Pizza' }).locator('[data-min]').click();
+  await page.locator('#shopAdd').dblclick(); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+  let l = await items(); expect(l.filter(i => i.name === 'Pizza')).toEqual([{ name: 'Pizza', qty: 6 }]);   // 1 + 5
+  const n = l.length;
+  // tweede keer: alleen de dag die nog niet op de lijst stond is aan
+  await page.click('[data-wkshop]');
+  await expect(page.locator('.wk-sdays .on')).toHaveCount(1); await expect(page.locator('.shop-group')).toContainText(['Recept 01']);
+  await page.click('[data-sday="d1"]'); await expect(page.locator('.shop-group', { hasText: 'Al op je lijst gezet' }).locator('.shop-row.on')).toHaveCount(0);
+  await page.click('.sheet [data-close]'); expect((await items()).length).toBe(n);
+  // het merkje gaat mee bij verplaatsen
+  await drag(page, day(page, 1), day(page, 3)); await page.waitForTimeout(200);
+  expect(await page.evaluate(async () => (await DB.get('__week-a')).days[3].dishes[0].shop)).toBe(1);
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await expect(page.locator('.shop-item').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

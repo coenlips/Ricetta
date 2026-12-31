@@ -297,21 +297,23 @@ const Menus = (() => {
 
   // Een week: op de iPhone een eigen pagina, op iPad liggend en laptop naast de strook
   function renderWeek(view, menus, m, one) {
-    const w = m.week, mode = Weeks.viewMode(), label = tt('Week aanpassen'), btn = cls => `<button type="button" class="${cls}" data-wkedit aria-label="${label}" title="${label}">${ICONS.edit}</button>`;
+    const w = m.week, mode = Weeks.viewMode(), label = tt('Week aanpassen'), btn = cls => `<button type="button" class="${cls}" data-wkedit aria-label="${label}" title="${label}">${ICONS.edit}</button>`,
+      ib = (attr, l, icon) => `<button type="button" class="icon-btn" ${attr} aria-label="${l}" title="${l}">${icon}</button>`,
+      acts = ib('data-wkshop', tt('Boodschappen op de lijst zetten'), ICONS.basketPlus);
     if (mode === 'land') {   // iPhone liggend: eigen smalle balk, zonder kopbalk en tabbladen
       document.body.dataset.page = 'week';
       setHeader({ title: Weeks.title(w), back: true, timer: false });
-      view.innerHTML = Weeks.mainHtml(w, btn('icon-btn'), mode);
+      view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn'), mode);
     } else if (one) {
       setHeader({ title: Weeks.title(w), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge();
       const grid = mode === 'grid';   // iPad staand: het potlood staat naast de titel, onderin staat de strook met recepten
       if (!grid) document.body.insertAdjacentHTML('beforeend', btn('page-fab'));
-      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}</div>${Weeks.mainHtml(w, grid ? btn('icon-btn') : '', mode)}</div>`;
+      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${grid ? '' : `<span class="crumb-acts">${acts}</span>`}</div>${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') : '', mode)}</div>`;
     } else {
       setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
-      if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, btn('icon-btn'), mode);
+      if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn'), mode);
       else {
-        view.innerHTML = `<div class="mm">${stripHtml(menus, m.id)}${Weeks.mainHtml(w, `<a class="wk-all" href="${Weeks.hashOf(w.id, true)}">${tt('Hele week')}</a>${btn('icon-btn')}`, mode)}</div>`;
+        view.innerHTML = `<div class="mm">${stripHtml(menus, m.id)}${Weeks.mainHtml(w, `<a class="wk-all" href="${Weeks.hashOf(w.id, true)}">${tt('Hele week')}</a>${acts}${btn('icon-btn')}`, mode)}</div>`;
         bindStrip(view, null, false, m.id);
       }
     }
@@ -550,43 +552,62 @@ ${blocks.join('\n\n---\n\n')}
   // Boodschappen voor het hele menu. Elk gerecht en elk gekoppeld onderdeel (bijv. oubliehoorntjes) is een groep
   // met een eigen portiekiezer; alles begint op het aantal personen van het menu.
   function openShop(m, dishes) {   // dishes: recepten en afbeeldingen met een naam
+    shopSheet({ title: tt('Boodschappen voor {t}', { t: esc(m.title) }), label: tt('Boodschappen voor het menu'),
+      text: tn(m.persons, 'Omgerekend naar {n} persoon; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.', 'Omgerekend naar {n} personen; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.'),
+      dishes: dishes.map(d => ({ ...d, g: d.r.id, persons: Math.max(1, +m.persons || 4) })),
+      meta: gr => ({ course: gr.course || '', courses: coursesOfMenu(m), menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons }) });
+  }
+  // Venster met alle ingrediënten, voor een diner of een week. o.dishes: { g (uniek), r, course, persons, day?, was? }; bij een week:
+  // day = id van de dag, was = staat al op de lijst, o.days = de dagen om aan of uit te zetten, o.done = welke gerechten erop zijn gezet
+  function shopSheet(o) {
     const groups = [];
-    dishes.forEach(({ r, course }) => {
-      // Afbeelding met een naam: één boodschap met die naam, zonder porties
-      if (r.item) { groups.push({ g: r.id, src: null, item: true, title: r.title, course, skip: new Set() }); return; }
+    o.dishes.forEach(({ r, course, g, persons, day, was }) => {
+      const x = { course, day, was, dish: g, serv: persons };
+      // Zonder recept: één boodschap met die naam. Bij een diner zonder porties, bij een week naam × porties.
+      if (r.item) { groups.push({ ...x, g, src: null, item: true, count: !!o.days, title: r.title, skip: new Set() }); return; }
       const parts = relatedOf(r).parts.filter(Boolean);
       const linked = ingredientLinks(ingrNoTools(r.ingredients), parts);
-      groups.push({ g: r.id, src: r, title: r.title, course, skip: new Set(linked.keys()) });
-      parts.forEach(p => groups.push({ g: r.id + '>' + p.id, src: p, title: p.title, course, sub: tt('onderdeel van {t}', { t: r.title }), skip: new Set() }));
+      groups.push({ ...x, g, src: r, title: r.title, skip: new Set(linked.keys()) });
+      parts.forEach(p => groups.push({ ...x, g: g + '>' + p.id, src: p, title: p.title, sub: tt('onderdeel van {t}', { t: r.title }), skip: new Set() }));
     });
-    groups.forEach(gr => { gr.base = gr.item ? 1 : Math.max(1, +gr.src.servings || 1); gr.serv = gr.item ? 1 : Math.max(1, +m.persons || 4); });
+    groups.forEach(gr => { gr.base = gr.item ? 1 : Math.max(1, +gr.src.servings || 1); });
     const rows = [];
-    groups.filter(gr => gr.item).forEach(gr => rows.push({ key: gr.g + ':0', gr, line: gr.title, buy: true, home: false }));
-    groups.filter(gr => !gr.item).forEach(gr => ingrNoTools(gr.src.ingredients).forEach((l, i) => {
-      if (l.startsWith('#') || gr.skip.has(i) || Shopping.isHeading(l)) return;
-      const home = inPantry(l);
-      rows.push({ key: gr.g + ':' + i, gr, line: l, buy: !home, home });
-    }));
+    // Op volgorde van de week; bij een diner eerst de gerechten zonder recept
+    (o.days ? groups : [...groups.filter(gr => gr.item), ...groups.filter(gr => !gr.item)]).forEach(gr => {
+      if (gr.item) { rows.push({ key: gr.g + ':0', gr, line: gr.title, buy: !gr.was, home: false }); return; }
+      ingrNoTools(gr.src.ingredients).forEach((l, i) => {
+        if (l.startsWith('#') || gr.skip.has(i) || Shopping.isHeading(l)) return;
+        const home = inPantry(l);
+        rows.push({ key: gr.g + ':' + i, gr, line: l, buy: !home && !gr.was, home });
+      });
+    });
+    const active = gr => !o.days || !!o.days.find(d => d.id === gr.day)?.on;
     const tmp = document.createElement('div');
-    const textOf = x => { tmp.innerHTML = scaleLine(x.line, x.gr.serv / x.gr.base); return tmp.textContent; };
+    const textOf = x => { if (x.gr.item) return x.gr.count ? `${x.gr.serv} × ${x.line}` : x.line; tmp.innerHTML = scaleLine(x.line, x.gr.serv / x.gr.base); return tmp.textContent; };
     const s = openAccSheet(`
       <div class="sheet-head shop-sheet-head"><button class="text-btn" data-close>${tt('Annuleer')}</button><button class="btn small" id="shopAddTop"></button></div>
-      <h3 class="shop-title">${tt('Boodschappen voor {t}', { t: esc(m.title) })}</h3>
-      <p class="acc-sheet-text">${tn(m.persons, 'Omgerekend naar {n} persoon; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.', 'Omgerekend naar {n} personen; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.')}</p>
-      ${Shopping.pickerHtml()}<div class="shop-pick" id="shopPick"></div>
-      <button class="btn" id="shopAdd"></button>`, tt('Boodschappen voor het menu'));
+      <h3 class="shop-title">${o.title}</h3>
+      <p class="acc-sheet-text">${o.text}</p>
+      ${Shopping.pickerHtml()}${o.days ? `<div class="wk-sdays" role="group" aria-label="${tt('Voor welke dagen')}"></div>` : ''}<div class="shop-pick" id="shopPick"></div>
+      <button class="btn" id="shopAdd"></button>`, o.label);
+    if (o.days) { sheetDrag(s); Weeks.closeOnLeave(s); }
     const draw = () => {
-      s.$('#shopPick').innerHTML = groups.map(gr => {
+      if (o.days) {
+        s.$('.wk-sdays').innerHTML = o.days.map(d => `<button type="button" data-sday="${esc(d.id)}" class="${d.on ? 'on' : ''}" aria-pressed="${d.on}" aria-label="${esc(d.name)}"${d.has ? '' : ' disabled'}>${esc(d.short)}</button>`).join('');
+        s.el.querySelectorAll('[data-sday]').forEach(b => b.onclick = () => { const d = o.days.find(x => x.id === b.dataset.sday); d.on = !d.on; draw(); s.el.querySelector(`[data-sday="${CSS.escape(d.id)}"]`).focus({ preventScroll: true }); });
+      }
+      const html = groups.filter(active).map(gr => {
         const rs = rows.filter(x => x.gr === gr);
         if (!rs.length) return '';
         return `<div class="shop-group">
-          <div class="shop-head mx-shop-head"><span class="mx-shop-title"><b>${esc(gr.title)}</b>${gr.sub ? `<small>${esc(gr.sub)}</small>` : ''}${gr.item ? `<small>${tt('Zonder recept')}</small>` : ''}</span>
-            ${gr.item ? '' : `<span class="stepper shop-stepper" aria-label="${tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${tt('Meer porties')}">+</button></span>`}</div>
+          <div class="shop-head mx-shop-head"><span class="mx-shop-title">${o.days && !gr.sub ? `<small class="wk-sd">${esc(gr.course)}</small>` : ''}<b>${esc(gr.title)}</b>${gr.sub ? `<small>${esc(gr.sub)}</small>` : ''}${gr.item ? `<small>${tt('Zonder recept')}</small>` : ''}${gr.was ? `<small>${tt('Al op je lijst gezet')}</small>` : ''}</span>
+            ${gr.item && !gr.count ? '' : `<span class="stepper shop-stepper" aria-label="${gr.item ? tt('Aantal') : tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${gr.item ? tt('Minder') : tt('Minder porties')}">−</button><span>${gr.item ? '' : ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${gr.item ? tt('Meer') : tt('Meer porties')}">+</button></span>`}</div>
           ${rs.map(x => `<button type="button" class="shop-row${x.buy ? ' on' : ''}" data-k="${esc(x.key)}" role="checkbox" aria-checked="${x.buy}">
-            <span class="tick" aria-hidden="true">${x.buy ? '✓' : ''}</span><span class="shop-text"><span class="shop-name">${esc(textOf(x))}</span>${x.home && !x.buy ? '<small>meestal in huis</small>' : ''}</span></button>`).join('')}
+            <span class="tick" aria-hidden="true">${x.buy ? '✓' : ''}</span><span class="shop-text"><span class="shop-name">${esc(textOf(x))}</span>${x.home && !x.buy ? `<small>${tt('meestal in huis')}</small>` : ''}</span></button>`).join('')}
         </div>`;
       }).join('');
-      const n = rows.filter(x => x.buy).length;
+      s.$('#shopPick').innerHTML = html || (o.days ? `<p class="acc-sheet-text">${tt('Kies hierboven voor welke dagen je boodschappen doet.')}</p>` : '');
+      const n = rows.filter(x => x.buy && active(x.gr)).length;
       for (const id of ['#shopAdd', '#shopAddTop']) { s.$(id).textContent = n ? `${tt('Toevoegen')} (${n})` : tt('Niets toevoegen'); s.$(id).disabled = !n; }
       s.el.querySelectorAll('.shop-row').forEach(b => b.onclick = () => { const x = rows.find(y => y.key === b.dataset.k); x.buy = !x.buy; draw(); });
       s.el.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { const gr = groups.find(g => g.g === b.dataset.min); if (gr.serv > 1) { gr.serv--; draw(); } });
@@ -595,15 +616,18 @@ ${blocks.join('\n\n---\n\n')}
     draw();
     s.$('#shopAddTop').onclick = () => s.$('#shopAdd').click();
     const target = Shopping.bindPicker(s.el);
+    let busy = false;
     s.$('#shopAdd').onclick = async () => {
-      const pick = rows.filter(x => x.buy);
+      if (busy) return; busy = true;   // dubbel tikken zet niets dubbel op de lijst
+      const pick = rows.filter(x => x.buy && active(x.gr)), did = new Set();
       for (const gr of groups) {
         const ls = pick.filter(x => x.gr === gr);
-        if (ls.length) await Shopping.addFromRecipe(ls.map(x => x.line), gr.serv / gr.base, gr.title, {
-          ...(gr.item ? {} : { recipeId: gr.src.id, servings: gr.serv }), sub: gr.sub || '', course: gr.course || '', courses: coursesOfMenu(m),
-          menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons }, target(), !!gr.item);
+        if (!ls.length) continue;
+        did.add(gr.dish);
+        await Shopping.addFromRecipe(ls.map(x => x.line), gr.serv / gr.base, gr.title, { ...(gr.item ? {} : { recipeId: gr.src.id, servings: gr.serv }), sub: gr.sub || '', ...o.meta(gr) }, target(), gr.item ? (gr.count ? gr.serv : true) : false);
       }
-      await rememberPantry(rows.filter(x => !x.gr.item).map(x => ({ line: x.line, buy: x.buy })));
+      await rememberPantry(rows.filter(x => !x.gr.item && !x.gr.was && active(x.gr)).map(x => ({ line: x.line, buy: x.buy })));
+      if (o.done) await o.done(did);
       s.close(); Shopping.updateBadge();
       toast(tn(pick.length, '{n} item op de lijst', '{n} items op de lijst'));
     };
@@ -923,5 +947,5 @@ ${blocks.join('\n\n---\n\n')}
     if (wide) { view.querySelector('#meQ').oninput = drawPanel; setTimeout(() => dragHint(view), 500); }
   }
 
-  return { create, openNew, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter };
+  return { create, openNew, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter, shopSheet };
 })();

@@ -285,10 +285,10 @@ const Shopping = (() => {
     return words.join(' ');
   }
 
-  // raw: de tekst is een naam zoals hij is (bijv. een gerecht zonder recept uit een menu), geen ingrediëntregel
+  // raw: de tekst is een naam zoals hij is (bijv. een gerecht zonder recept uit een menu), geen ingrediëntregel; een getal is het aantal
   function addOne(line, factor = 1, from = '', raw = false) {
     if (!raw && isHeading(line)) return;
-    const p = raw ? { qty: null, unit: '', name: String(line || '').trim() } : parse(line);
+    const p = raw ? { qty: typeof raw === 'number' ? raw : null, unit: '', name: String(line || '').trim() } : parse(line);
     if (!p.name) return;
     // Staat het in het enkelvoud (1 sjalot, 1 stukje gember)? Dan meervoud zodra het er meer worden.
     const sing = p.qty != null && p.qty <= 1 && !p.unit;

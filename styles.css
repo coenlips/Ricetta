@@ -4027,3 +4027,8 @@ body[data-page=menus]:has(.wk-board) main { max-width: none; width: 100%; box-si
 @media (max-width: 899.98px) { .wk-sh { flex-wrap: wrap; } .wk-sh h2 { width: 100%; } .wk-sl { min-height: 150px; } .wk-sc img { height: 90px; } .wk-sl li { width: 150px; } }
 body:has(.wk-strip) { overflow-x: clip; }
 body[data-page=week] { min-height: 0 !important; height: 100vh; height: 100dvh; padding-bottom: 0 !important; overflow: hidden; }
+.wk-sdays { display: flex; gap: 5px; margin: 12px 0 4px; }
+.wk-sdays button { flex: 1; min-width: 0; height: 44px; padding: 0; border-radius: 4px; border: 1.5px solid var(--line); background: var(--surface); color: var(--muted); font: 500 15px var(--font-label); text-transform: uppercase; }
+.wk-sdays button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.wk-sdays button:disabled { opacity: .4; }
+.mx-shop-head small.wk-sd { font: 500 12px var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--mustard); }

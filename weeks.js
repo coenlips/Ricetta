@@ -30,7 +30,15 @@ const Weeks = (() => {
     dishes = new Map(rows.filter(r => String(r.id).startsWith(DISH) && String(r.title || '').trim()).map(r => [r.id, r]));
     return rows.filter(r => isWeek(r.id)).map(clean);
   }
-  const save = w => DB.put(w);
+  // Eén wijziging tegelijk, en altijd op de nieuwste versie uit de opslag: wat een ander toestel intussen op een andere dag zette, blijft staan
+  let queue = Promise.resolve();
+  const change = (w, fn) => (queue = queue.then(async () => {
+    const now = await DB.get(w.id);
+    if (!now || now.deleted) return false;   // op een ander toestel verwijderd: niet terugzetten
+    const x = clean(now); fn(x); await DB.put(x); return true;
+  }).catch(err => { toast(err.message); return false; }));
+  // Venster sluiten als je naar een ander scherm gaat (bijvoorbeeld met de terugknop van de browser)
+  const closeOnLeave = s => addEventListener('hashchange', () => s.close(), { once: true });
   // De gerechten van een dag om te tonen. Een recept dat is verwijderd valt weg; van een gerecht zonder recept blijft de naam staan.
   const entries = day => day.dishes.map(x => {
     if (x.id) { const r = recipeById(x.id); return r && { key: String(x.id), title: r.title, img: r.photo || placeholder(r.id), r }; }
@@ -83,7 +91,7 @@ const Weeks = (() => {
       ${w ? '' : `<p class="acc-sheet-text">${tt('Ricetta onthoudt je aantal porties. Je volgende week begint daar weer mee.')}</p>`}
       <button type="button" class="btn" id="wkGo">${w ? tt('Bewaar') : tt('Maak weekplanning')}</button>
       ${w ? `<button type="button" class="wk-del" id="wkDel">${tt('Week verwijderen')}</button>` : ''}`, w ? tt('Week aanpassen') : tt('Wanneer begint je week?'));
-    sheetDrag(s);
+    sheetDrag(s); closeOnLeave(s);
     const draw = () => {
       const first = toDate(month), n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), lead = (first.getDay() + 6) % 7, end = addDays(start, 6), t = today();
       s.$('#wkMonth').textContent = loc(first, { month: 'long', year: 'numeric' });
@@ -109,9 +117,10 @@ const Weeks = (() => {
     };
     s.$('#wkGo').onclick = async () => {
       if (busy) return; busy = true;   // dubbel tikken maakt geen twee weken
-      const x = w ? { ...w, start } : { id: PRE + uid(), type: 'week', start, persons, days: Array.from({ length: 7 }, () => ({ id: uid(), persons, dishes: [] })), createdAt: Date.now() };
-      await save(x); s.close();
-      if (w) route(); else location.hash = `#/menu/${encodeURIComponent(x.id)}`;
+      if (w) { await change(w, x => { x.start = start; }); s.close(); return route(); }
+      const x = { id: PRE + uid(), type: 'week', start, persons, days: Array.from({ length: 7 }, () => ({ id: uid(), persons, dishes: [] })), createdAt: Date.now() };
+      await DB.put(x); s.close();
+      location.hash = `#/menu/${encodeURIComponent(x.id)}`;
     };
     draw();
   }
@@ -131,12 +140,24 @@ const Weeks = (() => {
   const mainHtml = (w, acts) => { const n = allEntries(w).length;
     return `<div class="mm-main wk"><div class="mm-head"><div class="mm-ht"><h1>${esc(title(w))}</h1><p>${esc(range(w.start))} · ${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</p></div>${acts}</div>
       <div class="wk-rows">${w.days.map((d, i) => rowHtml(w, i)).join('')}</div></div>`; };
+  let open = null;   // de week die nu op het scherm staat, met het dagvenster als dat open is
   function bind(view, w) {
+    open = { view, w, day: null };
     view.querySelectorAll('.wk-row').forEach(b => b.onclick = () => openDay(view, w, +b.dataset.day));
     document.querySelectorAll('[data-wkedit]').forEach(b => b.onclick = () => openDate(w));
   }
   // Rondjes met de gerechten en de telling, voor het kaartje in het overzicht
   const stackHtml = w => { const es = allEntries(w); return `${es.slice(0, 5).map(e => `<img src="${esc(e.img)}" alt="" loading="lazy">`).join('')}<span>${es.length ? tn(es.length, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>`; };
+  // Er kwam iets binnen van een ander toestel terwijl de week openstaat
+  async function remote() {
+    const o = open; if (!o || !o.view.querySelector('.wk') || !location.hash.includes(encodeURIComponent(o.w.id))) return;
+    const now = (await all()).find(x => x.id === o.w.id);
+    if (!now) { location.hash = '#/menus'; return; }
+    Object.assign(o.w, now);
+    const h = o.view.querySelector('.wk .mm-head h1'); if (h) h.textContent = title(o.w);
+    o.w.days.forEach((d, i) => refresh(o.view, o.w, i));
+    if (o.day) o.day();
+  }
   // Na een wijziging alleen de rij en de telling bijwerken; de rest van de pagina blijft staan
   function refresh(view, w, i) {
     const row = view.querySelector(`.wk-row[data-day="${i}"]`); if (!row) return;
@@ -149,7 +170,7 @@ const Weeks = (() => {
 
   /* ---------- Eén dag: porties en gerechten kiezen ---------- */
   function openDay(view, w, i) {
-    const day = w.days[i];
+    let day = w.days[i];
     let tab = 'recepten', photo = '', busy = false;
     const s = openAccSheet(`<div class="sheet-head"><h3>${esc(dayName(w, i))}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
       <div class="wk-top"><span class="stepper" role="group" aria-label="${tt('Aantal porties')}"><button type="button" id="wdMin" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i id="wdPers"></i></span><button type="button" id="wdPlus" aria-label="${tt('Meer porties')}">+</button></span></div>
@@ -159,8 +180,13 @@ const Weeks = (() => {
       <form class="wk-new" id="wdNew" hidden><label class="wk-cam"><input type="file" accept="image/*" id="wdFile" hidden><span id="wdPrev"></span></label>
         <input type="text" id="wdName" maxlength="80" placeholder="${tt('Naam, bijv. Pizza')}" aria-label="${tt('Naam')}" enterkeyhint="done" autocomplete="off"><button class="btn" id="wdAdd">${tt('Voeg toe')}</button></form>
       <ul class="pick mp-pick" id="wdList"></ul>`, dayName(w, i));
-    s.el.querySelector('.sheet').classList.add('tall');
-    const persist = () => { save(w); refresh(view, w, i); };
+    const sheet = s.el.querySelector('.sheet'), vv = window.visualViewport; sheet.classList.add('tall', 'wk-day');
+    closeOnLeave(s);
+    // Toetsenbord open: alleen zoeken (of de naam) en de lijst, anders blijft er op een klein scherm geen ruimte over
+    const onKb = () => { if (!s.el.isConnected) return vv.removeEventListener('resize', onKb); sheet.classList.toggle('kb', innerHeight - vv.height > 80); };
+    if (vv) vv.addEventListener('resize', onKb);
+    const persist = () => { const d = day; change(w, x => { x.days[i] = d; }); refresh(view, w, i); };
+    if (open) open.day = () => { if (s.el.isConnected) { day = w.days[i]; draw(); } };
     const has = (k, free) => day.dishes.some(x => String(free ? x.dish : x.id) === String(k));
     const toggle = (k, free, name) => {
       if (has(k, free)) day.dishes = day.dishes.filter(x => String(free ? x.dish : x.id) !== String(k));
@@ -232,5 +258,5 @@ const Weeks = (() => {
     location.hash = `#/r/${encodeURIComponent(id)}`;
   }
 
-  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, stackHtml, bind };
+  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, stackHtml, bind, remote, closeOnLeave };
 })();

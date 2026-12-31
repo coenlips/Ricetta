@@ -9,7 +9,9 @@ const weeks = page => page.evaluate(async () => (await DB.all()).filter(x => x.t
 const shot = async (page, name) => { if (SHOTS) for (const colorScheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme }); await page.waitForTimeout(350); await page.screenshot({ path: path.join(SHOTS, `week-${name}-${colorScheme}.png`) }); } await page.emulateMedia({ colorScheme: 'light' }); };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const close = async page => { await page.locator('.sheet-backdrop [data-close]').click(); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); };
-const makeWeek = async page => { await page.click('#addBtn'); await page.click('.mn-tile[data-kind=week]'); await page.click('#wkGo'); await expect(page.locator('.wk-row')).toHaveCount(7); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); };
+// Een tik binnen 0,4 seconde op dezelfde plek telt niet (dubbel tikken op de plusknop); een mens is langzamer dan deze test
+const plus = async page => { await page.click('#addBtn'); await page.waitForTimeout(450); };
+const makeWeek = async page => { await plus(page); await page.click('.mn-tile[data-kind=week]'); await page.click('#wkGo'); await expect(page.locator('.wk-row')).toHaveCount(7); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); };
 
 const flow = async (page, name) => {
   const errors = await openApp(page, { recipes: 6, menu: true });
@@ -17,7 +19,7 @@ const flow = async (page, name) => {
   await go(page, '#/menus');
   await expect(page.locator('.mm-new .chip')).toHaveText(['Alles', 'Diners', 'Weken']);
   await page.waitForTimeout(1700); await shot(page, `${name}-lijst`);
-  await page.click('#addBtn');
+  await plus(page);
   const [a, b] = await Promise.all([page.locator('.mn-tile').nth(0).boundingBox(), page.locator('.mn-tile').nth(1).boundingBox()]);
   expect(a.y).toBe(b.y); expect(b.x).toBeGreaterThan(a.x + a.width);   // naast elkaar
   await expect(page.locator('.mn-tile')).toHaveCount(2);
@@ -69,7 +71,7 @@ const flow = async (page, name) => {
   // na herladen staat alles er nog
   await page.reload(); await expect(page.locator('.wk-row').nth(4)).toContainText('Pizza');
   // een volgende week begint met hetzelfde aantal porties, en Pizza is weer te kiezen
-  await go(page, '#/menus'); await page.click('#addBtn'); await page.click('.mn-tile[data-kind=week]');
+  await go(page, '#/menus'); await plus(page); await page.click('.mn-tile[data-kind=week]');
   await expect(page.locator('#wkPers')).toHaveText('6');
   await page.click('#wkGo'); await expect(page.locator('.wk-row.empty')).toHaveCount(7);
   await page.locator('.wk-row').first().click(); await page.click('[data-tab=los]');
@@ -155,4 +157,110 @@ test('beschadigde week en kwaadaardige tekst: niets loopt vast en er draait geen
   await page.locator('.wk-row').nth(1).click(); await page.click('[data-tab=los]'); await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.kwaad)).toBeUndefined();
   expect(errors).toEqual([]);
+});
+
+test('dubbel tikken op Maak weekplanning geeft één week', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await go(page, '#/menus'); await plus(page); await page.click('.mn-tile[data-kind=week]');
+  await page.locator('#wkGo').dblclick();
+  await expect(page.locator('.wk-row')).toHaveCount(7);
+  expect(await weeks(page)).toHaveLength(1);
+});
+
+test('verwijderd recept valt uit de week, de rest en de telling blijven kloppen', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 3 });
+  await go(page, '#/menus'); await makeWeek(page);
+  await page.locator('.wk-row').first().click();
+  for (const id of ['x0', 'x1']) await page.click(`.sheet [data-mp="${id}"]`);
+  await close(page);
+  await page.evaluate(async () => { await DB.remove('x0'); await loadRecipes(); await route(); });
+  await expect(page.locator('.wk-row').first().locator('b')).toHaveText(['Recept 01']);
+  await expect(page.locator('.wk .mm-head p')).toContainText('1 gerecht');
+  await page.locator('.wk-row').first().click();
+  await expect(page.locator('.wk-pick')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('geweeste week staat onder Geweest, de lopende bovenaan', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-31T12:00:00'));
+  await openApp(page, { recipes: 1 });
+  await page.evaluate(async () => {
+    await DB.put({ id: '__week-oud', type: 'week', start: '2026-11-02' });
+    await DB.put({ id: '__week-nu', type: 'week', start: '2026-12-28' });
+  });
+  await go(page, '#/menus');
+  await expect(page.locator('.mm-side > .mm-week')).toHaveCount(1);
+  await expect(page.locator('.mm-side > .mm-week')).toContainText('nu bezig');
+  await expect(page.locator('.mm-past .mm-week')).toContainText('Week 45');
+});
+
+test('recept uit een weekdag: de kruimel noemt geen "gang" (een dag is geen gang)', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await go(page, '#/menus'); await makeWeek(page);
+  await page.locator('.wk-row').first().click(); await page.click('.sheet [data-mp="x0"]');
+  await page.click('.wk-pick [data-open]');
+  await expect(page.locator('.detail-title')).toHaveText('Recept 00');
+  expect(await page.evaluate(() => recipeCrumb().join(' '))).not.toMatch(/gang/i);
+});
+
+test('wijziging van een ander toestel gaat niet verloren terwijl de week openstaat', async ({ page }) => {
+  await openApp(page, { recipes: 2 });
+  await go(page, '#/menus'); await makeWeek(page);
+  // zoals de synchronisatie doet: de nieuwere week opslaan en daarna melden dat er iets binnenkwam
+  await page.evaluate(async () => { const w = (await DB.all()).find(x => x.type === 'week'); w.days[1].dishes = [{ id: 'x1' }]; await DB.put(w); await Sync.onRemoteChange(); });
+  await page.waitForTimeout(500);
+  await page.locator('.wk-row').first().click(); await page.click('.sheet [data-mp="x0"]');
+  await expect.poll(async () => (await weeks(page))[0].days[0].dishes.length).toBe(1);
+  expect((await weeks(page))[0].days[1].dishes).toEqual([{ id: 'x1' }]);
+});
+
+test('toestelwijziging komt meteen in beeld, ook met een dagvenster open; een elders verwijderde week komt niet terug', async ({ page }) => {
+  await openApp(page, { recipes: 3 });
+  await go(page, '#/menus'); await makeWeek(page);
+  await page.locator('.wk-row').first().click();
+  const remote = d => page.evaluate(async d => { const w = (await DB.all()).find(x => x.type === 'week'); w.days[d].dishes = [{ id: 'x1' }]; await DB.put(w); await Sync.onRemoteChange(); }, d);
+  await remote(1); await expect(page.locator('.wk-row').nth(1)).toContainText('Recept 01');
+  await remote(0); await expect(page.locator('.wk-pick')).toHaveText([/Recept 01/]);
+  await page.click('.sheet [data-mp="x0"]');
+  await expect.poll(async () => (await weeks(page))[0].days.map(d => d.dishes.length).slice(0, 3)).toEqual([2, 1, 0]);
+  await page.evaluate(async () => { const w = (await DB.all()).find(x => x.type === 'week'); await DB.rawRemove(w.id); });
+  await page.click('.sheet [data-mp="x2"]'); await page.waitForTimeout(200);
+  expect(await weeks(page)).toEqual([]);
+  await page.evaluate(() => Sync.onRemoteChange());
+  await expect(page).toHaveURL(/#\/menus$/);
+  await expect(page.locator('.sheet-backdrop')).toHaveCount(0);   // het venster sluit mee
+});
+
+test('terug met een open venster sluit het venster; dubbel tikken op de plusknop kiest niets', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await go(page, '#/menus');
+  const b = await page.locator('#addBtn').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.click(x, y); await page.waitForTimeout(180); await page.mouse.click(x, y); await page.waitForTimeout(400);
+  await expect(page.locator('.mn-tile')).toHaveCount(2);
+  await page.click('.mn-tile[data-kind=week]'); await page.click('#wkGo');
+  await page.locator('.wk-row').first().click(); await expect(page.locator('#wdList')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+});
+
+test('klein scherm: lijst blijft bruikbaar met toetsenbord en liggend; lange naam loopt niet door het vinkje', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openApp(page, { recipes: 12 });
+  await page.evaluate(() => DB.put({ id: '__dish-l', type: 'dish', title: 'Aardappelovenschotelmetgehaktballetjesenkaassausuitdeovenmetgroente', photo: '' }));
+  await go(page, '#/menus'); await makeWeek(page);
+  await page.locator('.wk-row').first().click(); await page.click('.sheet [data-mp="x0"]'); await page.click('[data-tab=los]');
+  const [name, tick] = [await page.locator('.wk-fr .mp-row b').boundingBox(), await page.locator('.wk-fr .tick').boundingBox()];
+  expect(name.x + name.width).toBeLessThanOrEqual(tick.x);
+  await page.click('[data-tab=recepten]');
+  // toetsenbord nabootsen: het zichtbare deel wordt 260 punten lager
+  await page.evaluate(() => { const vv = visualViewport; Object.defineProperty(vv, 'height', { get: () => innerHeight - 260, configurable: true }); vv.dispatchEvent(new Event('resize')); });
+  await page.waitForTimeout(300);
+  await expect(page.locator('.wk-day .wk-tabs')).toBeHidden();
+  expect((await page.locator('#wdList').boundingBox()).height).toBeGreaterThan(200);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'week-se-toetsenbord.png') });
+  await page.evaluate(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); });
+  await expect(page.locator('.wk-day .wk-tabs')).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(200);
+  await page.locator('.sheet [data-mp="x11"]').scrollIntoViewIfNeeded(); await page.click('.sheet [data-mp="x11"]');
+  await expect(page.locator('.wk-pick')).toHaveCount(2);
 });

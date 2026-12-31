@@ -842,7 +842,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-back]') &&
 function recipeCrumb() {
   const prev = state.backStack?.length && state.recipes.find(x => x.id === state.backStack[state.backStack.length - 1]);
   if (prev) return [prev.title, ''];
-  if (state.fromMenu) return [state.fromMenuTitle || tt('Menu'), state.fromMenuCourse ? tt('gang {c}', { c: tt(state.fromMenuCourse).toLowerCase() }) : ''];
+  if (state.fromMenu) return [state.fromMenuTitle || tt('Menu'), !state.fromMenuCourse ? '' : Weeks.isWeek(state.fromMenu) ? state.fromMenuCourse : tt('gang {c}', { c: tt(state.fromMenuCourse).toLowerCase() })];   // bij een week: de dag
   return [tt('Recepten'), ''];
 }
 
@@ -946,7 +946,7 @@ $('#backBtn').addEventListener('click', () => {
   if (page === 'r' || !state.navigated) location.hash = '#/';
   else history.back();
 });
-$('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'menu' ? Menus.openNew() : Importer.openSheet());
+$('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'menu' ? Menus.openNew(e) : Importer.openSheet());
 
 /* ---------- Lijst ---------- */
 
@@ -6186,6 +6186,7 @@ Sync.onRemoteChange = async () => {
   if (page === 'settings') renderCourseSettings();
   Importer.checkInbox();
   if (page === 'boodschappen') Shopping.render(view);
+  if (page === 'menu') await Weeks.remote();
   Samen.soon(200);   // misschien is er op een ander toestel een lijst gedeeld
 };
 

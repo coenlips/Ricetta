@@ -3891,3 +3891,9 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 .wk-fr { display: flex; align-items: center; }
 .wk-fr .mp-row { min-width: 0; }
 .wk-fr .wk-x { color: var(--muted); margin-right: -10px; }
+.wk-day .mp-row b, .wk-po b { min-width: 0; overflow-wrap: anywhere; }
+.wk-day.kb .wk-top, .wk-day.kb .wk-picks, .wk-day.kb .wk-tabs { display: none; }
+@media (max-height: 500px) {   /* liggende iPhone: het hele venster scrolt */
+  .sheet.tall.wk-day { display: block; overflow-y: auto; }
+  .sheet.tall.wk-day .pick { max-height: none; overflow: visible; }
+}

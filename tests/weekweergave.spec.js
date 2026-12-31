@@ -308,3 +308,15 @@ test('Ongedaan maken na naar Later en daarna op een andere dag zetten: niet dubb
   const s = await state(page), all = [...s.days.flatMap(d => d.split('+')), ...s.later];
   expect(all.filter(k => k === 'x5').length, s.days.join(' ')).toBe(1);
 });
+
+test('een dag met alleen een verwijderd recept telt als leeg: vullen en ertussen zetten', async ({ page }) => {
+  const errors = await setup(page, { days: [['x0'], ['weg'], ['x2'], ['x3'], ['x4'], ['x5'], ['x6']], size: { width: 1180, height: 820 }, sub: '/week' });
+  await page.click('[data-wkfill]:visible'); await expect(page.locator('.wk-prop')).toHaveCount(1);
+  const naam = await page.locator('.wk-prop b:not(:has(i))').textContent();
+  await page.waitForTimeout(450); await page.click('[data-pgo]'); await expect(day(page, 1)).toContainText(naam);
+  await expect.poll(async () => (await state(page)).days[1]).toMatch(/^weg\+/);   // het verwijderde recept kan nog onderweg zijn van een ander toestel
+  await page.click('#toast button'); await expect.poll(async () => (await state(page)).days[1]).toBe('weg');
+  await drag(page, page.locator('.wk-strip [data-item="x1"]'), day(page, 0), { fx: .03 });
+  await expect.poll(async () => (await state(page)).days.join()).toBe('x1,x0,x2,x3,x4,x5,x6');   // niets van de week naar Later
+  expect(errors).toEqual([]);
+});

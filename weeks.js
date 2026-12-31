@@ -208,7 +208,7 @@ const Weeks = (() => {
       bar.querySelector('[data-pgo]').onclick = e => {
         guard(e);
         const picks = w.days.map(d => [d.id, propOf(w, d)]).filter(x => x[1]).map(([id, r]) => [id, { id: r.id }]); prop = null;
-        editWeek(view, w, x => picks.forEach(([id, item]) => { const d = x.days[at(x, id)]; if (d && !d.dishes.length) d.dishes = [item]; }), tn(picks.length, '{n} gerecht in je week gezet', '{n} gerechten in je week gezet'));
+        editWeek(view, w, x => picks.forEach(([id, item]) => { const d = x.days[at(x, id)]; if (d && !entries(d).length) d.dishes = [...d.dishes, item]; }), tn(picks.length, '{n} gerecht in je week gezet', '{n} gerechten in je week gezet'));
       };
     }
     bar.querySelector('[data-pgo]').textContent = tt('Zet {n} in je week', { n });
@@ -337,7 +337,7 @@ const Weeks = (() => {
   const insertAt = (id, after, item, later, newId) => x => { if (at(x, id) < 0) return;
     const k = Math.min(6, at(x, id) + (after ? 1 : 0));
     if (later) x.later = without(x.later, item);
-    let j = x.days.findIndex((d, i) => i >= k && !d.dishes.length); if (j < 0) j = 6;
+    let j = x.days.findIndex((d, i) => i >= k && !entries(d).length); if (j < 0) j = 6;
     const [off] = x.days.splice(j, 1);
     off.dishes.forEach(y => { x.later = [...without(x.later, y), y]; });
     x.days.splice(k, 0, { id: newId, persons: x.persons, dishes: [item] }); };
@@ -422,7 +422,7 @@ const Weeks = (() => {
         else if (d.side === 'on') editWeek(view, w, swapDays(s.day.id, d.id), tt('Dagen omgewisseld'));
         else editWeek(view, w, moveDay(s.day.id, d.id, d.side === 'after'), tt('Dag verplaatst'));
       } else if (d.side === 'on') placeOn(view, w, d.i, s.p);
-      else { const id = uid(), last = w.days[6].dishes.length && !w.days.some((q, i) => i >= Math.min(6, d.i + (d.side === 'after' ? 1 : 0)) && !q.dishes.length);
+      else { const id = uid(), last = entries(w.days[6]).length && !w.days.some((q, i) => i >= Math.min(6, d.i + (d.side === 'after' ? 1 : 0)) && !entries(q).length);
         editWeek(view, w, insertAt(d.id, d.side === 'after', s.p.item, s.p.later, id), last ? tt('Ertussen gezet. De laatste dag staat nu bij Later.') : tt('Ertussen gezet')); }
     };
     const grab = (e, cx, cy) => {

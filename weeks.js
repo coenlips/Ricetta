@@ -143,7 +143,7 @@ const Weeks = (() => {
       s.$('#wkRange').textContent = range(start);
       if (s.$('#wkPers')) s.$('#wkPers').textContent = persons;
       s.$('#wkNote').hidden = !weeks.some(x => overlaps(x, start));
-      if (s.$('#wkWho')) s.$('#wkWho').textContent = shared ? tt('Allebei kun je deze week zien en veranderen') : tt('Alleen voor jezelf');
+      if (s.$('#wkWho')) s.$('#wkWho').textContent = shared ? tt('Wie meedoet, kan deze week zien en veranderen') : tt('Alleen voor jezelf');
     };
     const step = n => { const d = toDate(month); d.setMonth(d.getMonth() + n); month = iso(d); draw(); };
     s.$('#wkPrev').onclick = () => step(-1);
@@ -302,11 +302,13 @@ const Weeks = (() => {
   const strip = { tab: 'recepten', q: '', x: 0 };
   const main = r => (r.courses || []).includes('Hoofdgerecht');
   const listOf = (tab, q) => tab === 'los' ? [...dishes.values()].filter(d => !q || searchKey(d.title).includes(q)).sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0))
-    : state.recipes.filter(r => (tab !== 'fav' || r.favorite) && (!q || searchKey(r.title).includes(q))).sort((a, b) => main(b) - main(a) || a.title.localeCompare(b.title, 'nl'));
-  const stripHtml = () => `<section class="wk-strip" data-later><div class="wk-sh"><h2>${tt('Sleep naar een dag')}</h2><div class="chips">${[['recepten', tt('Recepten')], ['los', tt('Zonder recept')], ['fav', tt('Favorieten')], ['later', tt('Later')]].map(([k, l]) => `<button type="button" class="chip" data-stab="${k}">${l}<i></i></button>`).join('')}</div>
+    : tab === 'ander' ? Plannen.borrowed(q) : state.recipes.filter(r => (tab !== 'fav' || r.favorite) && (!q || searchKey(r.title).includes(q))).sort((a, b) => main(b) - main(a) || a.title.localeCompare(b.title, 'nl'));
+  const hasOthers = w => Plannen.isShared(w) && Plannen.borrowed().length > 0;   // tabblad met recepten van anderen: alleen in een week van jullie samen
+  const stripHtml = () => `<section class="wk-strip" data-later><div class="wk-sh"><h2>${tt('Sleep naar een dag')}</h2><div class="chips">${[['recepten', tt('Recepten')], ['los', tt('Zonder recept')], ['fav', tt('Favorieten')], ['ander', tt('Van anderen')], ['later', tt('Later')]].map(([k, l]) => `<button type="button" class="chip" data-stab="${k}">${l}<i></i></button>`).join('')}</div>
     <div class="search">${ICONS.search}<input type="search" id="wkQ" placeholder="${tt('Zoek een recept')}" aria-label="${tt('Zoek een recept')}" autocomplete="off" value="${esc(strip.q)}"></div></div><ul class="wk-sl"></ul></section>`;
   function drawStrip(view, w) {
     const el = view.querySelector('.wk-strip'); if (!el) return;
+    const others = hasOthers(w); if (strip.tab === 'ander' && !others) strip.tab = 'recepten'; el.querySelector('[data-stab=ander]').hidden = !others;
     const q = searchKey(strip.q.trim()), later = strip.tab === 'later', free = strip.tab === 'los', n = entries({ dishes: w.later || [] }).length;
     const list = later ? entries({ dishes: w.later || [] }).filter(e => !q || searchKey(e.title).includes(q)) : listOf(strip.tab, q).map(x => ({ key: String(x.id), title: x.title, img: (free ? okPhoto(x.photo) : x.photo) || placeholder(x.id), r: free ? null : x }));
     el.querySelectorAll('[data-stab]').forEach(b => { const on = b.dataset.stab === strip.tab; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (b.dataset.stab === 'later') b.querySelector('i').textContent = n ? ` ${n}` : ''; });
@@ -581,7 +583,7 @@ const Weeks = (() => {
     const s = openAccSheet(`<div class="sheet-head"><h3>${esc(dayName(w, i))}</h3><button type="button" class="icon-btn wk-kbx" data-close aria-label="${tt('Sluiten')}" title="${tt('Sluiten')}">${CROSS}</button></div>
       <div class="wk-top"><span class="stepper" role="group" aria-label="${tt('Aantal porties')}"><button type="button" id="wdMin" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i id="wdPers"></i></span><button type="button" id="wdPlus" aria-label="${tt('Meer porties')}">+</button></span></div>
       <div class="wk-picks" id="wdPicks"></div>
-      <div class="chips wk-tabs">${[['recepten', tt('Recepten')], ['los', tt('Zonder recept')], ['fav', tt('Favorieten')], ['later', tt('Later')]].map(([k, l]) => `<button type="button" class="chip" data-tab="${k}">${l}</button>`).join('')}</div>
+      <div class="chips wk-tabs">${[['recepten', tt('Recepten')], ['los', tt('Zonder recept')], ['fav', tt('Favorieten')], ['ander', tt('Van anderen')], ['later', tt('Later')]].map(([k, l]) => `<button type="button" class="chip" data-tab="${k}">${l}</button>`).join('')}</div>
       <div class="search mp-search">${ICONS.search}<input type="search" id="wdQ" placeholder="${tt('Zoek een recept')}" aria-label="${tt('Zoek een recept')}" autocomplete="off"></div>
       <form class="wk-new" id="wdNew" hidden><label class="wk-cam"><input type="file" accept="image/*" id="wdFile" hidden><span id="wdPrev"></span></label>
         <input type="text" id="wdName" maxlength="80" placeholder="${tt('Naam, bijv. Pizza')}" aria-label="${tt('Naam')}" enterkeyhint="done" autocomplete="off"><button class="btn" id="wdAdd">${tt('Voeg toe')}</button></form>
@@ -634,6 +636,7 @@ const Weeks = (() => {
     };
     const drawPhoto = () => { s.$('#wdPrev').innerHTML = photo ? `<img src="${esc(photo)}" alt="${tt('Foto')}">` : `${ICONS.camera}<small>${tt('Foto')}</small>`; };
     const draw = () => {
+      const others = hasOthers(w); if (tab === 'ander' && !others) tab = 'recepten'; s.el.querySelector('[data-tab=ander]').hidden = !others;
       head(); drawPicks(); drawList();
       s.$('#wdNew').hidden = tab !== 'los'; s.el.querySelector('[data-tab=later]').hidden = !entries({ dishes: w.later || [] }).length;
       s.el.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-pressed', b.dataset.tab === tab); });

@@ -4152,7 +4152,7 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .sheet.send-kb { padding-bottom: calc(var(--kb-full, 0px) + 72px); scroll-padding-bottom: calc(var(--kb-full, 0px) + 72px); }
 .sheet.send-kb #sendBox ~ * { display: none; }
 
-/* Samen plannen: de regel bovenaan Menu's, het merkje bij een week van jullie samen en de vensters */
+/* Samen plannen: de knop in de bovenbalk van Menu's, de vraag bovenaan de pagina, het merkje bij een week van jullie samen en de vensters */
 .sp-slot:empty { display: none; }
 .sp-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; margin: 0 0 14px; text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .sp-row.ask { border: 1.5px solid var(--accent); }
@@ -4161,6 +4161,12 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .sp-t { flex: 1; min-width: 0; }
 .sp-t b { display: block; font: 500 18px/1.2 var(--font-label); overflow-wrap: anywhere; }
 .sp-t small { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.sp-top { display: inline-flex; align-items: center; margin-right: 4px; }
+.sp-top:empty { display: none; }
+.sp-topbtn { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
+.sp-topbtn.start .sp-ic { background: none; color: var(--accent); border: 1.5px solid var(--accent); }
+@media (max-width: 359px) { body:not(.no-fab) .topbar:has(.sp-topbtn) h1 { font-size: 34px; margin-right: 0; } .sp-topbtn { width: 38px; } .sp-topbtn .sp-ic { width: 34px; height: 34px; } }   /* kleinste iPhone: alles op één regel */
+.sp-dot { position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--mustard); border: 2px solid var(--bg); }
 .sp-tag { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 4px; font: 500 13px/1.2 var(--font-label); letter-spacing: .04em; color: var(--accent); vertical-align: top; }
 .sp-tag svg { flex: none; width: 16px; height: 16px; }
 .sp-tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4171,6 +4177,15 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 #spSave { margin-top: 10px; }
 .sp-how { margin: 14px 0; padding: 0 0 0 20px; color: var(--muted); font-size: 15px; line-height: 1.4; }
 .sp-how li { margin: 5px 0; }
+.sp-bin { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 4px 0 12px; padding: 0 2px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--text); font-size: 16px; text-align: left; }
+.sp-bin span:first-child { flex: 1; }
+.sp-bin b { color: var(--muted); }
+.sp-trash { list-style: none; margin: 12px 0 0; padding: 0; }
+.sp-trash li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.sp-trash li > span { flex: 1; min-width: 0; }
+.sp-trash b { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.sp-trash small { color: var(--muted); font-size: 14px; }
+.sp-trash .btn { flex: none; width: auto; min-height: 44px; margin: 0; }
 .sp-ask { margin: 14px 0 4px; font-size: 17px; }
 .sp-big { margin: 6px 0 10px; font: 400 32px/1.1 var(--font-title); overflow-wrap: anywhere; }
 .sp-sw { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer; }

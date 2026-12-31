@@ -113,7 +113,7 @@ const Omgeving = (() => {
     for (const x of dishesIn(rec)) if (x.item === undefined && !String(x.id ?? x.dish).startsWith(R)) m.set(await rOf(x), String(x.id ?? x.dish));
     return m;
   }
-  const dishesIn = rec => rec.deleted ? [] : rec.days ? [...rec.days.flatMap(d => d.dishes || []), ...(rec.later || [])] : rec.dishes || [];
+  const dishesIn = rec => (rec.deleted ? [] : rec.days ? [...rec.days.flatMap(d => d?.dishes || []), ...(rec.later || [])] : rec.dishes || []).filter(Boolean);
 
   /* ---------- Stand op dit toestel ---------- */
 
@@ -167,17 +167,26 @@ const Omgeving = (() => {
   const drop = (id, { priv = false } = {}) => lock(id, async () => {
     const cur = await rawGet(id);
     if (!cur) return;
-    await rawPut({ ...cur, deleted: true, om: { ...cur.om, wait: priv ? 'prive' : 'weg' } });
+    await rawPut({ ...cur, deleted: true, om: { ...cur.om, wait: priv ? 'prive' : 'weg', gone: Date.now() } });
     soon();
   });
-  const alive = ({ deleted, ...r }) => ({ ...r, om: { ...r.om, wait: undefined } });
+  const alive = ({ deleted, ...r }) => ({ ...r, om: { ...r.om, wait: undefined, gone: undefined } });
   // Ongedaan maken of terughalen
   async function restore(id) {
     const now = await lock(id, async () => { const cur = await rawGet(id); if (cur?.deleted && cur.om.wait === 'weg') { await rawPut(alive(cur)); return true; } return cur?.deleted ? cur : true; });
     if (now === true) { soon(0); return; }
-    try { await call('omg_restore', { doc: docId(id) }); } catch (e) { if (e.status !== 410 || now.om.rev) throw e; }   // nummer 0: de server heeft het nooit gehad
+    try { await call('omg_restore', { doc: docId(id) }); } catch (e) {
+      if (e.status !== 410) throw e;
+      if (now.om.rev) { await lock(id, async () => { const cur = await rawGet(id); if (cur?.deleted) await rawPut({ ...cur, om: { ...cur.om, priv: true } }); }); throw e; }   // niet meer terug te halen: ook uit Onlangs verwijderd. Nummer 0: de server heeft het nooit gehad
+    }
     await lock(id, async () => { const cur = await rawGet(id); if (cur?.deleted && (cur.days || cur.dishes)) await rawPut(alive(cur)); });
     await sync();
+  }
+  // Onlangs verwijderd en nog terug te halen, het laatste eerst. Wat iemand voortaan voor zichzelf houdt (priv) hoort daar niet bij.
+  async function trash() {
+    const l = env ? docs(await everything()).filter(r => r.deleted && soortOf(r.id) && r.om.wait !== 'prive' && !r.om.priv && (r.days || r.dishes || r.om.base)) : [];
+    return l.map(r => { const b = r.days || r.dishes ? r : r.om.base; return { id: r.id, week: soortOf(r.id) === 'week', start: String(b.start || ''), title: String(b.title || ''), by: r.om.wait ? me() : r.om.by, at: r.om.wait ? r.om.gone || r.updatedAt : r.om.at }; })
+      .filter(x => x.at > Date.now() - 30 * 864e5).sort((a, b) => b.at - a.at);
   }
   const docId = id => String(id).slice(W.length);
 
@@ -252,7 +261,7 @@ const Omgeving = (() => {
     if (d.del) {
       if (!cur && !d.data) return false;
       const lost = cur && !cur.deleted && await dirty(cur);
-      await rawPut({ ...cur, id, deleted: true, om: cur ? { ...om, base: cur.om.base } : om });   // base blijft: zo is na terughalen nog te zien wat er niet verstuurd was
+      await rawPut({ ...cur, id, deleted: true, om: { ...(cur ? { ...om, base: cur.om.base } : om), priv: !d.data } });   // base blijft: zo is na terughalen nog te zien wat er niet verstuurd was
       if (cur && !cur.deleted) Omgeving.onGone?.(id, om, lost);
       return !!cur && !cur.deleted;
     }
@@ -333,12 +342,13 @@ const Omgeving = (() => {
   }
   // Elk gerecht in een week of diner vervangen; null haalt het weg
   async function eachDish(rec, fn) {
-    const all = async l => (await Promise.all((l || []).map(fn))).filter(Boolean);
+    const all = async l => (await Promise.all((l || []).filter(Boolean).map(fn))).filter(Boolean);
     if (rec.days) { for (const d of rec.days) d.dishes = await all(d.dishes); rec.later = await all(rec.later); } else rec.dishes = await all(rec.dishes);
   }
   // Een recept dat ik zelf niet heb, wordt een eigen gerecht: een naam met foto
+  let past = new Map();   // de recepten van anderen van net voor het stoppen: een diner dat nog openstaat, heeft ze nog nodig
   async function asOwn(x, r, week, rows, name, at) {
-    const b = rows.get(R + r) || {}, title = String(b.title || name || x.title || '').trim(), { id, dish, item, ...more } = x;
+    const b = rows.get(R + r) || past.get(R + r) || {}, title = String(b.title || name || x.title || '').trim(), { id, dish, item, ...more } = x;
     if (!title) return null;
     if (!week) return { ...more, item: 'uit-' + r, title, photo: b.photo || '' };
     const d = '__dish-uit-' + r;
@@ -361,7 +371,7 @@ const Omgeving = (() => {
       if (!rec.om.wait) return true;
       const priv = rec.om.wait === 'prive';
       await call('omg_delete', { doc, ...(priv ? { private: true } : {}) });
-      const back = await lock(id, async () => { const now = await rawGet(id); if (!now?.deleted) return !!now; if (priv) await rawRemove(id); else await rawPut({ ...now, om: { ...now.om, wait: undefined, at: Date.now() } }); return false; });
+      const back = await lock(id, async () => { const now = await rawGet(id); if (!now?.deleted) return !!now; if (priv) await rawRemove(id); else await rawPut({ ...now, om: { ...now.om, wait: undefined, gone: undefined, at: Date.now(), by: me() } }); return false; });
       if (back) { try { await call('omg_restore', { doc }); } catch (e) { if (e.status !== 410) throw e; } return false; }   // intussen ongedaan gemaakt
       return true;
     }
@@ -383,9 +393,11 @@ const Omgeving = (() => {
     }
     return true;
   }
+  // Eigen weken en diners. In een nieuw diner dat nog niet bewaard is, kan een recept van een ander staan
+  const mine = rows => [...rows.values()].filter(r => !r.deleted && !isId(r.id) && (r.days || r.dishes));
   // Recepten van anderen die nergens meer in staan
   async function tidy() {
-    const rows = await everything(), used = new Set(docs(rows).flatMap(dishesIn).map(x => String(x.item ?? x.id ?? x.dish)));
+    const rows = await everything(), used = new Set([...docs(rows), ...mine(rows)].flatMap(dishesIn).map(x => String(x.item ?? x.id ?? x.dish)));
     for (const id of rows.keys()) if (String(id).startsWith(R) && !used.has(id)) await rawRemove(id);
     for (const r of docs(rows)) if (r.deleted && !r.om.wait && r.om.at < Date.now() - 31 * 864e5) await rawRemove(r.id);   // niet meer terug te halen
   }
@@ -404,6 +416,8 @@ const Omgeving = (() => {
       // Alles ligt vóór of op het moment van stoppen, zodat elke wijziging daarna nieuwer is.
       await rawPut({ ...own, id: `${rec.days ? '__week' : '__menu'}-uit-${docId(rec.id)}-${nr}`, updatedAt: await dirty(rec) ? at + rec.updatedAt % 100 : Math.min(rec.om.rev, at - 1) });
     }
+    for (const rec of mine(rows)) if (dishesIn(rec).some(x => String(x.item ?? x.id ?? x.dish).startsWith(R))) await rawPut({ ...await own(copy(rec)), updatedAt: Date.now() });
+    past = new Map([...rows].filter(([id]) => String(id).startsWith(R)));
     Sync.syncNow();
     for (const id of rows.keys()) if (isId(id)) await rawRemove(id);
     const was = env; env = null;
@@ -436,7 +450,7 @@ const Omgeving = (() => {
   const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
   const then = fn => async (...a) => { const r = await fn(...a); await sync(); return r; };
 
-  return { isId, isDoc, W, M, R, newId, sync, fresh, soon, watch, flush, waiting, leave, drop, putFrom, restore, ready, own, titleOf,
+  return { isId, isDoc, W, M, R, newId, sync, fresh, soon, watch, flush, waiting, leave, drop, putFrom, restore, trash, ready, own, titleOf,
     create: then(name => Sync.call('omg_create', { id: newId(), name })), invite: then(users => Sync.call('omg_invite', { users })), answer: then((id, yes) => Sync.call('omg_answer', { id, yes })),
     rename: then(name => Sync.call('omg_name', { name })), kick: then(user => Sync.call('omg_leave', { user })),
     get env() { return env; }, get invited() { return invited; }, get can() { return can && online(); }, get off() { return off; }, get error() { return error; },

@@ -58,12 +58,12 @@ test('liggend: porties, gerechten kiezen en terug', async ({ page }) => {
   await day(page, 0).locator('[data-plus]').click(); await day(page, 0).locator('[data-plus]').click();
   await expect.poll(async () => (await state(page)).persons[0]).toBe(3);
   await day(page, 1).locator('[data-pick]').click(); await page.waitForTimeout(450);
-  await page.click('.sheet [data-mp="x7"]'); await page.click('.sheet [data-close]');
+  await page.click('.sheet [data-mp="x7"]'); await page.click('.sheet [data-close]:visible');
   await expect(day(page, 1)).toContainText('Recept 07');
   // draaien met een open dagvenster: het venster blijft bij de week horen
   await day(page, 1).locator('[data-pick]').click(); await page.waitForTimeout(450);
   await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(400);
-  await page.click('.sheet [data-mp="x7"]'); await page.click('.sheet [data-close]');
+  await page.click('.sheet [data-mp="x7"]'); await page.click('.sheet [data-close]:visible');
   await expect(day(page, 1)).not.toContainText('Recept 07');
   await page.setViewportSize(LAND); await page.waitForTimeout(300);
   await page.click('.wk-bar [data-back]'); await expect(page).toHaveURL(/#\/menus$/); await expect(page.locator('.topbar')).toBeVisible();
@@ -154,7 +154,7 @@ test('boodschappen van de hele week: dagen uitzetten, naam × porties, en de twe
   await page.click('[data-wkshop]');
   await expect(page.locator('.wk-sdays .on')).toHaveCount(1); await expect(page.locator('.shop-group')).toContainText(['Recept 01']);
   await page.click('[data-sday="d1"]'); await expect(page.locator('.shop-group', { hasText: 'Al op je lijst gezet' }).locator('.shop-row.on')).toHaveCount(0);
-  await page.click('.sheet [data-close]'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); expect((await items()).length).toBe(n);
+  await page.click('.sheet [data-close]:visible'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); expect((await items()).length).toBe(n);
   // het merkje gaat mee bij verplaatsen
   await drag(page, day(page, 1), day(page, 3)); await page.waitForTimeout(200);
   expect(await page.evaluate(async () => (await DB.get('__week-a')).days[3].dishes[0].shop)).toBe(1);
@@ -193,11 +193,11 @@ test('week delen: tekst, WhatsApp, foto en pdf', async ({ page }) => {
   const bytes = () => page.evaluate(async () => { const b = await window.lastBlob.arrayBuffer(), u = new Uint8Array(b); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); });
   await open(); await page.click('#wsImg'); await expect(page.locator('#pdfOpen')).toHaveAttribute('download', 'week-1.jpg', { timeout: 15000 });
   const jpg = Buffer.from(await bytes(), 'base64'); expect(jpg.length).toBeGreaterThan(50000); if (process.env.SHOTS) require('fs').writeFileSync(process.env.SHOTS + '/week.jpg', jpg);
-  await page.click('.sheet [data-close]'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+  await page.click('.sheet [data-close]:visible'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
   for (const [knop, n] of [['#wpWeek', 1], ['#wpAll', 8]]) {   // zeven recepten plus de week zelf
     await open(); await page.click('#wsPdf'); await page.click(knop); await expect(page.locator('#pdfOpen')).toHaveAttribute('download', 'week-1.pdf', { timeout: 20000 });
     const pdf = Buffer.from(await bytes(), 'base64').toString('latin1'); expect(pdf.startsWith('%PDF')).toBe(true); expect(+pdf.match(/\/Count (\d+)/)[1]).toBeGreaterThanOrEqual(n); if (n === 1) expect(pdf).toContain('/Count 1 '); expect(pdf).toContain('/URI (');
-    await page.click('.sheet [data-close]'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+    await page.click('.sheet [data-close]:visible'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
   }
   expect(errors).toEqual([]);
 });
@@ -264,7 +264,7 @@ test('een voorgesteld recept dat je zelf kiest, komt niet nog eens op een andere
   await page.click('[data-wkfill]:visible');
   const other = await page.locator('.wk-prop').nth(1).locator('.wk-t b').textContent();
   await page.locator('.wk-prop').first().locator('[data-pick]').click(); await page.waitForTimeout(450);
-  await page.locator('.sheet .mp-row', { hasText: other }).click(); await page.click('.sheet [data-close]'); await page.waitForTimeout(450);
+  await page.locator('.sheet .mp-row', { hasText: other }).click(); await page.click('.sheet [data-close]:visible'); await page.waitForTimeout(450);
   await page.click('[data-pgo]'); await page.waitForTimeout(300);
   const ids = (await state(page)).days.filter(Boolean);
   expect(new Set(ids).size, ids.join(' ')).toBe(ids.length);
@@ -293,8 +293,8 @@ test('zelf gekozen recept weer weghalen: wat de knop telt, staat ook in beeld', 
   await page.click('[data-wkfill]:visible');
   const other = await page.locator('.wk-prop').nth(1).locator('.wk-t b').textContent();
   const own = async () => { await page.locator('.wk [data-day="1"] [data-pick]').click(); await page.waitForTimeout(450); };
-  await own(); await page.locator('.sheet .mp-row', { hasText: other }).click(); await page.click('.sheet [data-close]'); await page.waitForTimeout(450);
-  await own(); await page.click('.sheet [data-rm]'); await page.click('.sheet [data-close]'); await page.waitForTimeout(450);
+  await own(); await page.locator('.sheet .mp-row', { hasText: other }).click(); await page.click('.sheet [data-close]:visible'); await page.waitForTimeout(450);
+  await own(); await page.click('.sheet [data-rm]'); await page.click('.sheet [data-close]:visible'); await page.waitForTimeout(450);
   const n = +(await page.locator('[data-pgo]').textContent()).match(/\d+/)[0];
   await expect(page.locator('.wk-prop')).toHaveCount(n);
 });
@@ -303,7 +303,7 @@ test('Ongedaan maken na naar Later en daarna op een andere dag zetten: niet dubb
   await drag(page, day(page, 3), page.locator('.wk-later'));
   await expect.poll(async () => (await state(page)).later).toEqual(['x5']);
   await day(page, 0).locator('[data-pick]').click(); await page.waitForTimeout(450);
-  await page.click('.sheet [data-tab=later]'); await page.click('.sheet [data-lt="x5"]'); await page.click('.sheet [data-close]');
+  await page.click('.sheet [data-tab=later]'); await page.click('.sheet [data-lt="x5"]'); await page.click('.sheet [data-close]:visible');
   await page.click('.toast-act'); await page.waitForTimeout(400);
   const s = await state(page), all = [...s.days.flatMap(d => d.split('+')), ...s.later];
   expect(all.filter(k => k === 'x5').length, s.days.join(' ')).toBe(1);
@@ -319,4 +319,17 @@ test('een dag met alleen een verwijderd recept telt als leeg: vullen en ertussen
   await drag(page, page.locator('.wk-strip [data-item="x1"]'), day(page, 0), { fx: .03 });
   await expect.poll(async () => (await state(page)).days.join()).toBe('x1,x0,x2,x3,x4,x5,x6');   // niets van de week naar Later
   expect(errors).toEqual([]);
+});
+
+for (const [naam, size, sub] of [['staand', null, ''], ['liggend', LAND, ''], ['grote iPhone liggend', { width: 932, height: 430 }, ''], ['iPad liggend', { width: 1180, height: 820 }, '/week'], ['iPad staand', { width: 820, height: 1180 }, '']]) test(`rode knoppen Voeg toe aan dag en Bewaar (${naam})`, async ({ page }) => {
+  const errors = await setup(page, { size, sub });
+  await day(page, 5).locator('[data-pick]').click(); await page.waitForTimeout(450);
+  const done = page.locator('.sheet .wk-done'); await expect(done).toHaveText('Voeg toe aan dag');
+  await page.click('.sheet [data-mp="x7"]'); await pic(page, 'dag-' + naam.replace(/ /g, '-'));
+  const b = await done.boundingBox(), v = page.viewportSize(); expect(b.y + b.height).toBeLessThanOrEqual(v.height); expect(b.y).toBeGreaterThan(v.height * .6);
+  await done.click(); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); await expect(day(page, 5)).toContainText('Recept 07'); await pic(page, 'bewaar-' + naam.replace(/ /g, '-'));
+  const p = page.locator('[data-wkedit]').first(), s = page.locator('[data-wksave]'); if (naam !== 'staand') expect((await s.boundingBox()).x).toBeGreaterThan((await p.boundingBox()).x);
+  const r = await s.boundingBox(); expect(r.x + r.width).toBeLessThanOrEqual(v.width);
+  await s.click(); await expect(page).toHaveURL(/#\/menus$/); await expect(page.locator('.mm-side .mm-week')).toBeVisible(); await expect(page.locator('#toast')).toContainText('Week 1 bewaard');
+  expect((await state(page)).days[5]).toBe('x7'); expect(errors).toEqual([]);
 });

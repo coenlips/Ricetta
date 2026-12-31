@@ -4092,3 +4092,13 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .wk-in .wk-t small { color: var(--muted); font: inherit; font-size: 15px; text-transform: none; letter-spacing: 0; }
 .wk-in .wk-rows { margin-top: 10px; }
 .wk-msg { margin: 14px 0; font-size: 17px; font-style: italic; overflow-wrap: anywhere; }
+
+.wk-done { flex: none; margin: 10px 0 0; }
+.wk-kbx { display: none; }
+.wk-day.kb .wk-kbx { display: block; }
+.wk-day.kb .wk-done { display: none; }
+.wk-save { flex: none; min-height: 40px; width: auto; margin: 0 0 0 8px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet.tall.wk-day { grid-template-rows: 48px auto auto minmax(0, 1fr) auto; }
+  .wk-day .wk-done { grid-area: 5 / 1 / 6 / 5; margin: 0; min-height: 46px; }
+}

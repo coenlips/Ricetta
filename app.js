@@ -3432,6 +3432,7 @@ function renderSetPassword() {
 const CHANGELOG = [
   { v: '1.88.0', date: '31 december 2026', sections: [{ items: [
     'Stuur je weekplanning naar iemand in Ricetta: tik bij je week op delen en kies een naam. De ander krijgt een eigen kopie, met de recepten erbij.',
+    'Nieuwe rode knoppen: <b>Voeg toe aan dag</b> onderin als je gerechten kiest, en <b>Bewaar</b> bij de week om terug te gaan naar je menu’s.',
   ] }] },
   { v: '1.87.0', date: '31 december 2026', sections: [{ items: [
     'Nieuw: een weekplanning. Tik bij Menu’s op de plusknop, kies <b>Weekplanning</b> en kies per dag een of meer gerechten en het aantal porties. Je aantal porties wordt onthouden voor je volgende week.',
@@ -5038,8 +5039,21 @@ function openStarterPicker(onDone) {
   draw();
 }
 
+// Een recept van iemand anders: velden met een verkeerd soort inhoud rechtzetten, anders loopt de app er later op vast
+function safeRecipe(src) {
+  const out = {}, plain = v => ['string', 'number', 'boolean'].includes(typeof v);
+  for (const [k, v] of Object.entries(src || {})) {
+    if (['deleted', 'type'].includes(k)) continue;
+    if (['tags', 'categories', 'courses'].includes(k)) out[k] = Array.isArray(v) ? v.filter(plain).map(String) : [];
+    else if (['title', 'description', 'ingredients', 'steps', 'notes', 'source', 'category', 'diet', 'photo'].includes(k)) out[k] = plain(v) ? String(v) : '';
+    else if (k === 'nutri') { if (v && typeof v === 'object' && !Array.isArray(v)) out[k] = Object.fromEntries(Object.entries(v).filter(x => plain(x[1]))); }
+    else if (plain(v)) out[k] = v;
+  }
+  if (/^\s*(javascript|data|vbscript):/i.test(out.source || '')) out.source = '';
+  return out;
+}
 function copyOf(src, fromName) {
-  const copy = { ...src, id: uid(), shared: true, starter: false, links: [], favorite: false, fromUser: fromName, createdAt: Date.now() };
+  const copy = { ...safeRecipe(src), id: uid(), shared: true, starter: false, links: [], favorite: false, fromUser: fromName, createdAt: Date.now() };
   delete copy.updatedAt; delete copy._inboxId; delete copy.thumb; delete copy.thumbS; delete copy.thumbV;
   return copy;
 }
@@ -5474,6 +5488,7 @@ async function bindSendBox(s, send) {
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = tt('Versturen…');
     try {
+      if (navigator.onLine === false) throw new Error(tt('Geen internet. Probeer het straks opnieuw.'));   // versturen gebeurt niet vanzelf later
       const res = await send([...selected], s.$('#sendMsg').value.trim());
       s.close();
       toast(tt('Verstuurd naar {w}', { w: res.sent.join(tt(' en ')) }));

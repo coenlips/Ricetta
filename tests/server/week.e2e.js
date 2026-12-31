@@ -54,3 +54,13 @@ test('week sturen, bekijken en als eigen kopie bewaren', async ({ browser }) => 
   expect(await b.evaluate(async () => (await Weeks.all()).length)).toBe(1); expect((await S.call('inbox_list', { v: 3 }, b.u.token)).data).toEqual([]);
   expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
 });
+
+test('een week met beschadigde receptgegevens legt de app van de ontvanger niet plat', async ({ browser }) => {
+  const a = await telefoon(browser, 'Dirk'), b = await telefoon(browser, 'Els');
+  const code = (await S.call('invite_create', {}, a.u.token)).data.code; await S.call('invite_accept', { code }, b.u.token);
+  // Met een eigen verzoek (niet via de app): tags is geen lijst
+  await S.call('send_week', { to: [b.u.id], week: { start: '2027-01-04', persons: 2, days: [{ persons: 2, dishes: [{ r: 0 }] }] }, recipes: [{ title: 'Kapot', ingredients: 'a', steps: 'b', tags: 5 }] }, a.u.token);
+  await b.evaluate(async () => { location.hash = '#/'; await Importer.checkInbox(); }); await b.click('#inboxBanner a'); await b.click('#wrSave');
+  await b.waitForTimeout(1000); await b.evaluate(() => { location.hash = '#/'; }); await b.reload(); await b.waitForTimeout(2000);
+  expect(b.fouten).toEqual([]); await expect(b.locator('#view')).toContainText('Kapot');
+});

@@ -81,7 +81,7 @@ const Weeks = (() => {
 
   // Aantal porties voor een nieuwe week: wat in de laatst gemaakte week het vaakst voorkomt (zo hoeft een gezin het maar één keer te kiezen)
   function usualPersons(weeks) {
-    const last = [...weeks].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+    const own = weeks.filter(w => !w.fromUser), last = [...(own.length ? own : weeks)].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
     if (!last) return 4;
     const n = new Map(); last.days.forEach(d => n.set(d.persons, (n.get(d.persons) || 0) + 1));
     const top = Math.max(...n.values());
@@ -475,6 +475,7 @@ const Weeks = (() => {
     drop(view); bindStrip(view, w); bindMove(view, w); drawProp(view, w);
     document.querySelectorAll('[data-wkshare]').forEach(b => b.onclick = e => openShare(w, e));
     document.querySelectorAll('[data-wkedit]').forEach(b => b.onclick = e => openDate(w, e));
+    document.querySelectorAll('[data-wksave]').forEach(b => b.onclick = async () => { b.disabled = true; await queue; toMenus(); toast(tt('{t} bewaard', { t: title(w) })); });   // alles is al bewaard; dit is de weg terug naar de lijst
     document.querySelectorAll('[data-wkshop]').forEach(b => b.onclick = () => openShop(w));
     const mode = viewMode(); if (mode === 'board' || mode === 'split') boardWas = mode === 'board';
     const cards = view.querySelector('.wk-land .wk-cards');
@@ -545,14 +546,15 @@ const Weeks = (() => {
   function openDay(view, w, i, e) {
     let day = w.days[i];
     let tab = 'recepten', photo = '', busy = false;
-    const s = openAccSheet(`<div class="sheet-head"><h3>${esc(dayName(w, i))}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
+    const s = openAccSheet(`<div class="sheet-head"><h3>${esc(dayName(w, i))}</h3><button class="text-btn wk-kbx" data-close>${tt('Klaar')}</button></div>
       <div class="wk-top"><span class="stepper" role="group" aria-label="${tt('Aantal porties')}"><button type="button" id="wdMin" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i id="wdPers"></i></span><button type="button" id="wdPlus" aria-label="${tt('Meer porties')}">+</button></span></div>
       <div class="wk-picks" id="wdPicks"></div>
       <div class="chips wk-tabs">${[['recepten', tt('Recepten')], ['los', tt('Zonder recept')], ['fav', tt('Favorieten')], ['later', tt('Later')]].map(([k, l]) => `<button type="button" class="chip" data-tab="${k}">${l}</button>`).join('')}</div>
       <div class="search mp-search">${ICONS.search}<input type="search" id="wdQ" placeholder="${tt('Zoek een recept')}" aria-label="${tt('Zoek een recept')}" autocomplete="off"></div>
       <form class="wk-new" id="wdNew" hidden><label class="wk-cam"><input type="file" accept="image/*" id="wdFile" hidden><span id="wdPrev"></span></label>
         <input type="text" id="wdName" maxlength="80" placeholder="${tt('Naam, bijv. Pizza')}" aria-label="${tt('Naam')}" enterkeyhint="done" autocomplete="off"><button class="btn" id="wdAdd">${tt('Voeg toe')}</button></form>
-      <ul class="pick mp-pick" id="wdList"></ul>`, dayName(w, i));
+      <ul class="pick mp-pick" id="wdList"></ul>
+      <button type="button" class="btn wk-done" data-close>${tt('Voeg toe aan dag')}</button>`, dayName(w, i));
     const sheet = s.el.querySelector('.sheet'), vv = window.visualViewport; sheet.classList.add('tall', 'wk-day');
     closeOnLeave(s); ignoreDouble(s, e);
     // Toetsenbord open: alleen zoeken (of de naam) en de lijst, anders blijft er op een klein scherm geen ruimte over
@@ -710,7 +712,7 @@ const Weeks = (() => {
   async function renderReceived(view, item) {
     const seq = routeSeq, { w, list } = readReceived(item.data), from = String(item.data.from?.name || ''), weeks = await all(); if (isStale(seq)) return;
     const n = new Set(list.flat().filter(x => x.r).map(x => x.n)).size;
-    document.body.dataset.page = 'menus';
+    document.body.dataset.page = 'menus'; updateTabs('menu');
     setHeader({ title: title(w), back: true, timer: false, actions: `${accBtnHtml()}` });
     view.innerHTML = `<div class="mm-solo"><div class="mm-main wk wk-in"><div class="mm-head"><div class="mm-ht"><h1>${esc(title(w))}</h1><p>${esc(range(w.start))}${from ? ` · ${esc(tt('van {n}', { n: from }))}` : ''}</p></div></div>
       ${item.data.message ? `<p class="wk-msg">“${esc(item.data.message)}”</p>` : ''}
@@ -727,7 +729,7 @@ const Weeks = (() => {
     };
     view.querySelector('#wrDrop').onclick = async () => { if (!confirm(tt('{t} weggooien?', { t: title(w) }))) return; await Importer.dropInbox(item.id); location.hash = '#/'; };
   }
-  // Vaste id per ontvangen week: twee keer tikken, of op iPhone en iPad tegelijk bewaren, geeft één week
+  // Vaste id's per ontvangen week, recept en gerecht: twee keer tikken, of op iPhone en iPad tegelijk bewaren, geeft niets dubbel
   async function saveReceived(inboxId, w, list, from) {
     const id = `${PRE}ontvangen-${inboxId}`, old = await DB.get(id); if (old && !old.deleted) return id;
     await all(); const own = new Map(), same2 = (a, b) => ['title', 'ingredients', 'steps'].every(k => String(a[k] || '').trim() === String(b[k] || '').trim());
@@ -735,11 +737,12 @@ const Weeks = (() => {
     for (const [i, es] of list.entries()) { const out = [];
       for (const x of es) {
         if (x.r) {
-          if (!own.has(x.n)) { const have = state.recipes.find(r => same2(r, x.r)); if (have) own.set(x.n, have.id); else { const c = copyOf(x.r, from); await DB.put(c); state.recipes.push(c); own.set(x.n, c.id); } }
+          if (!own.has(x.n)) { const have = state.recipes.find(r => same2(r, x.r)); if (have) own.set(x.n, have.id); else { const c = { ...copyOf(x.r, from), id: `ontvangen-week-${inboxId}-${x.n}` }; await DB.put(c); state.recipes.push(c); own.set(x.n, c.id); } }
           if (!out.some(y => y.id === own.get(x.n))) out.push({ id: own.get(x.n) });
         } else {
           let d = [...dishes.values()].find(y => searchKey(y.title) === searchKey(x.title));
-          if (!d) { d = { id: DISH + uid(), type: 'dish', title: x.title, photo: x.photo, usedAt: Date.now() }; await DB.put(d); dishes.set(d.id, d); }
+          if (!d) { d = { id: `${DISH}ontvangen-${inboxId}-${i}-${es.indexOf(x)}`, type: 'dish', title: x.title, photo: x.photo, usedAt: Date.now() }; await DB.put(d); dishes.set(d.id, d); }
+          else if (x.photo && !okPhoto(d.photo)) { d = { ...d, photo: x.photo }; await DB.put(d); dishes.set(d.id, d); }
           if (!out.some(y => y.dish === d.id)) out.push({ dish: d.id, title: d.title });
         } }
       days.push({ id: uid(), persons: w.days[i].persons, dishes: out }); }

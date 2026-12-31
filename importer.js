@@ -845,7 +845,9 @@ const Importer = (() => {
   function renderBanner() {
     const el = document.getElementById('inboxBanner');
     if (!el) return;
-    el.hidden = !inbox.length;
+    const ask = inbox.length ? '' : Plannen.bannerHtml();   // iemand vraagt je om samen te plannen
+    el.hidden = !inbox.length && !ask;
+    if (ask) { el.innerHTML = ask; Plannen.bind(el); return; }
     if (!inbox.length) return;
     const first = inbox[0].data || {};
     if (first.kind === 'recipe' || first.kind === 'week') {   // recept of weekplanning van een andere gebruiker

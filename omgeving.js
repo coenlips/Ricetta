@@ -119,6 +119,7 @@ const Omgeving = (() => {
 
   let env = null, invited = [], can = false, off = false, old = false, error = '', tried = 0, epoch = 0, busy = null, again = false, checked = 0, timer = null;
   const listeners = new Set();
+  const changed = async () => { try { await Omgeving.onChange?.(); } catch (e) { console.warn(e); } };   // gaat het tekenen mis, dan gaat het halen en brengen gewoon door
   const online = () => typeof Sync !== 'undefined' && Sync.status().state === 'on';
   const tell = () => listeners.forEach(fn => { try { fn(); } catch { /* */ } });
   const chains = new Map();
@@ -189,6 +190,8 @@ const Omgeving = (() => {
     })();
     return busy;
   }
+  // Precies gelijk met de server? Voor stappen die je niet mag doen met een oude versie (offline, noodrem)
+  async function fresh() { await sync(); return online() && !old && !off && !error && !!env; }
   function soon(ms = 800) { clearTimeout(timer); timer = setTimeout(sync, ms); }
 
   async function run() {
@@ -204,7 +207,7 @@ const Omgeving = (() => {
       if (env && (!res.env || res.env.id !== env.id)) {   // ik doe niet meer mee
         const rem = (res.removed || []).find(x => x.id === env.id);
         // Weet de server er helemaal niets van, dan wordt er misschien net een back-up teruggezet: pas na een dag geloven we het
-        if (!rem && !res.env && !(env.lost < Date.now() - 864e5)) { env.lost = env.lost || Date.now(); await saveEnvAs(); return; }
+        if (!rem && !res.env && !invited.some(x => x.id === env.id) && !(env.lost < Date.now() - 864e5)) { env.lost = env.lost || Date.now(); await saveEnvAs(); return; }
         await gone(rem); other = true;
       }
       if (!res.env) break;
@@ -222,7 +225,7 @@ const Omgeving = (() => {
     }
     // Wat de server daardoor niet meer kent en hier nog staat, gaat er opnieuw naartoe, door wie het maakte: die heeft ook de recepten (hold: daarop wachten)
     if (env && reset) for (const { id } of docs(await everything())) if (!got.has(id)) await lock(id, async () => { const r = await rawGet(id); if (r && !r.deleted && r.om.rev) await rawPut({ ...r, om: { ...r.om, rev: 0, hold: r.om.made !== me() } }); });
-    if (other) await Omgeving.onChange?.();
+    if (other) await changed();
     if (env) { await push(); await tidy(); }
   }
   // env.id is het nummer van de omgeving; in de opslag heet het record altijd __om-env
@@ -301,7 +304,10 @@ const Omgeving = (() => {
     if (meta && meta.v >= n) return;
     const soort = x.id !== undefined ? 'recept' : 'los', recipe = Object.fromEntries(Object.entries(rec).filter(([k]) => !PRIVATE.includes(k)));
     recipe.photo = await fits(recipe.photo);
-    const src = await srcOf(x), res = await call('omg_recipe', { id: env.id, src, v: n, soort, recipe });
+    const src = await srcOf(x);
+    let res;
+    try { res = await call('omg_recipe', { id: env.id, src, v: n, soort, recipe }); }
+    catch (e) { if (e.status >= 400 && e.status < 500 && e.status !== 401) e.message = `${String(rec.title).trim()}: ${e.message}`; throw e; }   // zeggen welk recept het is: haal je dat uit de week, dan kan de rest door
     env.recipes[res.r] = { soort, title: String(rec.title).trim(), v: res.v, src };
     await saveEnvAs();
   }
@@ -334,6 +340,14 @@ const Omgeving = (() => {
     if (!rows.has(d)) await rawPut({ id: d, type: 'dish', title, photo: b.photo || '', createdAt: at, updatedAt: at });
     return { ...more, dish: d, title };
   }
+  // Een kopie die alleen van mij wordt: recepten van een ander worden een eigen gerecht, met naam en foto
+  async function own(rec) {
+    const rows = await everything();
+    await eachDish(rec, x => { const ref = String(x.item ?? x.id ?? x.dish), r = ref.slice(R.length); return ref.startsWith(R) ? asOwn(x, r, !!rec.days, rows, env?.recipes[r]?.title, Date.now()) : x; });
+    return rec;
+  }
+  // Naam van een gerecht dat hier niet (meer) te openen is
+  const titleOf = id => { const m = env?.recipes || {}, t = String(id), x = t.startsWith(R) ? m[t.slice(R.length)] : Object.values(m).find(y => y.src === t); return String(x?.title || ''); };
   // Eén document versturen; true = klaar
   async function pushOne(id) {
     const rec = await rawGet(id), soort = soortOf(id), doc = docId(id);
@@ -350,8 +364,8 @@ const Omgeving = (() => {
     for (const x of dishesIn(rec)) await upload(x);
     const data = await toServer(rec), res = await call('omg_put', { id: env.id, doc, soort, rev: rec.om.rev, data });
     if (res.ok) { await lock(id, async () => { const now = await rawGet(id); if (now && now.om.rev <= res.rev) await rawPut({ ...now, om: { ...now.om, rev: res.rev, hold: undefined, base: data, ...(now.om.rev ? {} : { made: me() }) } }); }); return false; }   // nog een keer kijken: misschien veranderde er intussen iets
-    if (res.conflict) { await take(res.doc, true); await fetchRecipes(); await Omgeving.onChange?.(); return false; }
-    if (res.gone) { await take(res.doc || { id: doc, soort, rev: rec.om.rev + 1, del: true }); await Omgeving.onChange?.(); return true; }
+    if (res.conflict) { await take(res.doc, true); await fetchRecipes(); await changed(); return false; }
+    if (res.gone) { await take(res.doc || { id: doc, soort, rev: rec.om.rev + 1, del: true }); await changed(); return true; }
     if (res.need) {   // de server kent een recept niet (meer): opnieuw sturen als het van mij is, anders gaat het verder als gerecht met naam en foto
       const lost = new Map();
       for (const x of dishesIn(rec)) { const r = await rOf(x), meta = env.recipes[r]; if (!res.need.includes(r)) continue; delete env.recipes[r]; await upload(x, true); if (!env.recipes[r]) lost.set(r, meta?.title); }
@@ -417,7 +431,7 @@ const Omgeving = (() => {
   const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
   const then = fn => async (...a) => { const r = await fn(...a); await sync(); return r; };
 
-  return { isId, isDoc, W, M, R, newId, sync, soon, watch, flush, waiting, leave, drop, restore, ready,
+  return { isId, isDoc, W, M, R, newId, sync, fresh, soon, watch, flush, waiting, leave, drop, restore, ready, own, titleOf,
     create: then(name => Sync.call('omg_create', { id: newId(), name })), invite: then(users => Sync.call('omg_invite', { users })), answer: then((id, yes) => Sync.call('omg_answer', { id, yes })),
     rename: then(name => Sync.call('omg_name', { name })), kick: then(user => Sync.call('omg_leave', { user })),
     get env() { return env; }, get invited() { return invited; }, get can() { return can && online(); }, get off() { return off; }, get error() { return error; },

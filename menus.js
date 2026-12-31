@@ -176,12 +176,12 @@ const Menus = (() => {
         const imgs = es.slice(0, 3).map(e => e.img);
         for (let i = 0; imgs.length < 3; i++) imgs.push(`images/placeholders/p${(hashStr(x.id) + i) % 8 + 1}.svg`);
         return withShare(x, n, title, `<a class="mm-big${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}"><div class="mm-mos">${imgs.map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
-          <span class="mm-cal" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}</b></span></div><div class="mm-bd"><span class="mm-tag">${tt('Weekplanning')}</span><b>${esc(title)}</b></div>
+          <span class="mm-cal" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}</b></span></div><div class="mm-bd"><span class="mm-tag">${tt('Weekplanning')}</span><b>${esc(title)}</b>${Plannen.tag(x.week)}</div>
           <div class="mm-ft"><span>${esc(weekInfo(x))}</span><span class="mm-ftn">${count}</span></div></a>`);
       }
       const on = x.id === selId;
       return `<a class="mm-item mm-week${on ? ' on' : ''}${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
-        <span class="mm-dt" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}–${b.getDate()}</b><small>${tt('7 dagen')}</small></span><div class="mm-mid"><b>${esc(title)}</b><small>${esc(weekInfo(x))}</small>
+        <span class="mm-dt" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}–${b.getDate()}</b><small>${tt('7 dagen')}</small></span><div class="mm-mid"><b>${esc(title)}</b><small>${esc(weekInfo(x))}</small>${Plannen.tag(x.week)}
         <span class="mm-stack">${Weeks.stackHtml(x.week)}</span></div><span class="mm-go" aria-hidden="true">›</span></a>`;
     };
     // Ruim kaartje met een icoon om meteen te delen; de knop staat naast de link (een knop in een link mag niet)
@@ -216,14 +216,14 @@ const Menus = (() => {
       <p>${wk ? tt('Zet voor zeven dagen klaar wat je gaat eten.') : tt('Kies de gerechten per gang. Ricetta zet de boodschappen voor je klaar.')}</p>
       <button type="button" class="btn" data-new="${{ alles: 'kies', diners: 'anders', weken: 'week' }[filter]}">${wk ? tt('Week plannen') : tt('Menu maken')}</button></div>`;
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
-      <h2 class="page-title mm-title">${tt('Menu\'s en Weekplanning')}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}
+      <h2 class="page-title mm-title">${tt('Menu\'s en Weekplanning')}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}${Plannen.slotHtml()}
       <div class="mm-new" role="group" aria-label="${tt('Filter')}">${[['alles', tt('Alles')], ['diners', tt('Diners')], ['weken', tt('Weken')]].map(([k, l]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
       ${invite}${upcoming.length ? `<div class="mm-h">${tt('Binnenkort')}</div>${upcoming.map(item).join('')}` : ''}
         ${past.length ? `<details class="mm-past"${pastOpen ? ' open' : ''}><summary class="mm-h">${tt('Geweest')}<span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>${past.map(item).join('')}</details>` : ''}
     </aside>`;
   }
   function bindStrip(view, beforeLeave, page, id, menus) {
-    Weeks.bindToday(view, menus.filter(x => x.week).map(x => x.week));
+    Weeks.bindToday(view, menus.filter(x => x.week).map(x => x.week)); Plannen.bind(view);
     const strip = view.querySelector('.mm-side');
     strip.querySelectorAll('[data-sharecard]').forEach(b => b.onclick = e => { const x = menus.find(y => y.id === b.dataset.sharecard); if (!x) return;
       x.week ? Weeks.openShare(x.week, e) : openPdf(x, entriesOf(x), coursesOfMenu(x).filter(c => entriesOf(x).some(d => d.course === c))); });
@@ -235,6 +235,16 @@ const Menus = (() => {
     strip.scrollTop = stripScroll;
     strip.addEventListener('scroll', () => { stripScroll = strip.scrollTop; }, { passive: true });
     view.querySelectorAll('.mm-item, .mm-big').forEach(a => a.addEventListener('click', async e => { e.preventDefault(); if (beforeLeave) await beforeLeave(); location.replace(a.getAttribute('href')); }));
+  }
+  // Samen plannen: er kwam iets binnen terwijl het overzicht in beeld is (op de iPad staat het naast de week)
+  async function remote() {
+    const page = /^#\/(menus|menu\/[^/]+)(\/week)?$/.test(location.hash), side = document.querySelector('#view .mm-side'); if (!page || !side) return;
+    if (Weeks.holding() || document.body.classList.contains('shop-dragging')) { setTimeout(remote, 1000); return; }
+    const seq = routeSeq, menus = sortMenus([...await all(), ...(await Weeks.all()).map(Weeks.asItem)]); if (isStale(seq) || !side.isConnected) return;
+    const one = !!side.closest('.mm-one'), id = side.querySelector('.mm-item.on')?.dataset.mid || null, view = document.getElementById('view');
+    if (!one && !menus.some(x => x.id === id)) return route();
+    const box = document.createElement('div'); box.innerHTML = stripHtml(menus, id, one && bigView());
+    side.replaceWith(box.firstElementChild); bindStrip(view, null, one, id, menus);
   }
   // Overzicht compact (lijst) of ruim (grote kaarten); per toestel onthouden
   const bigView = () => { try { return localStorage.getItem('ricetta-menu-view') === 'ruim'; } catch { return false; } };
@@ -596,7 +606,7 @@ ${blocks.join('\n\n---\n\n')}
       <div class="sheet-head shop-sheet-head"><button class="text-btn" data-close>${tt('Annuleer')}</button><button class="btn small" id="shopAddTop"></button></div>
       <h3 class="shop-title">${o.title}</h3>
       <p class="acc-sheet-text">${o.text}</p>
-      ${Shopping.pickerHtml()}${o.days ? `<div class="wk-sdays" role="group" aria-label="${tt('Voor welke dagen')}"></div>` : ''}<div class="shop-pick" id="shopPick"></div>
+      ${Shopping.pickerHtml(o.list)}${o.days ? `<div class="wk-sdays" role="group" aria-label="${tt('Voor welke dagen')}"></div>` : ''}<div class="shop-pick" id="shopPick"></div>
       <button class="btn" id="shopAdd"></button>`, o.label);
     if (o.days) { sheetDrag(s); Weeks.closeOnLeave(s); Weeks.ignoreDouble(s, o.e); }   // tweede tik van een dubbele tik: anders gaat er ongemerkt iets uit
     const draw = () => {
@@ -623,7 +633,7 @@ ${blocks.join('\n\n---\n\n')}
     };
     draw();
     s.$('#shopAddTop').onclick = () => s.$('#shopAdd').click();
-    const target = Shopping.bindPicker(s.el);
+    const target = Shopping.bindPicker(s.el, o.list);
     let busy = false;
     s.$('#shopAdd').onclick = async () => {
       if (busy) return; busy = true;   // dubbel tikken zet niets dubbel op de lijst
@@ -662,7 +672,7 @@ ${blocks.join('\n\n---\n\n')}
       const ing = String(r.ingredients || '').split('\n').map(l => { if (/^\s*#/.test(l) || !l.trim()) return l; tmp.innerHTML = scaleLine(l.trim(), f); return tmp.textContent; }).join('\n');
       return { ...r, servings: +persons, ingredients: ing }; };
     const urls = {}, rs = [...new Set(list.map(x => x.r))];
-    if (loggedIn()) await Promise.all(rs.map(async r => { try { const { token } = await Sync.call('link_create', { recipe: r }); urls[r.id] = `${APP_URL()}#/deel/${token}`; } catch { /* dan de app zelf */ } }));
+    if (loggedIn()) await Promise.all(rs.filter(r => !Omgeving.isId(r.id)).map(async r => { try { const { token } = await Sync.call('link_create', { recipe: r }); urls[r.id] = `${APP_URL()}#/deel/${token}`; } catch { /* dan de app zelf */ } }));
     return { recipes: list.map(scaled), opts: { from: Sync.status().user?.name || '', urlOf: r => urls[r.id] || APP_URL(), placeholderOf: r => placeholder(r.id),
       onStep: (i, n) => { const w = s.$('#pdfWait'); if (w) w.innerHTML = loaderHtml(tt('Recept {i} van {n}…', { i, n })); } } };
   }
@@ -960,5 +970,5 @@ ${blocks.join('\n\n---\n\n')}
     if (wide) { view.querySelector('#meQ').oninput = drawPanel; setTimeout(() => dragHint(view), 500); }
   }
 
-  return { create, openNew, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter, shopSheet, showFile, forPdf };
+  return { create, openNew, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter, shopSheet, showFile, forPdf, remote };
 })();

@@ -4,7 +4,8 @@
 // de app (op een ander toestel) zou zo'n record als menu willen tekenen en daarop vastlopen.
 const Weeks = (() => {
   const PRE = '__week-', DISH = '__dish-';
-  const isWeek = id => String(id || '').startsWith(PRE);
+  // Een week van jullie samen (omgeving.js) heeft een ander nummer, maar ziet er verder precies hetzelfde uit
+  const isWeek = id => String(id || '').startsWith(PRE) || String(id || '').startsWith(Omgeving.W);
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const toDate = s => new Date(s + 'T12:00');
   const okDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(toDate(s)) && iso(toDate(s)) === s;
@@ -18,6 +19,7 @@ const Weeks = (() => {
 
   /* ---------- Bewaren ---------- */
   let dishes = new Map();   // gerechten zonder recept, op id
+  let lent = new Map();     // en die van iemand met wie je samen plant: wel te zien, niet zelf te kiezen
   // Altijd zeven dagen met geldige waarden, ook als een record beschadigd is
   function clean(w) {
     const persons = okPersons(w.persons), days = Array.isArray(w.days) ? w.days : [];
@@ -29,6 +31,7 @@ const Weeks = (() => {
   async function all() {
     const rows = (await DB.all()).filter(r => !r.deleted);
     dishes = new Map(rows.filter(r => String(r.id).startsWith(DISH) && String(r.title || '').trim()).map(r => [r.id, r]));
+    lent = new Map(rows.filter(r => String(r.id).startsWith(Omgeving.R)).map(r => [r.id, r]));
     return rows.filter(r => isWeek(r.id)).map(clean);
   }
   // Eén wijziging tegelijk, en altijd op de nieuwste versie uit de opslag: wat een ander toestel intussen veranderde, blijft staan.
@@ -55,11 +58,12 @@ const Weeks = (() => {
   // Naar het overzicht; daar ben je op de iPad misschien al (de week staat er naast de strook), dan opnieuw tekenen
   function toMenus() { if (sheetNow) sheetNow.close(); open = null; if (location.hash === '#/menus') route(); else location.hash = '#/menus'; }
   const onScreen = w => !!open && open.w.id === w.id && open.view.querySelector('.wk')?.dataset.week === w.id;
-  function gone(w) { if (onScreen(w)) { toMenus(); toast(tt('Deze week is op een ander toestel verwijderd')); } }
+  function gone(w) { if (onScreen(w)) { toMenus(); if (Plannen.isShared(w)) Plannen.goneToast(w.id); else toast(tt('Deze week is op een ander toestel verwijderd')); } }
   // De gerechten van een dag om te tonen. Een recept dat is verwijderd valt weg; van een gerecht zonder recept blijft de naam staan.
   const entries = day => day.dishes.map(x => {
-    if (x.id) { const r = recipeById(x.id); return r && { key: String(x.id), title: r.title, img: r.photo || placeholder(r.id), r }; }
-    const d = dishes.get(x.dish), title = String((d && d.title) || x.title || '').trim();
+    if (x.id) { const r = recipeById(x.id), t = !r && Omgeving.titleOf(x.id); if (t) return { key: String(x.id), title: t, img: placeholder(x.id), free: true };   // van een ander en nog niet opgehaald, of zelf weggegooid: de naam blijft staan
+      return r && { key: String(x.id), title: r.title, img: r.photo || placeholder(r.id), r }; }
+    const d = dishes.get(x.dish) || lent.get(x.dish), title = String((d && d.title) || x.title || '').trim();
     return title && { key: String(x.dish), title, img: okPhoto(d && d.photo) || placeholder(x.dish), free: true };
   }).filter(Boolean);
 
@@ -115,11 +119,14 @@ const Weeks = (() => {
   async function openDate(w = null, e, copy = null) {
     const weeks = (await all()).filter(x => !w || x.id !== w.id);
     let start = w ? w.start : nextStart(weeks), persons = usualPersons(weeks), month = start.slice(0, 7) + '-01', busy = false;
+    const plan = () => Omgeving.off ? null : Omgeving.env, env = plan(), was = Plannen.isShared(w), free = !was || !w.om?.rev || w.om.made === Sync.status().user?.id;   // alleen wie een week maakte, kan hem weer voor zichzelf houden
+    let shared = w ? was : !!env;
     const s = openAccSheet(`<div class="sheet-head"><h3>${w ? tt('Week aanpassen') : tt('Wanneer begint je week?')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
       <div class="wk-cal"><div class="wk-cal-h"><button type="button" class="icon-btn" id="wkPrev" aria-label="${tt('Vorige maand')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="wkMonth" aria-live="polite"></b><button type="button" class="icon-btn" id="wkNext" aria-label="${tt('Volgende maand')}"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
         <div class="wk-cal-g" id="wkGrid"></div></div>
       <div class="wk-sum"><div><small>${tt('Jouw week')}</small><b id="wkRange"></b></div>
         ${w || copy ? '' : `<span class="stepper" role="group" aria-label="${tt('Aantal porties')}"><button type="button" id="wkMin" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i id="wkPers"></i></span><button type="button" id="wkPlus" aria-label="${tt('Meer porties')}">+</button></span>`}</div>
+      ${env ? free ? `<label class="sp-sw"><span><b>${esc(Plannen.nameOf(env))}</b><small id="wkWho"></small></span><span class="switch"><input type="checkbox" id="wkShared" role="switch" aria-label="${tt('Samen plannen')}"${shared ? ' checked' : ''}></span></label>` : `<p class="acc-sheet-text">${tt('Deze week is van jullie samen: {t}.', { t: esc(Plannen.nameOf(env)) })}</p>` : ''}
       <p class="acc-sheet-text wk-note" id="wkNote" hidden>${tt('Je hebt al een week in deze periode.')}</p>
       ${copy ? `<p class="acc-sheet-text">${tt('Gerechten en porties komen uit {t}.', { t: esc(title(copy).toLowerCase()) })}</p>` : w ? '' : `<p class="acc-sheet-text">${tt('Ricetta onthoudt je aantal porties. Je volgende week begint daar weer mee.')}</p>`}
       <button type="button" class="btn" id="wkGo">${w ? tt('Bewaar') : tt('Maak weekplanning')}</button>
@@ -136,30 +143,57 @@ const Weeks = (() => {
       s.$('#wkRange').textContent = range(start);
       if (s.$('#wkPers')) s.$('#wkPers').textContent = persons;
       s.$('#wkNote').hidden = !weeks.some(x => overlaps(x, start));
+      if (s.$('#wkWho')) s.$('#wkWho').textContent = shared ? tt('Allebei kun je deze week zien en veranderen') : tt('Alleen voor jezelf');
     };
     const step = n => { const d = toDate(month); d.setMonth(d.getMonth() + n); month = iso(d); draw(); };
     s.$('#wkPrev').onclick = () => step(-1);
     s.$('#wkNext').onclick = () => step(1);
     s.$('#wkGrid').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; start = b.dataset.d; draw(); s.el.querySelector(`[data-d="${start}"]`)?.focus({ preventScroll: true }); };
+    if (s.$('#wkShared')) s.$('#wkShared').onchange = x => { shared = x.target.checked; draw(); };
     if (s.$('#wkCopy')) s.$('#wkCopy').onclick = x => { s.close(); openCopy(x); };
     if (copy) { /* porties komen uit de gekopieerde week */ } else if (!w) {
       s.$('#wkMin').onclick = () => { persons = Math.max(1, persons - 1); draw(); };
       s.$('#wkPlus').onclick = () => { persons = Math.min(99, persons + 1); draw(); };
     } else s.$('#wkDel').onclick = async () => {
-      if (!confirm(tt('{t} verwijderen? Je recepten blijven bewaard.', { t: title(w) }))) return;
+      if (!confirm(was ? tt('{t} verwijderen? De week verdwijnt bij iedereen die meedoet.', { t: title(w) }) : tt('{t} verwijderen? Je recepten blijven bewaard.', { t: title(w) }))) return;
       await DB.remove(w.id); w.days.forEach(d => { MenuTicks.forget(tickKey(w, d)); MenuSteps.forget(tickKey(w, d)); });
-      toMenus(); toast(tt('Week verwijderd'));
+      toMenus(); toast(tt('Week verwijderd'), was ? { label: tt('Ongedaan maken'), fn: () => Plannen.bringBack(w.id) } : undefined);
     };
     s.$('#wkGo').onclick = async () => {
       if (busy) return; busy = true;   // dubbel tikken maakt geen twee weken
-      if (w) { await change(w, x => { x.start = start; }); s.close(); const h = hashOf(w.id); if (location.hash === h) route(); else location.hash = h; return; }   // op de iPad staat hij soms alleen naast de lijst: dan zijn eigen adres, anders komt er een ander menu in beeld
-      const x = { id: PRE + uid(), type: 'week', start, persons: copy ? copy.persons : persons, later: [], createdAt: Date.now(),
+      const env = plan();   // intussen gestopt op een ander toestel? Dan is een nieuwe week gewoon van jezelf
+      if (w) {
+        let id = w.id;
+        if (env && shared !== was) {   // omzetten kan even duren: tot die tijd niets anders doen met deze week
+          const all = [...s.el.querySelectorAll('.sheet button:not([data-close]), .sheet input')], go = s.$('#wkGo'); all.forEach(b => { b.disabled = true; }); go.textContent = tt('Bezig…');
+          try { id = await move(w, shared, start); } catch (err) { busy = false; all.forEach(b => { b.disabled = false; }); go.textContent = tt('Bewaar'); return toast(err.message); }
+        } else await change(w, x => { x.start = start; });
+        s.close(); const h = hashOf(id); if (location.hash === h) route(); else location.hash = h; return; }   // op de iPad staat hij soms alleen naast de lijst: dan zijn eigen adres, anders komt er een ander menu in beeld
+      const x = { id: env && shared ? Omgeving.W + Omgeving.newId() : PRE + uid(), type: 'week', start, persons: copy ? copy.persons : persons, later: [], createdAt: Date.now(),
         days: Array.from({ length: 7 }, (_, i) => { const d = copy && copy.days[i]; return { id: uid(), persons: d ? d.persons : persons, dishes: d ? d.dishes.filter(y => entries({ dishes: [y] }).length).map(({ shop, ...y }) => y) : [] }; }) };
-      try { await DB.put(x); } catch (err) { busy = false; return toast(err.message); }
+      try { if (!(env && shared)) await Omgeving.own(x); await DB.put(x); await all(); } catch (err) { busy = false; return toast(err.message); }
       s.close();
       location.hash = hashOf(x.id, true);
     };
     draw();
+  }
+
+  // Een week van jezelf voortaan samen, of andersom. Eerst staat de nieuwe er, dan pas gaat de oude weg. Geeft het nieuwe nummer.
+  async function move(w, shared, start) {
+    await queue;
+    if (!await Omgeving.fresh()) throw new Error((navigator.onLine !== false && Omgeving.error) || tt('Dit kan alleen met internet. Probeer het straks opnieuw.'));   // eerst alles van de ander binnen: na het omzetten is het bij de server echt weg
+    const now = await DB.get(w.id); if (!now || now.deleted) throw new Error(tt('Deze week is op een ander toestel verwijderd'));
+    const { om, draft, fromUser, updatedAt, ...rest } = JSON.parse(JSON.stringify(clean(now)));
+    const x = { ...rest, start, id: shared ? Omgeving.W + Omgeving.newId() : PRE + uid() };
+    if (!shared) await Omgeving.own(x);
+    await DB.put(x);
+    if (shared) {
+      await Omgeving.sync();
+      if (!(await DB.get(x.id))?.om?.rev) { const why = Omgeving.error; await Omgeving.drop(x.id); throw new Error(why || tt('Dit kan alleen met internet. Probeer het straks opnieuw.')); }   // niet aangekomen: dan blijft het je eigen week
+      await DB.remove(w.id);
+    } else { await Omgeving.drop(w.id, { priv: true }); Omgeving.sync(); }
+    for (const T of [MenuTicks, MenuSteps]) w.days.forEach(d => T.rename(tickKey(w, d), tickKey(x, d)));   // vinkjes gaan mee
+    await all(); return x.id;
   }
 
   /* ---------- Vul lege dagen: een voorstel uit je eigen hoofdgerechten; pas na akkoord in de week ---------- */
@@ -264,8 +298,8 @@ const Weeks = (() => {
     const back = `<button type="button" class="icon-btn" data-back aria-label="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>`;
     const cards = () => w.days.map((d, i) => cardHtml(w, i)).join('');
     if (mode === 'land' || mode === 'board') return `<div class="wk-wrap"><div class="mm-main wk wk-${mode}" data-week="${esc(w.id)}"><header class="wk-bar">${back}
-      <h1>${esc(title(w))}</h1>${spanHtml(w)}<p>${esc(range(w.start))}</p><span class="wk-acts"><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>${acts}</span></header><div class="wk-cards">${cards()}${mode === 'land' ? laterHtml(w) : ''}</div></div>${mode === 'board' ? stripHtml() : ''}</div>`;
-    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht">${mode === 'rows' ? `<div class="wk-ttl wk-top">${back}<h1>${esc(title(w))}</h1>${spanHtml(w)}<span class="wk-tacts">${top}</span></div>` : `<div class="wk-ttl"><h1>${esc(title(w))}</h1>${spanHtml(w)}</div>`}${mode === 'rows' ? `<div class="wk-dt"><p>${esc(countText(w))}</p>${acts}</div>` : `<p>${esc(countText(w))}</p>`}</div>${acts && mode !== 'rows' ? `<div class="mm-acts">${acts}</div>` : ''}</div><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>
+      <h1>${esc(title(w))}</h1>${spanHtml(w)}<p>${esc(range(w.start))}</p>${Plannen.tag(w)}<span class="wk-acts"><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>${acts}</span></header><div class="wk-cards">${cards()}${mode === 'land' ? laterHtml(w) : ''}</div></div>${mode === 'board' ? stripHtml() : ''}</div>`;
+    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht">${mode === 'rows' ? `<div class="wk-ttl wk-top">${back}<h1>${esc(title(w))}</h1>${spanHtml(w)}<span class="wk-tacts">${top}</span></div>` : `<div class="wk-ttl"><h1>${esc(title(w))}</h1>${spanHtml(w)}</div>`}${mode === 'rows' ? `<div class="wk-dt"><p>${esc(countText(w))}</p>${acts}</div>` : `<p>${esc(countText(w))}</p>`}${Plannen.tag(w)}</div>${acts && mode !== 'rows' ? `<div class="mm-acts">${acts}</div>` : ''}</div><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>
       ${mode === 'grid' ? `<div class="wk-cards wk-grid">${cards()}${laterHtml(w)}</div>` : `<div class="wk-rows">${w.days.map((d, i) => rowHtml(w, i)).join('')}</div>${laterHtml(w, true)}`}</div>${mode === 'grid' ? stripHtml() : ''}`;
   }
   // Het vakje Later: gerechten die deze week niet meer passen. Vasthouden en slepen, of aantikken en dan een dag kiezen.
@@ -363,6 +397,9 @@ const Weeks = (() => {
     if (dup && !p.later) return toast(tt('{t} staat al op deze dag', { t: p.title }));
     editWeek(view, w, addTo(day.id, p.item, p.later), tt('{t} staat op {d}', { t: p.title, d: dayName(w, i).toLowerCase() }));
   }
+  // Vinger of muis op een dag of gerecht: dan niet opnieuw tekenen, anders verdwijnt wat je vasthoudt en blijft het slepen hangen
+  let hold = false;
+  addEventListener('hashchange', () => { hold = false; });
   function bindMove(view, w) {
     const root = view.querySelector('.wk').parentElement, HOLD = 320;
     let src = null, t = null, x0 = 0, y0 = 0, x = 0, y = 0, ghost = null, line = null, raf = 0, to = null;
@@ -415,7 +452,7 @@ const Weeks = (() => {
     };
     const move = () => { ghost.style.transform = `translate(${x - x0}px,${y - y0}px) rotate(-3deg)`; show(); };
     const end = ok => {
-      clearTimeout(t); t = null; const s = src, d = to; src = to = null;
+      hold = false; clearTimeout(t); t = null; const s = src, d = to; src = to = null;
       if (!ghost) return;
       cancelAnimationFrame(raf); ghost.remove(); line.remove(); ghost = null;
       root.querySelectorAll('.drop-on, .drag-src').forEach(el => el.classList.remove('drop-on', 'drag-src')); document.body.classList.remove('shop-dragging');
@@ -433,7 +470,7 @@ const Weeks = (() => {
       if (!el || e.target.closest('.stepper, .wk-x, .wk-hat, input')) return false;
       if ('day' in el.dataset) { const day = w.days[+el.dataset.day]; if (!day.dishes.length) return false; src = { el, day }; }
       else { const p = itemOf(w, el); if (!p) return false; src = { el, p }; }
-      x = x0 = cx; y = y0 = cy; return true;
+      x = x0 = cx; y = y0 = cy; hold = true; return true;
     };
     root.addEventListener('touchstart', e => {
       if (e.touches.length > 1) { end(false); return; }
@@ -441,7 +478,7 @@ const Weeks = (() => {
     }, { passive: true });
     root.addEventListener('touchmove', e => {
       const q = e.touches[0];
-      if (!ghost) { if (t && Math.hypot(q.clientX - x0, q.clientY - y0) > 10) { clearTimeout(t); t = null; src = null; } return; }
+      if (!ghost) { if (t && Math.hypot(q.clientX - x0, q.clientY - y0) > 10) { clearTimeout(t); t = null; src = null; hold = false; } return; }
       e.preventDefault(); x = q.clientX; y = q.clientY; move();
     }, { passive: false });
     root.addEventListener('touchend', e => { if (ghost) e.preventDefault(); end(true); }, { passive: false });
@@ -510,6 +547,7 @@ const Weeks = (() => {
   const same = (a, b) => a.start === b.start && JSON.stringify([a.days, a.later || []]) === JSON.stringify([b.days, b.later || []]);
   function show(now, force) {
     if (!onScreen(now) || (!force && same(open.w, now))) return;
+    if (hold) { setTimeout(remote, 300); return; }   // straks alsnog, met wat er dan staat
     const o = open; Object.assign(o.w, now);
     const h = o.view.querySelector('.wk h1'); if (h) h.textContent = title(o.w);
     redraw(o.view, o.w);
@@ -518,8 +556,9 @@ const Weeks = (() => {
   // Er kwam iets binnen van een ander toestel terwijl de week openstaat (na wat hier nog bewaard wordt; komt er intussen een wijziging bij, dan tekent die)
   const remote = () => (queue = queue.then(async () => {
     const o = open; if (!o || !onScreen(o.w)) return;
+    if (hold) { setTimeout(remote, 300); return; }
     const now = (await all()).find(x => x.id === o.w.id);
-    if (!now) gone(o.w); else if (!pending) show(now, true);
+    if (hold) setTimeout(remote, 300); else if (!now) gone(o.w); else if (!pending) show(now, true);
   }).catch(err => { toast(err.message); }));
   // Na een wijziging alleen de rij of het kaartje en de telling bijwerken; de rest van de pagina blijft staan
   function refresh(view, w, i) {
@@ -565,10 +604,10 @@ const Weeks = (() => {
     if (vv) vv.addEventListener('resize', onKb);
     const persist = fn => edit(view, w, i, fn);
     if (open) open.day = () => { if (s.el.isConnected) { w = open.w; day = w.days[i]; draw(); } };
-    const has = (k, free) => day.dishes.some(x => String(free ? x.dish : x.id) === String(k));
+    const has = k => day.dishes.some(x => keyOf(x) === String(k));
     const toggle = (k, free, name) => {
-      const add = has(k, free) ? [] : [free ? { dish: k, title: name } : { id: recipeById(k)?.id ?? k }];
-      persist(d => { d.dishes = [...d.dishes.filter(x => String(free ? x.dish : x.id) !== String(k)), ...add]; }); draw();
+      const add = has(k) ? [] : [free ? { dish: k, title: name } : { id: recipeById(k)?.id ?? k }];
+      persist(d => { d.dishes = [...d.dishes.filter(x => keyOf(x) !== String(k)), ...add]; }); draw();
     };
     const head = () => { s.$('#wdPers').textContent = day.persons; };
     const setPersons = n => { persist(d => { d.persons = okPersons(n, 1); }); head(); };
@@ -593,11 +632,11 @@ const Weeks = (() => {
         return;
       }
       const list = listOf(tab, q);
-      s.$('#wdList').innerHTML = (free && list.length ? `<li class="wk-lh">${tt('Eerder gebruikt')}</li>` : '') + (list.length ? list.map(x => { const on = has(x.id, free);
+      s.$('#wdList').innerHTML = (free && list.length ? `<li class="wk-lh">${tt('Eerder gebruikt')}</li>` : '') + (list.length ? list.map(x => { const on = has(x.id);
         return `<li${free ? ' class="wk-fr"' : ''}><button type="button" class="mp-row${on ? ' on' : ''}" data-mp="${esc(x.id)}" aria-pressed="${on}"><img src="${esc((free ? okPhoto(x.photo) : x.photo) || placeholder(x.id))}" alt="" loading="lazy"><b>${esc(x.title)}</b><span class="tick" aria-hidden="true">${on ? CHECK : PLUS}</span></button>${free ? `<button type="button" class="wk-x" data-forget="${esc(x.id)}" aria-label="${esc(tt('{t} uit deze lijst halen', { t: x.title }))}">${CROSS}</button>` : ''}</li>`; }).join('')
         : `<li class="pick-none">${free ? (q ? tt('Niets gevonden.') : tt('Hier komen de gerechten die je zelf toevoegt. Je kunt ze elke week opnieuw kiezen.')) : tab === 'fav' && !q ? tt('Je hebt nog geen favorieten.') : tt('Geen recepten gevonden')}</li>`);
       s.el.querySelectorAll('[data-mp]').forEach(b => b.onclick = () => { const d = free && dishes.get(b.dataset.mp);
-        if (d && !has(d.id, true)) { d.usedAt = Date.now(); DB.put(d); }
+        if (d && !has(d.id)) { d.usedAt = Date.now(); DB.put(d); }
         toggle(b.dataset.mp, free, d && d.title); });
       s.el.querySelectorAll('[data-forget]').forEach(b => b.onclick = async () => { const d = dishes.get(b.dataset.forget);
         if (!d || !confirm(tt('{t} uit deze lijst halen? In je weken blijft de naam staan.', { t: d.title }))) return;
@@ -626,7 +665,7 @@ const Weeks = (() => {
         if (photo || !old) d.photo = photo;
         await DB.put(d); dishes.set(d.id, d);
         photo = ''; s.$('#wdName').value = ''; s.$('#wdFile').value = ''; s.$('#wdQ').value = ''; drawPhoto(); check();
-        if (!has(d.id, true)) toggle(d.id, true, d.title); else { refresh(view, w, i); draw(); }
+        if (!has(d.id)) toggle(d.id, true, d.title); else { refresh(view, w, i); draw(); }
       } finally { busy = false; }
     };
     drawPhoto(); check(); draw();
@@ -689,8 +728,8 @@ const Weeks = (() => {
   async function packWeek(w) {
     const recipes = [], pos = new Map();
     const days = w.days.map(d => ({ persons: d.persons, dishes: entries(d).map(x => {
-      if (!x.r) return { title: x.title, photo: okPhoto(dishes.get(x.key)?.photo) };
-      if (!pos.has(x.key)) { pos.set(x.key, recipes.length); const r = { ...x.r }; ['id', 'links', 'favorite', 'shared', 'starter', 'notes', 'thumb', 'thumbS', 'thumbV', '_inboxId', 'updatedAt'].forEach(k => delete r[k]); recipes.push(r); }
+      if (!x.r) return { title: x.title, photo: okPhoto((dishes.get(x.key) || lent.get(x.key))?.photo) };
+      if (!pos.has(x.key)) { pos.set(x.key, recipes.length); const r = { ...x.r }; ['id', 'links', 'favorite', 'shared', 'starter', 'notes', 'thumb', 'thumbS', 'thumbV', '_inboxId', 'updatedAt', 'type', 'om'].forEach(k => delete r[k]); recipes.push(r); }
       return { r: pos.get(x.key) };
     }) }));
     const pack = { week: { start: w.start, persons: w.persons, days }, recipes }, all = [...recipes, ...days.flatMap(d => d.dishes)];
@@ -766,7 +805,7 @@ const Weeks = (() => {
     if (!dishesOf.length) return toast(tt('Kies eerst gerechten voor je week.'));
     const days = w.days.map((d, i) => { const own = dishesOf.filter(x => x.day === d.id), date = addDays(w.start, i);
       return { id: d.id, short: short(toDate(date)), name: dayName(w, i), has: own.length > 0, on: own.some(x => !x.was) && (date >= today() || endOf(w) < today()) }; });
-    Menus.shopSheet({ e, title: tt('Boodschappen {t}', { t: esc(title(w).toLowerCase()) }), label: tt('Boodschappen voor de week'), text: tt('Alles is omgerekend naar de porties per dag. Tik weg wat je al in huis hebt.'), dishes: dishesOf, days,
+    Menus.shopSheet({ e, title: tt('Boodschappen {t}', { t: esc(title(w).toLowerCase()) }), label: tt('Boodschappen voor de week'), text: tt('Alles is omgerekend naar de porties per dag. Tik weg wat je al in huis hebt.'), dishes: dishesOf, days, list: Plannen.isShared(w) ? Plannen.list() : null,
       meta: gr => ({ course: gr.course, courses: days.map(d => d.name), menuId: w.id, menuTitle: title(w), menuEmoji: '', menuDate: w.start }),
       done: did => change(w, x => { x.days.forEach(d => { d.dishes = d.dishes.map(y => did.has(`${d.id}/${keyOf(y)}`) ? { ...y, shop: 1 } : y); }); }) });
   }
@@ -778,5 +817,5 @@ const Weeks = (() => {
     location.hash = `#/r/${encodeURIComponent(id)}`;
   }
 
-  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, openShare, remote, closeOnLeave, ignoreDouble };
+  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, openShare, remote, closeOnLeave, ignoreDouble, isOpen: id => onScreen({ id }), holding: () => hold };
 })();

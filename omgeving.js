@@ -167,10 +167,10 @@ const Omgeving = (() => {
   const drop = (id, { priv = false } = {}) => lock(id, async () => {
     const cur = await rawGet(id);
     if (!cur) return;
-    await rawPut({ ...cur, deleted: true, om: { ...cur.om, wait: priv ? 'prive' : 'weg' } });
+    await rawPut({ ...cur, deleted: true, om: { ...cur.om, wait: priv ? 'prive' : 'weg', gone: Date.now() } });
     soon();
   });
-  const alive = ({ deleted, ...r }) => ({ ...r, om: { ...r.om, wait: undefined } });
+  const alive = ({ deleted, ...r }) => ({ ...r, om: { ...r.om, wait: undefined, gone: undefined } });
   // Ongedaan maken of terughalen
   async function restore(id) {
     const now = await lock(id, async () => { const cur = await rawGet(id); if (cur?.deleted && cur.om.wait === 'weg') { await rawPut(alive(cur)); return true; } return cur?.deleted ? cur : true; });
@@ -178,6 +178,12 @@ const Omgeving = (() => {
     try { await call('omg_restore', { doc: docId(id) }); } catch (e) { if (e.status !== 410 || now.om.rev) throw e; }   // nummer 0: de server heeft het nooit gehad
     await lock(id, async () => { const cur = await rawGet(id); if (cur?.deleted && (cur.days || cur.dishes)) await rawPut(alive(cur)); });
     await sync();
+  }
+  // Onlangs verwijderd en nog terug te halen, het laatste eerst. Wat iemand voortaan voor zichzelf houdt (priv) hoort daar niet bij.
+  async function trash() {
+    const l = env ? docs(await everything()).filter(r => r.deleted && soortOf(r.id) && r.om.wait !== 'prive' && !r.om.priv && (r.days || r.dishes || r.om.base)) : [];
+    return l.map(r => { const b = r.days || r.dishes ? r : r.om.base; return { id: r.id, week: soortOf(r.id) === 'week', start: String(b.start || ''), title: String(b.title || ''), by: r.om.wait ? me() : r.om.by, at: r.om.wait ? r.om.gone || r.updatedAt : r.om.at }; })
+      .filter(x => x.at > Date.now() - 30 * 864e5).sort((a, b) => b.at - a.at);
   }
   const docId = id => String(id).slice(W.length);
 
@@ -252,7 +258,7 @@ const Omgeving = (() => {
     if (d.del) {
       if (!cur && !d.data) return false;
       const lost = cur && !cur.deleted && await dirty(cur);
-      await rawPut({ ...cur, id, deleted: true, om: cur ? { ...om, base: cur.om.base } : om });   // base blijft: zo is na terughalen nog te zien wat er niet verstuurd was
+      await rawPut({ ...cur, id, deleted: true, om: { ...(cur ? { ...om, base: cur.om.base } : om), priv: !d.data } });   // base blijft: zo is na terughalen nog te zien wat er niet verstuurd was
       if (cur && !cur.deleted) Omgeving.onGone?.(id, om, lost);
       return !!cur && !cur.deleted;
     }
@@ -361,7 +367,7 @@ const Omgeving = (() => {
       if (!rec.om.wait) return true;
       const priv = rec.om.wait === 'prive';
       await call('omg_delete', { doc, ...(priv ? { private: true } : {}) });
-      const back = await lock(id, async () => { const now = await rawGet(id); if (!now?.deleted) return !!now; if (priv) await rawRemove(id); else await rawPut({ ...now, om: { ...now.om, wait: undefined, at: Date.now() } }); return false; });
+      const back = await lock(id, async () => { const now = await rawGet(id); if (!now?.deleted) return !!now; if (priv) await rawRemove(id); else await rawPut({ ...now, om: { ...now.om, wait: undefined, gone: undefined, at: Date.now(), by: me() } }); return false; });
       if (back) { try { await call('omg_restore', { doc }); } catch (e) { if (e.status !== 410) throw e; } return false; }   // intussen ongedaan gemaakt
       return true;
     }
@@ -436,7 +442,7 @@ const Omgeving = (() => {
   const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
   const then = fn => async (...a) => { const r = await fn(...a); await sync(); return r; };
 
-  return { isId, isDoc, W, M, R, newId, sync, fresh, soon, watch, flush, waiting, leave, drop, putFrom, restore, ready, own, titleOf,
+  return { isId, isDoc, W, M, R, newId, sync, fresh, soon, watch, flush, waiting, leave, drop, putFrom, restore, trash, ready, own, titleOf,
     create: then(name => Sync.call('omg_create', { id: newId(), name })), invite: then(users => Sync.call('omg_invite', { users })), answer: then((id, yes) => Sync.call('omg_answer', { id, yes })),
     rename: then(name => Sync.call('omg_name', { name })), kick: then(user => Sync.call('omg_leave', { user })),
     get env() { return env; }, get invited() { return invited; }, get can() { return can && online(); }, get off() { return off; }, get error() { return error; },

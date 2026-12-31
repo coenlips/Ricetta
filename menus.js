@@ -25,7 +25,7 @@ const Menus = (() => {
   // maar niet in de boodschappen, de kookplanning of de pdf met recepten.
   const okPhoto = v => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : '';
   // Samen plannen: een recept dat hier niet (meer) staat, blijft in het menu staan met zijn naam
-  const nameOnly = (m, d) => { const title = Omgeving.isDoc(m.id) && Omgeving.titleOf(d.id); return title ? { id: d.id, title, photo: '', item: true } : null; };
+  const nameOnly = (m, d) => { const title = (Omgeving.isDoc(m.id) || Omgeving.isId(d.id)) && Omgeving.titleOf(d.id); return title ? { id: d.id, title, photo: '', item: true } : null; };
   const entriesOf = m => (m.dishes || []).map(d => d && d.item
     ? (String(d.title || '').trim() ? { ...d, r: { id: String(d.item), title: String(d.title).trim(), photo: okPhoto(d.photo), item: true } } : null)
     : d && { ...d, r: recipeById(d.id) || nameOnly(m, d) }).filter(d => d && d.r);
@@ -815,7 +815,11 @@ ${blocks.join('\n\n---\n\n')}
     };
     const persist = () => { clearTimeout(timer); timer = setTimeout(store, 300); };
     const together = () => draft && shared && !!Plannen.plan();
-    const finish = async () => { if (!together()) delete m.draft; await store(); };
+    const finish = async () => {
+      if (draft && !together()) { delete m.draft; if ((m.dishes || []).some(d => Omgeving.isId(d.item ?? d.id))) await Omgeving.own(m); }   // toch voor jezelf: een recept van een ander wordt een naam met foto
+      await store();
+    };
+    const others = q => was || (draft && shared && Plannen.plan()) ? Plannen.borrowed(q) : [];   // recepten van anderen, alleen in een menu van jullie samen
     const publish = async () => { const { updatedAt, draft: _, ...rest } = JSON.parse(JSON.stringify(m)), x = { ...rest, id: Omgeving.M + Omgeving.newId() }; await DB.put(x); await DB.remove(m.id); return x; };
     const ed = editing = { id: m.id, stop() { if (editing === ed) editing = null; if (isNew && state.newMenu === m.id) state.newMenu = null; }, drop() { clearTimeout(timer); timer = null; } };
     // Weg zonder Bewaar of Annuleer (terugvegen, een ander tabblad): je menu blijft, en een nieuw menu is dan ook van jullie samen
@@ -855,7 +859,7 @@ ${blocks.join('\n\n---\n\n')}
     const shareHtml = () => { const env = Plannen.plan(); if (!env) return '';
       return Plannen.mayMove(m) ? `<label class="sp-sw"><span><b>${esc(Plannen.nameOf(env))}</b><small id="msWho">${whoText()}</small></span><span class="switch"><input type="checkbox" id="msShared" role="switch" aria-label="${tt('Samen plannen')}"${shared ? ' checked' : ''}></span></label>`
         : `<p class="acc-sheet-text ms-both">${tt('Dit menu is van jullie samen: {t}.', { t: esc(Plannen.nameOf(env)) })}</p>`; };
-    const whoText = () => shared ? tt('Allebei kun je dit menu zien en veranderen') : tt('Alleen voor jezelf');
+    const whoText = () => shared ? tt('Wie meedoet, kan dit menu zien en veranderen') : tt('Alleen voor jezelf');
     // Nog niets gekozen: de datum van vandaag en het aantal personen staan er grijs, als voorbeeld.
     // De datum blijft leeg tot er een gekozen is; het aantal telt wel mee (personsAuto: nog niet zelf gekozen).
     const dateHtml = () => `<span class="ms-date${m.date ? '' : ' unset'}"><input type="date" id="msDate" value="${esc(m.date || '')}"><i aria-hidden="true">${esc(new Date().toLocaleDateString(I18N.locale, { day: 'numeric', month: 'short', year: 'numeric' }))}</i></span>`;
@@ -906,7 +910,7 @@ ${blocks.join('\n\n---\n\n')}
         <button type="button" class="ed-del" id="msDel">${tt('Menu verwijderen')}</button>
       </section>`;
       $('#msTitle').oninput = e => { m.title = e.target.value; persist(); const it = wide && view.querySelector(`.mm-item[data-mid="${CSS.escape(m.id)}"] b`); if (it) it.textContent = m.title || tt('Menu'); };
-      if ($('#msShared')) $('#msShared').onchange = e => { shared = e.target.checked; if (draft) { m.draft = shared; persist(); } $('#msWho').textContent = whoText(); };
+      if ($('#msShared')) $('#msShared').onchange = e => { shared = e.target.checked; if (draft) { m.draft = shared; persist(); } if (wide) drawPanel(); $('#msWho').textContent = whoText(); };
       $('#msDate').onchange = e => { m.date = e.target.value; e.target.parentElement.classList.toggle('unset', !m.date); persist(); };
       $('#msDate').onblur = e => e.target.parentElement.classList.toggle('unset', !m.date && !e.target.validity.badInput);   // half getypt: blijft te zien
       $('#msMin').onclick = () => { if (m.persons > 1) setPersons(m.persons - 1); };
@@ -942,12 +946,13 @@ ${blocks.join('\n\n---\n\n')}
       const list = view.querySelector('#meList'); if (!list) return;
       const q = searchKey((view.querySelector('#meQ')?.value || '').trim());
       const rs = state.recipes.filter(x => !q || searchKey(x.title).includes(q)).sort((a, b) => a.title.localeCompare(b.title, 'nl'));
-      list.innerHTML = rs.length ? rs.map(x => {
+      const more = others(q), row = x => {
         const inMenu = m.dishes.some(d => !d.item && d.id === x.id);
         return `<li class="me-item${inMenu ? ' in' : ''}" draggable="true" data-drag="${esc(x.id)}" title="${tt('Sleep naar een gang')}">
           <img src="${esc(x.photo || placeholder(x.id))}" alt="" loading="lazy" draggable="false"><span><b>${esc(x.title)}</b>${(x.courses || []).length ? `<small>${esc(x.courses.join(', '))}</small>` : ''}</span>
           ${inMenu ? tt('<i class="me-in" aria-label="Staat in het menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>') : ''}</li>`;
-      }).join('') : tt('<li class="pick-none">Geen recepten gevonden.</li>');
+      };
+      list.innerHTML = rs.map(row).join('') + (more.length ? `<li class="wk-lh">${tt('Van anderen')}</li>${more.map(row).join('')}` : '') || tt('<li class="pick-none">Geen recepten gevonden.</li>');
     }
     // Slepen: uit de lijst links (toevoegen) of een gerecht in het menu (naar een andere gang verplaatsen)
     const dnd = wide ? view.querySelector('.mm') : null;
@@ -994,10 +999,11 @@ ${blocks.join('\n\n---\n\n')}
         const q = searchKey(s.$('#mpSearch').value.trim());
         const list = state.recipes.filter(x => !q || searchKey(x.title).includes(q))
           .sort((a, b) => ((b.courses || []).includes(course) - (a.courses || []).includes(course)) || a.title.localeCompare(b.title, 'nl'));
-        s.$('#mpList').innerHTML = list.length ? list.map(x => {
+        const more = others(q), row = x => {
           const on = m.dishes.some(d => !d.item && d.id === x.id && d.course === course);
           return `<li><button type="button" class="mp-row${on ? ' on' : ''}" data-mp="${esc(x.id)}" aria-pressed="${on}"><img src="${esc(x.photo || placeholder(x.id))}" alt="" loading="lazy"><b>${esc(x.title)}</b><span class="tick" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>'}</span></button></li>`;
-        }).join('') : tt('<li class="pick-none">Geen recepten gevonden.</li>');
+        };
+        s.$('#mpList').innerHTML = list.map(row).join('') + (more.length ? `<li class="wk-lh">${tt('Van anderen')}</li>${more.map(row).join('')}` : '') || tt('<li class="pick-none">Geen recepten gevonden.</li>');
         s.el.querySelectorAll('[data-mp]').forEach(b => b.onclick = () => {
           const id = b.dataset.mp, i = m.dishes.findIndex(d => !d.item && d.id === id && d.course === course);
           if (i >= 0) m.dishes.splice(i, 1); else m.dishes.push({ id, course });

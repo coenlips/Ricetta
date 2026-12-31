@@ -4174,6 +4174,12 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .sp-ask { margin: 14px 0 4px; font-size: 17px; }
 .sp-big { margin: 6px 0 10px; font: 400 32px/1.1 var(--font-title); overflow-wrap: anywhere; }
 .sp-sw { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer; }
+.ms-top .sp-sw { margin-top: 0; }
+.ms-wide .sp-sw { max-width: 460px; }
+.ms-both { margin: 14px 0 0; }
+.ms-top .ms-both { margin: 0; }
+body.ms-busy #view, body.ms-busy .topbar { pointer-events: none; }
+body.ms-busy #view { opacity: .6; }
 .sp-sw > span:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .sp-sw b { font-size: 15px; overflow-wrap: anywhere; }
 .sp-sw small { color: var(--muted); font-size: 13px; line-height: 1.35; }

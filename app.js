@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.86.4 · 31 december 2026';
+const APP_VERSION = '1.86.5 · 31 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -6199,13 +6199,6 @@ Sync.onRemoteChange = async () => {
     const kb = innerHeight - vv.height > 80;   // alleen als er echt een toetsenbord open is
     root.style.setProperty('--kb', kb ? h + 'px' : '0px');
     root.style.setProperty('--vv-h', kb ? vv.height + 'px' : '100dvh');
-    // In de app op het beginscherm schuift iOS het venster omhoog tot op het toetsenbord. Het vlak eronder loopt door achter het
-    // doorzichtige toetsenbord, anders zie je daar de pagina. Een eigen element, zodat een tik erop het venster niet sluit.
-    document.querySelectorAll('.sheet-backdrop').forEach(b => {
-      const under = b.querySelector(':scope > .sheet-under');
-      if (kb && !under) b.insertAdjacentHTML('beforeend', '<div class="sheet-under" aria-hidden="true"></div>');
-      else if (!kb && under) under.remove();
-    });
     const f = document.activeElement;
     if (e && e.type === 'resize' && kb && f && f.closest && f.closest('.sheet')) setTimeout(() => f.scrollIntoView({ block: 'nearest' }), 60);   // alleen als het toetsenbord opent, niet bij elke cursorbeweging
   };

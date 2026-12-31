@@ -119,6 +119,7 @@ const Omgeving = (() => {
 
   let env = null, invited = [], can = false, off = false, old = false, error = '', tried = 0, epoch = 0, busy = null, again = false, checked = 0, timer = null;
   const listeners = new Set();
+  const changed = async () => { try { await Omgeving.onChange?.(); } catch (e) { console.warn(e); } };   // gaat het tekenen mis, dan gaat het halen en brengen gewoon door
   const online = () => typeof Sync !== 'undefined' && Sync.status().state === 'on';
   const tell = () => listeners.forEach(fn => { try { fn(); } catch { /* */ } });
   const chains = new Map();
@@ -222,7 +223,7 @@ const Omgeving = (() => {
     }
     // Wat de server daardoor niet meer kent en hier nog staat, gaat er opnieuw naartoe, door wie het maakte: die heeft ook de recepten (hold: daarop wachten)
     if (env && reset) for (const { id } of docs(await everything())) if (!got.has(id)) await lock(id, async () => { const r = await rawGet(id); if (r && !r.deleted && r.om.rev) await rawPut({ ...r, om: { ...r.om, rev: 0, hold: r.om.made !== me() } }); });
-    if (other) await Omgeving.onChange?.();
+    if (other) await changed();
     if (env) { await push(); await tidy(); }
   }
   // env.id is het nummer van de omgeving; in de opslag heet het record altijd __om-env
@@ -361,8 +362,8 @@ const Omgeving = (() => {
     for (const x of dishesIn(rec)) await upload(x);
     const data = await toServer(rec), res = await call('omg_put', { id: env.id, doc, soort, rev: rec.om.rev, data });
     if (res.ok) { await lock(id, async () => { const now = await rawGet(id); if (now && now.om.rev <= res.rev) await rawPut({ ...now, om: { ...now.om, rev: res.rev, hold: undefined, base: data, ...(now.om.rev ? {} : { made: me() }) } }); }); return false; }   // nog een keer kijken: misschien veranderde er intussen iets
-    if (res.conflict) { await take(res.doc, true); await fetchRecipes(); await Omgeving.onChange?.(); return false; }
-    if (res.gone) { await take(res.doc || { id: doc, soort, rev: rec.om.rev + 1, del: true }); await Omgeving.onChange?.(); return true; }
+    if (res.conflict) { await take(res.doc, true); await fetchRecipes(); await changed(); return false; }
+    if (res.gone) { await take(res.doc || { id: doc, soort, rev: rec.om.rev + 1, del: true }); await changed(); return true; }
     if (res.need) {   // de server kent een recept niet (meer): opnieuw sturen als het van mij is, anders gaat het verder als gerecht met naam en foto
       const lost = new Map();
       for (const x of dishesIn(rec)) { const r = await rOf(x), meta = env.recipes[r]; if (!res.need.includes(r)) continue; delete env.recipes[r]; await upload(x, true); if (!env.recipes[r]) lost.set(r, meta?.title); }

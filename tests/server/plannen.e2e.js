@@ -11,7 +11,7 @@ async function telefoon(browser, u, more = {}) {
   S.sql(`UPDATE recepten_users SET onboarded = 1, must_change = 0 WHERE id = ${u.id}`);
   const ctx = await browser.newContext({ bypassCSP: true, serviceWorkers: 'block', ...more }); open.push(ctx);   // na de test dicht: anders zet de back-up van dit toestel nog iets neer voor de volgende test
   await ctx.addInitScript(({ url, id, token, user }) => {
-    localStorage.setItem('recepten-sync-config-override', JSON.stringify({ api: url })); localStorage.setItem('ricetta-onboarded', '1'); sessionStorage.setItem('ricetta-draaien', '1');
+    localStorage.setItem('recepten-sync-config-override', JSON.stringify({ api: url })); localStorage.setItem('ricetta-onboarded', '1'); localStorage.setItem('ricetta-email-asked', String(Date.now())); sessionStorage.setItem('ricetta-draaien', '1');
     if (!localStorage.getItem('recepten-sync-session')) { localStorage.setItem('recepten-sync-session', JSON.stringify({ token, user })); localStorage.setItem('recepten-sync-owner', JSON.stringify(id)); }
   }, { url: S.url, id: u.id, token: u.token, user: { ...u.user, onboarded: true, mustChange: false } });
   const page = await ctx.newPage(); page.fouten = []; page.on('pageerror', e => page.fouten.push(e.message)); page.on('dialog', d => { page.vraag = d.message(); d.accept(); });

@@ -1,6 +1,5 @@
-// Samen plannen met twee telefoons, met de echte server en een echte database. omgeving.js zit nog niet in de app: de test laadt hem er zelf bij.
+// Samen plannen met twee telefoons, met de echte server en een echte database.
 const { test, expect } = require('@playwright/test');
-const path = require('path');
 
 let S;
 test.beforeAll(async () => { S = await (await import('./start.mjs')).start({ port: 8893, origins: ['http://localhost:8123'] }); });
@@ -16,7 +15,6 @@ async function telefoon(browser, u) {
   }, { url: S.url, id: u.id, token: u.token, user: { ...u.user, onboarded: true, mustChange: false } });
   const page = await ctx.newPage(); page.u = u; page.fouten = []; page.on('pageerror', e => page.fouten.push(e.message));
   page.open = async () => { if (page.url() === 'about:blank') await page.goto('/#/'); else await page.reload(); await page.waitForFunction(() => typeof Weeks !== 'undefined' && document.querySelector('#view')?.children.length && Sync.status().state === 'on');
-    await page.addScriptTag({ path: path.join(__dirname, '../../omgeving.js') });
     await page.evaluate(() => Omgeving.ready); };
   await page.open();
   return page;

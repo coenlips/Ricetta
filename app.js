@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.88.5 · 31 december 2026';
+const APP_VERSION = '1.89.0 · 31 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -97,7 +97,7 @@ const coursesOf = r => courseList().filter(c => (r.courses || []).includes(c));
 // r.links = [{ id, kind }] met kind 'part' (onderdeel, bijv. pizzadeeg) of 'with' (lekker met).
 // Koppel je A aan B, dan ziet B dat vanzelf ('Gebruikt in' of 'Lekker met').
 const LINK_KINDS = { part: tt('Onderdeel'), with: tt('Lekker met') };
-const recipeById = id => state.recipes.find(x => x.id === id) || state.recipes.find(x => String(x.id) === String(id));
+const recipeById = id => state.recipes.find(x => x.id === id) || state.recipes.find(x => String(x.id) === String(id)) || state.lent.get(String(id));
 // Recept ophalen op id. Oudere recepten (bijv. van de server of een import) kunnen een getal als id hebben,
 // terwijl het adres altijd tekst is: dan ook op het getal zoeken.
 async function getRecipe(id) {
@@ -499,6 +499,7 @@ function resizeImage(file, max = 1200) {
 
 const state = {
   recipes: [],
+  lent: new Map(),   // samen plannen: recepten van een ander die in jullie weken staan; niet in je eigen lijst
   query: '',
   filter: 'all', // 'all' | 'fav' | categorie
 };
@@ -507,6 +508,7 @@ async function loadRecipes() {
   // Records die met '__' beginnen (zoals de boodschappenlijst) zijn geen recepten
   const everything = await DB.all();
   Views.from(everything);
+  state.lent = new Map(everything.filter(r => String(r.id).startsWith(Omgeving.R) && r.om?.soort === 'recept').map(r => [r.id, r]));
   let list = everything.filter(r => !String(r.id).startsWith('__'));
   // Recept zonder geldige code (lege id): kan niet geopend worden. Nieuwe code geven; het oude, lege exemplaar
   // gaat weg, ook online (via de gewone synchronisatie), zodat het niet terugkomt.
@@ -1830,7 +1832,7 @@ document.addEventListener('click', e => {
 
 async function renderDetail(id, opts = {}) {
   const seq = routeSeq;
-  const foreign = !!opts.recipe;
+  const foreign = !!opts.recipe, lent = !foreign && Omgeving.isId(id);   // lent: recept van iemand met wie je samen plant; koken kan, wijzigen niet
   Trace.add(`zoeken id=${JSON.stringify(id)}`);
   const r = foreign ? opts.recipe : await getRecipe(id);
   Trace.add(`gevonden: ${r ? 'ja, id-type ' + typeof r.id : 'nee'}`);
@@ -1852,14 +1854,14 @@ async function renderDetail(id, opts = {}) {
   // Met foto staat terug als pijltje op de foto (iPhone); zonder foto, en op iPad en laptop, in deze rij
   const heroBack = crumb ? `<button type="button" class="icon-btn hero-btn hero-back" data-back aria-label="${tt('Terug')}: ${esc(crumb[0])}" title="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15.5 3l-9 9 9 9"/></svg></button>` : '';
   const timerBtn = cls => `<button class="icon-btn${cls}" data-timer aria-label="${tt('Kookwekker zetten')}" title="${tt('Kookwekker zetten')}">${ICONS.timerPlus}</button>`;
-  const favRow = foreign ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`;
-  const shareBtn = foreign ? '' : `<button class="icon-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`;
+  const favRow = foreign || lent ? '' : `<button class="icon-btn fav-btn${r.favorite ? ' active' : ''}" data-fav aria-label="${tt('Favoriet')}" title="${tt('Favoriet')}">${ICONS.heart}</button>`;
+  const shareBtn = foreign || lent ? '' : `<button class="icon-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`;
   const crumbRow = (cls, acts) => `<div class="crumb-row ${cls}">${crumb ? crumbHtml(crumb[0], crumb[1]) : '<span></span>'}<span class="crumb-acts">${acts}</span></div>`;
   const rowPhoto = r.photo ? '' : crumbRow('crumb-photo', shareBtn);
-  const rowIngr = crumbRow('crumb-ingr', favRow + timerBtn('') + (foreign ? '' : `<button class="icon-btn" data-tomenu aria-label="${tt('Toevoegen aan menu')}" title="${tt('Toevoegen aan menu')}">${Menus.MENU_PLUS}</button>`) + shareBtn + (foreign ? '' : `
+  const rowIngr = crumbRow('crumb-ingr', favRow + timerBtn('') + (foreign || lent ? '' : `<button class="icon-btn" data-tomenu aria-label="${tt('Toevoegen aan menu')}" title="${tt('Toevoegen aan menu')}">${Menus.MENU_PLUS}</button>`) + shareBtn + (foreign || lent ? '' : `
     <button class="icon-btn" data-adapt aria-label="${tt('Aanpassen met AI')}" title="${tt('Aanpassen met AI')}">${ICONS.sparkle}</button>
     <button class="icon-btn" data-go="#/edit/${esc(r.id)}" aria-label="${tt('Bewerken')}" title="${tt('Bewerken')}">${ICONS.edit}</button>`));
-  const moreBtn = foreign ? timerBtn(' title-act') : `<button type="button" class="icon-btn title-act" data-more aria-haspopup="menu" aria-expanded="false" aria-label="${tt('Meer')}" title="${tt('Meer')}"><svg viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg></button>`;
+  const moreBtn = foreign || lent ? timerBtn(' title-act') : `<button type="button" class="icon-btn title-act" data-more aria-haspopup="menu" aria-expanded="false" aria-label="${tt('Meer')}" title="${tt('Meer')}"><svg viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg></button>`;
   const toggleFav = async () => {
     r.favorite = !r.favorite;
     await DB.put(r);
@@ -1874,6 +1876,7 @@ async function renderDetail(id, opts = {}) {
     { icon: ICONS.sparkle, label: tt('Aanpassen met AI'), on: () => Adapt.open(r) },
     { icon: ICONS.edit, label: tt('Bewerken'), on: () => { location.hash = '#/edit/' + r.id; } },
   ];
+  const lentBy = lent ? Plannen.nameById(r.om?.by) : '', mineToo = () => state.recipes.some(x => ['title', 'ingredients', 'steps'].every(k => String(x[k] || '').trim() === String(r[k] || '').trim()));
   const done = new Set();
   let curStep = null; // kookstand: de stap waar je nu bent (bijv. 's3')
 
@@ -1917,7 +1920,7 @@ async function renderDetail(id, opts = {}) {
     Trace.add('tekenen');
     view.innerHTML = `${foreign ? '' : menuRailHtml(r)}
       ${opts.from ? `<div class="from-strip"><div class="acc-avatar" aria-hidden="true">${esc(opts.from.charAt(0).toUpperCase())}</div><span><b>Van ${esc(opts.from)}</b>${opts.message ? ` · <q>${esc(opts.message)}</q>` : ''}</span></div>` : ''}
-      ${r.photo ? `<div class="hero-acts">${heroBack}${foreign ? '' : `<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}</div>` : ''}
+      ${r.photo ? `<div class="hero-acts">${heroBack}${foreign || lent ? '' : `<button class="icon-btn hero-btn" data-share aria-label="${tt('Delen')}" title="${tt('Delen')}">${ICONS.share}</button>`}</div>` : ''}
       <div class="photo-col${r.photo ? '' : ' no-photo'}">
         ${r.photo ? `<div class="hero-wrap"><img class="hero" src="${esc(r.photo)}" alt=""></div>` : ''}
         ${rowPhoto}
@@ -1954,7 +1957,7 @@ async function renderDetail(id, opts = {}) {
             : l.startsWith('@') ? `<li data-i="${i}" class="tool${done.has('i' + i) ? ' done' : ''}"><span class="check"></span><span>${esc(l.replace(/^@\s*/, ''))}</span></li>`
             : `<li data-i="${i}" class="${done.has('i' + i) ? 'done' : ''}"><span class="check"></span><span>${ingLinks.has(i) ? linkIngredientHtml(scaleLine(l, factor), ingLinks.get(i)) : scaleLine(l, factor)}</span></li>`).join('')}
         </ul>
-        ${Nutri.on() && !foreign ? '<div id="nutri"></div>' : ''}
+        ${Nutri.on() && !foreign && !lent ? '<div id="nutri"></div>' : ''}
 
         </div>
 
@@ -1980,7 +1983,7 @@ async function renderDetail(id, opts = {}) {
         ${r.source ? `<p class="source">Bron: <a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(siteOf(r.source))}</a></p>` : ''}
         ${r.fromStarter && !foreign ? tt('<p class="source">Uit het startkookboek</p>') : r.fromUser && !foreign ? `<p class="source">Van ${esc(r.fromUser)}</p>` : ''}
 
-        ${foreign ? '' : `<div class="detail-actions">
+        ${lent ? `<p class="source">${lentBy ? tt('Recept van {n}', { n: esc(lentBy) }) : tt('Recept van iemand anders')}</p><div class="detail-actions">${mineToo() ? `<p class="small-note">${tt('Dit recept staat ook in je eigen recepten.')}</p>` : `<button class="btn ghost" id="lentSave">${ICONS.plus} ${tt('Bewaar in mijn recepten')}</button>`}</div>` : foreign ? '' : `<div class="detail-actions">
           <button class="btn ghost" id="shareBtn">${ICONS.share} ${tt('Delen')}</button>
         </div>`}
       </section>
@@ -2081,6 +2084,7 @@ async function renderDetail(id, opts = {}) {
     view.querySelectorAll('[data-more]').forEach(b => b.onclick = () => openActsMenu(b, moreItems()));
     view.querySelectorAll('[data-adapt]').forEach(b => b.onclick = () => Adapt.open(r));
     Nutri.mount(view.querySelector('#nutri'), r);
+    if ($('#lentSave')) $('#lentSave').onclick = async e => { e.currentTarget.disabled = true; try { await saveCopy(r, lentBy); draw(); toast(tt('Bewaard in je recepten')); } catch (err) { toast(err.message); } };
     if ($('#saveCopy')) $('#saveCopy').onclick = async e => { e.currentTarget.disabled = true; try { await opts.onSave(); } catch (err) { toast(err.message); e.currentTarget.disabled = false; } };
     if ($('#discardCopy')) $('#discardCopy').onclick = () => opts.onDiscard();
     $('#copyBtn').onclick = () => openShopSheet(r, ingr, done, factor);
@@ -3430,6 +3434,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.89.0', date: '31 december 2026', sections: [{ items: [
+    'Samen plannen (proef): vraagt iemand je om samen te plannen, dan maken jullie de weekplanning voortaan samen. Een nieuwe week staat vanzelf bij allebei, je kunt allebei alles veranderen, en er is een gezamenlijke boodschappenlijst.',
+    'Je weken van daarvoor blijven van jou alleen, en een nieuwe week kun je ook voor jezelf houden. Een losse kopie van je week sturen kan nog steeds.',
+  ] }] },
   { v: '1.88.0', date: '31 december 2026', sections: [{ items: [
     'Stuur je weekplanning naar iemand in Ricetta: tik bij je week op delen en kies een naam. De ander krijgt een eigen kopie, met de recepten erbij.',
     'Nieuwe rode knoppen: <b>Voeg toe aan dag</b> onderin als je gerechten kiest, en <b>Bewaar</b> bij de week om terug te gaan naar je menu’s.',
@@ -3869,6 +3877,7 @@ function privacyHtml() {
       <li>${tt('<b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept en je naam bekijken; we tellen hoe vaak de link is geopend. Apps zoals WhatsApp en Facebook halen de naam en de foto van het gerecht op voor het voorbeeld onder de link, en kunnen die zelf bewaren. Stuur je iemand een recept, dan onthouden we naar wie, zodat die mensen bovenaan je lijst staan.')}</li>
       <li>${tt('<b>Mensen die je kent</b>: verbind je met iemand via een uitnodiging, dan bewaren we dat jullie elkaar kennen, tot een van jullie de ander weghaalt. Wie je uitnodiging opent, ziet je naam. Een uitnodiging werkt een week en wordt daarna gewist. Vult iemand een verkeerde code in, dan bewaren we het IP-adres 24 uur, onherkenbaar gemaakt, om raden tegen te gaan.')}</li>
       <li>${tt('<b>Gedeelde boodschappenlijst</b> (proef): gebruik je een lijst samen, dan zien de anderen op die lijst je naam, de boodschappen en voor welk gerecht ze zijn. We bewaren welk account een boodschap toevoegde. Stop je, dan gebruiken de anderen de lijst verder. Stopt de laatste, dan wordt de lijst gewist.')}</li>
+      <li>${tt('<b>Samen plannen</b> (proef): plan je samen met iemand, dan zien de anderen je naam, jullie gezamenlijke weken en boodschappenlijst, en de recepten die je daarin zet, zonder je notities. We bewaren wie een week maakte en als laatste veranderde. Stop je, dan houdt ieder een eigen kopie; van jouw recepten houden de anderen de naam en de foto. Stopt de laatste, dan wordt alles van het samen plannen gewist.')}</li>
       <li>${tt('<b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam of het e-mailadres en het IP-adres, om raden van wachtwoorden tegen te gaan. Ook als je een account aanmaakt of een nieuw wachtwoord aanvraagt, bewaren we je IP-adres, om misbruik te beperken. Dit alles wordt na 24 uur gewist. Bij een oudere accountaanvraag (die de beheerder moest goedkeuren) bewaren we ook het IP-adres; dat verdwijnt samen met de aanvraag na goedkeuren of afwijzen.')}</li>
       <li>${tt('<b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina en de foto voor je op. Dat je iets ophaalde, onthouden we 24 uur, zonder welke pagina, om het aantal per dag te beperken. Lukt het ophalen niet, dan bewaren we het adres van de pagina en de reden, met je account, zodat we de app kunnen verbeteren. Dit wordt na 90 dagen gewist.')}</li>
       <li>${tt('<b>Video van Instagram of TikTok</b>: plak je zo’n link, dan haalt onze server de openbare tekst en de foto van die ene video voor je op. Instagram en TikTok zien daarbij onze server, niet jou. We bewaren alleen wat je zelf als recept opslaat. Dat je een video ophaalde, onthouden we 24 uur, zonder welke, om het aantal per dag te beperken. Lukt het ophalen niet, dan bewaren we 90 dagen, met je account, dat het bij Instagram of TikTok misging, ook zonder welke video.')}</li>
@@ -4648,7 +4657,7 @@ async function afterSignOut() {
 }
 Sync.onSignIn = async user => {
   await reloadAll();
-  Samen.soon(100);   // gedeelde boodschappenlijsten ophalen
+  Samen.soon(100); Omgeving.soon(150);   // gedeelde boodschappenlijsten en samen plannen ophalen
   if (!user.mustChange) toast(`Welkom, ${user.name}`);
   if ((location.hash || '#/') !== '#/' && !user.mustChange) location.hash = '#/'; else route();
 };
@@ -4770,6 +4779,7 @@ const MenuTicks = {
     this.write(all);
   },
   forget(menuId) { const all = this.read(); if (menuId in all) { delete all[menuId]; this.write(all); } },
+  rename(from, to) { const all = this.read(); if (from in all) { all[to] = all[from]; delete all[from]; this.write(all); } },
 };
 // Doorlopen kookstappen, op dezelfde manier bewaard
 const MenuSteps = { ...MenuTicks, KEY: 'recepten-menu-stappen' };
@@ -5112,8 +5122,8 @@ function peoplePicker(box, { people, top, selected, single = false, disabled = (
 }
 
 // Rij met personen in het deelmenu: wie je vaak iets stuurt vooraan, uitnodigen achteraan. Zoeken kan vanaf vijf mensen.
-function peopleRow(box, { people, top, selected, disabled = () => '', onChange = () => {}, invites = false }) {
-  box.innerHTML = `<div class="ppl-head"><p class="people-head">${tt('Naar iemand in Ricetta')}</p>
+function peopleRow(box, { people, top, selected, single = false, title = tt('Naar iemand in Ricetta'), disabled = () => '', onChange = () => {}, invites = false }) {
+  box.innerHTML = `<div class="ppl-head"><p class="people-head">${title}</p>
       <button type="button" class="icon-btn" data-find aria-expanded="false" aria-label="${tt('Zoek een naam')}" title="${tt('Zoek een naam')}">${ICONS.filter}</button></div>
     <input type="search" class="people-search" placeholder="${tt('Zoek een naam')}" aria-label="${tt('Zoek een naam')}" autocomplete="off" hidden>
     <div class="ppl-row"></div>`;
@@ -5147,6 +5157,7 @@ function peopleRow(box, { people, top, selected, disabled = () => '', onChange =
     if (!b || b.disabled) return;
     // Alleen deze knop bijwerken: opnieuw tekenen zou de rij terugzetten naar het begin
     const id = +b.dataset.pid, on = !selected.has(id);
+    if (single) { selected.clear(); row.querySelectorAll('.ppl.on').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', false); }); }
     on ? selected.add(id) : selected.delete(id);
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     onChange();
@@ -6027,6 +6038,7 @@ async function route() {
 
   if (page === 'r') Trace.add(`route: ${gate ? 'poort' : 'ok'}, seq ${routeSeq}`);
   if (page === 'r' && id) { const d = state.swipeDir; state.swipeDir = 0; const out = renderDetail(decodeURIComponent(id)); if (d) { const v = $('#view'); v.classList.remove('swipe-in-l', 'swipe-in-r'); void v.offsetWidth; v.classList.add(d > 0 ? 'swipe-in-l' : 'swipe-in-r'); } return out; }
+  if (page === 'edit' && id && Omgeving.isId(decodeURIComponent(id))) { location.replace(`#/r/${id}`); return; }   // recept van een ander: niet te wijzigen
   if (page === 'edit' && id) return renderEdit(decodeURIComponent(id));
   if (page === 'new') return renderEdit(null);
   if (page === 'settings') return renderSettings(id || '', sub || '');
@@ -6284,8 +6296,10 @@ const startApp = async () => {
   await migrateCoursesOnce();
   await Shopping.load();
   MenuBack.restore();
+  await Omgeving.ready;   // samen plannen: weten met wie, voordat Menu's wordt getekend
   route();
   registerServiceWorker();
+  Omgeving.watch();
   Importer.checkInbox();   // recepten die vanuit Safari of door anderen zijn gedeeld
   setTimeout(ensureThumbs, 3000);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

@@ -204,7 +204,7 @@ const Omgeving = (() => {
       if (env && (!res.env || res.env.id !== env.id)) {   // ik doe niet meer mee
         const rem = (res.removed || []).find(x => x.id === env.id);
         // Weet de server er helemaal niets van, dan wordt er misschien net een back-up teruggezet: pas na een dag geloven we het
-        if (!rem && !res.env && !(env.lost < Date.now() - 864e5)) { env.lost = env.lost || Date.now(); await saveEnvAs(); return; }
+        if (!rem && !res.env && !invited.some(x => x.id === env.id) && !(env.lost < Date.now() - 864e5)) { env.lost = env.lost || Date.now(); await saveEnvAs(); return; }
         await gone(rem); other = true;
       }
       if (!res.env) break;
@@ -301,7 +301,10 @@ const Omgeving = (() => {
     if (meta && meta.v >= n) return;
     const soort = x.id !== undefined ? 'recept' : 'los', recipe = Object.fromEntries(Object.entries(rec).filter(([k]) => !PRIVATE.includes(k)));
     recipe.photo = await fits(recipe.photo);
-    const src = await srcOf(x), res = await call('omg_recipe', { id: env.id, src, v: n, soort, recipe });
+    const src = await srcOf(x);
+    let res;
+    try { res = await call('omg_recipe', { id: env.id, src, v: n, soort, recipe }); }
+    catch (e) { if (e.status >= 400 && e.status < 500 && e.status !== 401) e.message = `${String(rec.title).trim()}: ${e.message}`; throw e; }   // zeggen welk recept het is: haal je dat uit de week, dan kan de rest door
     env.recipes[res.r] = { soort, title: String(rec.title).trim(), v: res.v, src };
     await saveEnvAs();
   }
@@ -334,6 +337,14 @@ const Omgeving = (() => {
     if (!rows.has(d)) await rawPut({ id: d, type: 'dish', title, photo: b.photo || '', createdAt: at, updatedAt: at });
     return { ...more, dish: d, title };
   }
+  // Een kopie die alleen van mij wordt: recepten van een ander worden een eigen gerecht, met naam en foto
+  async function own(rec) {
+    const rows = await everything();
+    await eachDish(rec, x => { const ref = String(x.item ?? x.id ?? x.dish), r = ref.slice(R.length); return ref.startsWith(R) ? asOwn(x, r, !!rec.days, rows, env?.recipes[r]?.title, Date.now()) : x; });
+    return rec;
+  }
+  // Naam van een gerecht dat hier niet (meer) te openen is
+  const titleOf = id => { const m = env?.recipes || {}, t = String(id), x = t.startsWith(R) ? m[t.slice(R.length)] : Object.values(m).find(y => y.src === t); return String(x?.title || ''); };
   // Eén document versturen; true = klaar
   async function pushOne(id) {
     const rec = await rawGet(id), soort = soortOf(id), doc = docId(id);
@@ -417,7 +428,7 @@ const Omgeving = (() => {
   const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
   const then = fn => async (...a) => { const r = await fn(...a); await sync(); return r; };
 
-  return { isId, isDoc, W, M, R, newId, sync, soon, watch, flush, waiting, leave, drop, restore, ready,
+  return { isId, isDoc, W, M, R, newId, sync, soon, watch, flush, waiting, leave, drop, restore, ready, own, titleOf,
     create: then(name => Sync.call('omg_create', { id: newId(), name })), invite: then(users => Sync.call('omg_invite', { users })), answer: then((id, yes) => Sync.call('omg_answer', { id, yes })),
     rename: then(name => Sync.call('omg_name', { name })), kick: then(user => Sync.call('omg_leave', { user })),
     get env() { return env; }, get invited() { return invited; }, get can() { return can && online(); }, get off() { return off; }, get error() { return error; },

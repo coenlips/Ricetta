@@ -106,13 +106,14 @@ const Shopping = (() => {
     await load();
   }
   // Kiezen op welk lijstje iets komt (in de vensters van recept en menu); niets als er maar één lijstje is
-  function pickerHtml() {
-    const ls = listsInfo();
+  // want: dit lijstje staat voorgekozen (samen plannen: de gezamenlijke lijst)
+  function pickerHtml(want) {
+    const ls = listsInfo(), on = ls.some(l => l.id === want) ? want : ls.find(l => l.def)?.id;
     if (ls.length < 2) return '';
-    return `<div class="shop-target"><span>${tt('Op lijstje')}</span><div class="chips">${ls.map(l => `<button type="button" class="chip list-chip${l.def ? ' on' : ''}" style="--lc:${l.color}" data-target="${esc(l.id)}" aria-pressed="${l.def}">${l.emoji ? `<span class="lc-emo">${esc(l.emoji)}</span>` : ''}${esc(l.name)}</button>`).join('')}</div></div>`;
+    return `<div class="shop-target"><span>${tt('Op lijstje')}</span><div class="chips">${ls.map(l => `<button type="button" class="chip list-chip${l.id === on ? ' on' : ''}" style="--lc:${l.color}" data-target="${esc(l.id)}" aria-pressed="${l.id === on}">${l.emoji ? `<span class="lc-emo">${esc(l.emoji)}</span>` : ''}${esc(l.name)}</button>`).join('')}</div></div>`;
   }
-  function bindPicker(root) {
-    let target = null;   // niets gekozen: het standaardlijstje
+  function bindPicker(root, want) {
+    let target = listsInfo().some(l => l.id === want) ? want : null;   // niets gekozen: het standaardlijstje
     root.querySelectorAll('[data-target]').forEach(b => b.onclick = () => {
       target = b.dataset.target;
       root.querySelectorAll('[data-target]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
@@ -2198,10 +2199,12 @@ const Shopping = (() => {
         return;
       }
       const owner = list.owner === meId(), me = meId();
-      box.innerHTML = `<ul class="people my-people">${(list.members || []).map(m => `<li>${avatarHtml(m.name)}<b>${esc(m.name)}<small>${[m.id === me ? tt('jij') : '', m.id === list.owner ? tt('maker van de lijst') : ''].filter(Boolean).join(' · ')}</small></b>${owner && m.id !== me ? `<button type="button" class="link danger" data-kick="${m.id}">${tt('Weghalen')}</button>` : ''}</li>`).join('')}</ul>
+      box.innerHTML = `<ul class="people my-people">${(list.members || []).map(m => `<li>${avatarHtml(m.name)}<b>${esc(m.name)}<small>${[m.id === me ? tt('jij') : '', m.id === list.owner ? tt('maker van de lijst') : ''].filter(Boolean).join(' · ')}</small></b>${owner && m.id !== me && list.id !== Plannen.list() ? `<button type="button" class="link danger" data-kick="${m.id}">${tt('Weghalen')}</button>` : ''}</li>`).join('')}</ul>
         <p class="sync-msg" data-err hidden></p>
-        ${owner ? `<button class="btn" id="samenInvite">${ICONS.people} ${tt('Iemand uitnodigen')}</button>` : `<p class="small-note">${tt('Alleen de maker van de lijst kan mensen uitnodigen.')}</p>`}
-        <button class="btn ghost" id="samenStop">${tt('Stoppen met samen gebruiken')}</button>`;
+        ${list.id === Plannen.list() ? `<p class="small-note">${tt('Deze lijst hoort bij {t}. Wie er meedoen en stoppen regel je bij Samen plannen.', { t: esc(Plannen.nameOf(Omgeving.env)) })}</p><button class="btn" id="samenPlan">${ICONS.people} ${tt('Samen plannen')}</button>` : `${owner ? `<button class="btn" id="samenInvite">${ICONS.people} ${tt('Iemand uitnodigen')}</button>` : `<p class="small-note">${tt('Alleen de maker van de lijst kan mensen uitnodigen.')}</p>`}
+        <button class="btn ghost" id="samenStop">${tt('Stoppen met samen gebruiken')}</button>`}`;
+      const plan = box.querySelector('#samenPlan');
+      if (plan) { plan.onclick = () => { s.close(); Plannen.openEnv(); }; return; }
       const inv = box.querySelector('#samenInvite');
       if (inv) inv.onclick = () => invite(list);
       box.querySelectorAll('[data-kick]').forEach(b => b.onclick = async () => {
@@ -2222,8 +2225,9 @@ const Shopping = (() => {
 
   // Bij het weghalen van iemand: gebruiken jullie nog een lijst samen? (die loopt door)
   const sharedNote = userId => {
-    const names = lists.filter(l => l.samen && l.members.some(m => m.id === userId)).map(nameOf);
-    return names.length ? '\n\n' + tt('Jullie gebruiken ook een boodschappenlijst samen: {l}. Dat blijft zo. Stoppen doe je bij je boodschappen.', { l: names.join(', ') }) : '';
+    const names = lists.filter(l => l.samen && l.id !== Plannen.list() && l.members.some(m => m.id === userId)).map(nameOf);
+    const plan = Omgeving.env?.members.some(m => m.id === userId) ? '\n\n' + tt('Jullie plannen ook samen. Dat blijft zo. Stoppen doe je bij Menu’s, onder Samen plannen.') : '';
+    return plan + (names.length ? '\n\n' + tt('Jullie gebruiken ook een boodschappenlijst samen: {l}. Dat blijft zo. Stoppen doe je bij je boodschappen.', { l: names.join(', ') }) : '');
   };
 
   return { joined, sharedNote, load, render, addFromRecipe, applyLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT, listsInfo, pickerHtml, bindPicker, switchTo, createList, renameList, makeDefault, deleteList };

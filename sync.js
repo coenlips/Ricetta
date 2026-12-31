@@ -101,6 +101,7 @@ const Sync = (() => {
       for (let n = 0, kept = -1; n < 3 && S?.kept() !== kept; n++) {
         kept = S?.kept();
         if (S && !await S.flush()) return false;
+        if (typeof Omgeving !== 'undefined' && !await Omgeving.flush()) return false;   // samen plannen: wat nog niet verstuurd is, zou hier verdwijnen
         if (!await syncFresh() || read(LS.deletes, []).length) return false;
         if (S) await S.settle();   // liep er net nog een ronde? Dan kan er weer iets bij zijn gekomen
       }

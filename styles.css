@@ -1603,11 +1603,11 @@ body[data-page=book] .topbar { background-color: var(--bg); }
 .ed .switch-row > span:first-child { flex: 1; display: grid; gap: 2px; }
 .ed .switch-row b { font-size: 15px; }
 .ed .switch-row small { color: var(--muted); font-size: 13px; line-height: 1.35; }
-.ed .switch, .st-row .switch, .ob-check .switch { position: relative; flex: none; width: 46px; height: 28px; border-radius: 999px; background: var(--line); transition: background .15s; }
-.ed .switch::after, .st-row .switch::after, .ob-check .switch::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
-.ed .switch:has(input:checked), .st-row .switch:has(input:checked), .ob-check .switch:has(input:checked) { background: var(--accent); }
-.ed .switch:has(input:checked)::after, .st-row .switch:has(input:checked)::after, .ob-check .switch:has(input:checked)::after { transform: translateX(18px); }
-.ed .switch input, .st-row .switch input, .ob-check .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ed .switch, .sp-sw .switch, .st-row .switch, .ob-check .switch { position: relative; flex: none; width: 46px; height: 28px; border-radius: 999px; background: var(--line); transition: background .15s; }
+.ed .switch::after, .sp-sw .switch::after, .st-row .switch::after, .ob-check .switch::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.ed .switch:has(input:checked), .sp-sw .switch:has(input:checked), .st-row .switch:has(input:checked), .ob-check .switch:has(input:checked) { background: var(--accent); }
+.ed .switch:has(input:checked)::after, .sp-sw .switch:has(input:checked)::after, .st-row .switch:has(input:checked)::after, .ob-check .switch:has(input:checked)::after { transform: translateX(18px); }
+.ed .switch input, .sp-sw .switch input, .st-row .switch input, .ob-check .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .ed textarea.grow:not(.plain) { display: block; width: 100%; resize: none; overflow: hidden; line-height: 1.55; padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 3px; }
 .ed .plain { display: block; width: 100%; background: var(--surface); border: 1.5px solid var(--line); padding: 11px 14px; border-radius: 3px; }
 .ed textarea.plain { resize: none; overflow: hidden; line-height: 1.5; }
@@ -4151,3 +4151,29 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 /* Berichtje typen bij het delen: de knop Stuur blijft vrij boven het toetsenbord en de zwevende balk van iOS (ongeveer 56 px) */
 .sheet.send-kb { padding-bottom: calc(var(--kb-full, 0px) + 72px); scroll-padding-bottom: calc(var(--kb-full, 0px) + 72px); }
 .sheet.send-kb #sendBox ~ * { display: none; }
+
+/* Samen plannen: de regel bovenaan Menu's, het merkje bij een week van jullie samen en de vensters */
+.sp-slot:empty { display: none; }
+.sp-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; margin: 0 0 14px; text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.sp-row.ask { border: 1.5px solid var(--accent); }
+.sp-ic { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; }
+.sp-ic svg { width: 22px; height: 22px; }
+.sp-t { flex: 1; min-width: 0; }
+.sp-t b { display: block; font: 500 18px/1.2 var(--font-label); overflow-wrap: anywhere; }
+.sp-t small { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.sp-tag { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 4px; font: 500 13px/1.2 var(--font-label); letter-spacing: .04em; color: var(--accent); vertical-align: top; }
+.sp-tag svg { flex: none; width: 16px; height: 16px; }
+.sp-tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-bar .sp-tag { margin: 0 10px 0 0; flex: 0 1 auto; min-width: 0; }
+.sp-l { display: block; margin-top: 16px; font: 500 12px var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--mustard); }
+.sp-name { margin-top: 6px; }
+.sp-name::placeholder { color: var(--muted); opacity: .75; }
+#spSave { margin-top: 10px; }
+.sp-how { margin: 14px 0; padding: 0 0 0 20px; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.sp-how li { margin: 5px 0; }
+.sp-ask { margin: 14px 0 4px; font-size: 17px; }
+.sp-big { margin: 6px 0 10px; font: 400 32px/1.1 var(--font-title); overflow-wrap: anywhere; }
+.sp-sw { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer; }
+.sp-sw > span:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.sp-sw b { font-size: 15px; overflow-wrap: anywhere; }
+.sp-sw small { color: var(--muted); font-size: 13px; line-height: 1.35; }

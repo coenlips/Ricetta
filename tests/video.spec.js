@@ -95,12 +95,14 @@ test('link plakken: recept met foto, link en maker in het bewerkscherm', async (
 });
 
 test('geen recept onder de video: melden, en toch te bewaren met foto en link', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
   const errors = await openApp(page, { recipes: 1 });
   await server(page, { ...RAMEN, site: 'TikTok', url: 'https://www.tiktok.com/@kok/video/7708736000419260000', text: 'Pinsa met pesto\nMeer op www.voorbeeldkeuken.be #pinsa' });
   await plak(page, 'Kijk deze video! https://vm.tiktok.com/ZGabcdefg/');
   await expect(page.locator('#addMsg')).toContainText('Onder deze video staat geen recept');
   await expect(page.locator('#addMsg a')).toHaveAttribute('href', 'https://voorbeeldkeuken.be');
   await expect(page.locator('#pasteText')).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector('.add-sheet').scrollTop)).toBe(0);   // het venster schuift niet weg van de melding
   expect(await page.evaluate(() => __calls.find(c => c.action === 'video_info').body.url)).toBe('https://vm.tiktok.com/ZGabcdefg/');
   await page.click('#keepVideo');
   await expect(page.locator('[name=title]')).toHaveValue('Pinsa met pesto');

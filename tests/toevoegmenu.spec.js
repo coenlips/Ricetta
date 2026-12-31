@@ -11,33 +11,33 @@ async function open(page) {
 }
 const opacity = page => page.locator('#fetchBtn').evaluate(b => +getComputedStyle(b).opacity);
 
-test('Toevoegen is lichtrood tot er een link staat; leeg tikken zet alleen de cursor in het veld', async ({ page }) => {
+test('Toevoegen is altijd vol rood; leeg tikken zet alleen de cursor in het veld', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('#fetchBtn')).toHaveText('Toevoegen');
-  await expect(page.locator('.add-sheet [name=url]')).toHaveAttribute('placeholder', 'Plak hier de link');
-  expect(await opacity(page)).toBeLessThan(0.6);
+  await expect(page.locator('.add-sheet [name=url]')).toHaveAttribute('placeholder', 'https://');
+  expect(await opacity(page)).toBe(1);
   await page.click('#fetchBtn');
   await expect(page.locator('.add-sheet [name=url]')).toBeFocused();
   await expect(page.locator('#addMsg')).toBeHidden();
   await page.fill('.add-sheet [name=url]', 'https://voorbeeld.nl/recept');
   expect(await opacity(page)).toBe(1);
   await page.fill('.add-sheet [name=url]', '');
-  expect(await opacity(page)).toBeLessThan(0.6);
+  expect(await opacity(page)).toBe(1);
   noErrors(errors);
 });
 
-test('knoppen staan links, met rechts plaats voor een vijfde', async ({ page }) => {
+test('knoppen staan links, met rechts plaats voor meer knoppen', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#addOpts .share-lb')).toHaveText(['Kies screenshot', 'Plak screenshot', 'Plak tekst', 'Zelf invullen']);
+  await expect(page.locator('#addOpts .share-lb')).toHaveText(['Afbeelding', 'Tekst', 'Leeg recept']);
   const { left, right, laatste, breed } = await page.evaluate(() => {
     const o = document.querySelector('#addOpts').getBoundingClientRect(), b = [...document.querySelectorAll('#addOpts .share-opt')].map(x => x.getBoundingClientRect());
-    return { left: b[0].left - o.left, right: o.right, laatste: b[3].right, breed: b[0].width };
+    return { left: b[0].left - o.left, right: o.right, laatste: b.at(-1).right, breed: b[0].width };
   });
   expect(left).toBeLessThan(2);
   expect(right - laatste).toBeGreaterThanOrEqual(breed);
 });
 
-test('Plak tekst opent en sluit het tekstvak, en de tekst blijft staan', async ({ page }) => {
+test('Tekst opent en sluit het tekstvak, en de tekst blijft staan', async ({ page }) => {
   await open(page);
   await expect(page.locator('#partText')).toBeHidden();
   await page.click('#showText');
@@ -50,7 +50,7 @@ test('Plak tekst opent en sluit het tekstvak, en de tekst blijft staan', async (
   await expect(page.locator('#pasteText')).toHaveValue('Pasta');
 });
 
-test('sluiten: omlaag trekken, en Zelf invullen gaat naar het invulscherm', async ({ page }) => {
+test('sluiten: omlaag trekken, en Leeg recept gaat naar het invulscherm', async ({ page }) => {
   await open(page);
   await page.evaluate(() => {
     const el = document.querySelector('.add-sheet h3');
@@ -93,7 +93,7 @@ test('op een iPhone van 360 en 375 breed lopen de woorden onder de knoppen niet 
   }
 });
 
-test('dubbel tikken op de plusknop opent niet per ongeluk Zelf invullen', async ({ page }) => {
+test('dubbel tikken op de plusknop opent niet per ongeluk een leeg recept', async ({ page }) => {
   await openApp(page, { recipes: 1 });
   const b = await page.locator('#addBtn').boundingBox();
   const x = b.x + b.width * 0.25, y = b.y + b.height * 0.75;   // linksonder op de knop
@@ -124,5 +124,27 @@ test('vanuit het postvak: link ingevuld, melding zichtbaar en het tekstvak open'
   await expect(page.locator('#partText')).toBeVisible();
   await expect(page.locator('#showText')).toHaveAttribute('aria-expanded', 'true');
   expect(await opacity(page)).toBe(1);
+  noErrors(errors);
+});
+
+test('Afbeelding: kies daarna Kies foto of Plak; er staat maar één deel tegelijk open', async ({ page }) => {
+  const errors = await open(page);
+  await expect(page.locator('#partShot')).toBeHidden();
+  await page.click('#showShot');
+  await expect(page.locator('#partShot .btn')).toHaveText(['Kies foto', 'Plak']);
+  await expect(page.locator('#shotPaste')).toBeInViewport({ ratio: 1 });
+  const kiezer = page.waitForEvent('filechooser');
+  await page.click('#shotPick');
+  expect((await kiezer).isMultiple()).toBe(true);
+  await page.click('#showText');
+  await expect(page.locator('#partShot')).toBeHidden();
+  await expect(page.locator('#showShot')).toHaveAttribute('aria-expanded', 'false');
+  await page.click('#showShot');
+  await expect(page.locator('#partText')).toBeHidden();
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read: async () => [] } }));
+  await page.click('#shotPaste');
+  await expect(page.locator('#addMsg')).toContainText('geen screenshot op het klembord');
+  await page.click('#showShot');
+  await expect(page.locator('#partShot')).toBeHidden();
   noErrors(errors);
 });

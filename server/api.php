@@ -315,6 +315,20 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_omg_uses (
         env_id CHAR(24) NOT NULL, doc_id CHAR(24) NOT NULL, r CHAR(24) NOT NULL, PRIMARY KEY (env_id, doc_id, r), INDEX (env_id, r)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Verzoeken om een connectie per e-mailadres. De server zoekt bij het vragen nooit op of het adres een account heeft: wie het adres heeft,
+    // vindt het verzoek zelf. told: de mail of melding is verstuurd (door de cronjob).
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_asks (
+        id INT AUTO_INCREMENT PRIMARY KEY, from_id INT NOT NULL, email VARCHAR(190) NOT NULL, asked_at BIGINT NOT NULL, until_at BIGINT NOT NULL,
+        told TINYINT(1) NOT NULL DEFAULT 0, UNIQUE KEY from_email (from_id, email), INDEX (email)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Geweigerd of verwijderd: user_id ziet zolang geen verzoek van from_id. De vrager krijgt dit nooit te horen.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_blocks (
+        user_id INT NOT NULL, from_id INT NOT NULL, at BIGINT NOT NULL, until_at BIGINT NOT NULL, PRIMARY KEY (user_id, from_id), INDEX (from_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Mail bij een verzoek (ieder kiest zelf), en wanneer de laatste mail of melding daarover ging
+    if (!has_column($pdo, 'recepten_users', 'connect_mail')) {
+        $pdo->exec("ALTER TABLE recepten_users ADD COLUMN connect_mail TINYINT(1) NOT NULL DEFAULT 1, ADD COLUMN connect_told BIGINT NOT NULL DEFAULT 0");
+    }
     fill_contacts_once($pdo);
     return $pdo;
 }
@@ -695,6 +709,9 @@ function delete_user_all(int $id): void {
     db()->prepare('DELETE FROM recepten_book_access WHERE owner_id = ? OR viewer_id = ?')->execute([$id, $id]);
     db()->prepare('DELETE FROM recepten_sends WHERE from_id = ? OR to_id = ?')->execute([$id, $id]);
     db()->prepare('DELETE FROM recepten_contacts WHERE user_id = ? OR contact_id = ?')->execute([$id, $id]);
+    // Verzoeken áán deze persoon blijven staan tot ze verlopen: verdwijnen ze meteen, dan ziet de vrager dat er een account was
+    db()->prepare('DELETE FROM recepten_asks WHERE from_id = ?')->execute([$id]);
+    db()->prepare('DELETE FROM recepten_blocks WHERE user_id = ? OR from_id = ?')->execute([$id, $id]);
     db()->prepare('DELETE FROM recepten_users WHERE id = ?')->execute([$id]);
 }
 
@@ -985,7 +1002,7 @@ function can_view(array $owner, int $viewerId): bool {
     if ($owner['book_vis'] !== 'some') return false;
     $st = db()->prepare('SELECT 1 FROM recepten_book_access WHERE owner_id = ? AND viewer_id = ?');
     $st->execute([$owner['id'], $viewerId]);
-    return (bool) $st->fetchColumn();
+    return $st->fetchColumn() && connected((int) $owner['id'], $viewerId);
 }
 
 // Iemands kookboek openen. Bestaat de gebruiker niet of deelt die niet met jou: precies hetzelfde antwoord, zodat je niets kunt aflezen.
@@ -1004,6 +1021,108 @@ function contact_ids(array $u): array {
     $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
     if ($u['is_admin']) $ids = array_merge($ids, array_map('intval', db()->query('SELECT id FROM recepten_users WHERE is_test = 1')->fetchAll(PDO::FETCH_COLUMN)));
     return array_values(array_unique($ids));
+}
+
+/* ---------- Connecties: pas na een ja van de ander kun je iemand iets sturen of samen plannen ---------- */
+
+const ASK_DAYS = 30;       // zo lang blijft een verzoek staan
+const BLOCK_DAYS = 90;     // zo lang komt een nieuw verzoek niet aan na weigeren of verwijderen
+const ASKS_OPEN = 20;      // openstaande verzoeken per persoon
+const ASKS_PER_DAY = 10;
+
+// Hebben deze twee een connectie? Testaccounts (alleen bij de beheerder te zien) hebben geen regel in de tabel.
+function connected(int $a, int $b): bool {
+    $st = db()->prepare('SELECT 1 FROM recepten_contacts WHERE user_id = ? AND contact_id = ? UNION SELECT 1 FROM recepten_users WHERE is_test = 1 AND id IN (?, ?)');
+    $st->execute([$a, $b, $a, $b]);
+    return (bool) $st->fetchColumn();
+}
+
+// Twee gebruikers op slot, altijd in dezelfde volgorde. Geeft hun gegevens terug, op id.
+function connect_lock(PDO $pdo, int $a, int $b): array {
+    $rows = [];
+    foreach ([min($a, $b), max($a, $b)] as $id) {
+        $st = $pdo->prepare('SELECT * FROM recepten_users WHERE id = ? FOR UPDATE');
+        $st->execute([$id]);
+        if ($u = $st->fetch()) $rows[$id] = $u;
+    }
+    return $rows;
+}
+
+// De connectie maken, in beide richtingen. Wat er tussen deze twee nog openstond, is daarmee klaar. Geeft true als hij nieuw is.
+function connect_make(PDO $pdo, array $a, array $b): bool {
+    $new = 0;
+    foreach ([[$a, $b], [$b, $a]] as [$x, $y]) {
+        $st = $pdo->prepare('INSERT IGNORE INTO recepten_contacts (user_id, contact_id, created_at) VALUES (?, ?, ?)');
+        $st->execute([$x['id'], $y['id'], now_ms()]);
+        $new += $st->rowCount();
+        $pdo->prepare('DELETE FROM recepten_blocks WHERE user_id = ? AND from_id = ?')->execute([$x['id'], $y['id']]);
+        if (!empty($y['email'])) $pdo->prepare('DELETE FROM recepten_asks WHERE from_id = ? AND email = ?')->execute([$x['id'], $y['email']]);
+    }
+    return $new > 0;
+}
+
+function connect_block(PDO $pdo, int $userId, int $fromId): void {
+    $pdo->prepare('REPLACE INTO recepten_blocks (user_id, from_id, at, until_at) VALUES (?, ?, ?, ?)')->execute([$userId, $fromId, now_ms(), now_ms() + BLOCK_DAYS * 86400 * 1000]);
+}
+
+function clean_connect(): void {
+    db()->prepare('DELETE FROM recepten_asks WHERE until_at < ?')->execute([now_ms()]);
+    db()->prepare('DELETE FROM recepten_blocks WHERE until_at < ?')->execute([now_ms()]);
+}
+
+// Verzoeken aan mij. Alleen met een bevestigd e-mailadres, anders kon je met andermans adres diens verzoeken lezen.
+function connect_in(array $u): array {
+    if (empty($u['email']) || !$u['email_verified']) return [];
+    $st = db()->prepare('SELECT a.id, a.asked_at, u.name FROM recepten_asks a JOIN recepten_users u ON u.id = a.from_id
+        WHERE a.email = ? AND a.until_at > ? AND a.from_id <> ? AND u.is_test = 0
+          AND NOT EXISTS (SELECT 1 FROM recepten_contacts c WHERE c.user_id = ? AND c.contact_id = a.from_id)
+          AND NOT EXISTS (SELECT 1 FROM recepten_blocks b WHERE b.user_id = ? AND b.from_id = a.from_id AND b.until_at > ?)
+        ORDER BY a.asked_at DESC, a.id DESC LIMIT 50');
+    $st->execute([$u['email'], now_ms(), $u['id'], $u['id'], $u['id'], now_ms()]);
+    return array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name'], 'at' => (int) $r['asked_at']], $st->fetchAll());
+}
+
+// Mail over nieuwe verzoeken. Een naam die op een webadres lijkt gaat niet mee: mailprogramma's maken daar een link van.
+function connect_mail_text(string $name, array $names): array {
+    $safe = array_filter($names, fn($n) => !preg_match('~[.:/@\\\\]~', $n));
+    $who = count($names) === 1 && $safe ? $names[0] : '';
+    $n = count($names);
+    $line = $n > 1 ? L('{n} mensen willen een connectie met je maken in Ricetta.', ['{n}' => $n])
+        : ($who !== '' ? L('{who} wil een connectie met je maken in Ricetta.', ['{who}' => $who]) : L('Iemand wil een connectie met je maken in Ricetta.'));
+    return [L('Nieuw verzoek in Ricetta'), L("Hoi {name},\n\n{line} Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Er wordt dan nog niets gedeeld.\n\n"
+        . "Open Ricetta en ga naar Instellingen → Toevoegen & delen → Connecties. Daar kies je Accepteren of Weigeren.\n{url}\n\n"
+        . "Ken je deze persoon niet? Kies dan Weigeren. Wil je hier geen mail meer over? Dat zet je op dezelfde plek uit.\n\nTeam Ricetta\n",
+        ['{name}' => $name, '{line}' => $line, '{url}' => app_url('')])];
+}
+
+// Eén persoon laten weten dat er een verzoek klaarstaat, per mail en als melding, zoals die zelf koos. Alleen vanuit de cronjob:
+// zou connect_ask dit zelf doen, dan verraadt de wachttijd of het adres een account heeft. Pas na een minuut (dan kun je je nog
+// bedenken) en hooguit één keer per dag per ontvanger, ook als iemand steeds intrekt en opnieuw vraagt. Geeft true als er iemand aan de beurt was.
+function connect_tell(): bool {
+    $pdo = db(); $now = now_ms();
+    $st = $pdo->prepare('SELECT u.* FROM recepten_asks a JOIN recepten_users u ON u.email COLLATE utf8mb4_general_ci = a.email COLLATE utf8mb4_general_ci
+        JOIN recepten_users f ON f.id = a.from_id
+        WHERE a.told = 0 AND a.asked_at < ? AND a.until_at > ? AND u.email_verified = 1 AND u.is_test = 0 AND u.connect_told < ? AND f.is_test = 0 AND a.from_id <> u.id
+          AND NOT EXISTS (SELECT 1 FROM recepten_contacts c WHERE c.user_id = u.id AND c.contact_id = a.from_id)
+          AND NOT EXISTS (SELECT 1 FROM recepten_blocks b WHERE b.user_id = u.id AND b.from_id = a.from_id AND b.until_at > ?)
+        ORDER BY a.asked_at LIMIT 1');
+    $st->execute([$now - 60 * 1000, $now, $now - 86400 * 1000, $now]);
+    $u = $st->fetch();
+    if (!$u) return false;
+    // Eerst opeisen: lopen er twee cronjobs tegelijk, dan verstuurt er maar één
+    $claim = $pdo->prepare('UPDATE recepten_users SET connect_told = ? WHERE id = ? AND connect_told = ?');
+    $claim->execute([$now, $u['id'], $u['connect_told']]);
+    if ($claim->rowCount() !== 1) return true;
+    $in = connect_in($u);
+    $pdo->prepare('UPDATE recepten_asks SET told = 1 WHERE email = ? AND asked_at <= ?')->execute([$u['email'], $now]);
+    if (!$in) return true;
+    in_lang((string) ($u['lang'] ?? 'nl'), function () use ($u, $in) {
+        $names = array_column($in, 'name');
+        $text = count($names) > 1 ? L('{n} mensen willen een connectie met je maken.', ['{n}' => count($names)]) : L('{who} wil een connectie met je maken.', ['{who}' => $names[0]]);
+        push_notify([(int) $u['id']], 'connect', ['title' => L('Nieuw verzoek'), 'body' => $text, 'tag' => 'connect', 'url' => '#/settings/delen/connecties']);
+        if ($u['connect_mail'] && !send_mail($u['email'], ...connect_mail_text($u['name'], $names))) error_log('Mail over een verzoek: ' . ($GLOBALS['mail_error'] ?? ''));
+    });
+    return true;
 }
 
 // Verlopen uitnodigingen wissen (een dag later, want de telling per dag kijkt ernaar)
@@ -2588,7 +2707,7 @@ switch ($action) {
         $st = db()->prepare('SELECT u.id, u.name FROM recepten_book_access a JOIN recepten_users u ON u.id = a.viewer_id WHERE a.owner_id = ? ORDER BY u.name');
         $st->execute([$u['id']]);
         out(['visibility' => $u['book_vis'], 'accept' => (bool) $u['accept_send'],
-             'people' => array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name']], $st->fetchAll())]);
+             'connectMail' => (bool) $u['connect_mail'], 'people' => array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name']], $st->fetchAll())]);
     }
 
     case 'share_set': {
@@ -2596,7 +2715,8 @@ switch ($action) {
         $b = body();
         $vis = in_array($b['visibility'] ?? '', ['none', 'some', 'all'], true) ? $b['visibility'] : $u['book_vis'];
         $accept = array_key_exists('accept', $b) ? (!empty($b['accept']) ? 1 : 0) : (int) $u['accept_send'];
-        db()->prepare('UPDATE recepten_users SET book_vis = ?, accept_send = ? WHERE id = ?')->execute([$vis, $accept, $u['id']]);
+        $mail = array_key_exists('connectMail', $b) ? (!empty($b['connectMail']) ? 1 : 0) : (int) $u['connect_mail'];   // mail bij een verzoek om een connectie
+        db()->prepare('UPDATE recepten_users SET book_vis = ?, accept_send = ?, connect_mail = ? WHERE id = ?')->execute([$vis, $accept, $mail, $u['id']]);
         if (isset($b['people']) && is_array($b['people'])) {
             db()->prepare('DELETE FROM recepten_book_access WHERE owner_id = ?')->execute([$u['id']]);
             $ins = db()->prepare('INSERT IGNORE INTO recepten_book_access (owner_id, viewer_id) VALUES (?, ?)');
@@ -2626,8 +2746,68 @@ switch ($action) {
         $st->execute([$u['id']]);
         foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) $score[(int) $id] = ($score[(int) $id] ?? 0) + 1;
         arsort($score);
-        // invites: deze server kent uitnodigingen (een oudere niet; dan laat de app die knop weg)
-        out(['people' => $people, 'top' => array_slice(array_values(array_intersect(array_keys($score), $ids)), 0, 3), 'invites' => true]);
+        // invites en connect: deze server kent uitnodigingen en verzoeken (een oudere niet; dan laat de app die knoppen weg)
+        out(['people' => $people, 'top' => array_slice(array_values(array_intersect(array_keys($score), $ids)), 0, 3), 'invites' => true, 'connect' => true]);
+    }
+
+    // Iemand vragen met een e-mailadres. Het antwoord is altijd hetzelfde, ook als het adres geen account heeft, jullie al een connectie hebben
+    // of diegene je eerder weigerde: anders kun je daar iets uit aflezen. Daarom hier ook niets opzoeken over dat adres.
+    case 'connect_ask': {
+        $u = require_user();
+        $email = clean_email(is_string(body()['email'] ?? null) ? body()['email'] : '');
+        if ($email === strtolower((string) ($u['email'] ?? ''))) fail(400, L('Dit is je eigen e-mailadres.'));
+        day_limit('ask', $u, ASKS_PER_DAY, 'Je hebt vandaag al veel mensen gevraagd. Probeer het morgen nog eens.');
+        clean_connect();
+        $st = db()->prepare('SELECT COUNT(*) FROM recepten_asks WHERE from_id = ? AND email <> ?');
+        $st->execute([$u['id'], $email]);
+        if ((int) $st->fetchColumn() >= ASKS_OPEN) fail(400, L('Je hebt al 20 verzoeken openstaan. Trek er eerst een paar in.'));
+        db()->prepare('INSERT INTO recepten_asks (from_id, email, asked_at, until_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id')
+            ->execute([$u['id'], $email, now_ms(), now_ms() + ASK_DAYS * 86400 * 1000]);
+        out(['ok' => true]);
+    }
+    // in: verzoeken aan mij. out: wat ik zelf vroeg, alleen het adres dat ik typte. links: hoeveel links of codes van mij nog werken.
+    // email: heb ik een bevestigd e-mailadres? Zonder kunnen anderen mij alleen met een link of code vragen.
+    case 'connect_list': {
+        $u = require_user();
+        clean_connect();
+        $st = db()->prepare('SELECT id, email, asked_at, until_at FROM recepten_asks WHERE from_id = ? ORDER BY asked_at DESC, id DESC');
+        $st->execute([$u['id']]);
+        $out = array_map(fn($r) => ['id' => (int) $r['id'], 'email' => $r['email'], 'at' => (int) $r['asked_at'], 'until' => (int) $r['until_at']], $st->fetchAll());
+        $st = db()->prepare('SELECT COUNT(*) FROM recepten_invites WHERE user_id = ? AND list_id IS NULL AND uses < max_uses AND expires_at > ?');
+        $st->execute([$u['id'], now_ms()]);
+        out(['in' => connect_in($u), 'out' => $out, 'links' => (int) $st->fetchColumn(), 'email' => !empty($u['email']) && $u['email_verified']]);
+    }
+    // Accepteren of weigeren. Weigeren hoort de vrager niet: het verzoek blijft bij hem gewoon staan tot het verloopt.
+    case 'connect_answer': {
+        $u = require_user(); $pdo = db(); $id = (int) (is_scalar(body()['id'] ?? null) ? body()['id'] : 0);
+        $gone = L('Dit verzoek is er niet meer.');
+        $find = fn() => array_values(array_filter(connect_in($u), fn($r) => $r['id'] === $id))[0] ?? null;
+        $st = $pdo->prepare('SELECT from_id FROM recepten_asks WHERE id = ?');
+        $st->execute([$id]);
+        $from = (int) $st->fetchColumn();
+        if (!$from || !$find()) fail(410, $gone);
+        $pdo->beginTransaction();
+        $rows = connect_lock($pdo, (int) $u['id'], $from);
+        // Nog eens kijken nu het slot er is: misschien is het verzoek net ingetrokken of op een ander toestel al beantwoord
+        $st = $pdo->prepare('SELECT id FROM recepten_asks WHERE id = ? FOR UPDATE');
+        $st->execute([$id]);
+        $u = $rows[(int) $u['id']] ?? $u;
+        if (count($rows) !== 2 || !$st->fetchColumn() || !$find()) { $pdo->rollBack(); fail(410, $gone); }
+        if (empty(body()['yes'])) {
+            connect_block($pdo, (int) $u['id'], $from);
+            $pdo->commit();
+            out(['ok' => true]);
+        }
+        connect_make($pdo, $u, $rows[$from]);
+        $pdo->commit();
+        out(['ok' => true, 'id' => $from, 'name' => $rows[$from]['name']]);
+    }
+    // Eigen verzoek intrekken, of alle links en codes die nog werken (niet die van een boodschappenlijst)
+    case 'connect_cancel': {
+        $u = require_user();
+        if (!empty(body()['links'])) db()->prepare('UPDATE recepten_invites SET expires_at = ? WHERE user_id = ? AND list_id IS NULL AND expires_at > ?')->execute([now_ms() - 1, $u['id'], now_ms() - 1]);
+        else db()->prepare('DELETE FROM recepten_asks WHERE id = ? AND from_id = ?')->execute([(int) (is_scalar(body()['id'] ?? null) ? body()['id'] : 0), $u['id']]);
+        out(['ok' => true]);
     }
 
     // Uitnodiging maken: een code voor in een link of om over te typen. Alleen de hash wordt bewaard.
@@ -2653,9 +2833,10 @@ switch ($action) {
         $code = '';
         for ($i = 0; $i < 10; $i++) $code .= $abc[random_int(0, strlen($abc) - 1)];
         $exp = now_ms() + 7 * 86400 * 1000;
+        $uses = $list || !empty(body()['one']) ? 1 : 10;   // one: een nieuwe app. Een oudere app zegt er zelf bij dat de code voor 10 mensen is.
         $pdo->prepare('INSERT INTO recepten_invites (code_hash, user_id, max_uses, created_at, expires_at, list_id) VALUES (?, ?, ?, ?, ?, ?)')
-            ->execute([hash('sha256', $code), $u['id'], $list ? 1 : 10, now_ms(), $exp, $list]);
-        out(['code' => $code, 'expires' => $exp]);
+            ->execute([hash('sha256', $code), $u['id'], $uses, now_ms(), $exp, $list]);
+        out(['code' => $code, 'expires' => $exp, 'uses' => $uses]);
     }
     // Wie nodigt mij uit? Ook zonder inloggen; geeft alleen de naam.
     case 'invite_info': {
@@ -2672,10 +2853,18 @@ switch ($action) {
     case 'invite_accept': {
         $u = require_user();
         $pdo = db();
-        $pdo->beginTransaction();   // de uitnodiging staat op slot tot de telling klopt
-        $i = find_invite(clean_invite_code(body()['code'] ?? ''), true);
+        $code = clean_invite_code(body()['code'] ?? '');
+        $i = find_invite($code);
         if (!$i) invite_invalid();
-        if ((int) $i['user_id'] === (int) $u['id']) { $pdo->rollBack(); fail(400, L('Dit is je eigen uitnodiging. Stuur hem naar iemand anders.')); }
+        if ((int) $i['user_id'] === (int) $u['id']) fail(400, L('Dit is je eigen uitnodiging. Stuur hem naar iemand anders.'));
+        $pdo->beginTransaction();   // eerst de twee mensen op slot, dan de uitnodiging, tot de telling klopt
+        $rows = connect_lock($pdo, (int) $u['id'], (int) $i['user_id']);
+        $i = find_invite($code, true);
+        if (!$i || count($rows) !== 2) invite_invalid();
+        // Heeft de uitnodiger jou daarna geweigerd of verwijderd, dan werkt een oude code niet meer
+        $st = $pdo->prepare('SELECT 1 FROM recepten_blocks WHERE user_id = ? AND from_id = ? AND at >= ? AND until_at > ?');
+        $st->execute([$i['user_id'], $u['id'], $i['created_at'], now_ms()]);
+        if ($st->fetchColumn()) invite_invalid();
         $st = $pdo->prepare('SELECT 1 FROM recepten_contacts WHERE user_id = ? AND contact_id = ?');
         $st->execute([$u['id'], $i['user_id']]);
         $known = (bool) $st->fetchColumn();
@@ -2702,14 +2891,7 @@ switch ($action) {
         }
         if (!$known) {
             if ($used && !$i['list_id']) invite_invalid();
-            $ins = $pdo->prepare('INSERT IGNORE INTO recepten_contacts (user_id, contact_id, created_at) VALUES (?, ?, ?)');
-            // Altijd in dezelfde volgorde: accepteren twee mensen tegelijk elkaars uitnodiging, dan wachten ze netjes op elkaar
-            $pair = [(int) $u['id'], (int) $i['user_id']];
-            sort($pair);
-            $ins->execute([$pair[0], $pair[1], now_ms()]);
-            $new = $ins->rowCount();
-            $ins->execute([$pair[1], $pair[0], now_ms()]);
-            $new += $ins->rowCount();
+            $new = connect_make($pdo, $rows[(int) $u['id']], $rows[(int) $i['user_id']]);
         }
         if ($i['list_id'] ? $joined : !empty($new)) $pdo->prepare('UPDATE recepten_invites SET uses = uses + 1 WHERE code_hash = ?')->execute([$i['code_hash']]);
         $pdo->commit();
@@ -2719,10 +2901,18 @@ switch ($action) {
     case 'contact_remove': {
         $u = require_user();
         $id = (int) (body()['id'] ?? 0);
-        db()->prepare('DELETE FROM recepten_contacts WHERE (user_id = ? AND contact_id = ?) OR (user_id = ? AND contact_id = ?)')->execute([$u['id'], $id, $id, $u['id']]);
-        db()->prepare('DELETE FROM recepten_book_access WHERE (owner_id = ? AND viewer_id = ?) OR (owner_id = ? AND viewer_id = ?)')->execute([$u['id'], $id, $id, $u['id']]);
+        $pdo = db();
+        $pdo->beginTransaction();   // tegelijk met accepteren: altijd de hele connectie of geen
+        connect_lock($pdo, (int) $u['id'], $id);
+        $st = $pdo->prepare('DELETE FROM recepten_contacts WHERE (user_id = ? AND contact_id = ?) OR (user_id = ? AND contact_id = ?)');
+        $st->execute([$u['id'], $id, $id, $u['id']]);
+        if ($st->rowCount()) connect_block($pdo, (int) $u['id'], $id);
+        $pdo->prepare('DELETE FROM recepten_book_access WHERE (owner_id = ? AND viewer_id = ?) OR (owner_id = ? AND viewer_id = ?)')->execute([$u['id'], $id, $id, $u['id']]);
+        // Een open vraag om samen te plannen vervalt ook. Doen jullie al samen mee, dan blijft dat zo: stoppen is een eigen keuze.
+        $pdo->prepare('DELETE FROM recepten_omg_members WHERE state = 0 AND ((user_id = ? AND by_id = ?) OR (user_id = ? AND by_id = ?))')->execute([$u['id'], $id, $id, $u['id']]);
         // Openstaande uitnodigingen vervallen, anders komt diegene met dezelfde code zo weer terug
-        db()->prepare('UPDATE recepten_invites SET expires_at = ? WHERE user_id = ? AND expires_at > ?')->execute([now_ms() - 1, $u['id'], now_ms() - 1]);
+        $pdo->prepare('UPDATE recepten_invites SET expires_at = ? WHERE user_id = ? AND expires_at > ?')->execute([now_ms() - 1, $u['id'], now_ms() - 1]);
+        $pdo->commit();
         out(['ok' => true]);
     }
 
@@ -2859,12 +3049,13 @@ switch ($action) {
         $st = $pdo->prepare('SELECT * FROM recepten_omg WHERE id = ? FOR UPDATE');
         $st->execute([$id]);
         $e = $st->fetch();
-        $st = $pdo->prepare('SELECT state FROM recepten_omg_members WHERE env_id = ? AND user_id = ?');
+        $st = $pdo->prepare('SELECT state, by_id FROM recepten_omg_members WHERE env_id = ? AND user_id = ?');
         $st->execute([$id, $u['id']]);
-        $state = $st->fetchColumn();
+        $m = $st->fetch();
+        $state = $m ? $m['state'] : false;
         if ($e && $state !== false && (int) $state === 1) { $pdo->commit(); out(['ok' => true, 'id' => $id]); }   // het antwoord kwam dubbel aan
         if (!$yes) { $pdo->prepare('DELETE FROM recepten_omg_members WHERE env_id = ? AND user_id = ? AND state = 0')->execute([$id, $u['id']]); $pdo->commit(); out(['ok' => true]); }
-        if (!$e || $state === false || (int) $state !== 0) omg_abort($pdo, 410, 'Deze uitnodiging is er niet meer.');
+        if (!$e || $state === false || (int) $state !== 0 || !connected((int) $u['id'], (int) $m['by_id'])) omg_abort($pdo, 410, 'Deze uitnodiging is er niet meer.');
         if (omg_of($pdo, (int) $u['id']) !== '') omg_abort($pdo, 409, 'Je plant al samen met iemand. Stop daar eerst mee.');
         $pdo->prepare('UPDATE recepten_omg_members SET state = 1, since = ? WHERE env_id = ? AND user_id = ?')->execute([now_ms(), $id, $u['id']]);
         omg_list($pdo, $e);
@@ -3455,7 +3646,7 @@ switch ($action) {
         out(['key' => vapid_keys()['public']]);
     }
 
-    // Dit toestel aanmelden (of de soorten meldingen bijwerken). kinds: shop (boodschappen), admin (beheerder)
+    // Dit toestel aanmelden (of de soorten meldingen bijwerken). kinds: shop (boodschappen), admin (beheerder), connect (verzoek om een connectie)
     case 'push_subscribe': {
         $u = require_user();
         $b = body();
@@ -3463,7 +3654,7 @@ switch ($action) {
         $endpoint = (string) ($sub['endpoint'] ?? '');
         $p256dh = (string) ($sub['keys']['p256dh'] ?? ''); $auth = (string) ($sub['keys']['auth'] ?? '');
         if (!push_endpoint_ok($endpoint) || strlen(b64u_dec($p256dh)) !== 65 || strlen(b64u_dec($auth)) !== 16) fail(400, 'Ongeldige aanmelding voor meldingen.');
-        $kinds = array_values(array_intersect(['shop', 'admin', 'timer'], array_map('strval', (array) ($b['kinds'] ?? []))));
+        $kinds = array_values(array_intersect(['shop', 'admin', 'timer', 'connect'], array_map('strval', (array) ($b['kinds'] ?? []))));
         if (!$u['is_admin']) $kinds = array_values(array_diff($kinds, ['admin']));
         $hash = hash('sha256', $endpoint);
         if (!$kinds) {
@@ -3520,6 +3711,7 @@ switch ($action) {
             if ($mail && !timer_soon()) {
                 $mail = false;
                 try { omg_clean_old(); } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('Opruimen samen plannen: ' . $e->getMessage()); }
+                try { clean_connect(); for ($k = 0; $k < 20 && !timer_soon() && connect_tell(); $k++); } catch (Throwable $e) { error_log('Verzoeken: ' . $e->getMessage()); }
                 try { send_week_mail(); } catch (Throwable $e) { error_log('Weekmail: ' . $e->getMessage()); }
             }
             $mark->execute([json_encode(['start' => $start, 'last' => now_ms(), 'run' => $run, 'max' => $max])]);   // om te zien hoe lang de hoster het laat lopen
@@ -3633,6 +3825,19 @@ function en_texts(): array {
         "Je hebt vandaag al veel video’s opgehaald. Probeer het morgen nog eens, of plak de tekst." => "You've already fetched a lot of videos today. Try again tomorrow, or paste the text.",
         "Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens." => "You've already made a lot of invitations today. Try again tomorrow.",
         "Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens." => "You've already sent a lot of recipes today. Try again tomorrow.",
+        "Dit is je eigen e-mailadres." => "This is your own email address.",
+        "Je hebt vandaag al veel mensen gevraagd. Probeer het morgen nog eens." => "You've already asked a lot of people today. Try again tomorrow.",
+        "Je hebt al 20 verzoeken openstaan. Trek er eerst een paar in." => "You already have 20 open requests. Withdraw a few first.",
+        "Dit verzoek is er niet meer." => "This request is no longer there.",
+        "Nieuw verzoek" => "New request",
+        "Nieuw verzoek in Ricetta" => "New request in Ricetta",
+        "{who} wil een connectie met je maken." => "{who} wants to connect with you.",
+        "{n} mensen willen een connectie met je maken." => "{n} people want to connect with you.",
+        "{who} wil een connectie met je maken in Ricetta." => "{who} wants to connect with you in Ricetta.",
+        "Iemand wil een connectie met je maken in Ricetta." => "Someone wants to connect with you in Ricetta.",
+        "{n} mensen willen een connectie met je maken in Ricetta." => "{n} people want to connect with you in Ricetta.",
+        "Hoi {name},\n\n{line} Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Er wordt dan nog niets gedeeld.\n\nOpen Ricetta en ga naar Instellingen → Toevoegen & delen → Connecties. Daar kies je Accepteren of Weigeren.\n{url}\n\nKen je deze persoon niet? Kies dan Weigeren. Wil je hier geen mail meer over? Dat zet je op dezelfde plek uit.\n\nTeam Ricetta\n"
+            => "Hi {name},\n\n{line} If you accept, you can send each other recipes and plan together. Nothing is shared yet.\n\nOpen Ricetta and go to Settings → Add & share → Connections. There you choose Accept or Decline.\n{url}\n\nDon't know this person? Then choose Decline. Don't want emails about this? You can switch them off in the same place.\n\nTeam Ricetta\n",
         "Geen week ontvangen." => "No week received.",
         "Deze week is te groot om te versturen (te grote foto’s)." => "This week is too large to send (photos too big).",
         "De week kon niet worden verstuurd. Misschien ontvangt deze persoon geen recepten." => "The week couldn't be sent. Maybe this person doesn't receive recipes.",

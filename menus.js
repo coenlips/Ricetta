@@ -60,6 +60,8 @@ const Menus = (() => {
   const WEEK_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 10v10M15 10v10"/></svg>';
   const NEXT = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
 
+  // draft: een nieuw menu dat straks van jullie samen wordt (true), of toch niet (false). Staat in het menu zelf, zodat het klopt als Ricetta intussen opnieuw start.
+  const asDraft = () => Plannen.plan() ? { draft: true } : {};
   // Vanuit een recept: kies een menu, dan een gang
   async function openAddSheet(r) {
     const menus = sortMenus(await all());
@@ -80,7 +82,7 @@ const Menus = (() => {
       body.querySelector('#tmNew').onclick = async () => {
         const course = (r.courses || []).find(c => courseList().includes(c)) || courseList()[0] || 'Hoofdgerecht';
         const k = KINDS.anders;
-        const m = { id: `__menu-${uid()}`, type: 'menu', kind: 'anders', title: k.title(), date: '', persons: +r.servings || 4, personsAuto: true, courses: [...new Set([...k.courses.filter(c => courseList().includes(c)), course])], dishes: [{ id: r.id, course }], createdAt: Date.now() };
+        const m = { id: `__menu-${uid()}`, type: 'menu', kind: 'anders', title: k.title(), date: '', persons: +r.servings || 4, personsAuto: true, courses: [...new Set([...k.courses.filter(c => courseList().includes(c)), course])], dishes: [{ id: r.id, course }], createdAt: Date.now(), ...asDraft() };
         await save(m); state.newMenu = m.id; s.close();
         location.hash = `#/menu/${encodeURIComponent(m.id)}/bewerk`;
       };
@@ -100,6 +102,7 @@ const Menus = (() => {
         if (body.querySelector('#tmMore')) body.querySelector('#tmMore').onclick = () => { extra = true; draw(); };
         if (body.querySelector('#tmBack')) body.querySelector('#tmBack').onclick = step1;
         body.querySelector('#tmGo').onclick = async () => {
+          if (Omgeving.isDoc(m.id) && ((await DB.get(m.id)) || { deleted: true }).deleted) { s.close(); return toast(tt('Dit menu is op een ander toestel verwijderd')); }
           m.dishes = [...(m.dishes || []), { id: r.id, course: pick }];
           if (!(m.courses || []).includes(pick)) m.courses = [...coursesOfMenu(m).filter(c => c !== pick), pick];
           await save(m); s.close();
@@ -113,7 +116,7 @@ const Menus = (() => {
 
   async function create(kind) {
     const k = KINDS[kind] || KINDS.anders;
-    const m = { id: `__menu-${uid()}`, type: 'menu', kind, title: k.title(), date: k.date(), persons: 4, personsAuto: true, courses: k.courses.filter(c => courseList().includes(c)), dishes: [], createdAt: Date.now() };
+    const m = { id: `__menu-${uid()}`, type: 'menu', kind, title: k.title(), date: k.date(), persons: 4, personsAuto: true, courses: k.courses.filter(c => courseList().includes(c)), dishes: [], createdAt: Date.now(), ...asDraft() };
     if (!m.courses.length) m.courses = courseList().slice(0, 3);
     await save(m);
     state.newMenu = m.id;   // Annuleer bij een nieuw menu: weer weghalen
@@ -241,15 +244,16 @@ const Menus = (() => {
   /* Samen plannen: er kwam iets binnen terwijl het overzicht of een menu in beeld is (op de iPad staat het overzicht naast de week).
      shown: het menu op het scherm en hoe het eruitziet. editing: het menu dat je aan het aanpassen bent; dat tekenen we niet onder je vingers opnieuw,
      bij het bewaren komt alles bij elkaar. */
-  let shown = null, editing = null;
+  let shown = null, editing = null, moving = null;   // moving: wordt net omgezet; wie dat doet, brengt je naar het nieuwe menu
   const keyOf = m => JSON.stringify([m.title, m.date, m.persons, m.kind, coursesOfMenu(m), entriesOf(m).map(d => [d.course, d.r])]);
   const atEdit = () => !!editing && location.hash === `#/menu/${encodeURIComponent(editing.id)}/bewerk`;
   const isOpen = id => (atEdit() && editing.id === id) || (!!shown && shown.id === id && !!document.querySelector('#view .mm-main') && /^#\/menus?(\/[^/]+)?$/.test(location.hash));
   async function remote() {
     const ed = atEdit() ? editing : null, cur = ed || (shown && isOpen(shown.id) ? shown : null);
+    if (cur && cur.id === moving) return;
     if (cur && Omgeving.isDoc(cur.id)) {
       const now = await DB.get(cur.id); if (!isOpen(cur.id)) return;
-      if (!now || now.deleted) { if (ed) ed.stop(); shown = null; Plannen.goneToast(cur.id); if (location.hash === '#/menus') route(); else location.hash = '#/menus'; return; }
+      if (!now || now.deleted) { if (ed) { ed.stop(); ed.drop(); } shown = null; Plannen.goneToast(cur.id); if (location.hash === '#/menus') route(); else location.hash = '#/menus'; return; }
       if (!ed && keyOf(now) !== shown.key) {
         const view = document.getElementById('view'), y = scrollY, top = view.querySelector('.mm-main')?.scrollTop || 0;
         await renderSplit(view, cur.id); if (isOpen(cur.id)) { scrollTo(0, y); const el = view.querySelector('.mm-main'); if (el) el.scrollTop = top; } return;
@@ -792,23 +796,26 @@ ${blocks.join('\n\n---\n\n')}
     /* Wijzigingen worden tussendoor al bewaard; Annuleer zet de oude versie terug (of haalt een nieuw menu weg).
        Van jullie samen: alleen wat jij veranderde wordt bewaard of teruggezet, wat de ander intussen deed blijft staan.
        Een nieuw menu is tot je klaar bent alleen van jezelf; pas daarna gaat het naar de ander. */
-    const orig = JSON.parse(JSON.stringify(m)), isNew = state.newMenu === m.id, was = Plannen.isShared(m);
-    let timer = null, last = orig, shared = isNew ? !!Plannen.plan() : was, busy = false;
+    const orig = JSON.parse(JSON.stringify(m)), isNew = state.newMenu === m.id, was = Plannen.isShared(m), draft = 'draft' in m;
+    let timer = null, last = orig, shared = draft ? !!m.draft && !!Plannen.plan() : was, busy = false;
     const store = async (rec = m) => {
-      clearTimeout(timer);
+      clearTimeout(timer); timer = null;
       if (!was) return save(rec);
       const from = last; last = JSON.parse(JSON.stringify(rec));
       try { await Omgeving.putFrom(last, from); } catch (e) { last = from; throw e; }
     };
     const persist = () => { clearTimeout(timer); timer = setTimeout(store, 300); };
-    const publish = async () => { const { updatedAt, ...rest } = JSON.parse(JSON.stringify(m)), x = { ...rest, id: Omgeving.M + Omgeving.newId() }; await DB.put(x); await DB.remove(m.id); return x; };
-    const ed = editing = { id: m.id, stop() { clearTimeout(timer); if (editing === ed) editing = null; if (isNew && state.newMenu === m.id) state.newMenu = null; } };
+    const together = () => draft && shared && !!Plannen.plan();
+    const finish = async () => { if (!together()) delete m.draft; await store(); };
+    const publish = async () => { const { updatedAt, draft: _, ...rest } = JSON.parse(JSON.stringify(m)), x = { ...rest, id: Omgeving.M + Omgeving.newId() }; await DB.put(x); await DB.remove(m.id); return x; };
+    const ed = editing = { id: m.id, stop() { if (editing === ed) editing = null; if (isNew && state.newMenu === m.id) state.newMenu = null; }, drop() { clearTimeout(timer); timer = null; } };
     // Weg zonder Bewaar of Annuleer (terugvegen, een ander tabblad): je menu blijft, en een nieuw menu is dan ook van jullie samen
     addEventListener('hashchange', async () => {
       if (editing !== ed || atEdit()) return;
       ed.stop(); if (busy) return;   // Bewaar is al bezig
       try {
-        await store(); if (!isNew || !shared || !Plannen.plan()) return;
+        if (draft) await finish(); else if (timer) await store();   // niets veranderd: niet bewaren, een ander toestel heeft misschien iets nieuwers
+        if (!together()) return;
         const here = `#/menu/${encodeURIComponent(m.id)}`, x = await publish();
         if (location.hash === here) location.replace(`#/menu/${encodeURIComponent(x.id)}`); else remote();
       } catch (e) { toast(e.message); }
@@ -817,21 +824,22 @@ ${blocks.join('\n\n---\n\n')}
       if (busy) return; busy = true;
       const done = $('#mkDone'), html = done.innerHTML; let id = m.id;
       try {
-        await store();
+        await finish();
         if (Plannen.plan() && shared !== was) {
-          if (isNew) id = (await publish()).id;
+          if (draft) id = (await publish()).id;
           else {   // omzetten kan even duren: tot die tijd niets anders doen met dit menu
-            document.body.classList.add('ms-busy'); done.textContent = tt('Bezig…');
+            moving = m.id; document.body.classList.add('ms-busy'); done.textContent = tt('Bezig…');
             id = (await Plannen.move(m.id, shared, shared ? Omgeving.M + Omgeving.newId() : `__menu-${uid()}`)).id;
             for (const T of [MenuTicks, MenuSteps]) T.rename(m.id, id);   // vinkjes gaan mee
           }
         }
-        const here = atEdit(); ed.stop(); if (here) location.hash = `#/menu/${encodeURIComponent(id)}`; else remote();
-      } catch (e) { busy = false; done.innerHTML = html; toast(e.message); }
+        const here = atEdit(), to = `#/menu/${encodeURIComponent(id)}`; ed.stop(); moving = null;
+        if (here) location.hash = to; else if (location.hash === `#/menu/${encodeURIComponent(m.id)}`) location.replace(to); else remote();
+      } catch (e) { busy = false; moving = null; done.innerHTML = html; toast(e.message); }
       document.body.classList.remove('ms-busy');
     };
     $('#mkCancel').onclick = async () => {
-      if (busy) return; ed.stop();
+      if (busy) return; ed.stop(); clearTimeout(timer);
       if (isNew) { await DB.remove(m.id); location.hash = '#/menus'; return; }
       await store(orig); location.hash = `#/menu/${encodeURIComponent(m.id)}`;
     };
@@ -889,7 +897,7 @@ ${blocks.join('\n\n---\n\n')}
         <button type="button" class="ed-del" id="msDel">${tt('Menu verwijderen')}</button>
       </section>`;
       $('#msTitle').oninput = e => { m.title = e.target.value; persist(); const it = wide && view.querySelector(`.mm-item[data-mid="${CSS.escape(m.id)}"] b`); if (it) it.textContent = m.title || tt('Menu'); };
-      if ($('#msShared')) $('#msShared').onchange = e => { shared = e.target.checked; $('#msWho').textContent = whoText(); };
+      if ($('#msShared')) $('#msShared').onchange = e => { shared = e.target.checked; if (draft) { m.draft = shared; persist(); } $('#msWho').textContent = whoText(); };
       $('#msDate').onchange = e => { m.date = e.target.value; e.target.parentElement.classList.toggle('unset', !m.date); persist(); };
       $('#msDate').onblur = e => e.target.parentElement.classList.toggle('unset', !m.date && !e.target.validity.badInput);   // half getypt: blijft te zien
       $('#msMin').onclick = () => { if (m.persons > 1) setPersons(m.persons - 1); };
@@ -907,7 +915,7 @@ ${blocks.join('\n\n---\n\n')}
       view.querySelectorAll('[data-add]').forEach(b => b.onclick = () => pick(b.dataset.add));
       $('#msDel').onclick = async () => {
         if (busy || !confirm(was ? tt('Het menu "{t}" verwijderen? Het verdwijnt bij iedereen die meedoet.', { t: m.title }) : tt('Het menu "{t}" verwijderen? De recepten zelf blijven bewaard.', { t: m.title }))) return;
-        ed.stop(); if (was) await store(); await DB.remove(m.id); MenuTicks.forget(m.id); MenuSteps.forget(m.id); location.hash = '#/menus';
+        ed.stop(); clearTimeout(timer); if (was) await store(); await DB.remove(m.id); MenuTicks.forget(m.id); MenuSteps.forget(m.id); location.hash = '#/menus';
         toast(tt('Menu verwijderd'), was ? { label: tt('Ongedaan maken'), fn: () => Plannen.bringBack(m.id) } : undefined);
       };
     };

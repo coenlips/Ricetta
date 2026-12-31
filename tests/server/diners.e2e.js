@@ -125,3 +125,28 @@ test('iPad liggend: naast het overzicht en bij het aanpassen', async ({ browser 
   await b.evaluate(id => DB.remove(id), id); await sync(b, a); await expect(a.locator('#toast')).toContainText('heeft dit menu verwijderd'); await expect(a.locator('.mm-item')).toHaveCount(0);
   expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
 });
+
+test('eigen menu: weggaan zonder iets te doen overschrijft niet wat intussen van een ander toestel kwam', async ({ browser }) => {
+  const a = await telefoon(browser, await S.user('Solo' + Math.random().toString(36).slice(2, 7)));
+  await nieuw(a, 'Eerst'); const id = await bewaar(a);
+  // Wat de back-up van een ander toestel binnenbrengt terwijl het aanpasscherm openstaat
+  await pasAan(a, id); await a.evaluate(async id => { const m = await DB.get(id); await DB.put({ ...m, title: 'Van mijn iPad', updatedAt: Date.now() }); }, id);
+  await naarMenus(a); await a.waitForTimeout(500); expect(await a.evaluate(async id => (await DB.get(id)).title, id)).toBe('Van mijn iPad');
+  // Op het andere toestel verwijderd: niet terugzetten
+  await pasAan(a, id); await a.evaluate(id => DB.remove(id), id); await naarMenus(a); await a.waitForTimeout(500); expect(await menus(a)).toEqual([]);
+  expect(a.fouten).toEqual([]);
+});
+
+test('opnieuw gestart midden in een nieuw diner, en terugvegen tijdens het omzetten', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne');
+  const herstart = async () => { await a.waitForTimeout(450); await a.reload(); await expect(a.locator('#msTitle')).toBeVisible(); await a.evaluate(() => Omgeving.ready); };
+  await nieuw(a, 'Samen'); await herstart(); await expect(a.locator('#msShared')).toBeChecked(); const id = await bewaar(a); expect(id).toMatch(/^__om-m-/); expect(await a.evaluate(async id => 'draft' in await DB.get(id), id)).toBe(false);
+  await nieuw(a, 'Alleen ik'); await a.locator('.sp-sw').click(); await herstart(); await expect(a.locator('#msShared')).not.toBeChecked(); const eigen = await bewaar(a); expect(eigen).toMatch(/^__menu-/); expect(await a.evaluate(async id => 'draft' in await DB.get(id), eigen)).toBe(false);
+  await sync(a, b); await expect(b.locator('.mm-item')).toHaveCount(1);
+  await open_(a, id); await a.locator('.page-fab').click(); await a.locator('.sp-sw').click();
+  await a.route('**/api.php?action=omg_*', async r => { await new Promise(f => setTimeout(f, 700)); r.continue(); });
+  await a.locator('#mkDone').click(); await expect(a.locator('#mkDone')).toHaveText('Bezig…'); await a.goBack();
+  await expect.poll(async () => (await menus(a)).sort()).toEqual(['__menu-', '__menu-']); await a.waitForTimeout(1500);
+  await expect(a.locator('#toast')).not.toContainText('verwijderd'); await expect(a.locator('.mm-solo h1')).toHaveText('Samen'); await expect(a.locator('.sp-tag')).toHaveCount(0); await expect(a.locator('body')).not.toHaveClass(/ms-busy/);
+  expect(a.fouten).toEqual([]);
+});

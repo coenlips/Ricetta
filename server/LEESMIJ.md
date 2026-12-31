@@ -69,6 +69,20 @@ Dit is nog een proef: alleen de beheerder kan een lijst delen, en wie hij uitnod
 voeg in `recepten_kv` een regel toe met `k` = `samen_open` en `v` = `1`. Weghalen van die regel zet het delen weer uit; bestaande
 gedeelde lijsten blijven werken.
 
+## Samen plannen (omgeving)
+
+Wie samen plant, deelt weken, diners en één boodschappenlijst (tabellen `recepten_omg`, `_members`, `_docs`, `_recipes` en `_uses`; ze worden
+vanzelf aangemaakt). Iemand hoort bij hooguit één omgeving. De app haalt met `omg_sync` op wat er nieuw is en bewaart met `omg_put`; de server
+neemt een wijziging alleen aan als de app van de nieuwste versie uitging, anders voegt de app eerst samen. Van een recept in een week of diner
+staat er een kopie zonder notities. Een verwijderde week of een verwijderd diner is 30 dagen terug te halen; daarna wist de server de inhoud.
+Deze gegevens gaan niet mee met de gewone back-up.
+
+Ook dit is nog een proef: alleen de beheerder kan beginnen, en wie hij vraagt doet volledig mee. Voor iedereen aanzetten: in `recepten_kv` een regel
+met `k` = `omg_open` en `v` = `1`. Gaat er iets mis: een regel met `k` = `omg_uit` en `v` = `1` zet alles stil. De telefoons bewaren wijzigingen dan
+zelf en sturen ze later alsnog. De boodschappenlijst blijft werken.
+
+## Testen van de server
+
 Testen met een echte database: zie `tests/server/`. Nooit tegen de echte server draaien.
 
 ## Recept uit een video van Instagram of TikTok

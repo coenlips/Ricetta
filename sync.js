@@ -166,9 +166,11 @@ const Sync = (() => {
     }
 
     // 2. Wat staat er online? (alleen id's en tijden, dus licht)
-    const remote = (await api('list')).filter(r => !String(r.id).startsWith('__sl-'));
     // '__sl-': gedeelde boodschappenlijsten; die gaan per boodschap heen en weer (samen.js), nooit als één geheel
-    const local = new Map((await DB.all()).filter(r => !String(r.id).startsWith('__sl-')).map(r => [r.id, r]));
+    // '__om-': weken en diners die je samen plant; die hebben een eigen weg naar de server (omgeving.js)
+    const ours = r => !/^__(sl|om)-/.test(String(r.id));
+    const remote = (await api('list')).filter(ours);
+    const local = new Map((await DB.all()).filter(ours).map(r => [r.id, r]));
     const remoteMap = new Map(remote.map(r => [r.id, r]));
 
     const download = [], removeLocal = [], upload = [];

@@ -836,7 +836,8 @@ $('#title').addEventListener('click', () => { if (document.body.classList.contai
 function crumbHtml(label, extra = '', cls = '') {
   return `<button type="button" class="crumb-back ${cls}" data-back>${'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'}<b>${esc(label)}</b>${extra ? `<span>· ${esc(extra)}</span>` : ''}</button>`;
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-back]')) $('#backBtn').click(); });
+// Net de kookstand gesloten met het pijltje: een tweede snelle tik valt op de terugknop van de foto en mag je niet uit het recept halen
+document.addEventListener('click', e => { if (e.target.closest('[data-back]') && Date.now() - (state.cookBackAt || 0) > 600) $('#backBtn').click(); });
 // Waar 'terug' bij een recept heen gaat
 function recipeCrumb() {
   const prev = state.backStack?.length && state.recipes.find(x => x.id === state.backStack[state.backStack.length - 1]);
@@ -1702,7 +1703,7 @@ const COOK_FS = [0.8, 0.9, 1, 1.15, 1.3, 1.5], COOK_FS_KEY = 'ricetta-cook-fs';
   x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>'; x.onclick = () => setCookMode(false); $('#cookOff').after(x); }
 // iPhone: rood terugpijltje links naast Ingrediënten/Bereiding om de kookstand te verlaten (iPad heeft het kruisje)
 { const b = document.createElement('button'); b.type = 'button'; b.className = 'cook-back'; b.id = 'cookBack'; b.setAttribute('aria-label', tt('Kookstand sluiten')); b.title = tt('Kookstand sluiten');
-  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'; b.onclick = () => setCookMode(false); $('#cookSwitch').prepend(b); }
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'; b.onclick = () => { state.cookBackAt = Date.now(); setCookMode(false); }; $('#cookSwitch').prepend(b); }
 WIDE_MQ.addEventListener('change', () => { const [, pg, , sb] = (location.hash || '#/').split('/'); updateTabs(pg, sb); });
 $('#cookOff').addEventListener('click', () => setCookMode(false));
 document.querySelectorAll('#cookSwitch [data-tab]').forEach(b => b.addEventListener('click', () => {

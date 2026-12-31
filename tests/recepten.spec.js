@@ -517,6 +517,19 @@ test('kookstand: rood terugpijltje naast Ingrediënten/Bereiding sluit de kookst
   noErrors(errors);
 });
 
+test('kookstand: twee keer tikken op het terugpijltje blijft bij het recept', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/r/x1'; });
+  await page.locator('body > .cook-fab').click();
+  const b = await page.locator('#cookBack').boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.touchscreen.tap(x, y); await page.waitForTimeout(200); await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => document.body.classList.contains('cook'))).toBe(false);
+  expect(await page.evaluate(() => location.hash)).toBe('#/r/x1');
+  noErrors(errors);
+});
+
 test('vergrootglas: zoekveld krijgt meteen focus, dichtklappen haalt de focus weg', async ({ page }) => {
   const errors = await openApp(page);
   const open = await page.getAttribute('#filterToggle', 'aria-expanded');

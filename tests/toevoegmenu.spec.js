@@ -149,35 +149,25 @@ test('Afbeelding: kies daarna Kies foto of Plak; er staat maar één deel tegeli
   noErrors(errors);
 });
 
-// iPhone, app op het beginscherm: met het toetsenbord open schuift iOS alles wat vaststaat omhoog, tot de onderkant op het
-// toetsenbord ligt. Achter het doorzichtige toetsenbord kwam dan de receptenlijst tevoorschijn.
-test('toetsenbord open: onder het venster is de receptenlijst niet te zien en niet aan te tikken', async ({ page }) => {
-  await page.addInitScript(() => {
-    const fake = Object.assign(new EventTarget(), { height: innerHeight, width: innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 });
-    Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true });
-  });
-  const errors = await openApp(page, { recipes: 8 });
+// iPhone: iOS tekent vaste elementen niet onder de rand boven het toetsenbord, maar de pagina zelf wel. Zolang je in een
+// venster typt mag er dus niets van de pagina te zien zijn; daarna staat alles er weer, op dezelfde plek.
+test('typen in een venster: de receptenlijst is weg, en daarna weer terug op dezelfde plek', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 12 });
+  await page.evaluate(() => scrollTo(0, 300));
+  const y = await page.evaluate(() => scrollY);
+  const lijst = () => page.evaluate(() => getComputedStyle(document.querySelector('#view')).opacity);
   await page.click('#addBtn');
   await page.waitForTimeout(600);
+  expect(await lijst()).toBe('1');
   await page.click('#showText');
-  const onder = () => page.evaluate(() => {
-    const el = document.elementFromPoint(innerWidth / 2, innerHeight - 40);
-    return { inVenster: !!el.closest('.sheet-backdrop'), kleur: getComputedStyle(el).backgroundImage, venster: getComputedStyle(document.querySelector('.sheet')).backgroundColor };
-  });
-  const toetsenbord = open => page.evaluate(open => {
-    const kb = open ? 380 : 0;
-    document.querySelector('.sheet-backdrop').style.cssText = open ? `top:-${kb}px;bottom:${kb}px` : '';
-    Object.assign(visualViewport, { height: innerHeight - kb, offsetTop: kb });
-    visualViewport.dispatchEvent(new Event('resize'));
-  }, open);
-  await toetsenbord(true);
-  await page.waitForTimeout(300);
-  const o = await onder();
-  expect(o.inVenster).toBe(true);
-  expect(o.kleur).toContain(o.venster);
-  await page.mouse.click(190, page.viewportSize().height - 40);
-  await expect(page.locator('.sheet-backdrop.open')).toHaveCount(1);   // een tik daar sluit het venster niet
-  await toetsenbord(false);
-  await expect(page.locator('.sheet-under')).toHaveCount(0);
+  await expect(page.locator('#pasteText')).toBeFocused();
+  expect(await lijst()).toBe('0');
+  expect(await page.evaluate(() => document.querySelector('#view').innerText)).toContain('RECEPT 01');   // wel te lezen: bewaren in het bewerkscherm leest de tekst zo
+  await page.evaluate(() => document.activeElement.blur());
+  expect(await lijst()).toBe('1');
+  await page.focus('#pasteText');
+  await page.evaluate(() => document.querySelector('.sheet-backdrop').remove());   // venster weg terwijl je nog typt
+  expect(await lijst()).toBe('1');
+  expect(await page.evaluate(() => scrollY)).toBe(y);
   noErrors(errors);
 });

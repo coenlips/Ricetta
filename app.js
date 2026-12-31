@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.86.2 · 31 december 2026';
+const APP_VERSION = '1.86.3 · 31 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -1700,6 +1700,9 @@ const COOK_FS = [0.8, 0.9, 1, 1.15, 1.3, 1.5], COOK_FS_KEY = 'ricetta-cook-fs';
 // iPad/laptop: kruisje helemaal rechts om de kookstand te verlaten (in plaats van het pijltje links)
 { const x = document.createElement('button'); x.className = 'icon-btn cook-close'; x.id = 'cookClose'; x.setAttribute('aria-label', tt('Kookstand sluiten')); x.title = tt('Kookstand sluiten');
   x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>'; x.onclick = () => setCookMode(false); $('#cookOff').after(x); }
+// iPhone: rood terugpijltje links naast Ingrediënten/Bereiding om de kookstand te verlaten (iPad heeft het kruisje)
+{ const b = document.createElement('button'); b.type = 'button'; b.className = 'cook-back'; b.id = 'cookBack'; b.setAttribute('aria-label', tt('Kookstand sluiten')); b.title = tt('Kookstand sluiten');
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'; b.onclick = () => setCookMode(false); $('#cookSwitch').prepend(b); }
 WIDE_MQ.addEventListener('change', () => { const [, pg, , sb] = (location.hash || '#/').split('/'); updateTabs(pg, sb); });
 $('#cookOff').addEventListener('click', () => setCookMode(false));
 document.querySelectorAll('#cookSwitch [data-tab]').forEach(b => b.addEventListener('click', () => {

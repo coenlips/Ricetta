@@ -1463,6 +1463,15 @@ body[data-page=book] .topbar { background-color: var(--bg); }
 @media (min-width: 900px) { .cook-switch { display: none !important; } }
 /* Schakelknop staat al op zijn vaste plek (2px onder de kopbalk geschoven, net als bij sticky), dus hij beweegt niet bij scrollen */
 .cook-switch { margin-top: -2px; }
+/* iPhone: rood terugpijltje links van de schakelknop; de schakelknop is daardoor iets smaller */
+.cook-back { display: none; }
+@media (max-width: 699px) {
+  .cook-switch:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .cook-switch .segmented { flex: 1; min-width: 0; margin: 0; }
+  .cook-back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -2px 0 -2px -12px; color: var(--accent); }
+  .cook-back svg { width: 28px; height: 28px; stroke-width: 2.4; }
+  .cook-back:active { opacity: .55; }
+}
 
 /* ---------- Inlogscherm: op je beginscherm zetten ---------- */
 .install-card { background: var(--surface); outline: 3px double var(--teal); outline-offset: -6px; padding: 18px 20px 14px; margin: 0 0 22px; text-align: left; }
@@ -3111,7 +3120,7 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 .acc-pop .acc-ver { display: block; text-align: center; margin: 2px -18px 0; padding: 10px 18px 6px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 13px; text-decoration: none; }
 .acc-pop .acc-ver:active { color: var(--accent); }
 
-/* iPhone kookstand: geen terugpijl meer (terug met omlaag trekken of de koksmuts) */
+/* iPhone kookstand: geen terugpijl in de kopbalk (die staat naast Ingrediënten/Bereiding) */
 @media (max-width: 699px) { body.cook #backBtn { display: none !important; } }
 
 /* iPhone: een lopende kookwekker staat klein in de kopbalk: rechts naast het logo, en in de kookstand links

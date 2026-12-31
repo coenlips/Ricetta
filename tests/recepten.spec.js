@@ -492,6 +492,31 @@ test('Eet smakelijk na de laatste stap, niet als animaties uit staan', async ({ 
   noErrors(errors);
 });
 
+test('kookstand: rood terugpijltje naast Ingrediënten/Bereiding sluit de kookstand; op de iPad het kruisje', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/r/x1'; });
+  await page.locator('body > .cook-fab').click();
+  const back = page.locator('#cookBack'), seg = page.locator('#cookSwitch .segmented');
+  await expect(back).toBeVisible();
+  const b = await back.boundingBox(), s = await seg.boundingBox();
+  expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(b.x + b.width).toBeLessThanOrEqual(s.x);
+  expect(s.x + s.width).toBeLessThanOrEqual(page.viewportSize().width - 16);
+  await page.locator('#cookSwitch [data-tab=steps]').click();
+  await page.waitForTimeout(300); await page.screenshot({ path: 'test-results/kookstand-terugpijltje.png' });
+  await back.click();
+  await expect.poll(() => page.evaluate(() => document.body.classList.contains('cook'))).toBe(false);
+  await expect(page.locator('#cookSwitch')).toBeHidden();
+  expect(await page.evaluate(() => location.hash)).toBe('#/r/x1');
+  // iPad staand: geen dubbele knop, daar staat het kruisje
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await page.evaluate(() => setCookMode(true));
+  await expect(seg).toBeVisible();
+  await expect(back).toBeHidden();
+  await expect(page.locator('#cookClose')).toBeVisible();
+  noErrors(errors);
+});
+
 test('vergrootglas: zoekveld krijgt meteen focus, dichtklappen haalt de focus weg', async ({ page }) => {
   const errors = await openApp(page);
   const open = await page.getAttribute('#filterToggle', 'aria-expanded');

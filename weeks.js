@@ -636,7 +636,7 @@ const Weeks = (() => {
     const wait = t => { body.innerHTML = `<div id="pdfWait">${loaderHtml(t)}</div>`; };
     const fail = err => { if (s.el.isConnected) body.innerHTML = `<p class="sync-msg">${esc(err.message)}</p>`; };
     s.$('#wsWa').onclick = () => setTimeout(s.close, 400);
-    s.$('#wsImg').onclick = async () => { wait(tt('Foto maken…')); try { Menus.showFile(s, await RecipePdf.weekImage(data(), { url: APP_URL(), from }), `${slug}.jpg`, tt('Je week is klaar als foto.'), true, name); } catch (err) { fail(err); } };
+    s.$('#wsImg').onclick = async () => { wait(tt('Foto maken…')); try { Menus.showFile(s, await RecipePdf.weekImage(data(), { url: APP_URL(), from }), `${slug}.jpg`, tt('Je week is klaar als foto.'), true, name, name); } catch (err) { fail(err); } };
     s.$('#wsCopy').onclick = async () => { try { await navigator.clipboard.writeText(text); toast(tt('Tekst gekopieerd')); setTimeout(s.close, 400); } catch { toast(tt('Kopiëren lukte niet')); } };
     if (s.$('#wsMore')) s.$('#wsMore').onclick = async () => { try { await navigator.share({ title: name, text }); s.close(); } catch { /* geannuleerd */ } };
     const pdf = async all => {

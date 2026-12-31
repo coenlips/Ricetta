@@ -635,13 +635,13 @@ ${blocks.join('\n\n---\n\n')}
   }
 
   // Een gemaakte foto of pdf laten zien, met de knoppen om hem te delen of te bewaren (menu en weekplanning)
-  function showFile(s, blob, name, text, img, title) {
+  function showFile(s, blob, name, text, img, title, alt = '') {
     if (!s.el.isConnected) return;
     const file = new File([blob], name, { type: img ? 'image/jpeg' : 'application/pdf' }), href = URL.createObjectURL(blob);
     s.$('#pdfBody').innerHTML = `
       <p class="acc-sheet-text">${text}</p>
       ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} ${tt('Delen…')}</button>` : ''}
-      ${img ? `<img class="mk-img" src="${href}" alt="${esc(title || tt('Menukaart'))}">` : ''}
+      ${img ? `<img class="mk-img" src="${href}" alt="${esc(alt || tt('Menukaart'))}">` : ''}
       <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${img ? `${ICONS.camera} ${tt('Afbeelding bekijken of bewaren')}` : `${ICONS.pdf} ${tt('Pdf bekijken of bewaren')}`}</a>`;
     const send = s.$('#pdfSend');
     if (send) send.onclick = async () => { try { await navigator.share({ files: [file], title }); s.close(); } catch { /* geannuleerd */ } };

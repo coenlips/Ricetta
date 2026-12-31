@@ -226,3 +226,14 @@ test('noodrem of intussen gestopt: een nieuwe week is gewoon van jezelf', async 
   await sync(a); expect(await nieuweWeek(a, async p => { await expect(p.locator('#wkShared')).toBeChecked(); await p.evaluate(() => Omgeving.leave()); })).toMatch(/^__week-/);
   expect(a.fouten).toEqual([]);
 });
+
+test('omzetten zonder internet met een nieuwe begindatum: er verandert niets', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne');
+  const w = await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
+  const start = () => a.evaluate(async id => (await DB.get(id)).start, w), was = await start();
+  await a.context().setOffline(true);
+  await a.locator('[data-wkedit]').click(); await a.waitForTimeout(450); await a.locator('.sp-sw').click(); await a.locator('.sheet button', { hasText: /^13$/ }).click(); await a.locator('#wkGo').click();
+  await expect(a.locator('#toast')).toContainText('alleen met internet');
+  await a.locator('.sheet [data-close]').first().click(); await expect(a.locator('.sheet')).toHaveCount(0);
+  expect(await start()).toBe(was);
+});

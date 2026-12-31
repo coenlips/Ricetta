@@ -142,11 +142,12 @@ const Plannen = (() => {
   Omgeving.onChange = async () => { await loadRecipes(); await Weeks.remote(); await Menus.remote(); };
   const gone = new Map();   // week → wie hem weghaalde
   Omgeving.onGone = (id, om, lost) => {
-    gone.set(id, { n: om.by === me() ? '' : nameById(om.by), priv: !om.base });   // zonder inhoud: de maker houdt hem voortaan voor zichzelf
+    gone.set(id, { n: om.by === me() ? '' : nameById(om.by), priv: !om.base, old: om.at < Date.now() - 29 * 864e5 });   // zonder inhoud: de maker houdt hem voortaan voor zichzelf
     if (lost && !Weeks.isOpen(id)) goneToast(id);
   };
   function goneToast(id) {
-    const { n = '', priv = false } = gone.get(id) || {};
+    const { n = '', priv = false, old = false } = gone.get(id) || {};
+    if (priv && old) return toast(tt('Deze week is er niet meer'));   // lang geleden verwijderd
     if (priv) return toast(n ? tt('{n} houdt deze week voortaan voor zichzelf', { n }) : tt('Deze week is nu alleen van jou'));
     toast(n ? tt('{n} heeft deze week verwijderd', { n }) : tt('Deze week is op een ander toestel verwijderd'), { label: tt('Terughalen'), fn: () => bringBack(id) });
   }

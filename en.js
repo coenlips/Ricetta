@@ -1770,4 +1770,5 @@ const I18N_EN = {
   "{n} houdt deze week voortaan voor zichzelf": "{n} is keeping this week to themselves from now on",
   "Deze week is nu alleen van jou": "This week is now yours alone",
   "Staat even uit": "Temporarily unavailable",
+  "Deze week is er niet meer": "This week no longer exists",
 };

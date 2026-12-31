@@ -162,7 +162,13 @@ const Weeks = (() => {
     s.$('#wkGo').onclick = async () => {
       if (busy) return; busy = true;   // dubbel tikken maakt geen twee weken
       const env = plan();   // intussen gestopt op een ander toestel? Dan is een nieuwe week gewoon van jezelf
-      if (w) { await change(w, x => { x.start = start; }); let id = w.id; if (env && shared !== was) { try { id = await move(w, shared); } catch (err) { busy = false; return toast(err.message); } } s.close(); const h = hashOf(id); if (location.hash === h) route(); else location.hash = h; return; }   // op de iPad staat hij soms alleen naast de lijst: dan zijn eigen adres, anders komt er een ander menu in beeld
+      if (w) {
+        let id = w.id;
+        if (env && shared !== was) {   // omzetten kan even duren: tot die tijd niets anders doen met deze week
+          const all = [...s.el.querySelectorAll('.sheet button:not([data-close]), .sheet input')], go = s.$('#wkGo'); all.forEach(b => { b.disabled = true; }); go.textContent = tt('Bezig…');
+          try { id = await move(w, shared, start); } catch (err) { busy = false; all.forEach(b => { b.disabled = false; }); go.textContent = tt('Bewaar'); return toast(err.message); }
+        } else await change(w, x => { x.start = start; });
+        s.close(); const h = hashOf(id); if (location.hash === h) route(); else location.hash = h; return; }   // op de iPad staat hij soms alleen naast de lijst: dan zijn eigen adres, anders komt er een ander menu in beeld
       const x = { id: env && shared ? Omgeving.W + Omgeving.newId() : PRE + uid(), type: 'week', start, persons: copy ? copy.persons : persons, later: [], createdAt: Date.now(),
         days: Array.from({ length: 7 }, (_, i) => { const d = copy && copy.days[i]; return { id: uid(), persons: d ? d.persons : persons, dishes: d ? d.dishes.filter(y => entries({ dishes: [y] }).length).map(({ shop, ...y }) => y) : [] }; }) };
       try { if (!(env && shared)) await Omgeving.own(x); await DB.put(x); await all(); } catch (err) { busy = false; return toast(err.message); }
@@ -173,12 +179,12 @@ const Weeks = (() => {
   }
 
   // Een week van jezelf voortaan samen, of andersom. Eerst staat de nieuwe er, dan pas gaat de oude weg. Geeft het nieuwe nummer.
-  async function move(w, shared) {
+  async function move(w, shared, start) {
     await queue;
-    if (!await Omgeving.fresh()) throw new Error(tt('Dit kan alleen met internet. Probeer het straks opnieuw.'));   // eerst alles van de ander binnen: na het omzetten is het bij de server echt weg
+    if (!await Omgeving.fresh()) throw new Error((navigator.onLine !== false && Omgeving.error) || tt('Dit kan alleen met internet. Probeer het straks opnieuw.'));   // eerst alles van de ander binnen: na het omzetten is het bij de server echt weg
     const now = await DB.get(w.id); if (!now || now.deleted) throw new Error(tt('Deze week is op een ander toestel verwijderd'));
     const { om, draft, fromUser, updatedAt, ...rest } = JSON.parse(JSON.stringify(clean(now)));
-    const x = { ...rest, id: shared ? Omgeving.W + Omgeving.newId() : PRE + uid() };
+    const x = { ...rest, start, id: shared ? Omgeving.W + Omgeving.newId() : PRE + uid() };
     if (!shared) await Omgeving.own(x);
     await DB.put(x);
     if (shared) {

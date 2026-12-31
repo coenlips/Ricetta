@@ -610,7 +610,7 @@ const Importer = (() => {
 
   function openSheet(opts = {}) {
     // Zelfde opzet als het deelmenu: bovenaan de meest gebruikte manier, daaronder een rij knoppen
-    const opt = (id, icon, label, tag = 'button type="button"', extra = '') => `<${tag} class="share-opt" id="${id}">${extra}<span class="share-ic">${icon}</span><span class="share-lb">${label}</span></${tag.split(' ')[0]}>`;
+    const opt = (id, icon, label, tag = 'button type="button"') => `<${tag} class="share-opt" id="${id}"><span class="share-ic">${icon}</span><span class="share-lb">${label}</span></${tag.split(' ')[0]}>`;
     const wrap = document.createElement('div');
     wrap.className = 'sheet-backdrop';
     wrap.innerHTML = `
@@ -632,11 +632,15 @@ const Importer = (() => {
 
         <p class="people-head share-other">${tt('Op een andere manier')}</p>
         <div class="share-opts" id="addOpts">
-          ${opt('shotPick', ICONS.image, tt('Afbeelding'), 'label', '<input type="file" accept="image/*" multiple id="shotInput" hidden>')}
-          ${opt('shotPaste', ICONS.pasteImage, tt('Plak'), `button type="button" aria-label="${tt('Plak screenshot')}"`)}
+          ${opt('showShot', ICONS.image, tt('Afbeelding'), 'button type="button" aria-expanded="false" aria-controls="partShot"')}
           ${opt('showText', ICONS.pdf, tt('Tekst'), 'button type="button" aria-expanded="false" aria-controls="partText"')}
           ${opt('manualBtn', ICONS.edit, tt('Leeg recept'))}
         </div>
+
+        <section class="add-part" id="partShot" hidden>
+          <label class="btn ghost" id="shotPick"><input type="file" accept="image/*" multiple id="shotInput" hidden>${tt('Kies foto')}</label>
+          <button type="button" class="btn ghost" id="shotPaste" aria-label="${tt('Plak screenshot')}">${tt('Plak')}</button>
+        </section>
 
         <section class="add-part" id="partText" hidden>
           <p class="add-help">${tt('Open het recept in Safari, selecteer de tekst en kies <strong>Kopieer</strong>. De hele pagina mag ook: menu\'s, reclame en knoppen haalt Ricetta er zelf uit. Een foto kun je daarna in het bewerkscherm plakken met <strong>Plak</strong>.')}</p>
@@ -652,8 +656,14 @@ const Importer = (() => {
     const close = () => { gone = true; wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 200); };
     const msg = (text, kind = '') => { const m = $$('#addMsg'); m.hidden = !text; m.className = 'add-msg ' + kind; m.innerHTML = text; };
     const busy = on => { $$('#fetchBtn').disabled = on; $$('#fetchBtn').textContent = on ? tt('Bezig…') : tt('Toevoegen'); };
-    const toggleText = on => { $$('#partText').hidden = !on; $$('#showText').setAttribute('aria-expanded', on); };
-    const showText = (focus = true) => { toggleText(true); if (focus) $$('#pasteText').focus(); };
+    // Onder de knoppen staat hooguit één deel open: '#partShot', '#partText' of niets
+    const showPart = id => {
+      for (const [btn, part] of [['#showShot', '#partShot'], ['#showText', '#partText']]) {
+        $$(part).hidden = part !== id; $$(btn).setAttribute('aria-expanded', part === id);
+      }
+      if (id) $$(id).scrollIntoView({ block: 'nearest' });
+    };
+    const showText = (focus = true) => { showPart('#partText'); if (focus) $$('#pasteText').focus(); };
     const openDraft = draft => {
       delete draft.imageUrl; delete draft.foundSections; delete draft.fromScreenshot;
       if (link && !draft.source) draft.source = link;
@@ -673,7 +683,8 @@ const Importer = (() => {
     if (opts.url) $$('[name=url]').value = opts.url;
     if (opts.message) { msg(opts.message, 'warn'); showText(); $$('#addMsg').scrollIntoView({ block: 'nearest' }); }   // op een kleine telefoon schuift het plakveld de melding anders uit beeld
     $$('#manualBtn').onclick = () => { close(); location.hash = '#/new'; };
-    $$('#showText').onclick = () => { if ($$('#partText').hidden) showText(); else toggleText(false); };
+    $$('#showText').onclick = () => { if ($$('#partText').hidden) showText(); else showPart(); };
+    $$('#showShot').onclick = () => showPart($$('#partShot').hidden ? '#partShot' : null);
 
     const go = async () => {
       if ($$('#fetchBtn').disabled) return;   // al bezig
@@ -722,7 +733,7 @@ const Importer = (() => {
     const fromShots = async blobs => {
       if (shotBusy || !blobs.length) return;
       shotBusy = true; msg('');
-      $$('#addOpts').classList.add('busy');
+      $$('#partShot').classList.add('busy');
       try {
         const text = await ocrImages(blobs, t => msg(esc(t)));
         const draft = fromPaste(text);
@@ -739,7 +750,7 @@ const Importer = (() => {
       } catch (e) {
         msg(esc(e.message || tt('Het lezen van de screenshot lukte niet.')), 'bad');
       } finally {
-        shotBusy = false; $$('#addOpts')?.classList.remove('busy');
+        shotBusy = false; $$('#partShot')?.classList.remove('busy');
       }
     };
     $$('#shotInput').addEventListener('change', e => fromShots([...e.target.files]));
@@ -753,7 +764,7 @@ const Importer = (() => {
         }
         if (!blobs.length) return msg(tt('Er staat geen screenshot op het klembord. Maak een screenshot, tik erop en kies Kopieer.'), 'warn');
         fromShots(blobs);
-      } catch { msg(tt('Plakken lukt hier niet; kies de screenshot met Afbeelding.'), 'warn'); }
+      } catch { msg(tt('Plakken lukt hier niet; kies de screenshot met Kies foto.'), 'warn'); }
     };
     const onPaste = e => {
       if (!document.body.contains(wrap)) return document.removeEventListener('paste', onPaste);

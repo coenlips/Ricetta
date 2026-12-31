@@ -26,12 +26,12 @@ test('Toevoegen is altijd vol rood; leeg tikken zet alleen de cursor in het veld
   noErrors(errors);
 });
 
-test('knoppen staan links, met rechts plaats voor een vijfde', async ({ page }) => {
+test('knoppen staan links, met rechts plaats voor meer knoppen', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#addOpts .share-lb')).toHaveText(['Afbeelding', 'Plak', 'Tekst', 'Leeg recept']);
+  await expect(page.locator('#addOpts .share-lb')).toHaveText(['Afbeelding', 'Tekst', 'Leeg recept']);
   const { left, right, laatste, breed } = await page.evaluate(() => {
     const o = document.querySelector('#addOpts').getBoundingClientRect(), b = [...document.querySelectorAll('#addOpts .share-opt')].map(x => x.getBoundingClientRect());
-    return { left: b[0].left - o.left, right: o.right, laatste: b[3].right, breed: b[0].width };
+    return { left: b[0].left - o.left, right: o.right, laatste: b.at(-1).right, breed: b[0].width };
   });
   expect(left).toBeLessThan(2);
   expect(right - laatste).toBeGreaterThanOrEqual(breed);
@@ -124,5 +124,27 @@ test('vanuit het postvak: link ingevuld, melding zichtbaar en het tekstvak open'
   await expect(page.locator('#partText')).toBeVisible();
   await expect(page.locator('#showText')).toHaveAttribute('aria-expanded', 'true');
   expect(await opacity(page)).toBe(1);
+  noErrors(errors);
+});
+
+test('Afbeelding: kies daarna Kies foto of Plak; er staat maar één deel tegelijk open', async ({ page }) => {
+  const errors = await open(page);
+  await expect(page.locator('#partShot')).toBeHidden();
+  await page.click('#showShot');
+  await expect(page.locator('#partShot .btn')).toHaveText(['Kies foto', 'Plak']);
+  await expect(page.locator('#shotPaste')).toBeInViewport({ ratio: 1 });
+  const kiezer = page.waitForEvent('filechooser');
+  await page.click('#shotPick');
+  expect((await kiezer).isMultiple()).toBe(true);
+  await page.click('#showText');
+  await expect(page.locator('#partShot')).toBeHidden();
+  await expect(page.locator('#showShot')).toHaveAttribute('aria-expanded', 'false');
+  await page.click('#showShot');
+  await expect(page.locator('#partText')).toBeHidden();
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read: async () => [] } }));
+  await page.click('#shotPaste');
+  await expect(page.locator('#addMsg')).toContainText('geen screenshot op het klembord');
+  await page.click('#showShot');
+  await expect(page.locator('#partShot')).toBeHidden();
   noErrors(errors);
 });

@@ -2943,7 +2943,8 @@ body.cook .ing-ref { background: linear-gradient(transparent 60%, rgb(95 163 160
 /* iPhone: veegstrook met de recepten van het menu (zoals de klantkaarten) */
 .mr-rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 16px 10px; scroll-padding-left: 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .mr-rail::-webkit-scrollbar { display: none; }
-.mr-card { flex: 0 0 calc(100% - 80px); scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; gap: 14px; box-sizing: border-box; padding: 6px 16px 6px 2px; margin-right: 16px; border: 0; border-right: 1.5px dashed var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+/* min-width: 0: anders maakt een lange naam het kaartje zo breed als het scherm en zie je het volgende gerecht niet */
+.mr-card { flex: 0 0 calc(100% - 80px); min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; gap: 14px; box-sizing: border-box; padding: 6px 16px 6px 2px; margin-right: 16px; border: 0; border-right: 1.5px dashed var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
 .mr-card img, .mr-tx { opacity: .5; transition: opacity .2s; }   /* het bolletje op de foto blijft wel goed leesbaar */
 .mr-card:last-child { border-right: 0; margin-right: 0; }
 :is(.mr-card.on, .mr-card.near) :is(img, .mr-tx) { opacity: 1; }
@@ -2962,7 +2963,7 @@ a.mm-dish .ph { position: relative; }
 .mm-dish .mr-badge.ok { padding: 0 4px; }
 .mm-dish .mr-badge svg { width: 20px; height: 20px; }
 .mr-card small { font: 500 11px var(--font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--mustard); }
-.mr-card b { font: 400 22px/1.05 var(--font-title); letter-spacing: .03em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-card b { font: 400 22px/1.05 var(--font-title); letter-spacing: .03em; text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .mr-card.on b { color: var(--accent); }
 .mr-bar ~ .photo-col .hero { margin-top: 0; }
 /* De menunaam en de strook blijven bovenin staan bij scrollen; in de kookstand staan de knoppen Ingrediënten/Bereiding eronder */
@@ -2973,10 +2974,13 @@ body > .mr-bar + .cook-switch { margin-top: 0; }
 .mr-menu { display: flex; align-items: center; gap: 8px; padding: 10px 16px 0; color: var(--text); text-decoration: none; }
 .mr-menu svg { width: 20px; height: 20px; flex: none; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mr-menu b { font: 400 22px/1 var(--font-title); letter-spacing: .04em; text-transform: uppercase; padding-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Hoeveel kaartjes passen hangt af van de breedte van de balk zelf; er steekt altijd een stukje van het volgende uit */
+.mr-bar { container-type: inline-size; }
+@container (min-width: 560px) { .mr-card { flex-basis: calc((100% - 106px) / 2); } }
+@container (min-width: 960px) { .mr-card { flex-basis: calc((100% - 132px) / 3); } }
 /* iPad staand: de inhoud van de balk lijnt uit met de pagina */
 @media (min-width: 700px) {
   body > .mr-bar { padding: 0 max(0px, calc(50vw - 360px)); }
-  .mr-card { flex-basis: 340px; }
 }
 /* iPad liggend en laptop: in de rechterkolom naast de vaste foto; in de kookstand over de hele breedte boven beide kolommen */
 @media (min-width: 900px) {
@@ -4087,3 +4091,31 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .wk-copy small { font-size: 14px; color: var(--muted); }
 .wk-copy .wk-mini { justify-content: flex-start; gap: 6px; margin-top: 10px; }
 .wk-mini img { flex: 0 1 38px; min-width: 0; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+
+/* Weekplanning: een week van iemand anders */
+.wk-in .wk-t small { color: var(--muted); font: inherit; font-size: 15px; text-transform: none; letter-spacing: 0; }
+.wk-in .wk-rows { margin-top: 10px; }
+.wk-msg { margin: 14px 0; font-size: 17px; font-style: italic; overflow-wrap: anywhere; }
+
+.wk-done { flex: none; margin: 10px 0 0; }
+.wk-kbx { display: none; }
+.wk-day.kb .wk-kbx { display: block; }
+.wk-day.kb .wk-done { display: none; }
+.wk-save { flex: none; min-height: 40px; width: auto; margin: 0 0 0 8px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet.tall.wk-day { grid-template-rows: 48px auto auto minmax(0, 1fr) auto; }
+  .wk-day .wk-done { grid-area: 5 / 1 / 6 / 5; margin: 0; min-height: 46px; }
+}
+
+/* Meerdere gerechten op een dag: een opsomming, zodat je ziet waar het volgende begint */
+.wk-ph.two + .wk-t b { position: relative; padding-left: 13px; }
+.wk-ph.two + .wk-t b + b { margin-top: 5px; }
+.wk-ph.two + .wk-t b::before { content: ''; position: absolute; left: 0; top: .45em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.wk-ph.two + .wk-t small { display: block; margin-top: 3px; padding-left: 13px; }
+.wk-ttl { display: flex; align-items: center; gap: 12px; }
+.wk-span { flex: none; display: grid; gap: 2px; font: 500 14px/1 var(--font-label); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wk-span i { font-style: normal; }
+.wk-bar .wk-span { margin-left: 10px; font-size: 13px; }
+.wk-board .wk-span { font-size: 17px; }
+.wk-ph.two + .wk-t b { -webkit-line-clamp: 3; }
+@media (max-width: 359.98px) { .wk-rb { gap: 8px; } .wk-ph, .wk-plus { width: 56px; } .wk-t b { font-size: 15px; } }

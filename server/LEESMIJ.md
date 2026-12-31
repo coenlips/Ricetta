@@ -48,6 +48,9 @@ bestand `html`) naar `api.php?action=inbox_add`; de server haalt er het recept e
 de al uitgelezen gegevens als JSON (`key`, `data`). De app haalt ze op met `inbox_list` en verwijdert ze na bewaren met `inbox_delete`.
 De tabel `recepten_inbox` wordt vanzelf aangemaakt. Het postvak houdt maximaal 50 recepten per gebruiker vast.
 
+Ook wat gebruikers elkaar sturen komt in het postvak: een recept (`send_recipe`) of een hele week met de recepten erbij (`send_week`).
+Een week gaat alleen naar apps vanaf versie 1.88 (`inbox_list` met `v` 3); in een oudere app blijft hij liggen tot die is bijgewerkt.
+
 ## Mensen die elkaar kennen
 
 Bij delen zien gebruikers alleen de namen van mensen met wie ze verbonden zijn (tabel `recepten_contacts`, altijd in beide richtingen).

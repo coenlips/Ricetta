@@ -245,7 +245,8 @@ const Menus = (() => {
     const menus = sortMenus([...await all(), ...(await Weeks.all()).map(Weeks.asItem)]);
     if (isStale(seq)) return;
     document.querySelectorAll('body > .page-fab').forEach(b => b.remove());   // opnieuw getekend zonder van pagina te wisselen (filter)
-    const m = (id && menus.find(x => x.id === id)) || (!id && !one && menus.find(inFilter)) || null;
+    const m = (id && menus.find(x => x.id === id)) || (!id && !one && menus.find(x => inFilter(x) && !(x.week && Weeks.viewMode() === 'land'))) || null;
+    // Een grote iPhone liggend toont een week schermvullend: zonder adres dan de lijst laten zien, niet meteen weer de week
     if (id && !m) { location.replace('#/menus'); return; }
     if (m && m.week) return renderWeek(view, menus, m, one);
     if (one && m) {
@@ -300,19 +301,20 @@ const Menus = (() => {
   function renderWeek(view, menus, m, one) {
     const w = m.week, mode = Weeks.viewMode(), label = tt('Week aanpassen'), btn = cls => `<button type="button" class="${cls}" data-wkedit aria-label="${label}" title="${label}">${ICONS.edit}</button>`,
       ib = (attr, l, icon) => `<button type="button" class="icon-btn" ${attr} aria-label="${l}" title="${l}">${icon}</button>`,
+      save = `<button type="button" class="btn small wk-save" data-wksave>${tt('Bewaar')}</button>`,
       acts = ib('data-wkshop', tt('Boodschappen op de lijst zetten'), ICONS.basketPlus) + ib('data-wkshare', tt('Week delen'), ICONS.share);
     if (mode === 'land') {   // iPhone liggend: eigen smalle balk, zonder kopbalk en tabbladen
       document.body.dataset.page = 'week';
       setHeader({ title: Weeks.title(w), back: true, timer: false });
-      view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn'), mode);
+      view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn') + save, mode);
     } else if (one) {
       setHeader({ title: Weeks.title(w), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge();
       const grid = mode === 'grid';   // iPad staand: het potlood staat naast de titel, onderin staat de strook met recepten
       if (!grid) document.body.insertAdjacentHTML('beforeend', btn('page-fab'));
-      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${grid ? '' : `<span class="crumb-acts">${acts}</span>`}</div>${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') : '', mode)}</div>`;
+      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${grid ? '' : `<span class="crumb-acts">${acts}${save}</span>`}</div>${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') + save : '', mode)}</div>`;
     } else {
       setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
-      if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn'), mode);
+      if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn') + save, mode);
       else {
         view.innerHTML = `<div class="mm">${stripHtml(menus, m.id)}${Weeks.mainHtml(w, `<a class="wk-all" href="${Weeks.hashOf(w.id, true)}">${tt('Hele week')}</a>${acts}${btn('icon-btn')}`, mode)}</div>`;
         bindStrip(view, null, false, m.id, menus);
@@ -602,7 +604,7 @@ ${blocks.join('\n\n---\n\n')}
         if (!rs.length) return '';
         return `<div class="shop-group">
           <div class="shop-head mx-shop-head"><span class="mx-shop-title">${o.days && !gr.sub ? `<small class="wk-sd">${esc(gr.course)}</small>` : ''}<b>${esc(gr.title)}</b>${gr.sub ? `<small>${esc(gr.sub)}</small>` : ''}${gr.item ? `<small>${tt('Zonder recept')}</small>` : ''}${gr.was ? `<small>${tt('Al op je lijst gezet')}</small>` : ''}</span>
-            ${gr.item && !gr.count ? '' : `<span class="stepper shop-stepper" aria-label="${gr.item ? tt('Aantal') : tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${gr.item ? tt('Minder') : tt('Minder porties')}">−</button><span>${gr.item ? '' : ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${gr.item ? tt('Meer') : tt('Meer porties')}">+</button></span>`}</div>
+            ${gr.item && !gr.count ? '' : `<span class="stepper shop-stepper" aria-label="${gr.item ? tt('Aantal') : tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${gr.item ? tt('Minder') : tt('Minder porties')}">−</button><span>${ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${gr.item ? tt('Meer') : tt('Meer porties')}">+</button></span>`}</div>
           ${rs.map(x => `<button type="button" class="shop-row${x.buy ? ' on' : ''}" data-k="${esc(x.key)}" role="checkbox" aria-checked="${x.buy}">
             <span class="tick" aria-hidden="true">${x.buy ? '✓' : ''}</span><span class="shop-text"><span class="shop-name">${esc(textOf(x))}</span>${x.home && !x.buy ? `<small>${tt('meestal in huis')}</small>` : ''}</span></button>`).join('')}
         </div>`;

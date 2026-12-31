@@ -113,7 +113,7 @@ const Omgeving = (() => {
     for (const x of dishesIn(rec)) if (x.item === undefined && !String(x.id ?? x.dish).startsWith(R)) m.set(await rOf(x), String(x.id ?? x.dish));
     return m;
   }
-  const dishesIn = rec => rec.deleted ? [] : rec.days ? [...rec.days.flatMap(d => d.dishes || []), ...(rec.later || [])] : rec.dishes || [];
+  const dishesIn = rec => (rec.deleted ? [] : rec.days ? [...rec.days.flatMap(d => d?.dishes || []), ...(rec.later || [])] : rec.dishes || []).filter(Boolean);
 
   /* ---------- Stand op dit toestel ---------- */
 
@@ -175,7 +175,10 @@ const Omgeving = (() => {
   async function restore(id) {
     const now = await lock(id, async () => { const cur = await rawGet(id); if (cur?.deleted && cur.om.wait === 'weg') { await rawPut(alive(cur)); return true; } return cur?.deleted ? cur : true; });
     if (now === true) { soon(0); return; }
-    try { await call('omg_restore', { doc: docId(id) }); } catch (e) { if (e.status !== 410 || now.om.rev) throw e; }   // nummer 0: de server heeft het nooit gehad
+    try { await call('omg_restore', { doc: docId(id) }); } catch (e) {
+      if (e.status !== 410) throw e;
+      if (now.om.rev) { await lock(id, async () => { const cur = await rawGet(id); if (cur?.deleted) await rawPut({ ...cur, om: { ...cur.om, priv: true } }); }); throw e; }   // niet meer terug te halen: ook uit Onlangs verwijderd. Nummer 0: de server heeft het nooit gehad
+    }
     await lock(id, async () => { const cur = await rawGet(id); if (cur?.deleted && (cur.days || cur.dishes)) await rawPut(alive(cur)); });
     await sync();
   }
@@ -339,7 +342,7 @@ const Omgeving = (() => {
   }
   // Elk gerecht in een week of diner vervangen; null haalt het weg
   async function eachDish(rec, fn) {
-    const all = async l => (await Promise.all((l || []).map(fn))).filter(Boolean);
+    const all = async l => (await Promise.all((l || []).filter(Boolean).map(fn))).filter(Boolean);
     if (rec.days) { for (const d of rec.days) d.dishes = await all(d.dishes); rec.later = await all(rec.later); } else rec.dishes = await all(rec.dishes);
   }
   // Een recept dat ik zelf niet heb, wordt een eigen gerecht: een naam met foto

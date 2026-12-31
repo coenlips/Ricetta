@@ -138,7 +138,7 @@ const Plannen = (() => {
         name.blur(); await Omgeving.kick(id); refresh(); draw(); toast(tt('{n} doet niet meer mee', { n }));
       }));
       if (s.$('#spMore')) s.$('#spMore').onclick = () => { name.blur(); more = true; draw(); };
-      if (s.$('#spBin')) s.$('#spBin').onclick = () => { s.close(); openBin(); };
+      if (s.$('#spBin')) s.$('#spBin').onclick = e => { s.close(); openBin(e); };
       if (s.$('#spGo')) { act(s, s.$('#spGo'), async () => { if (sel.size) { await ask(sel); sel = new Set(); more = false; draw(); } }); const ready = () => { const go = s.$('#spGo'); if (go) go.disabled = !sel.size; }; picker(s, ready, [...sel].filter(id => !env.members.some(m => m.id === id))).then(x => { sel = x; ready(); }); }   // wie je koos blijft gekozen als er intussen iets verandert
       act(s, s.$('#spStop'), async () => {
         if (!confirm(others(env).length ? tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners. De rest gaat gewoon verder.') : tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners.'))) return;
@@ -151,8 +151,8 @@ const Plannen = (() => {
   }
 
   // Wat iemand de laatste 30 dagen verwijderde
-  async function openBin() {
-    const s = sheet(tt('Onlangs verwijderd'), `<p class="acc-sheet-text">${tt('Een week of diner kun je 30 dagen lang terughalen. Dan staat het weer bij iedereen die meedoet.')}</p><ul class="sp-trash" id="spTrash"></ul>`);
+  async function openBin(e) {
+    const s = sheet(tt('Onlangs verwijderd'), `<p class="acc-sheet-text">${tt('Een week of diner kun je 30 dagen lang terughalen. Dan staat het weer bij iedereen die meedoet.')}</p><ul class="sp-trash" id="spTrash"></ul>`); Weeks.ignoreDouble(s, e);
     const day = t => new Date(t).toLocaleDateString(I18N.locale, { day: 'numeric', month: 'long' });
     const draw = async () => {
       const l = await Omgeving.trash(), ul = s.$('#spTrash'); if (!s.el.isConnected) return;

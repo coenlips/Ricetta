@@ -185,3 +185,15 @@ test('met Menu\'s open verschijnt en verdwijnt de knop vanzelf, en een diner voo
   await b.evaluate(() => Omgeving.answer(Omgeving.invited[0].id, true)); await expect(b.locator('.sp-topbtn')).toBeVisible(); await expect(b.locator('.sp-row')).toHaveCount(0);
   expect(b.fouten).toEqual([]);
 });
+
+test('onlangs verwijderd: dubbel tikken haalt niets terug, en wat de server niet meer heeft verdwijnt uit de lijst', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
+  const id = await b.evaluate(async () => { const r = (await DB.all()).find(x => Omgeving.isDoc(x.id)); await DB.remove(r.id); await Omgeving.sync(); return r.id; });
+  await omgeving(b); await b.locator('#spBin').dblclick(); await b.waitForTimeout(500); await expect(b.locator('[data-spget]')).toHaveCount(1);
+  // Zoals een oudere versie het bewaarde: de ander hield het voor zichzelf, maar dat staat er niet bij
+  await b.route(/action=omg_restore/, r => r.fulfill({ status: 410, contentType: 'application/json', body: JSON.stringify({ error: 'Dit is niet meer terug te halen.' }) }));
+  await b.locator('[data-spget]').click(); await expect(b.locator('#toast')).toContainText('niet meer terug te halen'); await expect(b.locator('#spTrash')).toContainText('niets meer');
+  expect(await b.evaluate(async i => (await DB.get(i))?.deleted, id)).toBeTruthy();
+  // Een beschadigd eigen menu zet het samen plannen niet vast
+  await b.evaluate(() => DB.rawPut({ id: '__menu-stuk', type: 'menu', kind: 'anders', title: 'Stuk', courses: [], dishes: [null], updatedAt: 1, createdAt: 1 })); await sync(b); expect(await b.evaluate(() => Omgeving.error)).toBe('');
+});

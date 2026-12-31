@@ -816,7 +816,7 @@ ${blocks.join('\n\n---\n\n')}
     };
     const persist = () => { clearTimeout(timer); timer = setTimeout(store, 300); };
     const together = () => draft && shared && !!Plannen.plan();
-    const lends = () => (m.dishes || []).some(d => Omgeving.isId(d.item ?? d.id));
+    const lends = (x = m) => (x.dishes || []).some(d => Omgeving.isId(d?.item ?? d?.id));
     const finish = async () => {
       if (draft && !together()) { delete m.draft; if (lends()) await Omgeving.own(m); }   // toch voor jezelf: een recept van een ander wordt een naam met foto
       await store();
@@ -858,7 +858,7 @@ ${blocks.join('\n\n---\n\n')}
     $('#mkCancel').onclick = async () => {
       if (busy) return; ed.stop(); clearTimeout(timer);
       if (isNew) { await DB.remove(m.id); location.hash = '#/menus'; return; }
-      delete orig.draft; await store(orig); location.hash = `#/menu/${encodeURIComponent(m.id)}`;
+      delete orig.draft; if (draft && lends(orig)) await Omgeving.own(orig); await store(orig); location.hash = `#/menu/${encodeURIComponent(m.id)}`;
     };
     const shareHtml = () => { const env = Plannen.plan(); if (!env) return '';
       return Plannen.mayMove(m) ? `<label class="sp-sw"><span><b>${esc(Plannen.nameOf(env))}</b><small id="msWho">${whoText()}</small></span><span class="switch"><input type="checkbox" id="msShared" role="switch" aria-label="${tt('Samen plannen')}"${shared ? ' checked' : ''}></span></label>`

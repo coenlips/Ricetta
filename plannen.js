@@ -13,7 +13,12 @@ const Plannen = (() => {
   const inviteName = x => String(x.name || '').trim() || tt('Samen met {n}', { n: x.by || tt('Iemand') });
   const nameById = id => (Omgeving.env?.members || []).find(m => m.id === id)?.name || '';
   const isShared = w => !!w && Omgeving.isDoc(w.id);
-  // Klein merkje bij een week die van iedereen is
+  const isMenu = id => String(id).startsWith(Omgeving.M);
+  // De omgeving om iets nieuws in te zetten; niet als het samen plannen even uitstaat
+  const plan = () => Omgeving.off ? null : Omgeving.env;
+  // Alleen wie een week of menu maakte, kan het weer voor zichzelf houden
+  const mayMove = x => !isShared(x) || !x.om?.rev || x.om.made === me();
+  // Klein merkje bij een week of menu van iedereen
   const tag = w => isShared(w) && Omgeving.env ? `<span class="sp-tag">${ICONS.people}<span>${esc(nameOf(Omgeving.env))}</span></span>` : '';
 
   /* ---------- Bovenaan Menu's ---------- */
@@ -25,7 +30,7 @@ const Plannen = (() => {
       return asks + row('data-spenv', esc(String(env.name || '').trim() || tt('Samen plannen')), Omgeving.off ? tt('Staat even uit') : Omgeving.error && o.length ? tt('Nog niet alles is verstuurd') : sub);
     }
     if (asks) return asks;
-    return Omgeving.can ? row('data-spstart', tt('Samen plannen'), tt('Maak je weken samen met een huisgenoot')) : '';
+    return Omgeving.can ? row('data-spstart', tt('Samen plannen'), tt('Maak je weken en diners samen met een huisgenoot')) : '';
   }
   const slotHtml = () => `<div class="sp-slot">${slotInner()}</div>`;
   function bind(root = document) {
@@ -67,10 +72,10 @@ const Plannen = (() => {
     } catch (e) { box.innerHTML = `<p class="people-none">${esc(shareErr(e))}</p>`; }
     return sel;
   }
-  const HOW = () => `<ul class="sp-how"><li>${tt('Een nieuwe week is vanzelf van jullie samen. Allebei kun je alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${tt('Weken die je al had, en je diners, blijven van jou alleen.')}</li><li>${tt('De ander kan de recepten in jullie weken openen, zonder jouw notities.')}</li></ul>`;
+  const HOW = () => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Allebei kun je alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${tt('Weken en diners die je al had, blijven van jou alleen.')}</li><li>${tt('De ander kan de recepten daarin openen, zonder jouw notities. Wat je bij de kookplanning van een diner invult, ziet de ander wel.')}</li></ul>`;
 
   async function openStart() {
-    const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning samen met een huisgenoot.')}</p>${HOW()}
+    const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning en je diners samen met een huisgenoot.')}</p>${HOW()}
       ${nameField('')}<p class="small-note">${tt('Mag leeg blijven. Jullie kunnen de naam later allebei veranderen.')}</p>
       <div id="spWho"><p class="people-none">${tt('Laden…')}</p></div>
       <button type="button" class="btn" id="spGo" disabled>${tt('Vraag om mee te doen')}</button><p class="small-note">${tt('Dit is een proef. Gaat er iets mis, laat het dan weten.')}</p>`);
@@ -125,7 +130,7 @@ const Plannen = (() => {
       box.querySelectorAll('[data-spback]').forEach(b => act(s, b, async () => { await Omgeving.kick(+b.dataset.spback); refresh(); draw(); }));
       if (s.$('#spGo')) { act(s, s.$('#spGo'), async () => { if (sel.size) { await ask(sel); draw(); } }); picker(s, () => { s.$('#spGo').disabled = !sel.size; }).then(x => { sel = x; }); }
       act(s, s.$('#spStop'), async () => {
-        if (!confirm(others(env).length ? tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken. De ander gaat gewoon verder.') : tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken.'))) return;
+        if (!confirm(others(env).length ? tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners. De ander gaat gewoon verder.') : tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners.'))) return;
         await Omgeving.leave(); s.close();
       });
     };
@@ -140,26 +145,48 @@ const Plannen = (() => {
     refresh();
   });
   Omgeving.onChange = async () => { await loadRecipes(); await Weeks.remote(); await Menus.remote(); };
-  const gone = new Map();   // week → wie hem weghaalde
+  const gone = new Map();   // week of menu → wie het weghaalde
   Omgeving.onGone = (id, om, lost) => {
     gone.set(id, { n: om.by === me() ? '' : nameById(om.by), priv: !om.base, old: om.at < Date.now() - 29 * 864e5 });   // zonder inhoud: de maker houdt hem voortaan voor zichzelf
-    if (lost && !Weeks.isOpen(id)) goneToast(id);
+    if (lost && !Weeks.isOpen(id) && !Menus.isOpen(id)) goneToast(id);
   };
   function goneToast(id) {
-    const { n = '', priv = false, old = false } = gone.get(id) || {};
+    const { n = '', priv = false, old = false } = gone.get(id) || {}, undo = { label: tt('Terughalen'), fn: () => bringBack(id) };
+    if (isMenu(id)) {
+      if (priv && old) return toast(tt('Dit menu is er niet meer'));
+      if (priv) return toast(n ? tt('{n} houdt dit menu voortaan voor zichzelf', { n }) : tt('Dit menu is nu alleen van jou'));
+      return toast(n ? tt('{n} heeft dit menu verwijderd', { n }) : tt('Dit menu is op een ander toestel verwijderd'), undo);
+    }
     if (priv && old) return toast(tt('Deze week is er niet meer'));   // lang geleden verwijderd
     if (priv) return toast(n ? tt('{n} houdt deze week voortaan voor zichzelf', { n }) : tt('Deze week is nu alleen van jou'));
-    toast(n ? tt('{n} heeft deze week verwijderd', { n }) : tt('Deze week is op een ander toestel verwijderd'), { label: tt('Terughalen'), fn: () => bringBack(id) });
+    toast(n ? tt('{n} heeft deze week verwijderd', { n }) : tt('Deze week is op een ander toestel verwijderd'), undo);
   }
   async function bringBack(id) {
-    try { await Omgeving.restore(id); await loadRecipes(); await Menus.remote(); toast(tt('De week is terug')); } catch (e) { toast(shareErr(e)); }
+    try { await Omgeving.restore(id); await loadRecipes(); await Menus.remote(); toast(isMenu(id) ? tt('Het menu is terug') : tt('De week is terug')); } catch (e) { toast(shareErr(e)); }
+  }
+  /* Een week of menu van jezelf voortaan samen, of andersom. Eerst staat de nieuwe er, dan pas gaat de oude weg. Geeft de nieuwe.
+     edit: wat er meteen aan verandert (record → record) */
+  async function move(id, shared, newId, edit = x => x) {
+    const offline = () => tt('Dit kan alleen met internet. Probeer het straks opnieuw.');
+    if (!await Omgeving.fresh()) throw new Error((navigator.onLine !== false && Omgeving.error) || offline());   // eerst alles van de ander binnen: na het omzetten is het bij de server echt weg
+    const now = await DB.get(id); if (!now || now.deleted) throw new Error(isMenu(id) || now?.type === 'menu' ? tt('Dit menu is op een ander toestel verwijderd') : tt('Deze week is op een ander toestel verwijderd'));
+    const { om, draft, fromUser, updatedAt, ...rest } = JSON.parse(JSON.stringify(edit(now)));
+    const x = { ...rest, id: newId };
+    if (!shared) await Omgeving.own(x);
+    await DB.put(x);
+    if (shared) {
+      await Omgeving.sync();
+      if (!(await DB.get(x.id))?.om?.rev) { const why = Omgeving.error; await Omgeving.drop(x.id); throw new Error(why || offline()); }   // niet aangekomen: dan blijft het van jezelf
+      await DB.remove(id);
+    } else { await Omgeving.drop(id, { priv: true }); Omgeving.sync(); }
+    return x;
   }
   Omgeving.onLeft = async (was, rem) => {
     listId = null; await loadRecipes(); refresh();
     if (/^#\/menu\/__om-/.test(decodeURIComponent(location.hash))) location.hash = '#/menus'; else await Menus.remote();
     const by = rem && !rem.self && rem.by;
-    toast(by ? tt('{n} heeft je weggehaald bij {t}. Je houdt een eigen kopie van alle weken.', { n: by, t: nameOf(was) }) : tt('Je plant niet meer samen. Je houdt een eigen kopie van alle weken.'));
+    toast(by ? tt('{n} heeft je weggehaald bij {t}. Je houdt een eigen kopie van alle weken en diners.', { n: by, t: nameOf(was) }) : tt('Je plant niet meer samen. Je houdt een eigen kopie van alle weken en diners.'));
   };
 
-  return { nameOf, nameById, isShared, tag, slotHtml, bind, refresh, bannerHtml, openEnv, openStart, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
+  return { nameOf, nameById, isShared, plan, mayMove, move, tag, slotHtml, bind, refresh, bannerHtml, openEnv, openStart, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
 })();

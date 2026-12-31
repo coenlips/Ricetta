@@ -11,7 +11,7 @@ Receptenapp (PWA) voor iPhone en iPad: recepten bewaren en omrekenen, kookstand,
 - `db.js` – opslag op het toestel (IndexedDB)
 - `sync.js`, `config.js` – online back-up (app-kant) en het adres van de server
 - `samen.js` – gedeelde boodschappenlijst (per boodschap heen en weer, niet via de back-up)
-- `omgeving.js` – samen plannen (proef): gedeelde weken halen, brengen en samenvoegen, niet via de back-up; `plannen.js` – de schermen daarvan
+- `omgeving.js` – samen plannen (proef): gedeelde weken en diners halen, brengen en samenvoegen, niet via de back-up; `plannen.js` – de schermen daarvan
 - `shopping.js` – boodschappenlijst; `timer.js` – kookwekker; `menus.js` – menu's (diners); `weeks.js` – weekplanning
 - `importer.js`, `scanner.js`, `adapt.js` – recepten toevoegen (website, tekst plakken, foto, handmatig)
 - `caption.js` – recept uit de tekst onder een video of uit een rommelige geplakte tekst

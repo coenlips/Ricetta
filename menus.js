@@ -19,14 +19,16 @@ const Menus = (() => {
     return date < today() ? easter(year + 1) : date;
   }
   const fmtDate = (s, long = true) => s ? new Date(s + 'T12:00').toLocaleDateString(I18N.locale, long ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' }) : '';
-  const all = async () => (await DB.all()).filter(r => String(r.id).startsWith('__menu-') && !r.deleted);
+  const all = async () => (await DB.all()).filter(r => (String(r.id).startsWith('__menu-') || String(r.id).startsWith(Omgeving.M)) && !r.deleted);   // Omgeving.M: samen met iemand (plannen.js)
   // Een gerecht in een menu is een recept ({ id, course }) of alleen een afbeelding met een naam, zonder recept
   // ({ item, course, title, photo }), bijvoorbeeld een kaasplank of gekocht ijs. Dat komt in het menu en op de menukaart,
   // maar niet in de boodschappen, de kookplanning of de pdf met recepten.
   const okPhoto = v => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : '';
+  // Samen plannen: een recept dat hier niet (meer) staat, blijft in het menu staan met zijn naam
+  const nameOnly = (m, d) => { const title = Omgeving.isDoc(m.id) && Omgeving.titleOf(d.id); return title ? { id: d.id, title, photo: '', item: true } : null; };
   const entriesOf = m => (m.dishes || []).map(d => d && d.item
     ? (String(d.title || '').trim() ? { ...d, r: { id: String(d.item), title: String(d.title).trim(), photo: okPhoto(d.photo), item: true } } : null)
-    : d && { ...d, r: recipeById(d.id) }).filter(d => d && d.r);
+    : d && { ...d, r: recipeById(d.id) || nameOnly(m, d) }).filter(d => d && d.r);
   const dishesOf = m => entriesOf(m).filter(d => !d.r.item);   // alleen de recepten
   const coursesOfMenu = m => {
     const used = [...new Set(entriesOf(m).map(d => d.course))];
@@ -58,6 +60,8 @@ const Menus = (() => {
   const WEEK_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 10v10M15 10v10"/></svg>';
   const NEXT = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
 
+  // draft: een nieuw menu dat straks van jullie samen wordt (true), of toch niet (false). Staat in het menu zelf, zodat het klopt als Ricetta intussen opnieuw start.
+  const asDraft = () => Plannen.plan() ? { draft: true } : {};
   // Vanuit een recept: kies een menu, dan een gang
   async function openAddSheet(r) {
     const menus = sortMenus(await all());
@@ -78,7 +82,7 @@ const Menus = (() => {
       body.querySelector('#tmNew').onclick = async () => {
         const course = (r.courses || []).find(c => courseList().includes(c)) || courseList()[0] || 'Hoofdgerecht';
         const k = KINDS.anders;
-        const m = { id: `__menu-${uid()}`, type: 'menu', kind: 'anders', title: k.title(), date: '', persons: +r.servings || 4, personsAuto: true, courses: [...new Set([...k.courses.filter(c => courseList().includes(c)), course])], dishes: [{ id: r.id, course }], createdAt: Date.now() };
+        const m = { id: `__menu-${uid()}`, type: 'menu', kind: 'anders', title: k.title(), date: '', persons: +r.servings || 4, personsAuto: true, courses: [...new Set([...k.courses.filter(c => courseList().includes(c)), course])], dishes: [{ id: r.id, course }], createdAt: Date.now(), ...asDraft() };
         await save(m); state.newMenu = m.id; s.close();
         location.hash = `#/menu/${encodeURIComponent(m.id)}/bewerk`;
       };
@@ -98,6 +102,7 @@ const Menus = (() => {
         if (body.querySelector('#tmMore')) body.querySelector('#tmMore').onclick = () => { extra = true; draw(); };
         if (body.querySelector('#tmBack')) body.querySelector('#tmBack').onclick = step1;
         body.querySelector('#tmGo').onclick = async () => {
+          if (Omgeving.isDoc(m.id) && ((await DB.get(m.id)) || { deleted: true }).deleted) { s.close(); return toast(tt('Dit menu is op een ander toestel verwijderd')); }
           m.dishes = [...(m.dishes || []), { id: r.id, course: pick }];
           if (!(m.courses || []).includes(pick)) m.courses = [...coursesOfMenu(m).filter(c => c !== pick), pick];
           await save(m); s.close();
@@ -111,7 +116,7 @@ const Menus = (() => {
 
   async function create(kind) {
     const k = KINDS[kind] || KINDS.anders;
-    const m = { id: `__menu-${uid()}`, type: 'menu', kind, title: k.title(), date: k.date(), persons: 4, personsAuto: true, courses: k.courses.filter(c => courseList().includes(c)), dishes: [], createdAt: Date.now() };
+    const m = { id: `__menu-${uid()}`, type: 'menu', kind, title: k.title(), date: k.date(), persons: 4, personsAuto: true, courses: k.courses.filter(c => courseList().includes(c)), dishes: [], createdAt: Date.now(), ...asDraft() };
     if (!m.courses.length) m.courses = courseList().slice(0, 3);
     await save(m);
     state.newMenu = m.id;   // Annuleer bij een nieuw menu: weer weghalen
@@ -199,7 +204,7 @@ const Menus = (() => {
       return withShare(x, n, x.title || tt('Menu'), `<a class="mm-big${d ? '' : ' nodate'}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}">
         <div class="mm-mos">${coverImgs(x, 3).map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
         ${d ? `<span class="mm-cal" aria-hidden="true"><i>${esc(d.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', ''))}</i><b>${d.getDate()}</b></span>` : ''}</div>
-        <div class="mm-bd"><span class="mm-tag">${esc(tag)}</span><b>${esc(x.title || tt('Menu'))}</b></div>
+        <div class="mm-bd"><span class="mm-tag">${esc(tag)}</span><b>${esc(x.title || tt('Menu'))}</b>${Plannen.tag(x)}</div>
         <div class="mm-ft"><span>${ICONS.people} ${esc(x.persons || 0)}</span><span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>${cd ? `<span class="mm-cd">${esc(cd)}</span>` : ''}</div></a>`); };
     const item = x => { if (x.week) return weekItem(x); if (big) return bigItem(x);
       const ds = entriesOf(x), n = ds.length, on = x.id === selId;
@@ -207,7 +212,7 @@ const Menus = (() => {
       const info = [x.date ? kind : (kind ? `${KINDS[x.kind]?.label}` : ''), x.date ? '' : tt('Nog geen datum'), tn(x.persons, '{n} persoon', '{n} personen'), x.date ? until(x.date) : ''].filter(Boolean).join(' · ');
       const dots = ds.slice(0, 5).map(d => `<img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy">`).join('');
       return `<a class="mm-item${on ? ' on' : ''}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
-        ${dateBox(x)}<div class="mm-mid"><b>${esc(x.title || tt('Menu'))}</b><small>${esc(info)}</small>
+        ${dateBox(x)}<div class="mm-mid"><b>${esc(x.title || tt('Menu'))}</b><small>${esc(info)}</small>${Plannen.tag(x)}
         <span class="mm-stack">${dots}<span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span></span></div><span class="mm-go" aria-hidden="true">›</span></a>`; };
     // Geen komend menu: aanmoediging om er een te maken; de knop doet hetzelfde als de plusknop
     const wk = filter === 'weken';
@@ -236,8 +241,24 @@ const Menus = (() => {
     strip.addEventListener('scroll', () => { stripScroll = strip.scrollTop; }, { passive: true });
     view.querySelectorAll('.mm-item, .mm-big').forEach(a => a.addEventListener('click', async e => { e.preventDefault(); if (beforeLeave) await beforeLeave(); location.replace(a.getAttribute('href')); }));
   }
-  // Samen plannen: er kwam iets binnen terwijl het overzicht in beeld is (op de iPad staat het naast de week)
+  /* Samen plannen: er kwam iets binnen terwijl het overzicht of een menu in beeld is (op de iPad staat het overzicht naast de week).
+     shown: het menu op het scherm en hoe het eruitziet. editing: het menu dat je aan het aanpassen bent; dat tekenen we niet onder je vingers opnieuw,
+     bij het bewaren komt alles bij elkaar. */
+  let shown = null, editing = null, moving = null;   // moving: wordt net omgezet; wie dat doet, brengt je naar het nieuwe menu
+  const keyOf = m => JSON.stringify([m.title, m.date, m.persons, m.kind, coursesOfMenu(m), entriesOf(m).map(d => [d.course, d.r])]);
+  const atEdit = () => !!editing && location.hash === `#/menu/${encodeURIComponent(editing.id)}/bewerk`;
+  const isOpen = id => (atEdit() && editing.id === id) || (!!shown && shown.id === id && !!document.querySelector('#view .mm-main') && /^#\/menus?(\/[^/]+)?$/.test(location.hash));
   async function remote() {
+    const ed = atEdit() ? editing : null, cur = ed || (shown && isOpen(shown.id) ? shown : null);
+    if (cur && cur.id === moving) return;
+    if (cur && Omgeving.isDoc(cur.id)) {
+      const now = await DB.get(cur.id); if (!isOpen(cur.id)) return;
+      if (!now || now.deleted) { if (ed) { ed.stop(); ed.drop(); } shown = null; Plannen.goneToast(cur.id); if (location.hash === '#/menus') route(); else location.hash = '#/menus'; return; }
+      if (!ed && keyOf(now) !== shown.key) {
+        const view = document.getElementById('view'), y = scrollY, top = view.querySelector('.mm-main')?.scrollTop || 0;
+        await renderSplit(view, cur.id); if (isOpen(cur.id)) { scrollTo(0, y); const el = view.querySelector('.mm-main'); if (el) el.scrollTop = top; } return;
+      }
+    }
     const page = /^#\/(menus|menu\/[^/]+)(\/week)?$/.test(location.hash), side = document.querySelector('#view .mm-side'); if (!page || !side) return;
     if (Weeks.holding() || document.body.classList.contains('shop-dragging')) { setTimeout(remote, 1000); return; }
     const seq = routeSeq, menus = sortMenus([...await all(), ...(await Weeks.all()).map(Weeks.asItem)]); if (isStale(seq) || !side.isConnected) return;
@@ -262,6 +283,7 @@ const Menus = (() => {
     const m = (id && menus.find(x => x.id === id)) || (!id && !one && menus.find(x => inFilter(x) && !(x.week && Weeks.viewMode() === 'land'))) || null;
     // Een grote iPhone liggend toont een week schermvullend: zonder adres dan de lijst laten zien, niet meteen weer de week
     if (id && !m) { location.replace('#/menus'); return; }
+    shown = m && !m.week ? { id: m.id, key: keyOf(m) } : null;
     if (m && m.week) return renderWeek(view, menus, m, one);
     if (one && m) {
       setHeader({ title: m.title || tt('Menu'), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge();
@@ -285,7 +307,7 @@ const Menus = (() => {
             ${one ? '' : `<button class="icon-btn" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`}`;
       main = `<div class="mm-main">
         <div class="mm-head"><div class="mm-ht">${kick ? `<div class="mm-kick">${esc(kick)}</div>` : ''}<h1>${esc(m.title || tt('Menu'))}</h1>
-          <p>${[`${tn(m.persons, '{n} persoon', '{n} personen')}`, `${tn(entries.length, '{n} gerecht', '{n} gerechten')}`, courses.length ? `${tn(courses.length, '{n} gang', '{n} gangen')}` : ''].filter(Boolean).join(' · ')}</p></div>
+          <p>${[`${tn(m.persons, '{n} persoon', '{n} personen')}`, `${tn(entries.length, '{n} gerecht', '{n} gerechten')}`, courses.length ? `${tn(courses.length, '{n} gang', '{n} gangen')}` : ''].filter(Boolean).join(' · ')}</p>${Plannen.tag(m)}</div>
           ${one ? '' : `<div class="mm-acts">${acts_html}</div>`}</div>
         ${courses.length ? courses.map(c => `<section class="mm-course"><h3>${esc(tt(c))}</h3><div class="mm-grid">${entries.filter(d => d.course === c).map(d => d.r.item ? `
           <div class="mm-dish mm-free"><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy"></div><b>${esc(d.r.title)}</b></div>` : `
@@ -477,7 +499,8 @@ ${blocks.join('\n\n---\n\n')}
 `;
   }
 
-  function openPlan(m, dishes, courses) {
+  async function openPlan(m, dishes, courses) {
+    const newest = await DB.get(m.id); if (newest && !newest.deleted) m = newest;   // de ander kan de planning intussen hebben aangepast
     const P = planOf(m);
     const s = openAccSheet(`
       <div class="sheet-head"><h3>${tt('Kookplanning met AI')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
@@ -505,9 +528,16 @@ ${blocks.join('\n\n---\n\n')}
     s.$('#planGuests').oninput = () => { guestsSet = true; };
     s.$('#planTime').oninput = () => { if (!guestsSet && s.$('#planTime').value) s.$('#planGuests').value = clockMinus(s.$('#planTime').value, 60); };
     // Keuzes onthouden bij het menu (voor de volgende keer)
-    const remember = async () => { const o = opts(), plan = { ...o, guests: guestsSet ? o.guests : '' };
-      if (JSON.stringify(plan) === JSON.stringify(m.plan || {})) return;
-      m.plan = plan; const fresh = await DB.get(m.id); if (fresh) await save({ ...fresh, plan }); };
+    // Alleen wat je hier veranderde: bij een menu van jullie samen kan de ander intussen iets anders hebben ingevuld
+    const chosen = () => { const o = opts(); return { ...o, guests: guestsSet ? o.guests : '' }; };
+    let start = chosen();
+    const remember = async () => {
+      const now = chosen(), was = m, mine = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== start[k])); start = now;
+      if (!Object.keys(mine).length) return;
+      m = { ...m, plan: { ...m.plan, ...mine } };
+      if (Omgeving.isDoc(m.id)) await Omgeving.putFrom(m, was);
+      else { const fresh = await DB.get(m.id); if (fresh) await save({ ...fresh, plan: { ...fresh.plan, ...mine } }); }
+    };
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
     s.$('#planCopy').onclick = async () => {
       const text = planPrompt(m, dishes, courses, opts()); remember();
@@ -572,7 +602,7 @@ ${blocks.join('\n\n---\n\n')}
   function openShop(m, dishes) {   // dishes: recepten en afbeeldingen met een naam
     shopSheet({ title: tt('Boodschappen voor {t}', { t: esc(m.title) }), label: tt('Boodschappen voor het menu'),
       text: tn(m.persons, 'Omgerekend naar {n} persoon; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.', 'Omgerekend naar {n} personen; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.'),
-      dishes: dishes.map(d => ({ ...d, g: d.r.id, persons: Math.max(1, +m.persons || 4) })),
+      dishes: dishes.map(d => ({ ...d, g: d.r.id, persons: Math.max(1, +m.persons || 4) })), list: Plannen.isShared(m) ? Plannen.list() : null,
       meta: gr => ({ course: gr.course || '', courses: coursesOfMenu(m), menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons }) });
   }
   // Venster met alle ingrediënten, voor een diner of een week. o.dishes: { g (uniek), r, course, persons, day?, was? }; bij een week:
@@ -761,6 +791,7 @@ ${blocks.join('\n\n---\n\n')}
     const m = await DB.get(id);
     if (isStale(seq)) return;
     if (!m) { location.hash = '#/menus'; return; }
+    if (m.deleted) { location.replace('#/menus'); return; }   // staat er nog voor Ongedaan maken
     const wide = SPLIT.matches;
     let menus = [];
     if (wide) {
@@ -771,16 +802,60 @@ ${blocks.join('\n\n---\n\n')}
         <div class="mm-eacts"><button class="btn ghost" id="mkCancel">${tt('Annuleer')}</button><button class="btn" id="mkDone">${ICONS.check} ${tt('Bewaar')}</button></div></div><div id="mmEdit"></div></div></div>`;
     } else
     setHeader({ title: tt('Menu aanpassen'), back: true, timer: false, actions: `<button class="text-btn cancel-btn" id="mkCancel">${tt('Annuleer')}</button><button class="text-btn" id="mkDone">${tt('Bewaar')}</button>` });
-    // Wijzigingen worden tussendoor al bewaard; Annuleer zet de oude versie terug (of haalt een nieuw menu weg)
-    const orig = JSON.parse(JSON.stringify(m)), isNew = state.newMenu === m.id;
-    $('#mkDone').onclick = async () => { clearTimeout(timer); await save(m); if (isNew) state.newMenu = null; location.hash = `#/menu/${encodeURIComponent(m.id)}`; };
-    $('#mkCancel').onclick = async () => {
-      clearTimeout(timer);
-      if (isNew) { await DB.remove(m.id); state.newMenu = null; location.hash = '#/menus'; return; }
-      await DB.put(orig); location.hash = `#/menu/${encodeURIComponent(m.id)}`;
+    /* Wijzigingen worden tussendoor al bewaard; Annuleer zet de oude versie terug (of haalt een nieuw menu weg).
+       Van jullie samen: alleen wat jij veranderde wordt bewaard of teruggezet, wat de ander intussen deed blijft staan.
+       Een nieuw menu is tot je klaar bent alleen van jezelf; pas daarna gaat het naar de ander. */
+    const orig = JSON.parse(JSON.stringify(m)), isNew = state.newMenu === m.id, was = Plannen.isShared(m), draft = 'draft' in m;
+    let timer = null, last = orig, shared = draft ? !!m.draft && !!Plannen.plan() : was, busy = false;
+    const store = async (rec = m) => {
+      clearTimeout(timer); timer = null;
+      if (!was) return save(rec);
+      const from = last; last = JSON.parse(JSON.stringify(rec));
+      try { await Omgeving.putFrom(last, from); } catch (e) { last = from; throw e; }
     };
-    let timer = null;
-    const persist = () => { clearTimeout(timer); timer = setTimeout(() => save(m), 300); };
+    const persist = () => { clearTimeout(timer); timer = setTimeout(store, 300); };
+    const together = () => draft && shared && !!Plannen.plan();
+    const finish = async () => { if (!together()) delete m.draft; await store(); };
+    const publish = async () => { const { updatedAt, draft: _, ...rest } = JSON.parse(JSON.stringify(m)), x = { ...rest, id: Omgeving.M + Omgeving.newId() }; await DB.put(x); await DB.remove(m.id); return x; };
+    const ed = editing = { id: m.id, stop() { if (editing === ed) editing = null; if (isNew && state.newMenu === m.id) state.newMenu = null; }, drop() { clearTimeout(timer); timer = null; } };
+    // Weg zonder Bewaar of Annuleer (terugvegen, een ander tabblad): je menu blijft, en een nieuw menu is dan ook van jullie samen
+    addEventListener('hashchange', async () => {
+      if (editing !== ed || atEdit()) return;
+      ed.stop(); if (busy) return;   // Bewaar is al bezig
+      try {
+        if (draft) await finish(); else if (timer) await store();   // niets veranderd: niet bewaren, een ander toestel heeft misschien iets nieuwers
+        if (!together()) return;
+        const here = `#/menu/${encodeURIComponent(m.id)}`, x = await publish();
+        if (location.hash === here) location.replace(`#/menu/${encodeURIComponent(x.id)}`); else remote();
+      } catch (e) { toast(e.message); }
+    }, { once: true });
+    $('#mkDone').onclick = async () => {
+      if (busy) return; busy = true;
+      const done = $('#mkDone'), html = done.innerHTML; let id = m.id;
+      try {
+        await finish();
+        if (Plannen.plan() && shared !== was) {
+          if (draft) id = (await publish()).id;
+          else {   // omzetten kan even duren: tot die tijd niets anders doen met dit menu
+            moving = m.id; document.body.classList.add('ms-busy'); done.textContent = tt('Bezig…');
+            id = (await Plannen.move(m.id, shared, shared ? Omgeving.M + Omgeving.newId() : `__menu-${uid()}`)).id;
+            for (const T of [MenuTicks, MenuSteps]) T.rename(m.id, id);   // vinkjes gaan mee
+          }
+        }
+        const here = atEdit(), to = `#/menu/${encodeURIComponent(id)}`; ed.stop(); moving = null;
+        if (here) location.hash = to; else if (location.hash === `#/menu/${encodeURIComponent(m.id)}`) location.replace(to); else remote();
+      } catch (e) { busy = false; moving = null; done.innerHTML = html; toast(e.message); }
+      document.body.classList.remove('ms-busy');
+    };
+    $('#mkCancel').onclick = async () => {
+      if (busy) return; ed.stop(); clearTimeout(timer);
+      if (isNew) { await DB.remove(m.id); location.hash = '#/menus'; return; }
+      delete orig.draft; await store(orig); location.hash = `#/menu/${encodeURIComponent(m.id)}`;
+    };
+    const shareHtml = () => { const env = Plannen.plan(); if (!env) return '';
+      return Plannen.mayMove(m) ? `<label class="sp-sw"><span><b>${esc(Plannen.nameOf(env))}</b><small id="msWho">${whoText()}</small></span><span class="switch"><input type="checkbox" id="msShared" role="switch" aria-label="${tt('Samen plannen')}"${shared ? ' checked' : ''}></span></label>`
+        : `<p class="acc-sheet-text ms-both">${tt('Dit menu is van jullie samen: {t}.', { t: esc(Plannen.nameOf(env)) })}</p>`; };
+    const whoText = () => shared ? tt('Allebei kun je dit menu zien en veranderen') : tt('Alleen voor jezelf');
     // Nog niets gekozen: de datum van vandaag en het aantal personen staan er grijs, als voorbeeld.
     // De datum blijft leeg tot er een gekozen is; het aantal telt wel mee (personsAuto: nog niet zelf gekozen).
     const dateHtml = () => `<span class="ms-date${m.date ? '' : ' unset'}"><input type="date" id="msDate" value="${esc(m.date || '')}"><i aria-hidden="true">${esc(new Date().toLocaleDateString(I18N.locale, { day: 'numeric', month: 'short', year: 'numeric' }))}</i></span>`;
@@ -801,9 +876,9 @@ ${blocks.join('\n\n---\n\n')}
             <label><span>${tt('Datum')}</span>${dateHtml()}</label>
             ${personsHtml()}
           </div>
-        </div>
+        </div>${shareHtml()}
         ${courses.map(c => `<section class="mm-course" data-drop="${esc(c)}"><h3>${esc(c)}</h3><div class="mm-grid">
-          ${dishes.filter(d => d.course === c).map(d => `<div class="mm-dish mm-edish${d.r.item ? ' mm-free' : ''}" draggable="true" data-drag="${esc(d.r.id)}" data-from="${esc(c)}"${d.r.item ? ` data-edititem="${esc(d.r.id)}" role="button" tabindex="0" title="${tt('Afbeelding of naam wijzigen')}"` : ''}><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><button type="button" class="mm-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen" title="${tt('Weghalen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><b>${esc(d.r.title)}</b></div>`).join('')}
+          ${dishes.filter(d => d.course === c).map(d => `<div class="mm-dish mm-edish${d.r.item ? ' mm-free' : ''}" draggable="true" data-drag="${esc(d.r.id)}" data-from="${esc(c)}"${d.item ? ` data-edititem="${esc(d.r.id)}" role="button" tabindex="0" title="${tt('Afbeelding of naam wijzigen')}"` : ''}><div class="ph"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><button type="button" class="mm-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen" title="${tt('Weghalen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><b>${esc(d.r.title)}</b></div>`).join('')}
           ${dishes.some(d => d.course === c) ? '' : `<div class="mm-dish mm-dropzone" aria-hidden="true"><div class="ph">${POT_PLUS}<span>${tt('Sleep hier een gerecht naartoe')}</span></div></div>`}
           <button type="button" class="mm-dish mm-additem" data-additem="${esc(c)}"><span class="ph">${ICONS.camera}<span>${tt('Afbeelding met naam')}</span></span></button>
         </div></section>`).join('')}
@@ -819,10 +894,10 @@ ${blocks.join('\n\n---\n\n')}
           <div class="ms-stat">
             <label><span>${tt('Datum')}</span>${dateHtml()}</label>
             ${personsHtml()}
-          </div>
+          </div>${shareHtml()}
         </div>
         ${courses.map(c => `<h3>${esc(tt(c))}</h3>
-          ${dishes.filter(d => d.course === c).map(d => `<div class="ms-row">${d.r.item
+          ${dishes.filter(d => d.course === c).map(d => `<div class="ms-row">${d.item
             ? `<button type="button" class="ms-free" data-edititem="${esc(d.r.id)}" aria-label="${esc(d.r.title)}: ${tt('afbeelding of naam wijzigen')}"><img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><b>${esc(d.r.title)}</b><small>${tt('Zonder recept')}</small></button>`
             : `<img src="${esc(d.r.photo || placeholder(d.r.id))}" alt=""><b>${esc(d.r.title)}</b>`}<button type="button" class="ms-x" data-rm="${esc(d.r.id)}" data-course="${esc(c)}" aria-label="${esc(d.r.title)} weghalen">×</button></div>`).join('')}
           <button type="button" class="ms-add" data-add="${esc(c)}">+ ${tt('Recept toevoegen')}</button>
@@ -831,6 +906,7 @@ ${blocks.join('\n\n---\n\n')}
         <button type="button" class="ed-del" id="msDel">${tt('Menu verwijderen')}</button>
       </section>`;
       $('#msTitle').oninput = e => { m.title = e.target.value; persist(); const it = wide && view.querySelector(`.mm-item[data-mid="${CSS.escape(m.id)}"] b`); if (it) it.textContent = m.title || tt('Menu'); };
+      if ($('#msShared')) $('#msShared').onchange = e => { shared = e.target.checked; if (draft) { m.draft = shared; persist(); } $('#msWho').textContent = whoText(); };
       $('#msDate').onchange = e => { m.date = e.target.value; e.target.parentElement.classList.toggle('unset', !m.date); persist(); };
       $('#msDate').onblur = e => e.target.parentElement.classList.toggle('unset', !m.date && !e.target.validity.badInput);   // half getypt: blijft te zien
       $('#msMin').onclick = () => { if (m.persons > 1) setPersons(m.persons - 1); };
@@ -847,8 +923,9 @@ ${blocks.join('\n\n---\n\n')}
       view.querySelectorAll('[data-gang]').forEach(b => b.onclick = () => { m.courses = [...coursesOfMenu(m), b.dataset.gang]; persist(); draw(); });
       view.querySelectorAll('[data-add]').forEach(b => b.onclick = () => pick(b.dataset.add));
       $('#msDel').onclick = async () => {
-        if (!confirm(tt('Het menu "{t}" verwijderen? De recepten zelf blijven bewaard.', { t: m.title }))) return;
-        clearTimeout(timer); await DB.remove(m.id); MenuTicks.forget(m.id); MenuSteps.forget(m.id); toast(tt('Menu verwijderd')); location.hash = '#/menus';
+        if (busy || !confirm(was ? tt('Het menu "{t}" verwijderen? Het verdwijnt bij iedereen die meedoet.', { t: m.title }) : tt('Het menu "{t}" verwijderen? De recepten zelf blijven bewaard.', { t: m.title }))) return;
+        ed.stop(); clearTimeout(timer); if (was) await store(); await DB.remove(m.id); MenuTicks.forget(m.id); MenuSteps.forget(m.id); location.hash = '#/menus';
+        toast(tt('Menu verwijderd'), was ? { label: tt('Ongedaan maken'), fn: () => Plannen.bringBack(m.id) } : undefined);
       };
     };
     // iPad liggend en laptop: links al je gerechten, die je naar de juiste gang sleept
@@ -957,7 +1034,7 @@ ${blocks.join('\n\n---\n\n')}
       s.$('#miSave').onclick = () => {
         const title = s.$('#miName').value.trim().slice(0, 80);
         if (!title) return;
-        if (it) Object.assign(it, { title, photo });
+        if (it) Object.assign(it, { title, photo, ...(Omgeving.isId(it.item) ? { item: `item-${uid()}` } : {}) });   // samen plannen: een andere naam of foto is daar een ander gerecht
         else {
           m.dishes = [...(m.dishes || []), { item: `item-${uid()}`, course, title, photo }];
           if (!coursesOfMenu(m).includes(course)) m.courses = [...coursesOfMenu(m), course];
@@ -970,5 +1047,5 @@ ${blocks.join('\n\n---\n\n')}
     if (wide) { view.querySelector('#meQ').oninput = drawPanel; setTimeout(() => dragHint(view), 500); }
   }
 
-  return { create, openNew, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter, shopSheet, showFile, forPdf, remote };
+  return { create, openNew, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter, shopSheet, showFile, forPdf, remote, isOpen };
 })();

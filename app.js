@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.89.0 · 31 december 2026';
+const APP_VERSION = '1.90.0 · 31 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3434,6 +3434,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.90.0', date: '31 december 2026', sections: [{ items: [
+    'Samen plannen (proef): ook diners maak je nu samen. Een nieuw diner staat vanzelf bij allebei, of je houdt het voor jezelf met de schakelaar bij <b>Menu aanpassen</b>.',
+  ] }] },
   { v: '1.89.0', date: '31 december 2026', sections: [{ items: [
     'Samen plannen (proef): vraagt iemand je om samen te plannen, dan maken jullie de weekplanning voortaan samen. Een nieuwe week staat vanzelf bij allebei, je kunt allebei alles veranderen, en er is een gezamenlijke boodschappenlijst.',
     'Je weken van daarvoor blijven van jou alleen, en een nieuwe week kun je ook voor jezelf houden. Een losse kopie van je week sturen kan nog steeds.',
@@ -3877,7 +3880,7 @@ function privacyHtml() {
       <li>${tt('<b>Delen</b>: recepten die je deelt, zijn zichtbaar voor de mensen die je daarvoor kiest. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept en je naam bekijken; we tellen hoe vaak de link is geopend. Apps zoals WhatsApp en Facebook halen de naam en de foto van het gerecht op voor het voorbeeld onder de link, en kunnen die zelf bewaren. Stuur je iemand een recept, dan onthouden we naar wie, zodat die mensen bovenaan je lijst staan.')}</li>
       <li>${tt('<b>Mensen die je kent</b>: verbind je met iemand via een uitnodiging, dan bewaren we dat jullie elkaar kennen, tot een van jullie de ander weghaalt. Wie je uitnodiging opent, ziet je naam. Een uitnodiging werkt een week en wordt daarna gewist. Vult iemand een verkeerde code in, dan bewaren we het IP-adres 24 uur, onherkenbaar gemaakt, om raden tegen te gaan.')}</li>
       <li>${tt('<b>Gedeelde boodschappenlijst</b> (proef): gebruik je een lijst samen, dan zien de anderen op die lijst je naam, de boodschappen en voor welk gerecht ze zijn. We bewaren welk account een boodschap toevoegde. Stop je, dan gebruiken de anderen de lijst verder. Stopt de laatste, dan wordt de lijst gewist.')}</li>
-      <li>${tt('<b>Samen plannen</b> (proef): plan je samen met iemand, dan zien de anderen je naam, jullie gezamenlijke weken en boodschappenlijst, en de recepten die je daarin zet, zonder je notities. We bewaren wie een week maakte en als laatste veranderde. Stop je, dan houdt ieder een eigen kopie; van jouw recepten houden de anderen de naam en de foto, of het hele recept als ze dat zelf hebben bewaard. Stopt de laatste, dan wordt alles van het samen plannen gewist.')}</li>
+      <li>${tt('<b>Samen plannen</b> (proef): plan je samen met iemand, dan zien de anderen je naam, jullie gezamenlijke weken, diners (met wat je bij de kookplanning invult) en boodschappenlijst, en de recepten die je daarin zet, zonder je notities. We bewaren wie een week of diner maakte en als laatste veranderde. Stop je, dan houdt ieder een eigen kopie; van jouw recepten houden de anderen de naam en de foto, of het hele recept als ze dat zelf hebben bewaard. Stopt de laatste, dan wordt alles van het samen plannen gewist.')}</li>
       <li>${tt('<b>Inloggen beveiligen</b>: bij een mislukte inlogpoging bewaren we de naam of het e-mailadres en het IP-adres, om raden van wachtwoorden tegen te gaan. Ook als je een account aanmaakt of een nieuw wachtwoord aanvraagt, bewaren we je IP-adres, om misbruik te beperken. Dit alles wordt na 24 uur gewist. Bij een oudere accountaanvraag (die de beheerder moest goedkeuren) bewaren we ook het IP-adres; dat verdwijnt samen met de aanvraag na goedkeuren of afwijzen.')}</li>
       <li>${tt('<b>Recepten van websites</b>: plak je een link, dan haalt onze server die pagina en de foto voor je op. Dat je iets ophaalde, onthouden we 24 uur, zonder welke pagina, om het aantal per dag te beperken. Lukt het ophalen niet, dan bewaren we het adres van de pagina en de reden, met je account, zodat we de app kunnen verbeteren. Dit wordt na 90 dagen gewist.')}</li>
       <li>${tt('<b>Video van Instagram of TikTok</b>: plak je zo’n link, dan haalt onze server de openbare tekst en de foto van die ene video voor je op. Instagram en TikTok zien daarbij onze server, niet jou. We bewaren alleen wat je zelf als recept opslaat. Dat je een video ophaalde, onthouden we 24 uur, zonder welke, om het aantal per dag te beperken. Lukt het ophalen niet, dan bewaren we 90 dagen, met je account, dat het bij Instagram of TikTok misging, ook zonder welke video.')}</li>

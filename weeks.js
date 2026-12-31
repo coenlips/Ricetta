@@ -119,7 +119,7 @@ const Weeks = (() => {
   async function openDate(w = null, e, copy = null) {
     const weeks = (await all()).filter(x => !w || x.id !== w.id);
     let start = w ? w.start : nextStart(weeks), persons = usualPersons(weeks), month = start.slice(0, 7) + '-01', busy = false;
-    const plan = () => Omgeving.off ? null : Omgeving.env, env = plan(), was = Plannen.isShared(w), free = !was || !w.om?.rev || w.om.made === Sync.status().user?.id;   // alleen wie een week maakte, kan hem weer voor zichzelf houden
+    const env = Plannen.plan(), was = Plannen.isShared(w), free = Plannen.mayMove(w);
     let shared = w ? was : !!env;
     const s = openAccSheet(`<div class="sheet-head"><h3>${w ? tt('Week aanpassen') : tt('Wanneer begint je week?')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
       <div class="wk-cal"><div class="wk-cal-h"><button type="button" class="icon-btn" id="wkPrev" aria-label="${tt('Vorige maand')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="wkMonth" aria-live="polite"></b><button type="button" class="icon-btn" id="wkNext" aria-label="${tt('Volgende maand')}"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
@@ -161,7 +161,7 @@ const Weeks = (() => {
     };
     s.$('#wkGo').onclick = async () => {
       if (busy) return; busy = true;   // dubbel tikken maakt geen twee weken
-      const env = plan();   // intussen gestopt op een ander toestel? Dan is een nieuwe week gewoon van jezelf
+      const env = Plannen.plan();   // intussen gestopt op een ander toestel? Dan is een nieuwe week gewoon van jezelf
       if (w) {
         let id = w.id;
         if (env && shared !== was) {   // omzetten kan even duren: tot die tijd niets anders doen met deze week
@@ -178,20 +178,10 @@ const Weeks = (() => {
     draw();
   }
 
-  // Een week van jezelf voortaan samen, of andersom. Eerst staat de nieuwe er, dan pas gaat de oude weg. Geeft het nieuwe nummer.
+  // Een week van jezelf voortaan samen, of andersom. Geeft het nieuwe nummer.
   async function move(w, shared, start) {
     await queue;
-    if (!await Omgeving.fresh()) throw new Error((navigator.onLine !== false && Omgeving.error) || tt('Dit kan alleen met internet. Probeer het straks opnieuw.'));   // eerst alles van de ander binnen: na het omzetten is het bij de server echt weg
-    const now = await DB.get(w.id); if (!now || now.deleted) throw new Error(tt('Deze week is op een ander toestel verwijderd'));
-    const { om, draft, fromUser, updatedAt, ...rest } = JSON.parse(JSON.stringify(clean(now)));
-    const x = { ...rest, start, id: shared ? Omgeving.W + Omgeving.newId() : PRE + uid() };
-    if (!shared) await Omgeving.own(x);
-    await DB.put(x);
-    if (shared) {
-      await Omgeving.sync();
-      if (!(await DB.get(x.id))?.om?.rev) { const why = Omgeving.error; await Omgeving.drop(x.id); throw new Error(why || tt('Dit kan alleen met internet. Probeer het straks opnieuw.')); }   // niet aangekomen: dan blijft het je eigen week
-      await DB.remove(w.id);
-    } else { await Omgeving.drop(w.id, { priv: true }); Omgeving.sync(); }
+    const x = await Plannen.move(w.id, shared, shared ? Omgeving.W + Omgeving.newId() : PRE + uid(), now => ({ ...clean(now), start }));
     for (const T of [MenuTicks, MenuSteps]) w.days.forEach(d => T.rename(tickKey(w, d), tickKey(x, d)));   // vinkjes gaan mee
     await all(); return x.id;
   }

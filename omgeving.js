@@ -155,6 +155,11 @@ const Omgeving = (() => {
     }
     await rawPut(r); see(r); soon();
   });
+  // Bewaren vanuit een scherm dat blijft openstaan (menu aanpassen). from: wat dat scherm als laatste las of bewaarde. Zo gaat alleen mee wat jij veranderde.
+  async function putFrom(rec, from) {
+    if (!await rawGet(rec.id)) return;   // intussen gestopt met samen plannen
+    const r = copy(rec); r[SEEN] = JSON.stringify(from); await DB.put(r);
+  }
   DB.remove = id => isDoc(id) ? drop(id) : remove(id);
   /* Verwijderen voor iedereen. privé: het is voortaan alleen van mij; dan blijft er bij de ander niets van over.
      De inhoud blijft hier staan voor Ongedaan maken, ook met wat nog niet verstuurd was. En de server hoort het altijd, ook als we denken
@@ -431,7 +436,7 @@ const Omgeving = (() => {
   const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
   const then = fn => async (...a) => { const r = await fn(...a); await sync(); return r; };
 
-  return { isId, isDoc, W, M, R, newId, sync, fresh, soon, watch, flush, waiting, leave, drop, restore, ready, own, titleOf,
+  return { isId, isDoc, W, M, R, newId, sync, fresh, soon, watch, flush, waiting, leave, drop, putFrom, restore, ready, own, titleOf,
     create: then(name => Sync.call('omg_create', { id: newId(), name })), invite: then(users => Sync.call('omg_invite', { users })), answer: then((id, yes) => Sync.call('omg_answer', { id, yes })),
     rename: then(name => Sync.call('omg_name', { name })), kick: then(user => Sync.call('omg_leave', { user })),
     get env() { return env; }, get invited() { return invited; }, get can() { return can && online(); }, get off() { return off; }, get error() { return error; },

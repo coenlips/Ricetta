@@ -124,3 +124,56 @@ test('stoppen, nee zeggen, intrekken en Engels', async ({ browser }) => {
   await b.evaluate(() => { localStorage.setItem('ricetta-lang', 'en'); });
   expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
 });
+
+test('slepen terwijl er iets van de ander binnenkomt: het slepen loopt gewoon af', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
+  const w = await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
+  await b.evaluate(h => { location.hash = h; }, '#/menu/' + w); await expect(b.locator('.wk-rows')).toBeVisible();
+  const cdp = await a.context().newCDPSession(a);
+  const vinger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const midden = async n => { const r = await a.locator(`.wk-rows [data-day="${n}"]`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const [x0, y0] = await midden(0), [x1, y1] = await midden(2);
+  await vinger('touchStart', x0, y0); await expect(a.locator('.wk-ghost')).toHaveCount(1); await vinger('touchMove', x0, y0 + 30);
+  await kies(b, 5, 'Soep'); await sync(b); await a.evaluate(() => Omgeving.sync()); await a.waitForTimeout(500);
+  await vinger('touchMove', x1, y1); await vinger('touchEnd');
+  await expect(a.locator('.wk-ghost, .wk-line')).toHaveCount(0); await expect(a.locator('body')).not.toHaveClass(/shop-dragging/);
+  await expect(a.locator('.wk-rows [data-day="2"]')).toContainText('Lasagne'); await expect(a.locator('.wk-rows [data-day="5"]')).toContainText('Soep');
+  expect(a.fouten).toEqual([]);
+});
+
+test('vul lege dagen in een week samen: wat de ander intussen kiest blijft staan', async ({ browser }) => {
+  const [a, b] = await samen(browser);
+  for (const [id, t] of [['ra', 'Lasagne'], ['rc', 'Curry'], ['rd', 'Stamppot']]) await recept(a, id, t);
+  await recept(b, 'rb', 'Soep');
+  const w = await nieuweWeek(a); await sync(a, b); await b.evaluate(h => { location.hash = h; }, '#/menu/' + w); await expect(b.locator('.wk-rows')).toBeVisible();
+  await a.locator('[data-wkfill]:visible').click(); await expect(a.locator('.wk-prop')).toHaveCount(3);
+  const dag = Number(await a.locator('.wk-prop').first().getAttribute('data-day'));
+  await kies(b, dag, 'Soep'); await sync(b, a);
+  await expect(a.locator(`.wk-rows [data-day="${dag}"]`)).toContainText('Soep'); await expect(a.locator('.wk-prop')).toHaveCount(2);
+  await a.locator('[data-pgo]').click(); await expect(a.locator('.wk-pbar')).toHaveCount(0); await a.waitForTimeout(200); await sync(a, b);
+  await expect(b.locator(`.wk-rows [data-day="${dag}"]`)).toContainText('Soep'); await expect(b.locator('.wk-rows .wk-row:not(.empty)')).toHaveCount(3);
+  expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
+});
+
+test('recept van een ander: losse kopie zonder notities, pdf zonder openbare link', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
+  const w = await nieuweWeek(b); await kies(b, 1, 'Soep'); await sync(b, a);
+  await a.evaluate(h => { location.hash = h; }, '#/menu/' + w); await expect(a.locator('.wk-rows [data-day="1"]')).toContainText('Soep');
+  const links = []; a.on('request', r => { if (r.url().includes('action=link_create')) links.push(r.postData()); });
+  await a.locator('[data-wkshare]:visible').first().click(); await a.locator('#wsPdf').click(); await a.locator('#wpAll').click(); await expect(a.locator('.sheet')).toContainText('met alle recepten');
+  expect(links).toEqual([]);
+  await a.locator('.sheet [data-close]').first().click(); await expect(a.locator('.sheet')).toHaveCount(0);
+  await a.locator('[data-wkshare]:visible').first().click(); await a.locator('#sendPicker .ppl').first().click(); await a.locator('#sendBtn').click(); await expect(a.locator('#toast')).toContainText('Verstuurd');
+  const post = JSON.stringify(S.sql('SELECT data FROM recepten_inbox ORDER BY id DESC LIMIT 1'));
+  expect(post).toContain('Soep'); expect(post).not.toContain('geheim'); expect(post).not.toContain('__om-'); expect(post).not.toContain('omrecept');
+  expect(a.fouten).toEqual([]);
+});
+
+test('uitloggen: een wijziging zonder internet gaat eerst nog naar de ander', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(b, 'rb', 'Soep');
+  const w = await nieuweWeek(a); await sync(a, b); await b.evaluate(h => { location.hash = h; }, '#/menu/' + w); await expect(b.locator('.wk-rows')).toBeVisible();
+  await b.context().setOffline(true); await kies(b, 3, 'Soep'); await b.waitForTimeout(200); expect(await b.evaluate(() => Omgeving.waiting())).toBeGreaterThan(0);
+  await b.context().setOffline(false); expect(await b.evaluate(() => Sync.signOut())).toBe(true);
+  expect(await b.evaluate(async () => [(await DB.all()).length, Omgeving.env, state.lent.size])).toEqual([0, null, 0]);
+  await sync(a); await expect(a.locator('.wk-rows [data-day="3"]')).toContainText('Soep');
+});

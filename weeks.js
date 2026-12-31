@@ -385,6 +385,9 @@ const Weeks = (() => {
     if (dup && !p.later) return toast(tt('{t} staat al op deze dag', { t: p.title }));
     editWeek(view, w, addTo(day.id, p.item, p.later), tt('{t} staat op {d}', { t: p.title, d: dayName(w, i).toLowerCase() }));
   }
+  // Vinger of muis op een dag of gerecht: dan niet opnieuw tekenen, anders verdwijnt wat je vasthoudt en blijft het slepen hangen
+  let hold = false;
+  addEventListener('hashchange', () => { hold = false; });
   function bindMove(view, w) {
     const root = view.querySelector('.wk').parentElement, HOLD = 320;
     let src = null, t = null, x0 = 0, y0 = 0, x = 0, y = 0, ghost = null, line = null, raf = 0, to = null;
@@ -437,7 +440,7 @@ const Weeks = (() => {
     };
     const move = () => { ghost.style.transform = `translate(${x - x0}px,${y - y0}px) rotate(-3deg)`; show(); };
     const end = ok => {
-      clearTimeout(t); t = null; const s = src, d = to; src = to = null;
+      hold = false; clearTimeout(t); t = null; const s = src, d = to; src = to = null;
       if (!ghost) return;
       cancelAnimationFrame(raf); ghost.remove(); line.remove(); ghost = null;
       root.querySelectorAll('.drop-on, .drag-src').forEach(el => el.classList.remove('drop-on', 'drag-src')); document.body.classList.remove('shop-dragging');
@@ -455,7 +458,7 @@ const Weeks = (() => {
       if (!el || e.target.closest('.stepper, .wk-x, .wk-hat, input')) return false;
       if ('day' in el.dataset) { const day = w.days[+el.dataset.day]; if (!day.dishes.length) return false; src = { el, day }; }
       else { const p = itemOf(w, el); if (!p) return false; src = { el, p }; }
-      x = x0 = cx; y = y0 = cy; return true;
+      x = x0 = cx; y = y0 = cy; hold = true; return true;
     };
     root.addEventListener('touchstart', e => {
       if (e.touches.length > 1) { end(false); return; }
@@ -463,7 +466,7 @@ const Weeks = (() => {
     }, { passive: true });
     root.addEventListener('touchmove', e => {
       const q = e.touches[0];
-      if (!ghost) { if (t && Math.hypot(q.clientX - x0, q.clientY - y0) > 10) { clearTimeout(t); t = null; src = null; } return; }
+      if (!ghost) { if (t && Math.hypot(q.clientX - x0, q.clientY - y0) > 10) { clearTimeout(t); t = null; src = null; hold = false; } return; }
       e.preventDefault(); x = q.clientX; y = q.clientY; move();
     }, { passive: false });
     root.addEventListener('touchend', e => { if (ghost) e.preventDefault(); end(true); }, { passive: false });
@@ -532,6 +535,7 @@ const Weeks = (() => {
   const same = (a, b) => a.start === b.start && JSON.stringify([a.days, a.later || []]) === JSON.stringify([b.days, b.later || []]);
   function show(now, force) {
     if (!onScreen(now) || (!force && same(open.w, now))) return;
+    if (hold) { setTimeout(remote, 300); return; }   // straks alsnog, met wat er dan staat
     const o = open; Object.assign(o.w, now);
     const h = o.view.querySelector('.wk h1'); if (h) h.textContent = title(o.w);
     redraw(o.view, o.w);
@@ -540,8 +544,9 @@ const Weeks = (() => {
   // Er kwam iets binnen van een ander toestel terwijl de week openstaat (na wat hier nog bewaard wordt; komt er intussen een wijziging bij, dan tekent die)
   const remote = () => (queue = queue.then(async () => {
     const o = open; if (!o || !onScreen(o.w)) return;
+    if (hold) { setTimeout(remote, 300); return; }
     const now = (await all()).find(x => x.id === o.w.id);
-    if (!now) gone(o.w); else if (!pending) show(now, true);
+    if (hold) setTimeout(remote, 300); else if (!now) gone(o.w); else if (!pending) show(now, true);
   }).catch(err => { toast(err.message); }));
   // Na een wijziging alleen de rij of het kaartje en de telling bijwerken; de rest van de pagina blijft staan
   function refresh(view, w, i) {

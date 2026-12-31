@@ -195,7 +195,7 @@ const Weeks = (() => {
   }
   // De balk boven de week: met een voorstel de knoppen daarvan, anders 'Vul lege dagen' als er lege dagen zijn
   function drawProp(view, w) {
-    const old = [...view.querySelectorAll('.wk .wk-prop')].find(el => !propOf(w, w.days[+el.dataset.day])); if (old) return refresh(view, w, +old.dataset.day);   // die tekent de balk daarna
+    const old = [...view.querySelectorAll('.wk [data-day]')].find(el => el.matches('.wk-prop') !== !!propOf(w, w.days[+el.dataset.day])); if (old) return refresh(view, w, +old.dataset.day);   // die tekent de balk daarna
     const n = propCount(w); if (prop && prop.id === w.id && !n) prop = null;
     const on = n > 0; view.classList.toggle('wk-proposing', on);
     view.querySelectorAll('[data-wkfill]').forEach(b => { b.hidden = on || !emptyDays(w).length || !state.recipes.length; b.onclick = e => { guard(e); startFill(view, w); }; });
@@ -302,14 +302,17 @@ const Weeks = (() => {
   /* ---------- Dagen en gerechten verplaatsen ---------- */
   // Alleen déze wijziging terugdraaien: wat er daarna nog is veranderd (porties, een gerecht erbij) blijft staan
   function undo(x, [days0, later0], [days1, later1]) {
+    const has = (l, y) => (l || []).some(z => keyOf(z) === keyOf(y)), all = (days, later) => new Map([...days.map(d => [d.id, d.dishes]), ['later', later]]);
+    const was0 = all(days0, later0), then1 = all(days1, later1), now2 = all(x.days.map(d => ({ ...d })), x.later || []);
+    // Heb je het gerecht intussen zelf verder verplaatst of weggehaald, dan blijft dat zo en komt het niet ook nog terug
+    const still = y => { const put = [...then1].filter(([id, l]) => has(l, y) && !has(was0.get(id), y)); return !put.length || put.some(([id]) => has(now2.get(id), y)); };
     const list = (now, was, then) => {
-      if (JSON.stringify(now) === JSON.stringify(then)) return JSON.parse(JSON.stringify(was));
-      const has = (l, y) => l.some(z => keyOf(z) === keyOf(y));
-      return [...now.filter(y => has(was, y) || !has(then, y)), ...was.filter(y => !has(then, y) && !has(now, y))];
+      if (JSON.stringify(now) === JSON.stringify(then)) return JSON.parse(JSON.stringify(was.filter(y => has(then, y) || still(y))));
+      return [...now.filter(y => has(was, y) || !has(then, y)), ...was.filter(y => !has(then, y) && !has(now, y) && still(y))];
     };
     const by = (l, id) => l.find(d => d.id === id), later = list(x.later || [], later0, later1);
     x.days.filter(d => !by(days0, d.id)).forEach(d => d.dishes.forEach(y => { if (!(by(days1, d.id)?.dishes || []).some(z => keyOf(z) === keyOf(y))) later.push(y); }));
-    x.days = days0.map(d => { const now = by(x.days, d.id), then = by(days1, d.id); if (!now || !then) return JSON.parse(JSON.stringify(d));
+    x.days = days0.map(d => { const now = by(x.days, d.id), then = by(days1, d.id); if (!now || !then) return { ...d, dishes: list([], d.dishes, []) };
       return { ...now, persons: now.persons === then.persons ? d.persons : now.persons, dishes: list(now.dishes, d.dishes, then.dishes) }; });
     x.later = later;
   }

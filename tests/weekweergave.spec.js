@@ -287,3 +287,24 @@ test('weekfoto: een lang woord blijft binnen de pagina', async ({ page }) => {
   await page.click('[data-wkshare]'); await page.waitForTimeout(450); await page.click('#wsImg'); await expect(page.locator('#pdfOpen')).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => window.outside)).toEqual([]);
 });
+
+test('zelf gekozen recept weer weghalen: wat de knop telt, staat ook in beeld', async ({ page }) => {
+  await fresh(page);
+  await page.click('[data-wkfill]:visible');
+  const other = await page.locator('.wk-prop').nth(1).locator('.wk-t b').textContent();
+  const own = async () => { await page.locator('.wk [data-day="1"] [data-pick]').click(); await page.waitForTimeout(450); };
+  await own(); await page.locator('.sheet .mp-row', { hasText: other }).click(); await page.click('.sheet [data-close]'); await page.waitForTimeout(450);
+  await own(); await page.click('.sheet [data-rm]'); await page.click('.sheet [data-close]'); await page.waitForTimeout(450);
+  const n = +(await page.locator('[data-pgo]').textContent()).match(/\d+/)[0];
+  await expect(page.locator('.wk-prop')).toHaveCount(n);
+});
+test('Ongedaan maken na naar Later en daarna op een andere dag zetten: niet dubbel', async ({ page }) => {
+  await setup(page, { size: { width: 834, height: 1194 } });
+  await drag(page, day(page, 3), page.locator('.wk-later'));
+  await expect.poll(async () => (await state(page)).later).toEqual(['x5']);
+  await day(page, 0).locator('[data-pick]').click(); await page.waitForTimeout(450);
+  await page.click('.sheet [data-tab=later]'); await page.click('.sheet [data-lt="x5"]'); await page.click('.sheet [data-close]');
+  await page.click('.toast-act'); await page.waitForTimeout(400);
+  const s = await state(page), all = [...s.days.flatMap(d => d.split('+')), ...s.later];
+  expect(all.filter(k => k === 'x5').length, s.days.join(' ')).toBe(1);
+});

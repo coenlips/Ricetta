@@ -623,7 +623,7 @@ const Importer = (() => {
         <section class="add-part" id="partUrl">
           <p class="people-head">${tt('Van een website of video')}</p>
           <form class="add-row" id="urlForm" autocomplete="off" novalidate>
-            <input type="url" name="url" inputmode="url" placeholder="${tt('Plak hier de link')}" autocapitalize="off" autocorrect="off">
+            <input type="url" name="url" inputmode="url" placeholder="https://" aria-label="${tt('Plak hier de link')}" autocapitalize="off" autocorrect="off">
             <button class="btn small" id="fetchBtn">${tt('Toevoegen')}</button>
           </form>
           <p class="add-help">${tt('Een link van een video op Instagram of TikTok mag ook.')}</p>
@@ -632,10 +632,10 @@ const Importer = (() => {
 
         <p class="people-head share-other">${tt('Op een andere manier')}</p>
         <div class="share-opts" id="addOpts">
-          ${opt('shotPick', ICONS.image, tt('Kies screenshot'), 'label', '<input type="file" accept="image/*" multiple id="shotInput" hidden>')}
-          ${opt('shotPaste', ICONS.pasteImage, tt('Plak screenshot'))}
-          ${opt('showText', ICONS.pdf, tt('Plak tekst'), 'button type="button" aria-expanded="false" aria-controls="partText"')}
-          ${opt('manualBtn', ICONS.edit, tt('Zelf invullen'))}
+          ${opt('shotPick', ICONS.image, tt('Afbeelding'), 'label', '<input type="file" accept="image/*" multiple id="shotInput" hidden>')}
+          ${opt('shotPaste', ICONS.pasteImage, tt('Plak'), `button type="button" aria-label="${tt('Plak screenshot')}"`)}
+          ${opt('showText', ICONS.pdf, tt('Tekst'), 'button type="button" aria-expanded="false" aria-controls="partText"')}
+          ${opt('manualBtn', ICONS.edit, tt('Leeg recept'))}
         </div>
 
         <section class="add-part" id="partText" hidden>
@@ -663,7 +663,7 @@ const Importer = (() => {
       location.hash = '#/new';
     };
 
-    // De tweede tik van dubbel tikken op de plusknop valt in dit venster: dan niet meteen sluiten of naar Zelf invullen gaan
+    // De tweede tik van dubbel tikken op de plusknop valt in dit venster: dan niet meteen sluiten of een leeg recept openen
     const t0 = Date.now();
     wrap.addEventListener('click', e => {
       if (e.detail && Date.now() - t0 < 500 && (e.target === wrap || e.target.closest('[data-close], #manualBtn'))) { e.preventDefault(); e.stopPropagation(); }
@@ -753,7 +753,7 @@ const Importer = (() => {
         }
         if (!blobs.length) return msg(tt('Er staat geen screenshot op het klembord. Maak een screenshot, tik erop en kies Kopieer.'), 'warn');
         fromShots(blobs);
-      } catch { msg(tt('Plakken lukt hier niet; kies de screenshot met Kies screenshot.'), 'warn'); }
+      } catch { msg(tt('Plakken lukt hier niet; kies de screenshot met Afbeelding.'), 'warn'); }
     };
     const onPaste = e => {
       if (!document.body.contains(wrap)) return document.removeEventListener('paste', onPaste);

@@ -557,7 +557,6 @@ details.fold > summary h3 { font: 500 17px var(--font-label); text-transform: up
 .add-row { display: flex; gap: 8px; }
 .add-row input { flex: 1; min-width: 0; }
 #fetchBtn { min-width: 116px; margin: 0; }
-.add-row input:placeholder-shown + #fetchBtn { opacity: .45; }   /* nog geen link: lichtrood */
 .btn.small { width: auto; padding: 0 16px; }
 .add-msg { margin: 10px 0 0; font-size: 15px; line-height: 1.4; }
 .add-msg.warn { color: var(--text); background: var(--accent-soft); padding: 10px 12px; border-radius: 3px; }

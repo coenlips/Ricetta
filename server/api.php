@@ -295,6 +295,26 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_samen_seen (
         list_id CHAR(24) NOT NULL, dev CHAR(16) NOT NULL, seq BIGINT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (list_id, dev)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Samen plannen: een omgeving met weken en diners die van iedereen zijn. rev telt op bij elke wijziging; de app vraagt alles na een nummer.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_omg (
+        id CHAR(24) NOT NULL PRIMARY KEY, owner_id INT NOT NULL, name VARCHAR(60) NOT NULL DEFAULT '', list_id CHAR(24) NULL, rev BIGINT NOT NULL DEFAULT 0,
+        created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, INDEX (list_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // state: 0 = gevraagd, 1 = doet mee, 2 = doet niet meer mee (by_id: wie dat deed)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_omg_members (
+        env_id CHAR(24) NOT NULL, user_id INT NOT NULL, state TINYINT NOT NULL DEFAULT 0, by_id INT NOT NULL DEFAULT 0, since BIGINT NOT NULL, PRIMARY KEY (env_id, user_id), INDEX (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_omg_docs (
+        env_id CHAR(24) NOT NULL, doc_id CHAR(24) NOT NULL, soort VARCHAR(12) NOT NULL, data MEDIUMTEXT NOT NULL, ends CHAR(10) NOT NULL DEFAULT '', created_by INT NOT NULL DEFAULT 0, changed_by INT NOT NULL DEFAULT 0,
+        deleted TINYINT(1) NOT NULL DEFAULT 0, rev BIGINT NOT NULL, updated_at BIGINT NOT NULL, PRIMARY KEY (env_id, doc_id), INDEX (env_id, rev)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_omg_recipes (
+        env_id CHAR(24) NOT NULL, r CHAR(24) NOT NULL, owner_id INT NOT NULL DEFAULT 0, src VARCHAR(96) NOT NULL DEFAULT '', soort VARCHAR(12) NOT NULL, title VARCHAR(200) NOT NULL DEFAULT '', v BIGINT NOT NULL DEFAULT 0,
+        data MEDIUMTEXT NOT NULL, used VARCHAR(10) NOT NULL DEFAULT '', rev BIGINT NOT NULL, updated_at BIGINT NOT NULL, PRIMARY KEY (env_id, r), INDEX (env_id, rev), INDEX (owner_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_omg_uses (
+        env_id CHAR(24) NOT NULL, doc_id CHAR(24) NOT NULL, r CHAR(24) NOT NULL, PRIMARY KEY (env_id, doc_id, r), INDEX (env_id, r)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     fill_contacts_once($pdo);
     return $pdo;
 }
@@ -666,6 +686,7 @@ function signup_refused(string $message): void { limit_hit('signup'); fail(409, 
 
 // Een gebruiker met alles erop en eraan verwijderen
 function delete_user_all(int $id): void {
+    omg_forget_user($id);
     samen_forget_user($id);
     foreach (['recepten', 'recepten_tokens', 'recepten_inbox', 'recepten_feedback', 'recepten_links', 'recepten_import_fails',
               'recepten_push', 'recepten_push_timers', 'recepten_verify', 'recepten_resets', 'recepten_invites'] as $t) {
@@ -1195,6 +1216,267 @@ function samen_forget_user(int $id): void {
         if ($own) $pdo->commit();
     }
     $pdo->prepare('UPDATE recepten_samen_items SET added_by = 0 WHERE added_by = ?')->execute([$id]);
+}
+
+/* ---------- Samen plannen: een omgeving waarin weken en diners van iedereen zijn ----------
+   Een week of diner is één document met een volgnummer (rev). De app stuurt mee van welk nummer hij uitging; klopt dat niet meer,
+   dan krijgt hij de nieuwste versie terug, voegt hij samen en probeert hij het opnieuw. Eén teller per omgeving: de app vraagt alles na nummer X.
+   Recepten in een document zijn een momentopname die de app van de eigenaar zelf stuurt. De server leest nooit iemands eigen recepten voor een ander.
+   Volgorde van de sloten, overal: gebruiker, omgeving, boodschappenlijst. */
+const OMG_MEMBERS = 6;            // mensen per omgeving, ook wie nog niet heeft geantwoord
+const OMG_DOCS = 400;             // weken en diners
+const OMG_RECIPES = 500;
+const OMG_BYTES = 60 * 1024 * 1024;       // alle recepten van een omgeving samen
+const OMG_RECIPE_BYTES = 1536 * 1024;     // één recept met foto
+const OMG_KEEP_DAYS = 30;         // zo lang kun je iets terughalen
+const OMG_PHOTO_DAYS = 180;       // zo lang niet gepland: de foto gaat weg, tot het recept weer gepland wordt
+
+function omg_kv(string $k): bool { $st = db()->prepare('SELECT v FROM recepten_kv WHERE k = ?'); $st->execute([$k]); return $st->fetchColumn() === '1'; }
+// Beginnen mag in de proef alleen de beheerder; wie gevraagd is doet gewoon mee. Voor iedereen: regel 'omg_open' met waarde 1 in recepten_kv.
+function omg_allowed(array $u): bool { return $u['is_admin'] || omg_kv('omg_open'); }
+// Noodrem: regel 'omg_uit' met waarde 1. De toestellen bewaren dan alles en sturen het later.
+function omg_guard(): void { if (omg_kv('omg_uit')) fail(503, L('Samen plannen staat even uit. Je wijzigingen blijven op dit toestel bewaard.')); }
+
+function omg_of(PDO $pdo, int $userId): string {
+    $st = $pdo->prepare('SELECT env_id FROM recepten_omg_members WHERE user_id = ? AND state = 1 ORDER BY since DESC LIMIT 1');
+    $st->execute([$userId]);
+    return (string) $st->fetchColumn();
+}
+// Begin een wijziging: de omgeving op slot. Stopt met een fout als je niet (meer) meedoet.
+function omg_begin(PDO $pdo, array $u): array {
+    omg_guard();
+    $id = omg_of($pdo, (int) $u['id']);
+    $pdo->beginTransaction();
+    if ($id !== '') {
+        $st = $pdo->prepare('SELECT * FROM recepten_omg WHERE id = ? FOR UPDATE');
+        $st->execute([$id]);
+        $e = $st->fetch();
+        $st = $pdo->prepare('SELECT 1 FROM recepten_omg_members WHERE env_id = ? AND user_id = ? AND state = 1');   // pas kijken als het slot er is
+        $st->execute([$id, $u['id']]);
+        if ($e && $st->fetchColumn()) return $e;
+    }
+    $pdo->rollBack();
+    fail(403, L('Je doet niet mee met samen plannen.'));
+}
+function omg_lock_user(PDO $pdo, int $id): void { $pdo->prepare('SELECT id FROM recepten_users WHERE id = ? FOR UPDATE')->execute([$id]); }
+function omg_abort(PDO $pdo, int $status, string $message): void { $pdo->rollBack(); fail($status, L($message)); }
+// Het volgnummer is de tijd in milliseconden, en altijd hoger dan het vorige. Zo komt een nummer ook na het terugzetten van een back-up nooit twee keer voor.
+function omg_bump(PDO $pdo, array &$e): int {
+    $e['rev'] = max((int) $e['rev'] + 1, now_ms());
+    $pdo->prepare('UPDATE recepten_omg SET rev = ?, updated_at = ? WHERE id = ?')->execute([$e['rev'], now_ms(), $e['id']]);
+    return $e['rev'];
+}
+function omg_members(PDO $pdo, string $env): array {
+    $st = $pdo->prepare('SELECT m.user_id, m.state, u.name FROM recepten_omg_members m JOIN recepten_users u ON u.id = m.user_id WHERE m.env_id = ? AND m.state < 2 ORDER BY m.state DESC, m.since, m.user_id');
+    $st->execute([$env]);
+    return array_map(fn($m) => ['id' => (int) $m['user_id'], 'name' => $m['name']] + ((int) $m['state'] ? [] : ['asked' => true]), $st->fetchAll());
+}
+function omg_date($v): string { return is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $v : ''; }
+function omg_json($v): string { return (string) json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE); }
+// Velden die deze server nog niet kent, maar een nieuwere app wel: korte teksten en getallen blijven bewaard
+function omg_extra($a, array $known): array {
+    $out = [];
+    foreach (is_array($a) ? $a : [] as $k => $v) {
+        if (count($out) >= 12) break;
+        if (!is_string($k) || in_array($k, $known, true) || !preg_match('/^[a-zA-Z][a-zA-Z0-9]{0,19}$/', $k)) continue;
+        if (is_bool($v) || is_int($v)) $out[$k] = $v;
+        elseif (is_float($v) && is_finite($v)) $out[$k] = $v;
+        elseif (is_string($v)) $out[$k] = mb_substr($v, 0, 200);
+    }
+    return $out;
+}
+/* Alleen bekende velden van een week of diner. Geeft [document, laatste dag, de recepten die erin staan], of null als het niet klopt. */
+function omg_clean(string $soort, $d): ?array {
+    if (!is_array($d)) return null;
+    $uses = [];
+    $persons = fn($v) => is_numeric($v) ? max(1, min(99, (int) $v)) : 4;
+    $line = fn($v, int $max) => samen_text($v, $max);
+    $dishes = function ($list, int $max, bool $diner) use (&$uses, $line): array {
+        $out = [];
+        foreach (is_array($list) ? $list : [] as $x) {
+            if (!is_array($x) || ($r = samen_id($x['r'] ?? '')) === '') continue;
+            $y = ['r' => $r];
+            if ($diner) $y['course'] = $line($x['course'] ?? '', 60);
+            if (is_int($x['shop'] ?? null) && $x['shop'] > 0) $y['shop'] = $x['shop'];
+            $key = $r . '|' . ($y['course'] ?? '');
+            if (isset($out[$key]) || count($out) >= $max) continue;
+            $uses[$r] = 1;
+            $out[$key] = $y + omg_extra($x, ['r', 'course', 'shop', 'id', 'dish', 'item']);
+        }
+        return array_values($out);
+    };
+    if ($soort === 'week') {
+        $start = omg_date($d['start'] ?? '');
+        if ($start === '') return null;
+        $days = []; $ids = [];
+        for ($i = 0; $i < 7; $i++) {
+            $x = is_array($d['days'][$i] ?? null) ? $d['days'][$i] : [];
+            $id = is_string($x['id'] ?? null) && preg_match('/^[A-Za-z0-9_-]{1,40}$/', $x['id']) && !isset($ids[$x['id']]) ? $x['id'] : "d$i-" . bin2hex(random_bytes(4));
+            $ids[$id] = 1;
+            $days[] = ['id' => $id, 'persons' => $persons($x['persons'] ?? null), 'dishes' => $dishes($x['dishes'] ?? null, 30, false)] + omg_extra($x, ['id', 'persons', 'dishes']);
+        }
+        $doc = ['start' => $start, 'persons' => $persons($d['persons'] ?? null), 'days' => $days, 'later' => $dishes($d['later'] ?? null, 60, false)] + omg_extra($d, ['id', 'type', 'start', 'persons', 'days', 'later', 'updatedAt', 'rev']);
+        return [$doc, (new DateTime($start))->modify('+6 days')->format('Y-m-d'), array_map('strval', array_keys($uses))];
+    }
+    if ($soort === 'diner') {
+        $courses = array_values(array_unique(array_filter(array_map(fn($c) => $line($c, 60), array_slice(array_values(is_array($d['courses'] ?? null) ? $d['courses'] : []), 0, 15)), fn($c) => $c !== '')));
+        $p = is_array($d['plan'] ?? null) ? $d['plan'] : [];
+        $time = fn($v) => is_string($v) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? $v : null;
+        $plan = array_filter(['time' => $time($p['time'] ?? null), 'guests' => $time($p['guests'] ?? null),
+            'notes' => is_string($p['notes'] ?? null) ? mb_substr($p['notes'], 0, 2000) : null] + array_map(fn($k) => is_numeric($p[$k] ?? null) ? max(1, min(20, (int) $p[$k])) : null, ['cooks' => 'cooks', 'ovens' => 'ovens', 'burners' => 'burners']), fn($v) => $v !== null);
+        $date = omg_date($d['date'] ?? '');
+        $doc = ['title' => $line($d['title'] ?? '', 120), 'kind' => $line($d['kind'] ?? '', 20), 'date' => $date, 'persons' => $persons($d['persons'] ?? null), 'auto' => !empty($d['auto']),
+            'courses' => $courses, 'dishes' => $dishes($d['dishes'] ?? null, 60, true), 'plan' => $plan ?: new stdClass()] + omg_extra($d, ['id', 'type', 'title', 'kind', 'date', 'persons', 'auto', 'courses', 'dishes', 'plan', 'updatedAt', 'rev']);
+        return [$doc, $date, array_map('strval', array_keys($uses))];
+    }
+    return null;
+}
+// Eén document zoals de app het krijgt. Verwijderd: nog 30 dagen met inhoud, zodat het terug te halen is; daarna (of als iemand het voor zichzelf hield) leeg.
+function omg_doc_out(array $d): array {
+    $o = ['id' => $d['doc_id'], 'soort' => $d['soort'], 'rev' => (int) $d['rev'], 'at' => (int) $d['updated_at'], 'made' => (int) $d['created_by'], 'by' => (int) $d['changed_by']];
+    if ($d['deleted']) $o['del'] = true;
+    if ($d['data'] !== '') $o['data'] = json_decode($d['data']);
+    return $o;
+}
+function omg_doc(PDO $pdo, string $env, string $doc): ?array {
+    $st = $pdo->prepare('SELECT * FROM recepten_omg_docs WHERE env_id = ? AND doc_id = ?');
+    $st->execute([$env, $doc]);
+    return $st->fetch() ?: null;
+}
+// Opruimen, bij elk nieuw document en vanuit de cronjob: lang geleden verwijderd wordt leeg, ongebruikte recepten gaan weg, foto's van lang niet geplande recepten ook
+function omg_clean_up(PDO $pdo, array $e, int $rev): void {
+    $old = now_ms() - OMG_KEEP_DAYS * 86400 * 1000;
+    $st = $pdo->prepare("SELECT doc_id FROM recepten_omg_docs WHERE env_id = ? AND deleted = 1 AND data <> '' AND updated_at < ?");
+    $st->execute([$e['id'], $old]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $doc) {
+        $pdo->prepare('DELETE FROM recepten_omg_uses WHERE env_id = ? AND doc_id = ?')->execute([$e['id'], $doc]);
+        $pdo->prepare("UPDATE recepten_omg_docs SET data = '' WHERE env_id = ? AND doc_id = ?")->execute([$e['id'], $doc]);
+    }
+    $pdo->prepare('DELETE FROM recepten_omg_recipes WHERE env_id = ? AND updated_at < ? AND r NOT IN (SELECT r FROM recepten_omg_uses WHERE env_id = ?)')->execute([$e['id'], $old, $e['id']]);
+    $pdo->prepare('DELETE FROM recepten_omg_members WHERE state = 2 AND since < ?')->execute([now_ms() - 90 * 86400 * 1000]);
+    $st = $pdo->prepare("SELECT r, data FROM recepten_omg_recipes WHERE env_id = ? AND used <> '' AND used < ? AND v > 0 AND owner_id > 0 LIMIT 20");
+    $st->execute([$e['id'], date('Y-m-d', time() - OMG_PHOTO_DAYS * 86400)]);
+    foreach ($st->fetchAll() as $r) {
+        $d = json_decode($r['data'], true) ?: [];
+        unset($d['photo']);
+        // met een nieuw volgnummer: zo weet het toestel van de eigenaar dat de foto weg is, en stuurt het hem weer als het recept opnieuw gepland wordt
+        $pdo->prepare('UPDATE recepten_omg_recipes SET data = ?, v = 0, rev = ? WHERE env_id = ? AND r = ?')->execute([omg_json($d ?: new stdClass()), $rev, $e['id'], $r['r']]);
+    }
+}
+// Eén keer per run van de cronjob: ook opruimen als niemand meer iets nieuws maakt
+function omg_clean_old(): void {
+    if (omg_kv('omg_uit')) return;
+    $pdo = db();
+    $st = $pdo->prepare("SELECT DISTINCT env_id FROM recepten_omg_docs WHERE deleted = 1 AND data <> '' AND updated_at < ? LIMIT 20");
+    $st->execute([now_ms() - OMG_KEEP_DAYS * 86400 * 1000]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        $pdo->beginTransaction();
+        $s2 = $pdo->prepare('SELECT * FROM recepten_omg WHERE id = ? FOR UPDATE');
+        $s2->execute([$id]);
+        if ($e = $s2->fetch()) omg_clean_up($pdo, $e, omg_bump($pdo, $e));
+        $pdo->commit();
+    }
+}
+/* De boodschappenlijst die bij de omgeving hoort: iedereen die meedoet staat erop. Hadden jullie al een lijst met precies deze mensen, dan wordt het die. */
+function omg_list(PDO $pdo, array &$e): void {
+    $st = $pdo->prepare('SELECT user_id FROM recepten_omg_members WHERE env_id = ? AND state = 1 ORDER BY user_id');
+    $st->execute([$e['id']]);
+    $who = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    if (count($who) < 2) return;
+    $list = '';
+    if ($e['list_id']) {
+        $st = $pdo->prepare('SELECT id FROM recepten_samen_lists WHERE id = ? FOR UPDATE');
+        $st->execute([$e['list_id']]);
+        $list = (string) $st->fetchColumn();
+    }
+    if ($list === '') {
+        $st = $pdo->prepare('SELECT l.id FROM recepten_samen_lists l JOIN recepten_samen_members m ON m.list_id = l.id AND m.removed = 0
+            WHERE l.owner_id IN (' . implode(',', array_fill(0, count($who), '?')) . ') AND l.id NOT IN (SELECT list_id FROM recepten_omg WHERE list_id IS NOT NULL)
+            GROUP BY l.id, l.owner_id, l.updated_at HAVING GROUP_CONCAT(m.user_id ORDER BY m.user_id) = ? ORDER BY l.owner_id = ? DESC, l.updated_at DESC LIMIT 1');
+        $st->execute([...$who, implode(',', $who), $e['owner_id']]);
+        $list = (string) $st->fetchColumn();
+        if ($list !== '') {   // op slot; is er net iemand uitgestapt, dan zet de regel hieronder diegene er weer op
+            $st = $pdo->prepare('SELECT id FROM recepten_samen_lists WHERE id = ? FOR UPDATE');
+            $st->execute([$list]);
+            $list = (string) $st->fetchColumn();
+        }
+    }
+    if ($list === '') {
+        $list = bin2hex(random_bytes(12));
+        $pdo->prepare('INSERT INTO recepten_samen_lists (id, owner_id, name, emoji, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$list, $e['owner_id'], $e['name'] ?: 'Boodschappen', '', '', now_ms(), now_ms()]);
+    }
+    $ins = $pdo->prepare('INSERT INTO recepten_samen_members (list_id, user_id, joined_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE joined_at = IF(removed = 1, VALUES(joined_at), joined_at), removed = 0');
+    foreach ($who as $id) $ins->execute([$list, $id, now_ms()]);
+    omg_end_invites($pdo, $list);
+    // Kwam er op het laatste moment nog iemand bij met een oude uitnodiging? Die hoort er niet bij.
+    $pdo->prepare('UPDATE recepten_samen_members SET removed = 1 WHERE list_id = ? AND user_id NOT IN (' . implode(',', array_fill(0, count($who), '?')) . ')')->execute([$list, ...$who]);
+    if ($e['list_id'] !== $list) $pdo->prepare('UPDATE recepten_omg SET list_id = ? WHERE id = ?')->execute([$list, $e['id']]);
+    $e['list_id'] = $list;
+}
+// Hoort deze boodschappenlijst bij een omgeving? Dan komt er niemand bij met een uitnodiging voor de lijst, wie die ook maakte.
+function omg_has_list(string $list): bool {
+    $st = db()->prepare('SELECT 1 FROM recepten_omg WHERE list_id = ?');
+    $st->execute([$list]);
+    return (bool) $st->fetchColumn();
+}
+// Uitnodigingen voor de lijst die nog openstaan, vervallen
+function omg_end_invites(PDO $pdo, string $list): void {
+    $pdo->prepare('UPDATE recepten_invites SET expires_at = ? WHERE list_id = ? AND expires_at > ?')->execute([now_ms() - 1, $list, now_ms() - 1]);
+}
+// Hoort deze boodschappenlijst bij een omgeving waar je aan meedoet? Dan stop je daar, niet bij de lijst.
+function omg_owns_list(string $list, int $userId): bool {
+    $st = db()->prepare('SELECT 1 FROM recepten_omg e JOIN recepten_omg_members m ON m.env_id = e.id AND m.state = 1 WHERE e.list_id = ? AND m.user_id = ?');
+    $st->execute([$list, $userId]);
+    return (bool) $st->fetchColumn();
+}
+/* Iemand doet niet meer mee (de omgeving staat op slot). De regel blijft met state 2 staan: zo weet elk toestel van diegene dat er een eigen kopie moet komen.
+   Van de boodschappenlijst maakt het toestel zelf een eigen lijstje, net als bij weghalen (removed = 1). $gone: het account wordt verwijderd. */
+function omg_leave(PDO $pdo, array $e, int $userId, int $by, bool $gone = false): void {
+    if ($gone) $pdo->prepare('DELETE FROM recepten_omg_members WHERE env_id = ? AND user_id = ?')->execute([$e['id'], $userId]);
+    else {
+        $pdo->prepare('UPDATE recepten_omg_members SET state = 2, by_id = ?, since = ? WHERE env_id = ? AND user_id = ?')->execute([$by, now_ms(), $e['id'], $userId]);
+        if ($e['list_id']) $pdo->prepare('UPDATE recepten_samen_members SET removed = 1 WHERE list_id = ? AND user_id = ?')->execute([$e['list_id'], $userId]);
+    }
+    $st = $pdo->prepare('SELECT user_id FROM recepten_omg_members WHERE env_id = ? AND state = 1 ORDER BY since, user_id LIMIT 1');
+    $st->execute([$e['id']]);
+    $next = $st->fetchColumn();
+    if ($next === false) {   // niemand meer: alles weg
+        foreach (['recepten_omg_docs', 'recepten_omg_recipes', 'recepten_omg_uses'] as $t) $pdo->prepare("DELETE FROM $t WHERE env_id = ?")->execute([$e['id']]);
+        $pdo->prepare('DELETE FROM recepten_omg_members WHERE env_id = ? AND state = 0')->execute([$e['id']]);
+        $pdo->prepare('DELETE FROM recepten_omg WHERE id = ?')->execute([$e['id']]);
+        return;
+    }
+    if ($e['list_id']) {   // de lijst kan van iemand anders zijn dan de omgeving: wie weg is, mag er niets meer over te zeggen hebben
+        $pdo->prepare('UPDATE recepten_samen_lists SET owner_id = ? WHERE id = ? AND owner_id = ?')->execute([(int) $next, $e['list_id'], $userId]);
+        omg_end_invites($pdo, $e['list_id']);
+    }
+    if ((int) $e['owner_id'] === $userId) $pdo->prepare('UPDATE recepten_omg SET owner_id = ? WHERE id = ?')->execute([(int) $next, $e['id']]);
+    omg_bump($pdo, $e);
+}
+// Account verwijderd: overal eruit. Van de recepten van diegene blijft in weken en diners alleen de naam staan.
+function omg_forget_user(int $id): void {
+    $pdo = db();
+    $st = $pdo->prepare('SELECT env_id FROM recepten_omg_members WHERE user_id = ? UNION SELECT env_id FROM recepten_omg_recipes WHERE owner_id = ? UNION SELECT env_id FROM recepten_omg_docs WHERE created_by = ? OR changed_by = ?');
+    $st->execute([$id, $id, $id, $id]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $env) {
+        $own = !$pdo->inTransaction();
+        if ($own) $pdo->beginTransaction();
+        $s2 = $pdo->prepare('SELECT * FROM recepten_omg WHERE id = ? FOR UPDATE');
+        $s2->execute([$env]);
+        if ($e = $s2->fetch()) {
+            $rev = omg_bump($pdo, $e);
+            $s3 = $pdo->prepare('SELECT r, title FROM recepten_omg_recipes WHERE env_id = ? AND owner_id = ?');
+            $s3->execute([$env, $id]);
+            foreach ($s3->fetchAll() as $r) $pdo->prepare("UPDATE recepten_omg_recipes SET owner_id = 0, src = '', soort = 'los', data = ?, v = v + 1, rev = ? WHERE env_id = ? AND r = ?")->execute([omg_json(['title' => $r['title']]), $rev, $env, $r['r']]);
+            foreach (['created_by', 'changed_by'] as $c) $pdo->prepare("UPDATE recepten_omg_docs SET $c = 0 WHERE env_id = ? AND $c = ?")->execute([$env, $id]);
+            $s3 = $pdo->prepare('SELECT 1 FROM recepten_omg_members WHERE env_id = ? AND user_id = ? AND state = 1');
+            $s3->execute([$env, $id]);
+            if ($s3->fetchColumn()) omg_leave($pdo, $e, $id, $id, true);
+        }
+        $pdo->prepare('DELETE FROM recepten_omg_members WHERE env_id = ? AND user_id = ?')->execute([$env, $id]);
+        if ($own) $pdo->commit();
+    }
 }
 
 // Uitnodigingscode zoals iemand hem intypt of plakt (ook een hele link) → alleen de tekens die meetellen
@@ -2211,6 +2493,7 @@ switch ($action) {
               updated_at = GREATEST(updated_at, VALUES(updated_at))');
         foreach ($rows as $r) {
             if (!is_array($r) || !isset($r['id']) || !is_string($r['id']) || strlen($r['id']) > 64) continue;
+            if (str_starts_with($r['id'], '__om-')) continue;   // samen plannen: hoort niet in iemands eigen back-up
             $deleted = !empty($r['deleted']);
             if (!$deleted && is_array($r['data'] ?? null)) $r['data'] = clean_recipe_images($r['data']);
             $st->execute([
@@ -2360,6 +2643,7 @@ switch ($action) {
             $st->execute([$list, $u['id']]);
             $l = $st->fetch();
             if (!$l) fail(403, L('Alleen wie de lijst heeft gemaakt, kan mensen uitnodigen.'));
+            if (omg_has_list($list)) fail(400, L('Deze lijst hoort bij samen plannen. Mensen vragen doe je daar.'));
             if ((int) $l['n'] >= SAMEN_MEMBERS) fail(400, L('Een lijst kun je met hooguit 10 mensen gebruiken.'));
         }
         $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_invites WHERE user_id = ? AND created_at > ?');
@@ -2406,7 +2690,7 @@ switch ($action) {
             $st->execute([$i['list_id'], $u['id']]);
             $member = $st->fetchColumn();
             if ($member === false || (int) $member === 1) {
-                if ($used) invite_invalid();
+                if ($used || omg_has_list($i['list_id'])) invite_invalid();
                 $st = $pdo->prepare('SELECT (SELECT COUNT(*) FROM recepten_samen_members WHERE list_id = ? AND removed = 0) AS people, (SELECT COUNT(*) FROM recepten_samen_members WHERE user_id = ? AND removed = 0) AS lists');
                 $st->execute([$i['list_id'], $u['id']]);
                 $n = $st->fetch();
@@ -2495,6 +2779,7 @@ switch ($action) {
     case 'samen_leave': {
         $u = require_user();
         $id = samen_id(body()['list'] ?? ''); $who = (int) (body()['user'] ?? $u['id']); $pdo = db();
+        if (omg_owns_list($id, (int) $u['id'])) fail(400, L('Deze lijst hoort bij samen plannen. Stoppen doe je daar.'));
         $pdo->beginTransaction();
         $l = samen_lock($pdo, $id, (int) $u['id']);
         if ($l && $who !== (int) $u['id']) {
@@ -2517,6 +2802,258 @@ switch ($action) {
         if ($mine) samen_leave($pdo, $id, (int) $u['id']);
         $pdo->commit();
         out(['ok' => $mine]);
+    }
+
+    /* ---------- Samen plannen ---------- */
+    // Beginnen. De app kiest het id: komt het verzoek dubbel aan, dan blijft het één omgeving.
+    case 'omg_create': {
+        $u = require_user();
+        $id = samen_id(body()['id'] ?? ''); $pdo = db();
+        if ($id === '') fail(400, 'Ongeldige gegevens.');
+        if (!omg_allowed($u)) fail(403, L('Samen plannen is nog in de proeffase.'));
+        omg_guard();
+        $pdo->beginTransaction();
+        omg_lock_user($pdo, (int) $u['id']);
+        $cur = omg_of($pdo, (int) $u['id']);
+        if ($cur !== '' && $cur !== $id) omg_abort($pdo, 409, 'Je plant al samen met iemand. Stop daar eerst mee.');
+        if ($cur === '') {
+            $st = $pdo->prepare('SELECT 1 FROM recepten_omg_members WHERE env_id = ?');
+            $st->execute([$id]);
+            if ($st->fetchColumn()) omg_abort($pdo, 409, 'Je plant al samen met iemand. Stop daar eerst mee.');
+            $pdo->prepare('INSERT INTO recepten_omg (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')->execute([$id, $u['id'], samen_text(body()['name'] ?? '', 40), now_ms(), now_ms()]);
+            $pdo->prepare('INSERT INTO recepten_omg_members (env_id, user_id, state, by_id, since) VALUES (?, ?, 1, ?, ?)')->execute([$id, $u['id'], $u['id'], now_ms()]);
+        }
+        $pdo->commit();
+        out(['ok' => true, 'id' => $id]);
+    }
+    // Iemand vragen: alleen wie de omgeving heeft gemaakt, en alleen mensen die je kent en die recepten ontvangen
+    case 'omg_invite': {
+        $u = require_user(); $pdo = db();
+        $ids = array_values(array_intersect(array_unique(array_map('intval', array_filter(is_array(body()['users'] ?? null) ? body()['users'] : [], 'is_scalar'))), contact_ids($u)));
+        if (!$ids) fail(400, L('Kies iemand die je kent in Ricetta.'));
+        day_limit('omg', $u, 20, 'Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens.');
+        $e = omg_begin($pdo, $u);
+        if ((int) $e['owner_id'] !== (int) $u['id']) omg_abort($pdo, 403, 'Alleen wie met samen plannen is begonnen, kan iemand vragen.');
+        $asked = [];
+        foreach ($ids as $id) {
+            if ($id === (int) $u['id']) continue;
+            $st = $pdo->prepare('SELECT u.name, u.accept_send, m.state FROM recepten_users u LEFT JOIN recepten_omg_members m ON m.user_id = u.id AND m.env_id = ? WHERE u.id = ?');
+            $st->execute([$e['id'], $id]);
+            $p = $st->fetch();
+            if (!$p || !$p['accept_send'] || ($p['state'] !== null && (int) $p['state'] < 2)) continue;
+            $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_omg_members WHERE env_id = ? AND state < 2');
+            $st->execute([$e['id']]);
+            if ((int) $st->fetchColumn() >= OMG_MEMBERS) omg_abort($pdo, 400, 'Je kunt met hooguit 6 mensen samen plannen.');
+            $pdo->prepare('REPLACE INTO recepten_omg_members (env_id, user_id, state, by_id, since) VALUES (?, ?, 0, ?, ?)')->execute([$e['id'], $id, $u['id'], now_ms()]);
+            $asked[] = $p['name'];
+        }
+        $pdo->commit();
+        out(['ok' => true, 'asked' => $asked]);
+    }
+    // Antwoord op zo'n vraag. Doe je al ergens anders mee, dan moet je daar eerst stoppen: nooit vanzelf overstappen.
+    case 'omg_answer': {
+        $u = require_user(); $pdo = db(); $id = samen_id(body()['id'] ?? ''); $yes = !empty(body()['yes']);
+        omg_guard();
+        $pdo->beginTransaction();
+        omg_lock_user($pdo, (int) $u['id']);
+        $st = $pdo->prepare('SELECT * FROM recepten_omg WHERE id = ? FOR UPDATE');
+        $st->execute([$id]);
+        $e = $st->fetch();
+        $st = $pdo->prepare('SELECT state FROM recepten_omg_members WHERE env_id = ? AND user_id = ?');
+        $st->execute([$id, $u['id']]);
+        $state = $st->fetchColumn();
+        if ($e && $state !== false && (int) $state === 1) { $pdo->commit(); out(['ok' => true, 'id' => $id]); }   // het antwoord kwam dubbel aan
+        if (!$yes) { $pdo->prepare('DELETE FROM recepten_omg_members WHERE env_id = ? AND user_id = ? AND state = 0')->execute([$id, $u['id']]); $pdo->commit(); out(['ok' => true]); }
+        if (!$e || $state === false || (int) $state !== 0) omg_abort($pdo, 410, 'Deze uitnodiging is er niet meer.');
+        if (omg_of($pdo, (int) $u['id']) !== '') omg_abort($pdo, 409, 'Je plant al samen met iemand. Stop daar eerst mee.');
+        $pdo->prepare('UPDATE recepten_omg_members SET state = 1, since = ? WHERE env_id = ? AND user_id = ?')->execute([now_ms(), $id, $u['id']]);
+        omg_list($pdo, $e);
+        omg_bump($pdo, $e);
+        $pdo->commit();
+        out(['ok' => true, 'id' => $id]);
+    }
+    // Stoppen, of (alleen de maker) iemand weghalen of een vraag intrekken
+    case 'omg_leave': {
+        $u = require_user(); $pdo = db(); $who = (int) (body()['user'] ?? $u['id']);
+        $e = omg_begin($pdo, $u);
+        if (isset(body()['id']) && $e['id'] !== samen_id(body()['id'])) omg_abort($pdo, 403, 'Je doet niet mee met samen plannen.');
+        if ($who !== (int) $u['id'] && (int) $e['owner_id'] !== (int) $u['id']) omg_abort($pdo, 403, 'Alleen wie met samen plannen is begonnen, kan iemand weghalen.');
+        $st = $pdo->prepare('SELECT state FROM recepten_omg_members WHERE env_id = ? AND user_id = ?');
+        $st->execute([$e['id'], $who]);
+        $state = $st->fetchColumn();
+        if ($state !== false && (int) $state === 0) $pdo->prepare('DELETE FROM recepten_omg_members WHERE env_id = ? AND user_id = ?')->execute([$e['id'], $who]);
+        elseif ($state !== false && (int) $state === 1) omg_leave($pdo, $e, $who, (int) $u['id']);
+        $pdo->commit();
+        out(['ok' => true]);
+    }
+    case 'omg_name': {
+        $u = require_user(); $pdo = db(); $name = samen_text(body()['name'] ?? '', 40);
+        $e = omg_begin($pdo, $u);
+        // De boodschappenlijst heet mee, zolang niemand die een eigen naam gaf
+        if ($e['list_id']) $pdo->prepare('UPDATE recepten_samen_lists SET name = ? WHERE id = ? AND name = ?')->execute([$name ?: 'Boodschappen', $e['list_id'], $e['name'] ?: 'Boodschappen']);
+        $pdo->prepare('UPDATE recepten_omg SET name = ? WHERE id = ?')->execute([$name, $e['id']]);
+        omg_bump($pdo, $e);
+        $pdo->commit();
+        out(['ok' => true, 'name' => $name]);
+    }
+    // Wat is er nieuw na volgnummer rev?
+    case 'omg_sync': {
+        $u = require_user(); $pdo = db(); $uid = (int) $u['id'];
+        $out = ['api' => 1, 'can' => omg_allowed($u), 'env' => null, 'invited' => [], 'removed' => []];
+        if (omg_kv('omg_uit')) out($out + ['off' => true]);
+        $pdo->beginTransaction();   // alles van één moment
+        $st = $pdo->prepare('SELECT m.env_id, m.state, m.by_id, m.since, u.name AS by_name, e.name FROM recepten_omg_members m LEFT JOIN recepten_omg e ON e.id = m.env_id LEFT JOIN recepten_users u ON u.id = m.by_id WHERE m.user_id = ? AND (m.state < 2 OR m.since > ?) ORDER BY m.since');
+        $st->execute([$uid, now_ms() - 90 * 86400 * 1000]);
+        $cur = '';
+        foreach ($st->fetchAll() as $m) {
+            if ((int) $m['state'] === 1) $cur = $m['env_id'];
+            elseif ((int) $m['state'] === 2) $out['removed'][] = ['id' => $m['env_id'], 'at' => (int) $m['since'], 'self' => (int) $m['by_id'] === $uid, 'by' => (string) $m['by_name']];
+            else {
+                $s2 = $pdo->prepare('SELECT soort, COUNT(*) AS n FROM recepten_omg_docs WHERE env_id = ? AND deleted = 0 GROUP BY soort');
+                $s2->execute([$m['env_id']]);
+                $n = array_map('intval', array_column($s2->fetchAll(), 'n', 'soort'));
+                $out['invited'][] = ['id' => $m['env_id'], 'name' => (string) $m['name'], 'by' => (string) $m['by_name'], 'weeks' => $n['week'] ?? 0, 'diners' => $n['diner'] ?? 0,
+                    'members' => array_column(array_filter(omg_members($pdo, $m['env_id']), fn($x) => empty($x['asked'])), 'name')];
+            }
+        }
+        if ($cur !== '') {
+            $st = $pdo->prepare('SELECT * FROM recepten_omg WHERE id = ?');
+            $st->execute([$cur]);
+            $e = $st->fetch();
+            if (!$e) omg_abort($pdo, 503, 'Samen plannen staat even uit. Je wijzigingen blijven op dit toestel bewaard.');   // er wordt net een back-up teruggezet
+            $since = samen_id(body()['id'] ?? '') === $cur ? max(0, (int) (body()['rev'] ?? 0)) : 0;
+            $full = $since === 0 || $since > (int) $e['rev'];   // na het terugzetten van een back-up van de server kan rev lager zijn
+            $new = $full && empty(body()['all']) && empty(body()['rev']);   // een nieuw toestel hoeft niet te weten wat allang weg is
+            if ($full) $since = 0;
+            $st = $pdo->prepare('SELECT * FROM recepten_omg_docs WHERE env_id = ? AND rev > ?' . ($new ? " AND data <> ''" : '') . ' ORDER BY rev LIMIT 101');
+            $st->execute([$cur, $since]);
+            $docs = $st->fetchAll();
+            $more = count($docs) > 100;
+            if ($more) array_pop($docs);
+            $upto = $more ? (int) end($docs)['rev'] : (int) $e['rev'];
+            $st = $pdo->prepare('SELECT r, owner_id, src, soort, title, v FROM recepten_omg_recipes WHERE env_id = ? AND rev > ? AND rev <= ? AND (owner_id = ? OR r IN (SELECT r FROM recepten_omg_uses WHERE env_id = ?))');
+            $st->execute([$cur, $since, $upto, $uid, $cur]);   // van een ander alleen wat ergens in staat
+            $out['env'] = ['id' => $cur, 'rev' => $upto, 'name' => $e['name'], 'owner' => (int) $e['owner_id'], 'list' => $e['list_id'], 'members' => omg_members($pdo, $cur)] + ($full ? ['full' => true] : []) + ($more ? ['more' => true] : []);
+            // Controlegetal over wat er nu staat: klopt het niet met het toestel (bijvoorbeeld na het terugzetten van een back-up), dan vraagt de app alles opnieuw
+            $st2 = $pdo->prepare('SELECT COUNT(*) AS n, COALESCE(SUM(rev), 0) AS s FROM recepten_omg_docs WHERE env_id = ? AND deleted = 0');
+            $st2->execute([$cur]);
+            $c = $st2->fetch();
+            $out['env']['check'] = $c['n'] . ':' . $c['s'];
+            $out['docs'] = array_map('omg_doc_out', $docs);
+            $out['recipes'] = array_map(fn($r) => ['r' => $r['r'], 'soort' => $r['soort'], 'title' => $r['title'], 'v' => (int) $r['v']] + ((int) $r['owner_id'] === $uid ? ['src' => $r['src']] : ['by' => (int) $r['owner_id']]), $st->fetchAll());
+        }
+        $pdo->commit();
+        out($out);
+    }
+    // Een week of diner bewaren
+    case 'omg_put': {
+        $u = require_user(); $pdo = db(); $b = body();
+        $id = samen_id($b['doc'] ?? ''); $soort = in_array($b['soort'] ?? '', ['week', 'diner'], true) ? $b['soort'] : '';
+        $c = $id !== '' && $soort !== '' ? omg_clean($soort, $b['data'] ?? null) : null;
+        if (!$c) fail(400, 'Ongeldige gegevens.');
+        [$data, $ends, $uses] = $c;
+        $e = omg_begin($pdo, $u);
+        if (isset($b['id']) && $e['id'] !== samen_id($b['id'])) omg_abort($pdo, 403, 'Je doet niet mee met samen plannen.');
+        $old = omg_doc($pdo, $e['id'], $id); $rev = (int) ($b['rev'] ?? 0);
+        if ($old && $old['soort'] !== $soort) omg_abort($pdo, 400, 'Ongeldige gegevens.');
+        if ($old && $old['deleted']) { $pdo->commit(); out(['gone' => true, 'doc' => omg_doc_out($old)]); }
+        if (!$old && $rev > 0) { $pdo->commit(); out(['gone' => true]); }
+        if ($old && (int) $old['rev'] !== $rev) { $pdo->commit(); out(['conflict' => true, 'doc' => omg_doc_out($old)]); }
+        $json = omg_json($data);
+        if ($old && $old['data'] === $json) { $pdo->commit(); out(['ok' => true, 'rev' => $rev]); }
+        $have = [];
+        if ($uses) {
+            $st = $pdo->prepare('SELECT r FROM recepten_omg_recipes WHERE env_id = ? AND r IN (' . implode(',', array_fill(0, count($uses), '?')) . ')');
+            $st->execute([$e['id'], ...$uses]);
+            $have = $st->fetchAll(PDO::FETCH_COLUMN);
+        }
+        if ($need = array_values(array_diff($uses, $have))) { $pdo->commit(); out(['need' => $need]); }
+        if (!$old) {
+            $st = $pdo->prepare('SELECT COUNT(*) FROM recepten_omg_docs WHERE env_id = ? AND deleted = 0');
+            $st->execute([$e['id']]);
+            if ((int) $st->fetchColumn() >= OMG_DOCS) omg_abort($pdo, 400, 'Er staan al 400 weken en diners in jullie omgeving. Verwijder eerst een paar oude.');
+        }
+        $new = omg_bump($pdo, $e);
+        // Staat een recept nu voor het eerst ergens in, dan krijgen de anderen het vanaf nu te zien
+        if ($uses) $pdo->prepare('UPDATE recepten_omg_recipes SET rev = ? WHERE env_id = ? AND r IN (' . implode(',', array_fill(0, count($uses), '?')) . ') AND r NOT IN (SELECT r FROM recepten_omg_uses WHERE env_id = ?)')->execute([$new, $e['id'], ...$uses, $e['id']]);
+        $pdo->prepare('INSERT INTO recepten_omg_docs (env_id, doc_id, soort, data, ends, created_by, changed_by, deleted, rev, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+            ON DUPLICATE KEY UPDATE data = VALUES(data), ends = VALUES(ends), changed_by = VALUES(changed_by), rev = VALUES(rev), updated_at = VALUES(updated_at)')
+            ->execute([$e['id'], $id, $soort, $json, $ends, $u['id'], $u['id'], $new, now_ms()]);
+        $pdo->prepare('DELETE FROM recepten_omg_uses WHERE env_id = ? AND doc_id = ?')->execute([$e['id'], $id]);
+        foreach ($uses as $r) $pdo->prepare('INSERT INTO recepten_omg_uses (env_id, doc_id, r) VALUES (?, ?, ?)')->execute([$e['id'], $id, $r]);
+        if ($uses) $pdo->prepare('UPDATE recepten_omg_recipes SET used = GREATEST(used, ?) WHERE env_id = ? AND r IN (' . implode(',', array_fill(0, count($uses), '?')) . ')')->execute([max($ends, date('Y-m-d')), $e['id'], ...$uses]);
+        if (!$old) omg_clean_up($pdo, $e, $new);
+        $pdo->commit();
+        out(['ok' => true, 'rev' => $new]);
+    }
+    // Recept (of gerecht zonder recept) dat in een week of diner staat: alleen je eigen, en alleen een nieuwere versie
+    case 'omg_recipe': {
+        $u = require_user(); $pdo = db(); $b = body();
+        $src = is_string($b['src'] ?? null) ? $b['src'] : ''; $v = is_numeric($b['v'] ?? null) ? (int) $b['v'] : 0; $r = is_array($b['recipe'] ?? null) ? $b['recipe'] : [];
+        $soort = ($b['soort'] ?? '') === 'los' ? 'los' : 'recept'; $title = samen_text($r['title'] ?? '', 160);
+        if ($src === '' || strlen($src) > 96 || $v < 1 || $title === '') fail(400, 'Ongeldige gegevens.');
+        if ($soort === 'los') $r = ['title' => $title, 'photo' => real_image($r['photo'] ?? '')];
+        else {   // niets wat alleen van jou is
+            foreach (['id', 'links', 'favorite', 'shared', 'starter', 'notes', 'fromUser', '_inboxId', 'thumb', 'thumbS', 'thumbV', 'updatedAt', 'deleted', 'type'] as $k) unset($r[$k]);
+            $r = clean_recipe_images($r);
+        }
+        $json = omg_json($r);
+        if ($json === '' || strlen($json) > OMG_RECIPE_BYTES) fail(413, L('Dit recept is te groot om te delen (te grote foto).'));
+        $e = omg_begin($pdo, $u);
+        if (isset($b['id']) && $e['id'] !== samen_id($b['id'])) omg_abort($pdo, 403, 'Je doet niet mee met samen plannen.');
+        $id = substr(hash('sha256', $e['id'] . '|' . $u['id'] . '|' . $src), 0, 24);
+        $st = $pdo->prepare('SELECT v FROM recepten_omg_recipes WHERE env_id = ? AND r = ?');
+        $st->execute([$e['id'], $id]);
+        $old = $st->fetchColumn();
+        if ($old !== false && (int) $old >= $v) { $pdo->commit(); out(['r' => $id, 'v' => (int) $old]); }
+        $st = $pdo->prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(data)), 0) AS b FROM recepten_omg_recipes WHERE env_id = ? AND r <> ?');
+        $st->execute([$e['id'], $id]);
+        $n = $st->fetch();
+        if ((int) $n['n'] >= OMG_RECIPES || (int) $n['b'] + strlen($json) > OMG_BYTES) omg_abort($pdo, 413, 'Jullie omgeving is vol. Verwijder een paar oude weken of diners.');
+        $rev = omg_bump($pdo, $e);
+        $pdo->prepare("INSERT INTO recepten_omg_recipes (env_id, r, owner_id, src, soort, title, v, data, used, rev, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)
+            ON DUPLICATE KEY UPDATE owner_id = VALUES(owner_id), src = VALUES(src), soort = VALUES(soort), title = VALUES(title), v = VALUES(v), data = VALUES(data), rev = VALUES(rev), updated_at = VALUES(updated_at)")
+            ->execute([$e['id'], $id, $u['id'], $src, $soort, $title, $v, $json, $rev, now_ms()]);
+        $pdo->commit();
+        out(['r' => $id, 'v' => $v]);
+    }
+    // Recepten lezen: alleen als je meedoet, en alleen wat nu in een week of diner staat
+    case 'omg_recipe_get': {
+        $u = require_user(); omg_guard();
+        $rs = array_slice(array_values(array_filter(array_map('samen_id', is_array(body()['rs'] ?? null) ? body()['rs'] : []))), 0, 5);
+        $env = omg_of(db(), (int) $u['id']);
+        if ($env === '' || !$rs) out(['recipes' => []]);
+        $st = db()->prepare('SELECT c.r, c.soort, c.v, c.data FROM recepten_omg_recipes c WHERE c.env_id = ? AND c.r IN (' . implode(',', array_fill(0, count($rs), '?')) . ')
+            AND EXISTS (SELECT 1 FROM recepten_omg_uses s JOIN recepten_omg_docs d ON d.env_id = s.env_id AND d.doc_id = s.doc_id AND d.deleted = 0 WHERE s.env_id = c.env_id AND s.r = c.r)');
+        $st->execute([$env, ...$rs]);
+        out(['recipes' => array_map(fn($r) => ['r' => $r['r'], 'soort' => $r['soort'], 'v' => (int) $r['v'], 'recipe' => json_decode($r['data'])], $st->fetchAll())]);
+    }
+    // Verwijderen voor iedereen. private: wie het maakte houdt het voortaan voor zichzelf; dan blijft er hier niets van over (verrassing).
+    case 'omg_delete': {
+        $u = require_user(); $pdo = db(); $private = !empty(body()['private']);
+        $e = omg_begin($pdo, $u);
+        $d = omg_doc($pdo, $e['id'], samen_id(body()['doc'] ?? ''));
+        if (!$d || ($d['deleted'] && !($private && $d['data'] !== ''))) { $pdo->commit(); out(['ok' => true]); }
+        if ($private && (int) $d['created_by'] !== (int) $u['id']) omg_abort($pdo, 403, 'Alleen wie dit heeft gemaakt, kan het voor zichzelf houden.');
+        $rev = omg_bump($pdo, $e);
+        $pdo->prepare('UPDATE recepten_omg_docs SET deleted = 1, changed_by = ?, rev = ?, updated_at = ?' . ($private ? ", data = ''" : '') . ' WHERE env_id = ? AND doc_id = ?')->execute([$u['id'], $rev, now_ms(), $e['id'], $d['doc_id']]);
+        if ($private) {   // ook van de eigen recepten die nergens anders in staan blijft niets achter; nodig? dan stuurt de app ze opnieuw
+            $pdo->prepare('DELETE FROM recepten_omg_uses WHERE env_id = ? AND doc_id = ?')->execute([$e['id'], $d['doc_id']]);
+            $pdo->prepare('DELETE FROM recepten_omg_recipes WHERE env_id = ? AND owner_id = ? AND r NOT IN (SELECT r FROM recepten_omg_uses WHERE env_id = ?)')->execute([$e['id'], $u['id'], $e['id']]);
+        }
+        $pdo->commit();
+        out(['ok' => true, 'rev' => $rev]);
+    }
+    case 'omg_restore': {
+        $u = require_user(); $pdo = db();
+        $e = omg_begin($pdo, $u);
+        $d = omg_doc($pdo, $e['id'], samen_id(body()['doc'] ?? ''));
+        if (!$d || $d['data'] === '') omg_abort($pdo, 410, 'Dit is niet meer terug te halen.');
+        if (!$d['deleted']) { $pdo->commit(); out(['ok' => true, 'rev' => (int) $d['rev']]); }
+        $rev = omg_bump($pdo, $e);
+        $pdo->prepare('UPDATE recepten_omg_docs SET deleted = 0, changed_by = ?, rev = ?, updated_at = ? WHERE env_id = ? AND doc_id = ?')->execute([$u['id'], $rev, now_ms(), $e['id'], $d['doc_id']]);
+        $pdo->commit();
+        out(['ok' => true, 'rev' => $rev]);
     }
 
     // Een recept naar anderen sturen: komt in hun postvak, zij kiezen of ze het bewaren
@@ -2982,6 +3519,7 @@ switch ($action) {
             $sent += run_due_timers();
             if ($mail && !timer_soon()) {
                 $mail = false;
+                try { omg_clean_old(); } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); error_log('Opruimen samen plannen: ' . $e->getMessage()); }
                 try { send_week_mail(); } catch (Throwable $e) { error_log('Weekmail: ' . $e->getMessage()); }
             }
             $mark->execute([json_encode(['start' => $start, 'last' => now_ms(), 'run' => $run, 'max' => $max])]);   // om te zien hoe lang de hoster het laat lopen
@@ -3099,5 +3637,21 @@ function en_texts(): array {
         "Deze week is te groot om te versturen (te grote foto’s)." => "This week is too large to send (photos too big).",
         "De week kon niet worden verstuurd. Misschien ontvangt deze persoon geen recepten." => "The week couldn't be sent. Maybe this person doesn't receive recipes.",
         "Meldingen werken op dit toestel." => "Notifications work on this device.",
+        "Samen plannen staat even uit. Je wijzigingen blijven op dit toestel bewaard." => "Planning together is switched off for a moment. Your changes are kept on this device.",
+        "Je doet niet mee met samen plannen." => "You aren't planning together.",
+        "Samen plannen is nog in de proeffase." => "Planning together is still being tested.",
+        "Je plant al samen met iemand. Stop daar eerst mee." => "You are already planning together with someone. Stop that first.",
+        "Kies iemand die je kent in Ricetta." => "Choose someone you know in Ricetta.",
+        "Alleen wie met samen plannen is begonnen, kan iemand vragen." => "Only the person who started planning together can ask someone.",
+        "Alleen wie met samen plannen is begonnen, kan iemand weghalen." => "Only the person who started planning together can remove someone.",
+        "Je kunt met hooguit 6 mensen samen plannen." => "You can plan together with at most 6 people.",
+        "Deze uitnodiging is er niet meer." => "This invitation is no longer there.",
+        "Er staan al 400 weken en diners in jullie omgeving. Verwijder eerst een paar oude." => "You already have 400 weeks and dinners together. Delete a few old ones first.",
+        "Dit recept is te groot om te delen (te grote foto)." => "This recipe is too large to share (photo too big).",
+        "Jullie omgeving is vol. Verwijder een paar oude weken of diners." => "Your shared space is full. Delete a few old weeks or dinners.",
+        "Alleen wie dit heeft gemaakt, kan het voor zichzelf houden." => "Only the person who made this can keep it private.",
+        "Dit is niet meer terug te halen." => "This can no longer be restored.",
+        "Deze lijst hoort bij samen plannen. Stoppen doe je daar." => "This list belongs to planning together. You can stop there.",
+        "Deze lijst hoort bij samen plannen. Mensen vragen doe je daar." => "This list belongs to planning together. You can ask people there.",
     ];
 }

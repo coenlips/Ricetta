@@ -478,7 +478,7 @@ const Weeks = (() => {
     document.querySelectorAll('[data-wkshare]').forEach(b => b.onclick = e => openShare(w, e));
     document.querySelectorAll('[data-wkedit]').forEach(b => b.onclick = e => openDate(w, e));
     document.querySelectorAll('[data-wksave]').forEach(b => b.onclick = async () => { b.disabled = true; await queue; toMenus(); toast(tt('{t} bewaard', { t: title(w) })); });   // alles is al bewaard; dit is de weg terug naar de lijst
-    document.querySelectorAll('[data-wkshop]').forEach(b => b.onclick = () => openShop(w));
+    document.querySelectorAll('[data-wkshop]').forEach(b => b.onclick = e => openShop(w, e));
     const mode = viewMode(); if (mode === 'board' || mode === 'split') boardWas = mode === 'board';
     const cards = view.querySelector('.wk-land .wk-cards');
     if (cards) {
@@ -759,13 +759,13 @@ const Weeks = (() => {
 
   /* ---------- Alle boodschappen van de week in één keer ---------- */
   // Wat op de lijst is gezet krijgt een merkje (shop) bij het gerecht; dat gaat mee als je het verplaatst. De volgende keer staat het uit.
-  function openShop(w) {
+  function openShop(w, e) {
     const dishesOf = w.days.flatMap((d, i) => d.dishes.map(x => { const e = entries({ dishes: [x] })[0];
       return e && { g: `${d.id}/${e.key}`, day: d.id, course: dayName(w, i), date: addDays(w.start, i), persons: d.persons, was: !!x.shop, r: e.r || { item: true, id: e.key, title: e.title } }; }).filter(Boolean));
     if (!dishesOf.length) return toast(tt('Kies eerst gerechten voor je week.'));
     const days = w.days.map((d, i) => { const own = dishesOf.filter(x => x.day === d.id), date = addDays(w.start, i);
       return { id: d.id, short: short(toDate(date)), name: dayName(w, i), has: own.length > 0, on: own.some(x => !x.was) && (date >= today() || endOf(w) < today()) }; });
-    Menus.shopSheet({ title: tt('Boodschappen {t}', { t: esc(title(w).toLowerCase()) }), label: tt('Boodschappen voor de week'), text: tt('Alles is omgerekend naar de porties per dag. Tik weg wat je al in huis hebt.'), dishes: dishesOf, days,
+    Menus.shopSheet({ e, title: tt('Boodschappen {t}', { t: esc(title(w).toLowerCase()) }), label: tt('Boodschappen voor de week'), text: tt('Alles is omgerekend naar de porties per dag. Tik weg wat je al in huis hebt.'), dishes: dishesOf, days,
       meta: gr => ({ course: gr.course, courses: days.map(d => d.name), menuId: w.id, menuTitle: title(w), menuEmoji: '', menuDate: w.start }),
       done: did => change(w, x => { x.days.forEach(d => { d.dishes = d.dishes.map(y => did.has(`${d.id}/${keyOf(y)}`) ? { ...y, shop: 1 } : y); }); }) });
   }

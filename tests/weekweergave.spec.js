@@ -382,3 +382,18 @@ for (const [naam, size] of [['iPhone', null], ['kleine iPhone', { width: 320, he
   await page.click('[data-wkedit]'); await expect(page.locator('#wkGrid')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('dubbel tikken op de ronde boodschappenknop vinkt niets uit', async ({ page }) => {
+  await setup(page); const b = await page.locator('.page-fab').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.touchscreen.tap(x, y); await page.waitForTimeout(250); await page.touchscreen.tap(x, y); await page.waitForTimeout(600);
+  await expect(page.locator('#shopPick .shop-row').first()).toBeVisible();
+  expect(await page.locator('#shopPick .shop-row').first().getAttribute('class')).toContain('on');
+  expect(await page.locator('#shopPick .shop-row[aria-checked=false]').count()).toBe(0);
+});
+
+for (const w of [320, 390, 820, 1180]) test(`titel van de lijst: Menu's en Weekplanning past (${w} breed)`, async ({ page }) => {
+  await setup(page); await page.setViewportSize({ width: w, height: 800 }); await page.evaluate(() => { location.hash = '#/menus'; });
+  const t = page.locator('.mm-title'); await expect(t).toHaveText("Menu's en Weekplanning"); await page.waitForTimeout(300);
+  const m = await t.evaluate(e => ({ over: e.scrollWidth - e.clientWidth, h: e.offsetHeight, fs: parseFloat(getComputedStyle(e).fontSize) }));
+  expect(m.over).toBeLessThanOrEqual(0); if (w < 900) expect(m.h).toBeLessThan(m.fs * 1.5); await pic(page, 'titel-' + w);
+});

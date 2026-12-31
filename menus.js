@@ -216,7 +216,7 @@ const Menus = (() => {
       <p>${wk ? tt('Zet voor zeven dagen klaar wat je gaat eten.') : tt('Kies de gerechten per gang. Ricetta zet de boodschappen voor je klaar.')}</p>
       <button type="button" class="btn" data-new="${{ alles: 'kies', diners: 'anders', weken: 'week' }[filter]}">${wk ? tt('Week plannen') : tt('Menu maken')}</button></div>`;
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
-      <h2 class="page-title">${tt('Menu\'s')}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}
+      <h2 class="page-title mm-title">${tt('Menu\'s en Weekplanning')}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}
       <div class="mm-new" role="group" aria-label="${tt('Filter')}">${[['alles', tt('Alles')], ['diners', tt('Diners')], ['weken', tt('Weken')]].map(([k, l]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
       ${invite}${upcoming.length ? `<div class="mm-h">${tt('Binnenkort')}</div>${upcoming.map(item).join('')}` : ''}
         ${past.length ? `<details class="mm-past"${pastOpen ? ' open' : ''}><summary class="mm-h">${tt('Geweest')}<span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>${past.map(item).join('')}</details>` : ''}
@@ -598,7 +598,7 @@ ${blocks.join('\n\n---\n\n')}
       <p class="acc-sheet-text">${o.text}</p>
       ${Shopping.pickerHtml()}${o.days ? `<div class="wk-sdays" role="group" aria-label="${tt('Voor welke dagen')}"></div>` : ''}<div class="shop-pick" id="shopPick"></div>
       <button class="btn" id="shopAdd"></button>`, o.label);
-    if (o.days) { sheetDrag(s); Weeks.closeOnLeave(s); }
+    if (o.days) { sheetDrag(s); Weeks.closeOnLeave(s); Weeks.ignoreDouble(s, o.e); }   // tweede tik van een dubbele tik: anders gaat er ongemerkt iets uit
     const draw = () => {
       if (o.days) {
         s.$('.wk-sdays').innerHTML = o.days.map(d => `<button type="button" data-sday="${esc(d.id)}" class="${d.on ? 'on' : ''}" aria-pressed="${d.on}" aria-label="${esc(d.name)}"${d.has ? '' : ' disabled'}>${esc(d.short)}</button>`).join('');

@@ -271,6 +271,21 @@ try {
   }
   ok('accepteren terwijl de lijst wordt opgehaald: geen serverfout', !failed.length, failed);
 
+  // Mail: niet naar wie nog nooit inlogde, alleen verzoeken ouder dan een minuut, en een verlopen verzoek telt weer als nieuw
+  for (const t of ['asks', 'blocks', 'contacts']) S.sql(`DELETE FROM recepten_${t}`);
+  S.sql('UPDATE recepten_users SET connect_told = 0'); freeLimit();
+  S.sql(`UPDATE recepten_users SET last_seen = 0 WHERE id = ${dia.id}`);
+  await ask(cas, dia);
+  ok('geen mail naar wie nog nooit inlogde', (await tell()).length === 0);
+  await list(dia);
+  S.sql('UPDATE recepten_asks SET asked_at = asked_at - 120000'); await ask(ann, dia);
+  let got = await tell(false);
+  ok('de mail noemt alleen verzoeken ouder dan een minuut', got.length === 1 && got[0].text.includes('Cas wil') && !got[0].text.includes('Ann'), got);
+  S.sql('DELETE FROM recepten_asks WHERE from_id <> ' + cas.id); S.sql('UPDATE recepten_users SET connect_told = 0'); S.sql('UPDATE recepten_asks SET until_at = 1');
+  await ask(cas, dia);
+  got = await tell();
+  ok('na verlopen opnieuw gevraagd: weer een mail', got.length === 1 && got[0].to.includes(mail(dia)), got);
+
   ok('geen waarschuwingen van PHP', S.phpErrors().length === 0 && !warnings.length, [S.phpErrors(), warnings]);
 } catch (e) { console.log('FOUT', e); bad++; }
 S.stop(); smtp.close();

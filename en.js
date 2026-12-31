@@ -15,6 +15,7 @@ const I18N_EN = {
 "{t} verwijderen? Je recepten blijven bewaard.": "Delete {t}? Your recipes will be kept.",
 "Week verwijderd": "Week deleted",
 "Hele week": "Full week",
+"Al je hoofdgerechten staan al in deze week.": "All your main courses are already in this week.",
 "Draai je iPhone om de dagen naast elkaar te zien. Houd een dag of gerecht even vast om te slepen. Wat niet meer past, zet je in het vakje <b>Later</b>.": "Turn your iPhone to see the days side by side. Hold a day or dish for a moment to drag it. Put what no longer fits in the <b>Later</b> box.",
 "Alle boodschappen van de week zet je in één keer op je lijst. Je kiest zelf voor welke dagen.": "Add all groceries for the week to your list in one go. You choose for which days.",
 "Bovenaan Menu’s zie je wat je vandaag eet, met een knop om meteen te koken.": "At the top of Menus you see what you're eating today, with a button to start cooking right away.",

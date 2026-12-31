@@ -47,6 +47,11 @@ const Weeks = (() => {
     const t0 = Date.now();
     if (e) s.el.addEventListener('click', x => { if (Date.now() - t0 < 400 && Math.hypot(x.clientX - e.clientX, x.clientY - e.clientY) < 30) { x.stopPropagation(); x.preventDefault(); } }, true);
   }
+  // Zelfde voor knoppen waarna er iets anders onder je vinger komt te staan, zonder venster
+  function guard(e) {
+    const t0 = Date.now(), stop = x => { if (Date.now() - t0 < 400 && Math.hypot(x.clientX - e.clientX, x.clientY - e.clientY) < 30) { x.stopPropagation(); x.preventDefault(); } };
+    document.addEventListener('click', stop, true); setTimeout(() => document.removeEventListener('click', stop, true), 400);
+  }
   // Naar het overzicht; daar ben je op de iPad misschien al (de week staat er naast de strook), dan opnieuw tekenen
   function toMenus() { if (sheetNow) sheetNow.close(); open = null; if (location.hash === '#/menus') route(); else location.hash = '#/menus'; }
   const onScreen = w => !!open && open.w.id === w.id && open.view.querySelector('.wk')?.dataset.week === w.id;
@@ -162,7 +167,8 @@ const Weeks = (() => {
   addEventListener('hashchange', () => { prop = null; });
   const AGAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-3.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.5 3.5M20 20v-4.5h-4.5"/></svg>';
   const emptyDays = w => w.days.filter(d => !entries(d).length);
-  const propOf = (w, day) => { if (!prop || prop.id !== w.id || entries(day).length) return null; const r = recipeById(prop.picks.get(day.id)); return r || null; };
+  const propOf = (w, day) => { if (!prop || prop.id !== w.id || entries(day).length) return null; const id = prop.picks.get(day.id);
+    return id == null || w.days.some(d => d.dishes.some(x => String(x.id) === String(id))) ? null : recipeById(id) || null; };   // intussen zelf op een dag gezet: niet nog een keer
   const propCount = w => w.days.filter(d => propOf(w, d)).length;
   // Wanneer stond een recept in een andere week? Het langst niet gepland komt eerst; nooit gepland vóór alles.
   const gap = (r, date) => { const l = prop.dates.get(String(r.id)); return l ? Math.min(...l.map(d => Math.abs(toDate(d) - toDate(date)) / 864e5)) : Infinity; };
@@ -184,21 +190,23 @@ const Weeks = (() => {
     drop(view);
     prop = { id: w.id, picks: new Map(), seen: new Set(), dates, order: new Map(state.recipes.map(r => [String(r.id), Math.random()])) };
     emptyDays(w).forEach(d => nextPick(w, d));
-    if (!prop.picks.size) { prop = null; return toast(tt('Geen hoofdgerechten gevonden. Kies bij een recept de gang Hoofdgerecht.')); }
+    if (!prop.picks.size) { prop = null; return toast(state.recipes.some(main) ? tt('Al je hoofdgerechten staan al in deze week.') : tt('Geen hoofdgerechten gevonden. Kies bij een recept de gang Hoofdgerecht.')); }
     redraw(view, w); view.querySelector('.wk-pbar [data-pgo]')?.focus({ preventScroll: true });
   }
   // De balk boven de week: met een voorstel de knoppen daarvan, anders 'Vul lege dagen' als er lege dagen zijn
   function drawProp(view, w) {
+    const old = [...view.querySelectorAll('.wk .wk-prop')].find(el => !propOf(w, w.days[+el.dataset.day])); if (old) return refresh(view, w, +old.dataset.day);   // die tekent de balk daarna
     const n = propCount(w); if (prop && prop.id === w.id && !n) prop = null;
     const on = n > 0; view.classList.toggle('wk-proposing', on);
-    view.querySelectorAll('[data-wkfill]').forEach(b => { b.hidden = on || !emptyDays(w).length || !state.recipes.length; b.onclick = () => startFill(view, w); });
+    view.querySelectorAll('[data-wkfill]').forEach(b => { b.hidden = on || !emptyDays(w).length || !state.recipes.length; b.onclick = e => { guard(e); startFill(view, w); }; });
     let bar = view.querySelector('.wk-pbar');
     if (!on) { if (bar) bar.remove(); return; }
     if (!bar) {
       view.querySelector('.wk-bar, .wk .mm-head').insertAdjacentHTML('afterend', `<div class="wk-pbar" role="group" aria-label="${tt('Voorstel')}"><h2>${tt('Voorstel')}</h2><p>${tt('voor je lege dagen')}</p><button type="button" class="text-btn" data-pno>${tt('Annuleer')}</button><button type="button" class="btn" data-pgo></button></div>`);
       bar = view.querySelector('.wk-pbar');
-      bar.querySelector('[data-pno]').onclick = () => { prop = null; redraw(view, w); };
-      bar.querySelector('[data-pgo]').onclick = () => {
+      bar.querySelector('[data-pno]').onclick = e => { guard(e); prop = null; redraw(view, w); };
+      bar.querySelector('[data-pgo]').onclick = e => {
+        guard(e);
         const picks = w.days.map(d => [d.id, propOf(w, d)]).filter(x => x[1]).map(([id, r]) => [id, { id: r.id }]); prop = null;
         editWeek(view, w, x => picks.forEach(([id, item]) => { const d = x.days[at(x, id)]; if (d && !d.dishes.length) d.dishes = [item]; }), tn(picks.length, '{n} gerecht in je week gezet', '{n} gerechten in je week gezet'));
       };
@@ -292,12 +300,25 @@ const Weeks = (() => {
   }
 
   /* ---------- Dagen en gerechten verplaatsen ---------- */
+  // Alleen déze wijziging terugdraaien: wat er daarna nog is veranderd (porties, een gerecht erbij) blijft staan
+  function undo(x, [days0, later0], [days1, later1]) {
+    const list = (now, was, then) => {
+      if (JSON.stringify(now) === JSON.stringify(then)) return JSON.parse(JSON.stringify(was));
+      const has = (l, y) => l.some(z => keyOf(z) === keyOf(y));
+      return [...now.filter(y => has(was, y) || !has(then, y)), ...was.filter(y => !has(then, y) && !has(now, y))];
+    };
+    const by = (l, id) => l.find(d => d.id === id), later = list(x.later || [], later0, later1);
+    x.days.filter(d => !by(days0, d.id)).forEach(d => d.dishes.forEach(y => { if (!(by(days1, d.id)?.dishes || []).some(z => keyOf(z) === keyOf(y))) later.push(y); }));
+    x.days = days0.map(d => { const now = by(x.days, d.id), then = by(days1, d.id); if (!now || !then) return JSON.parse(JSON.stringify(d));
+      return { ...now, persons: now.persons === then.persons ? d.persons : now.persons, dishes: list(now.dishes, d.dishes, then.dishes) }; });
+    x.later = later;
+  }
   // Een wijziging in de hele week (volgorde van de dagen, vakje Later), met Ongedaan maken
   function editWeek(view, w, fn, msg) {
-    const before = JSON.parse(JSON.stringify([w.days, w.later || []]));
-    fn(w); const p = change(w, fn); redraw(view, w);
+    const copy = x => JSON.parse(JSON.stringify([x.days, x.later || []])), before = copy(w);
+    fn(w); const after = copy(w), p = change(w, fn); redraw(view, w);
     if (msg) toast(msg, { label: tt('Ongedaan maken'), fn: () => {
-      const back = x => { [x.days, x.later] = JSON.parse(JSON.stringify(before)); };
+      const back = x => undo(x, before, after);
       if (onScreen(w)) { back(open.w); redraw(open.view, open.w); }
       p.then(() => change(w, back));
     } });

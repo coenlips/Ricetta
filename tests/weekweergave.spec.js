@@ -236,6 +236,54 @@ for (const [naam, size, sub] of [['staand', null, ''], ['liggend', LAND, ''], ['
   await page.click('[data-pgo]'); await expect(page.locator('.wk-prop')).toHaveCount(0); await expect(page.locator('.wk-pbar')).toHaveCount(0);
   await expect.poll(async () => (await ids()).filter(Boolean).length).toBe(6); expect((await ids())[3]).toBe('');
   await page.click('#toast button'); await expect.poll(ids).toEqual(['x0', '', 'x8', '', 'x7', '', '']);
-  await page.click('[data-wkfill]:visible'); await page.click('[data-pno]'); await expect(page.locator('.wk-prop')).toHaveCount(0); expect(await ids()).toEqual(['x0', '', 'x8', '', 'x7', '', '']);
+  await page.click('[data-wkfill]:visible'); await page.waitForTimeout(450); await page.click('[data-pno]'); await expect(page.locator('.wk-prop')).toHaveCount(0); expect(await ids()).toEqual(['x0', '', 'x8', '', 'x7', '', '']);
   expect(errors).toEqual([]);
+});
+
+// ---- Testronde stap 2 t/m 7 ----
+const twice = async (page, sel) => { const b = await page.locator(sel).first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.touchscreen.tap(x, y); await page.waitForTimeout(120); await page.touchscreen.tap(x, y); await page.waitForTimeout(600); };
+const allMain = page => page.evaluate(async () => { for (const r of await DB.all()) if (r.ingredients) await DB.put({ ...r, courses: ['Hoofdgerecht'] }); await loadRecipes(); });
+const GAPS = [['x0'], [], ['x1'], [], [], ['x2'], []];
+const fresh = async page => { const errors = await setup(page, { days: GAPS }); await allMain(page); return errors; };
+
+test('dubbel tikken op Vul lege dagen laat het voorstel staan', async ({ page }) => {
+  await fresh(page);
+  await twice(page, '[data-wkfill]:visible');
+  await expect(page.locator('.wk-prop')).toHaveCount(4);
+});
+for (const [knop, sel] of [['Zet in je week', '[data-pgo]'], ['Annuleer', '[data-pno]']]) test(`dubbel tikken op ${knop} opent niets anders`, async ({ page }) => {
+  await fresh(page);
+  await page.click('[data-wkfill]:visible'); await page.waitForTimeout(300);
+  await twice(page, sel);
+  await expect(page.locator('.wk-prop')).toHaveCount(0);
+  await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+});
+test('een voorgesteld recept dat je zelf kiest, komt niet nog eens op een andere dag', async ({ page }) => {
+  await fresh(page);
+  await page.click('[data-wkfill]:visible');
+  const other = await page.locator('.wk-prop').nth(1).locator('.wk-t b').textContent();
+  await page.locator('.wk-prop').first().locator('[data-pick]').click(); await page.waitForTimeout(450);
+  await page.locator('.sheet .mp-row', { hasText: other }).click(); await page.click('.sheet [data-close]'); await page.waitForTimeout(450);
+  await page.click('[data-pgo]'); await page.waitForTimeout(300);
+  const ids = (await state(page)).days.filter(Boolean);
+  expect(new Set(ids).size, ids.join(' ')).toBe(ids.length);
+});
+test('Ongedaan maken na slepen draait een latere portiewijziging niet terug', async ({ page }) => {
+  await setup(page, { size: LAND });
+  await drag(page, day(page, 0), day(page, 1));
+  await expect.poll(async () => (await state(page)).ids).toBe('d1 d0 d2 d3 d4 d5 d6');
+  await day(page, 3).locator('[data-plus]').click();
+  await expect.poll(async () => (await state(page)).persons[3]).toBe(5);
+  await page.click('.toast-act'); await page.waitForTimeout(300);
+  expect((await state(page)).persons[3]).toBe(5);
+});
+test('weekfoto: een lang woord blijft binnen de pagina', async ({ page }) => {
+  await setup(page, { days: [['p'], [], [], [], [], [], []] });
+  await page.evaluate(async () => { await DB.put({ id: '__dish-p', type: 'dish', title: 'Supercalifragilisticexpialidociousstamppotschotel', photo: '' });
+    window.outside = []; const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (t, x, y) { if (this.textAlign === 'left' && x + this.measureText(t).width > this.canvas.width * 196 / 210 + 2) window.outside.push(t); return draw.apply(this, arguments); }; });
+  await page.evaluate(() => { location.hash = '#/menus'; }); await page.waitForTimeout(300); await page.evaluate(() => { location.hash = '#/menu/__week-a'; }); await page.waitForTimeout(300);
+  await page.click('[data-wkshare]'); await page.waitForTimeout(450); await page.click('#wsImg'); await expect(page.locator('#pdfOpen')).toBeVisible({ timeout: 15000 });
+  expect(await page.evaluate(() => window.outside)).toEqual([]);
 });

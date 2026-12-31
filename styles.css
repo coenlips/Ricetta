@@ -4052,7 +4052,7 @@ body[data-page=week] { min-height: 0 !important; height: 100vh; height: 100dvh; 
 .wk-tk svg { width: 18px; height: 18px; }
 .wk-tl > b { display: block; padding: 0 12px; font: 500 19px/1.2 var(--font-label); text-transform: uppercase; overflow-wrap: anywhere; }
 .wk-tf { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 12px; flex-wrap: wrap; }
-.wk-tf span { flex: 1 1 110px; min-width: 0; font-size: 14px; color: var(--muted); }
+.wk-tf span { overflow-wrap: anywhere; flex: 1 1 110px; min-width: 0; font-size: 14px; color: var(--muted); }
 .wk-tf .btn { width: auto; flex: none; margin: 0; min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; }
 .wk-tf .btn svg { width: 22px; height: 22px; }
 

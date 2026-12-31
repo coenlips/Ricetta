@@ -388,11 +388,12 @@ const RecipePdf = (() => {
       if (!day.dishes.length) { ctx.fillStyle = C.muted; ctx.font = `400 ${pt(12)}px ${SANS}`; ctx.fillText(tt('Nog niets gepland'), px, cy + mm(1.5)); continue; }
       // Zo groot als past: bij veel of lange namen kleiner, en als het dan nog niet past 'en n meer'
       let fs = pt(day.dishes.length > 1 ? 15 : 18), lines;
-      for (;; fs *= .93) { ctx.font = `500 ${fs}px Oswald`; lines = day.dishes.map(x => wrap(ctx, String(x.title || '').toUpperCase(), tw)); if (lines.flat().length * fs * 1.24 <= mm(25) || fs < pt(8.5)) break; }
+      for (;; fs *= .93) { ctx.font = `500 ${fs}px Oswald`; lines = day.dishes.map(x => wrap(ctx, String(x.title || '').toUpperCase(), tw)); if ((lines.flat().length * fs * 1.24 <= mm(25) && lines.flat().every(l => ctx.measureText(l).width <= tw)) || fs < pt(8.5)) break; }
+      const cut = l => { if (ctx.measureText(l).width <= tw) return l; while (l && ctx.measureText(l + '…').width > tw) l = l.slice(0, -1); return l + '…'; };
       const max = Math.floor(mm(25) / (fs * 1.24)); let left = lines.length; const out = [];
       for (const l of lines) { if (out.length + l.length > max - (left > 1 ? 1 : 0)) break; out.push(...l); left--; }
       if (left) out.push(tt('en {n} meer', { n: left }).toUpperCase());
-      ctx.fillStyle = C.ink; out.forEach((t, k) => ctx.fillText(t, tx, cy + (k - (out.length - 1) / 2) * fs * 1.24 + fs * .36));
+      ctx.fillStyle = C.ink; out.forEach((t, k) => ctx.fillText(cut(t), tx, cy + (k - (out.length - 1) / 2) * fs * 1.24 + fs * .36));
       ctx.fillStyle = C.muted; ctx.font = `500 ${pt(15)}px Oswald`; const c = String(day.persons), cw = ctx.measureText(c).width;
       ctx.fillText(c, R - cw, cy + pt(15) * .36); if (people) ctx.drawImage(people, R - cw - mm(7), cy - mm(2.9), mm(5.6), mm(5.6));
     }

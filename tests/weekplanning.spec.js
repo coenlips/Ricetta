@@ -264,3 +264,34 @@ test('klein scherm: lijst blijft bruikbaar met toetsenbord en liggend; lange naa
   await page.locator('.sheet [data-mp="x11"]').scrollIntoViewIfNeeded(); await page.click('.sheet [data-mp="x11"]');
   await expect(page.locator('.wk-pick')).toHaveCount(2);
 });
+
+test.describe('iPad, week die meteen naast de strook staat (#/menus zonder week in het adres)', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+  const openShown = async page => { await openApp(page, { recipes: 4 }); await go(page, '#/menus'); await makeWeek(page); await go(page, '#/menus'); await expect(page.locator('.wk-row')).toHaveCount(7); };
+
+  test('week verwijderen haalt hem ook van het scherm', async ({ page }) => {
+    await openShown(page);
+    page.on('dialog', d => d.accept());
+    await page.click('[data-wkedit]'); await page.click('#wkDel');
+    await expect.poll(async () => (await weeks(page)).length).toBe(0);
+    await expect(page.locator('.wk-row')).toHaveCount(0);
+    await expect(page.locator('.mm-week')).toHaveCount(0);
+  });
+
+  test('wijziging van een ander toestel komt in beeld en wordt niet overschreven', async ({ page }) => {
+    await openShown(page);
+    await page.evaluate(async () => { const w = (await DB.all()).find(x => x.type === 'week'); w.days[0].dishes = [{ id: 'x1' }]; await DB.put(w); await Sync.onRemoteChange(); });
+    await expect(page.locator('.wk-row').first()).toContainText('Recept 01');
+    await page.locator('.wk-row').first().click(); await page.click('.sheet [data-mp="x0"]');
+    await expect.poll(async () => (await weeks(page))[0].days[0].dishes.map(x => x.id)).toEqual(['x1', 'x0']);
+  });
+});
+
+test('dubbel tikken op een dag opent het venster en kiest nog niets', async ({ page }) => {
+  await openApp(page, { recipes: 10 });
+  await go(page, '#/menus'); await makeWeek(page);
+  const b = await page.locator('.wk-row[data-day="3"]').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.click(x, y); await page.waitForTimeout(220); await page.mouse.click(x, y); await page.waitForTimeout(400);
+  await expect(page.locator('#wdList')).toBeVisible();
+  expect((await weeks(page))[0].days[3].dishes).toEqual([]);
+});

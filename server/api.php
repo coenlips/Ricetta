@@ -319,11 +319,11 @@ function db(): PDO {
     // vindt het verzoek zelf. told: de mail of melding is verstuurd (door de cronjob).
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_asks (
         id INT AUTO_INCREMENT PRIMARY KEY, from_id INT NOT NULL, email VARCHAR(190) NOT NULL, asked_at BIGINT NOT NULL, until_at BIGINT NOT NULL,
-        told TINYINT(1) NOT NULL DEFAULT 0, UNIQUE KEY from_email (from_id, email), INDEX (email)
+        told TINYINT(1) NOT NULL DEFAULT 0, UNIQUE KEY from_email (from_id, email), INDEX (email), INDEX (until_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // Geweigerd of verwijderd: user_id ziet zolang geen verzoek van from_id. De vrager krijgt dit nooit te horen.
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_blocks (
-        user_id INT NOT NULL, from_id INT NOT NULL, at BIGINT NOT NULL, until_at BIGINT NOT NULL, PRIMARY KEY (user_id, from_id), INDEX (from_id)
+        user_id INT NOT NULL, from_id INT NOT NULL, at BIGINT NOT NULL, until_at BIGINT NOT NULL, PRIMARY KEY (user_id, from_id), INDEX (from_id), INDEX (until_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // Mail bij een verzoek (ieder kiest zelf), en wanneer de laatste mail of melding daarover ging
     if (!has_column($pdo, 'recepten_users', 'connect_mail')) {
@@ -712,6 +712,7 @@ function delete_user_all(int $id): void {
     // Verzoeken áán deze persoon blijven staan tot ze verlopen: verdwijnen ze meteen, dan ziet de vrager dat er een account was
     db()->prepare('DELETE FROM recepten_asks WHERE from_id = ?')->execute([$id]);
     db()->prepare('DELETE FROM recepten_blocks WHERE user_id = ? OR from_id = ?')->execute([$id, $id]);
+    db()->prepare('DELETE FROM recepten_omg_members WHERE state = 0 AND by_id = ?')->execute([$id]);   // diens open vragen om samen te plannen
     db()->prepare('DELETE FROM recepten_users WHERE id = ?')->execute([$id]);
 }
 
@@ -1065,6 +1066,12 @@ function connect_block(PDO $pdo, int $userId, int $fromId): void {
     $pdo->prepare('REPLACE INTO recepten_blocks (user_id, from_id, at, until_at) VALUES (?, ?, ?, ?)')->execute([$userId, $fromId, now_ms(), now_ms() + BLOCK_DAYS * 86400 * 1000]);
 }
 
+// Mijn eigen verzoek aan iemand wissen als ik die weiger of verwijder: anders kan diegene het daarna nog accepteren
+function connect_drop(PDO $pdo, int $userId, array $other): void {
+    if (!empty($other['email'])) $pdo->prepare('DELETE FROM recepten_asks WHERE from_id = ? AND email = ?')->execute([$userId, $other['email']]);
+}
+
+// Alleen vanuit de cronjob: zou elke aanroep dit doen, dan zitten accepteren en opruimen elkaar in de weg. Verlopen regels tellen nergens mee.
 function clean_connect(): void {
     db()->prepare('DELETE FROM recepten_asks WHERE until_at < ?')->execute([now_ms()]);
     db()->prepare('DELETE FROM recepten_blocks WHERE until_at < ?')->execute([now_ms()]);
@@ -1097,12 +1104,13 @@ function connect_mail_text(string $name, array $names): array {
 
 // Eén persoon laten weten dat er een verzoek klaarstaat, per mail en als melding, zoals die zelf koos. Alleen vanuit de cronjob:
 // zou connect_ask dit zelf doen, dan verraadt de wachttijd of het adres een account heeft. Pas na een minuut (dan kun je je nog
-// bedenken) en hooguit één keer per dag per ontvanger, ook als iemand steeds intrekt en opnieuw vraagt. Geeft true als er iemand aan de beurt was.
+// bedenken) en hooguit één keer per dag per ontvanger, ook als iemand steeds intrekt en opnieuw vraagt. Nooit naar wie nog
+// nooit inlogde: die maakte het account misschien niet zelf. Geeft true als er iemand aan de beurt was.
 function connect_tell(): bool {
     $pdo = db(); $now = now_ms();
     $st = $pdo->prepare('SELECT u.* FROM recepten_asks a JOIN recepten_users u ON u.email COLLATE utf8mb4_general_ci = a.email COLLATE utf8mb4_general_ci
         JOIN recepten_users f ON f.id = a.from_id
-        WHERE a.told = 0 AND a.asked_at < ? AND a.until_at > ? AND u.email_verified = 1 AND u.is_test = 0 AND u.connect_told < ? AND f.is_test = 0 AND a.from_id <> u.id
+        WHERE a.told = 0 AND a.asked_at < ? AND a.until_at > ? AND u.email_verified = 1 AND u.last_seen > 0 AND u.is_test = 0 AND u.connect_told < ? AND f.is_test = 0 AND a.from_id <> u.id
           AND NOT EXISTS (SELECT 1 FROM recepten_contacts c WHERE c.user_id = u.id AND c.contact_id = a.from_id)
           AND NOT EXISTS (SELECT 1 FROM recepten_blocks b WHERE b.user_id = u.id AND b.from_id = a.from_id AND b.until_at > ?)
         ORDER BY a.asked_at LIMIT 1');
@@ -1113,8 +1121,8 @@ function connect_tell(): bool {
     $claim = $pdo->prepare('UPDATE recepten_users SET connect_told = ? WHERE id = ? AND connect_told = ?');
     $claim->execute([$now, $u['id'], $u['connect_told']]);
     if ($claim->rowCount() !== 1) return true;
-    $in = connect_in($u);
-    $pdo->prepare('UPDATE recepten_asks SET told = 1 WHERE email = ? AND asked_at <= ?')->execute([$u['email'], $now]);
+    $in = array_values(array_filter(connect_in($u), fn($r) => $r['at'] < $now - 60 * 1000));
+    $pdo->prepare('UPDATE recepten_asks SET told = 1 WHERE email = ? AND asked_at < ?')->execute([$u['email'], $now - 60 * 1000]);
     if (!$in) return true;
     in_lang((string) ($u['lang'] ?? 'nl'), function () use ($u, $in) {
         $names = array_column($in, 'name');
@@ -2757,11 +2765,12 @@ switch ($action) {
         $email = clean_email(is_string(body()['email'] ?? null) ? body()['email'] : '');
         if ($email === strtolower((string) ($u['email'] ?? ''))) fail(400, L('Dit is je eigen e-mailadres.'));
         day_limit('ask', $u, ASKS_PER_DAY, 'Je hebt vandaag al veel mensen gevraagd. Probeer het morgen nog eens.');
-        clean_connect();
-        $st = db()->prepare('SELECT COUNT(*) FROM recepten_asks WHERE from_id = ? AND email <> ?');
-        $st->execute([$u['id'], $email]);
+        $st = db()->prepare('SELECT COUNT(*) FROM recepten_asks WHERE from_id = ? AND email <> ? AND until_at > ?');
+        $st->execute([$u['id'], $email, now_ms()]);
         if ((int) $st->fetchColumn() >= ASKS_OPEN) fail(400, L('Je hebt al 20 verzoeken openstaan. Trek er eerst een paar in.'));
-        db()->prepare('INSERT INTO recepten_asks (from_id, email, asked_at, until_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id')
+        // Staat het verzoek er al, dan verandert er niets; alleen een verlopen verzoek begint opnieuw (until_at als laatste: de rest kijkt ernaar)
+        db()->prepare('INSERT INTO recepten_asks (from_id, email, asked_at, until_at) VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE told = IF(until_at > VALUES(asked_at), told, 0), asked_at = IF(until_at > VALUES(asked_at), asked_at, VALUES(asked_at)), until_at = IF(until_at > VALUES(asked_at), until_at, VALUES(until_at))')
             ->execute([$u['id'], $email, now_ms(), now_ms() + ASK_DAYS * 86400 * 1000]);
         out(['ok' => true]);
     }
@@ -2769,9 +2778,8 @@ switch ($action) {
     // email: heb ik een bevestigd e-mailadres? Zonder kunnen anderen mij alleen met een link of code vragen.
     case 'connect_list': {
         $u = require_user();
-        clean_connect();
-        $st = db()->prepare('SELECT id, email, asked_at, until_at FROM recepten_asks WHERE from_id = ? ORDER BY asked_at DESC, id DESC');
-        $st->execute([$u['id']]);
+        $st = db()->prepare('SELECT id, email, asked_at, until_at FROM recepten_asks WHERE from_id = ? AND until_at > ? ORDER BY asked_at DESC, id DESC');
+        $st->execute([$u['id'], now_ms()]);
         $out = array_map(fn($r) => ['id' => (int) $r['id'], 'email' => $r['email'], 'at' => (int) $r['asked_at'], 'until' => (int) $r['until_at']], $st->fetchAll());
         $st = db()->prepare('SELECT COUNT(*) FROM recepten_invites WHERE user_id = ? AND list_id IS NULL AND uses < max_uses AND expires_at > ?');
         $st->execute([$u['id'], now_ms()]);
@@ -2779,7 +2787,8 @@ switch ($action) {
     }
     // Accepteren of weigeren. Weigeren hoort de vrager niet: het verzoek blijft bij hem gewoon staan tot het verloopt.
     case 'connect_answer': {
-        $u = require_user(); $pdo = db(); $id = (int) (is_scalar(body()['id'] ?? null) ? body()['id'] : 0);
+        $u = require_user(); $pdo = db(); $id = (int) (is_scalar(body()['id'] ?? null) ? body()['id'] : 0); $yes = body()['yes'] ?? null;
+        if (!is_bool($yes)) fail(400, 'Ongeldige gegevens.');
         $gone = L('Dit verzoek is er niet meer.');
         $find = fn() => array_values(array_filter(connect_in($u), fn($r) => $r['id'] === $id))[0] ?? null;
         $st = $pdo->prepare('SELECT from_id FROM recepten_asks WHERE id = ?');
@@ -2793,8 +2802,9 @@ switch ($action) {
         $st->execute([$id]);
         $u = $rows[(int) $u['id']] ?? $u;
         if (count($rows) !== 2 || !$st->fetchColumn() || !$find()) { $pdo->rollBack(); fail(410, $gone); }
-        if (empty(body()['yes'])) {
+        if (!$yes) {
             connect_block($pdo, (int) $u['id'], $from);
+            connect_drop($pdo, (int) $u['id'], $rows[$from]);
             $pdo->commit();
             out(['ok' => true]);
         }
@@ -2903,10 +2913,10 @@ switch ($action) {
         $id = (int) (body()['id'] ?? 0);
         $pdo = db();
         $pdo->beginTransaction();   // tegelijk met accepteren: altijd de hele connectie of geen
-        connect_lock($pdo, (int) $u['id'], $id);
+        $rows = connect_lock($pdo, (int) $u['id'], $id);
         $st = $pdo->prepare('DELETE FROM recepten_contacts WHERE (user_id = ? AND contact_id = ?) OR (user_id = ? AND contact_id = ?)');
         $st->execute([$u['id'], $id, $id, $u['id']]);
-        if ($st->rowCount()) connect_block($pdo, (int) $u['id'], $id);
+        if ($st->rowCount()) { connect_block($pdo, (int) $u['id'], $id); connect_drop($pdo, (int) $u['id'], $rows[$id] ?? []); }
         $pdo->prepare('DELETE FROM recepten_book_access WHERE (owner_id = ? AND viewer_id = ?) OR (owner_id = ? AND viewer_id = ?)')->execute([$u['id'], $id, $id, $u['id']]);
         // Een open vraag om samen te plannen vervalt ook. Doen jullie al samen mee, dan blijft dat zo: stoppen is een eigen keuze.
         $pdo->prepare('DELETE FROM recepten_omg_members WHERE state = 0 AND ((user_id = ? AND by_id = ?) OR (user_id = ? AND by_id = ?))')->execute([$u['id'], $id, $id, $u['id']]);

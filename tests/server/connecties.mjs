@@ -111,9 +111,17 @@ try {
   await call(cas, 'connect_cancel', { id: (await list(cas)).out[0].id });
   ok('ingetrokken verzoek is weg', (await list(ann)).in.length === 0);
   S.sql('UPDATE recepten_blocks SET until_at = 1');
-  ok('na 90 dagen komt een verzoek weer aan', (await list(cas)).in[0]?.name === 'Ann' && n('SELECT COUNT(*) n FROM recepten_blocks') === 0);
+  ok('na 90 dagen komt een verzoek weer aan', (await list(cas)).in[0]?.name === 'Ann');
   S.sql(`UPDATE recepten_asks SET until_at = 1 WHERE email = '${mail(cas)}'`);
   ok('na 30 dagen is een verzoek weg', (await list(cas)).in.length === 0 && !(await list(ann)).out.some(r => r.email === mail(cas)));
+
+  freeLimit(); await ask(ann, cas);
+  ok('een verlopen verzoek kun je opnieuw doen', (await list(cas)).in.length === 1 && (await list(ann)).out.some(r => r.email === mail(cas)));
+  await ask(cas, ann);
+  ok('antwoord moet ja of nee zijn', (await call(cas, 'connect_answer', { id: (await list(cas)).in[0].id, yes: 'false' })).status === 400 && (await call(cas, 'connect_answer', { id: (await list(cas)).in[0].id })).status === 400);
+  await call(cas, 'connect_answer', { id: (await list(cas)).in[0].id, yes: false });
+  ok('wie weigert, trekt ook het eigen verzoek in', (await list(ann)).in.length === 0 && (await list(cas)).out.length === 0);
+  S.sql('DELETE FROM recepten_blocks'); S.sql('DELETE FROM recepten_asks');
 
   // Elkaar vragen, en tegelijk accepteren
   freeLimit();
@@ -229,6 +237,39 @@ try {
   ok('account weg: eigen verzoeken weg, bij de vrager verandert niets', (await list(ann)).in.length === 0 && JSON.stringify((await list(ann)).out) === same && n(`SELECT COUNT(*) n FROM recepten_asks WHERE from_id = ${eva.id}`) === 0);
   const again = await S.user('Eefje'); S.sql(`UPDATE recepten_users SET email = '${mail(eva)}', email_verified = 1 WHERE id = ${again.id}`);
   ok('wie later een account maakt met dat adres, ziet het verzoek', (await list(again)).in[0]?.name === 'Ann');
+
+  // Vragen terwijl er al een connectie is (de app weet niet welk adres bij wie hoort), en daarna zelf verwijderen
+  S.sql('DELETE FROM recepten_asks'); S.sql('DELETE FROM recepten_blocks'); S.sql('DELETE FROM recepten_contacts'); freeLimit();
+  const link = async (x, y) => call(y, 'invite_accept', { code: (await call(x, 'invite_create', { one: true })).data.code });
+  await link(cas, dia); await ask(cas, dia);
+  await call(cas, 'contact_remove', { id: dia.id });
+  const stale = (await list(dia)).in;
+  ok('na zelf verwijderen krijgt de ander geen oud verzoek van jou', !stale.some(r => r.name === 'Cas'), stale);
+
+  // De echte cron.php, twee tegelijk. Meldingen: een nep-adres wordt bij een poging opgeruimd, zo is te zien welk toestel aan de beurt was
+  S.sql('DELETE FROM recepten_asks'); S.sql('DELETE FROM recepten_blocks'); S.sql('DELETE FROM recepten_push'); S.sql('UPDATE recepten_users SET connect_told = 0'); freeLimit();
+  // Een echte sleutel (het punt G van P-256): met een ongeldige komt de server niet eens bij het adres
+  const key = Buffer.from('046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5', 'hex').toString('base64url');
+  for (const [h, u, kinds] of [['met', dia, 'shop,connect'], ['zonder', dia, 'shop,timer'], ['ander', cas, 'connect']]) {
+    S.sql(`INSERT INTO recepten_push (endpoint_hash, user_id, endpoint, p256dh, auth, dev, kinds, created_at) VALUES ('${h}', ${u.id}, 'nep:${h}', '${key}', '${sub.keys.auth}', '', '${kinds}', 1)`);
+  }
+  await ask(cas, dia); S.sql('UPDATE recepten_asks SET asked_at = asked_at - 120000');
+  mails.length = 0;
+  const crons = await Promise.all([1, 2].map(() => run('php', [join(S.dir, 'cron.php'), '30'], { encoding: 'utf8' })));
+  ok('twee keer cron.php tegelijk: één mail', mails.length === 1 && mails[0].includes(mail(dia)) && crons.every(c => c.stdout.includes('"ok":true')), [mails.length, crons]);
+  const left = S.sql('SELECT endpoint_hash h FROM recepten_push ORDER BY 1').map(r => r.h).join();
+  ok('melding alleen naar een toestel van de ontvanger dat die aan heeft', left === 'ander,zonder', left);
+
+  // De een accepteert terwijl de ander de pagina open heeft: niemand krijgt een serverfout
+  const failed = [];
+  for (let i = 0; i < 150 && !failed.length; i++) {
+    S.sql('DELETE FROM recepten_asks'); S.sql('DELETE FROM recepten_blocks'); S.sql('DELETE FROM recepten_contacts'); freeLimit();
+    await ask(cas, dia); await ask(dia, cas);
+    const x = (await list(cas)).in[0].id, y = (await list(dia)).in[0].id;
+    const res = await Promise.all([call(cas, 'connect_answer', { id: x, yes: true }), call(dia, 'connect_answer', { id: y, yes: true }), call(cas, 'connect_list'), call(dia, 'connect_list')]);
+    failed.push(...res.filter(r => r.status >= 500).map(r => ({ round: i, status: r.status })));
+  }
+  ok('accepteren terwijl de lijst wordt opgehaald: geen serverfout', !failed.length, failed);
 
   ok('geen waarschuwingen van PHP', S.phpErrors().length === 0 && !warnings.length, [S.phpErrors(), warnings]);
 } catch (e) { console.log('FOUT', e); bad++; }

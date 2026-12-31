@@ -4098,8 +4098,9 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .wk-msg { margin: 14px 0; font-size: 17px; font-style: italic; overflow-wrap: anywhere; }
 
 .wk-done { flex: none; margin: 10px 0 0; }
-.wk-kbx { display: none; }
-.wk-day.kb .wk-kbx { display: block; }
+/* Kruisje rechtsboven: sluit het dagvenster */
+.wk-kbx { flex: none; width: 44px; height: 44px; margin-right: -10px; color: var(--accent); }
+.wk-kbx svg { width: 26px; height: 26px; }
 .wk-day.kb .wk-done { display: none; }
 .wk-save { flex: none; min-height: 40px; width: auto; margin: 0 0 0 8px; }
 @media (orientation: landscape) and (max-height: 500px) {
@@ -4119,3 +4120,10 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .wk-board .wk-span { font-size: 17px; }
 .wk-ph.two + .wk-t b { -webkit-line-clamp: 3; }
 @media (max-width: 359.98px) { .wk-rb { gap: 8px; } .wk-ph, .wk-plus { width: 56px; } .wk-t b { font-size: 15px; } }
+
+/* Deel-icoon op het ruime kaartje, rechts naast de naam: gemeten vanaf de foto's, want de voet kan twee regels hoog zijn */
+.mm-bigw { position: relative; }
+.mm-bigw .mm-sh { position: absolute; right: 8px; top: 160px; width: 44px; height: 44px; color: var(--accent); }
+@media (min-width: 600px) { .mm-bigw .mm-sh { top: 210px; } }
+.mm-bigw:has(.mm-sh) .mm-bd { padding-right: 58px; }
+.mm-bigw:has(.mm-big.past) .mm-sh { opacity: .65; }

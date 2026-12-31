@@ -325,6 +325,9 @@ for (const [naam, size, sub] of [['staand', null, ''], ['liggend', LAND, ''], ['
   const errors = await setup(page, { size, sub });
   await day(page, 5).locator('[data-pick]').click(); await page.waitForTimeout(450);
   const done = page.locator('.sheet .wk-done'); await expect(done).toHaveText('Voeg toe aan dag');
+  const kruis = page.getByRole('button', { name: 'Sluiten' }), kb = await kruis.boundingBox(); expect(kb.x + kb.width).toBeLessThanOrEqual(page.viewportSize().width);
+  await kruis.click(); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);   // kruisje sluit het venster
+  await day(page, 5).locator('[data-pick]').click(); await page.waitForTimeout(450);
   await page.click('.sheet [data-mp="x7"]'); await pic(page, 'dag-' + naam.replace(/ /g, '-'));
   const b = await done.boundingBox(), v = page.viewportSize(); expect(b.y + b.height).toBeLessThanOrEqual(v.height); expect(b.y).toBeGreaterThan(v.height * .6);
   await done.click(); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); await expect(day(page, 5)).toContainText('Recept 07'); await pic(page, 'bewaar-' + naam.replace(/ /g, '-'));

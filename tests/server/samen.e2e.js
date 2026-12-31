@@ -411,6 +411,9 @@ test('op een ander toestel gestopt terwijl hier nog iets klaarstond: dat blijft 
 const alles = page => page.evaluate(async () => (await DB.all()).filter(r => r.id.startsWith('__shopping')).flatMap(r => r.items || []).map(i => i.name).sort().join());
 const backup = async page => { await page.evaluate(async () => { await Sync.syncFresh(); await Sync.syncFresh(); }); };
 
+// Op GitHub draait elke helft op een eigen computer met een eigen database (zie .github/workflows/tests.yml)
+test.describe('tweede helft', () => {
+
 // Telefoon en iPad van dezelfde persoon. De iPad loopt achter; de telefoon gaat door, stopt met delen en gaat weer door.
 for (const [soort, naam] of [['gewoon lijstje', 'Weekend'], ['standaardlijstje', '']])
   for (const [reden, taart] of [['er stond nog iets klaar', true], ['alleen een vinkje stond klaar', false], ['stoppen was hier eerder mislukt', false]])
@@ -703,4 +706,6 @@ test('app sluiten vlak na een tik: het vinkje blijft, en een aantal telt niet du
   await zie(a, 'melk 2, brood*', 'niet dubbel geteld');
   expect(await a.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ricetta-samen-net')).length)).toBe(0);
   expect(a.fouten).toEqual([]);
+});
+
 });

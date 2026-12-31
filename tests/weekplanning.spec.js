@@ -251,7 +251,7 @@ test('klein scherm: lijst blijft bruikbaar met toetsenbord en liggend; lange naa
   await page.locator('.wk-row').first().click(); await page.click('.sheet [data-mp="x0"]'); await page.click('[data-tab=los]');
   const [name, tick] = [await page.locator('.wk-fr .mp-row b').boundingBox(), await page.locator('.wk-fr .tick').boundingBox()];
   expect(name.x + name.width).toBeLessThanOrEqual(tick.x);
-  await page.click('[data-tab=recepten]');
+  await page.click('.sheet [data-tab=recepten]');
   // toetsenbord nabootsen: het zichtbare deel wordt 260 punten lager
   await page.evaluate(() => { const vv = visualViewport; Object.defineProperty(vv, 'height', { get: () => innerHeight - 260, configurable: true }); vv.dispatchEvent(new Event('resize')); });
   await page.waitForTimeout(300);

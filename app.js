@@ -933,8 +933,8 @@ $('#backBtn').addEventListener('click', () => {
   if (page === 'r' && state.backStack?.length) { location.hash = '#/r/' + encodeURIComponent(state.backStack.pop()); return; }
   const parts = (location.hash || '#/').split('/');
   // Menu's: recept uit een menu → terug naar dat menu; menu aanpassen → menu; menu → overzicht van menu's
-  if (page === 'r' && state.fromMenu) { location.hash = `#/menu/${encodeURIComponent(state.fromMenu)}`; return; }
-  if (page === 'menu' && parts[3]) { location.hash = `#/menu/${parts[2]}`; return; }
+  if (page === 'r' && state.fromMenu) { location.hash = Weeks.isWeek(state.fromMenu) ? Weeks.hashOf(state.fromMenu) : `#/menu/${encodeURIComponent(state.fromMenu)}`; return; }
+  if (page === 'menu' && parts[3] && !(parts[3] === 'week' && Weeks.viewMode() !== 'board')) { location.hash = `#/menu/${parts[2]}`; return; }
   if (page === 'menu') { location.hash = '#/menus'; return; }
   if (page === 'menus') { location.hash = '#/'; return; }
   if (page === 'kookboek' && parts[3]) { location.hash = `#/kookboek/${parts[2]}`; return; }
@@ -4790,7 +4790,7 @@ function updateMenuBadge(r) {
 const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => String(d.id) === String(r.id)) ? l : null; };
 function menuRailHtml(r) {
   const list = menuList(r); if (!list) return '';
-  return `<div class="mr-bar"><a class="mr-menu" href="#/menu/${encodeURIComponent(state.fromMenu)}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || tt('Menu'))}</b></a><div class="mr-rail" id="mrRail" aria-label="${tt('Recepten van {t}', { t: esc(state.fromMenuTitle || tt('het menu')) })}">${list.map((d, i) => { const x = recipeById(d.id);
+  return `<div class="mr-bar"><a class="mr-menu" href="${Weeks.isWeek(state.fromMenu) ? Weeks.hashOf(state.fromMenu) : `#/menu/${encodeURIComponent(state.fromMenu)}`}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || tt('Menu'))}</b></a><div class="mr-rail" id="mrRail" aria-label="${tt('Recepten van {t}', { t: esc(state.fromMenuTitle || tt('het menu')) })}">${list.map((d, i) => { const x = recipeById(d.id);
     return `<button type="button" class="mr-card${d.id === r.id ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(d.course)}"${d.id === r.id ? ' aria-current="true"' : ''}>
       <span class="mr-ph"><img src="${esc(x.photo || placeholder(x.id))}" alt="">${menuBadgeHtml(x)}</span><span class="mr-tx"><small>${esc(tt(d.course))} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
 }

@@ -156,7 +156,7 @@ const Menus = (() => {
   /* ---------- iPad liggend en laptop: strook met alle menu's links, gerechten van het gekozen menu rechts ---------- */
   const SPLIT = matchMedia('(min-width: 900px)');
   let stripScroll = 0;
-  SPLIT.addEventListener('change', () => { if (/^#\/menus?(\/[^/]+)?$/.test(location.hash)) route(); });
+  SPLIT.addEventListener('change', () => { if (/^#\/menus?(\/[^/]+(\/week)?)?$/.test(location.hash)) route(); });
   let pastOpen = false;   // menu's die geweest zijn: standaard ingeklapt; opengeklapt blijft zo tot de app opnieuw start
   let filter = 'alles';   // alles, diners of weken; blijft staan tot de app opnieuw start
   const inFilter = x => filter === 'alles' || (filter === 'weken') === !!x.week;
@@ -297,15 +297,23 @@ const Menus = (() => {
 
   // Een week: op de iPhone een eigen pagina, op iPad liggend en laptop naast de strook
   function renderWeek(view, menus, m, one) {
-    const w = m.week, label = tt('Week aanpassen'), btn = cls => `<button type="button" class="${cls}" data-wkedit aria-label="${label}" title="${label}">${ICONS.edit}</button>`;
-    if (one) {
+    const w = m.week, mode = Weeks.viewMode(), label = tt('Week aanpassen'), btn = cls => `<button type="button" class="${cls}" data-wkedit aria-label="${label}" title="${label}">${ICONS.edit}</button>`;
+    if (mode === 'land') {   // iPhone liggend: eigen smalle balk, zonder kopbalk en tabbladen
+      document.body.dataset.page = 'week';
+      setHeader({ title: Weeks.title(w), back: true, timer: false });
+      view.innerHTML = Weeks.mainHtml(w, btn('icon-btn'), mode);
+    } else if (one) {
       setHeader({ title: Weeks.title(w), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge();
-      document.body.insertAdjacentHTML('beforeend', btn('page-fab'));
-      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}</div>${Weeks.mainHtml(w, '')}</div>`;
+      const grid = mode === 'grid';   // iPad staand: het potlood staat naast de titel, onderin staat de strook met recepten
+      if (!grid) document.body.insertAdjacentHTML('beforeend', btn('page-fab'));
+      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}</div>${Weeks.mainHtml(w, grid ? btn('icon-btn') : '', mode)}</div>`;
     } else {
       setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
-      view.innerHTML = `<div class="mm">${stripHtml(menus, m.id)}${Weeks.mainHtml(w, `<div class="mm-acts">${btn('icon-btn')}</div>`)}</div>`;
-      bindStrip(view, null, false, m.id);
+      if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, btn('icon-btn'), mode);
+      else {
+        view.innerHTML = `<div class="mm">${stripHtml(menus, m.id)}${Weeks.mainHtml(w, `<a class="wk-all" href="${Weeks.hashOf(w.id, true)}">${tt('Hele week')}</a>${btn('icon-btn')}`, mode)}</div>`;
+        bindStrip(view, null, false, m.id);
+      }
     }
     Weeks.bind(view, w);
   }

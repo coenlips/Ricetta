@@ -21,9 +21,10 @@ const Weeks = (() => {
   // Altijd zeven dagen met geldige waarden, ook als een record beschadigd is
   function clean(w) {
     const persons = okPersons(w.persons), days = Array.isArray(w.days) ? w.days : [];
-    return { ...w, type: 'week', start: okDate(w.start) ? w.start : today(), persons,
+    const okDishes = l => (Array.isArray(l) ? l : []).filter(x => x && (x.id || x.dish));
+    return { ...w, type: 'week', start: okDate(w.start) ? w.start : today(), persons, later: okDishes(w.later),
       days: Array.from({ length: 7 }, (_, i) => { const d = days[i] || {};
-        return { ...d, id: String(d.id || `d${i}`), persons: okPersons(d.persons, persons), dishes: (Array.isArray(d.dishes) ? d.dishes : []).filter(x => x && (x.id || x.dish)) }; }) };
+        return { ...d, id: String(d.id || `d${i}`), persons: okPersons(d.persons, persons), dishes: okDishes(d.dishes) }; }) };
   }
   async function all() {
     const rows = (await DB.all()).filter(r => !r.deleted);
@@ -129,9 +130,9 @@ const Weeks = (() => {
     s.$('#wkGo').onclick = async () => {
       if (busy) return; busy = true;   // dubbel tikken maakt geen twee weken
       if (w) { await change(w, x => { x.start = start; }); s.close(); return route(); }
-      const x = { id: PRE + uid(), type: 'week', start, persons, days: Array.from({ length: 7 }, () => ({ id: uid(), persons, dishes: [] })), createdAt: Date.now() };
+      const x = { id: PRE + uid(), type: 'week', start, persons, days: Array.from({ length: 7 }, () => ({ id: uid(), persons, dishes: [] })), later: [], createdAt: Date.now() };
       await DB.put(x); s.close();
-      location.hash = `#/menu/${encodeURIComponent(x.id)}`;
+      location.hash = hashOf(x.id, true);
     };
     draw();
   }
@@ -148,24 +149,253 @@ const Weeks = (() => {
         <span class="wk-p">${ICONS.people} ${day.persons}</span>`
         : `<span class="wk-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="wk-t">${tt('Kies een gerecht')}</span>`}</button>`;
   }
-  const mainHtml = (w, acts) => { const n = allEntries(w).length;
-    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht"><h1>${esc(title(w))}</h1><p>${esc(range(w.start))} · ${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</p></div>${acts}</div>
-      <div class="wk-rows">${w.days.map((d, i) => rowHtml(w, i)).join('')}</div></div>`; };
-  let open = null;   // de week die nu op het scherm staat, met het dagvenster als dat open is
+  /* Weergaven: rijen (iPhone staand, en naast de strook op de iPad), kaartjes 4 + 3 (iPad staand), kaartjes naast elkaar met een
+     eigen smalle balk (iPhone liggend) en alle zeven naast elkaar (iPad liggend en laptop, #/menu/…/week) */
+  const LAND = matchMedia('(orientation: landscape) and (max-height: 500px)'), WIDE = matchMedia('(min-width: 900px)'), MID = matchMedia('(min-width: 700px)');
+  const onBoard = () => /^#\/menu\/[^/]+\/week$/.test(location.hash);
+  const viewMode = () => LAND.matches ? 'land' : WIDE.matches ? (onBoard() ? 'board' : 'split') : MID.matches ? 'grid' : 'rows';
+  LAND.addEventListener('change', () => { const m = location.hash.match(/^#\/menu\/([^/]+)(\/week)?$/); if (m && isWeek(decodeURIComponent(m[1]))) route(); });
+  let boardWas = false;   // op de iPad kom je uit een recept terug in de weergave waar je was
+  const hashOf = (id, board = boardWas) => `#/menu/${encodeURIComponent(id)}${board && WIDE.matches && !LAND.matches ? '/week' : ''}`;
+  const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+  const PLUS_BIG = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+  function cardHtml(w, i) {
+    const day = w.days[i], es = entries(day), date = addDays(w.start, i), d = toDate(date), name = dayName(w, i);
+    return `<section class="wk-card${date === today() ? ' now' : ''}" data-day="${i}" aria-label="${esc(name)}"><div class="wk-ch"><b><i>${esc(short(d))}</i> ${d.getDate()}</b></div>
+      ${es.length ? `<button type="button" class="wk-cb${es.length > 1 ? ' two' : ''}" data-pick aria-label="${esc(`${name}: ${es.map(e => e.title).join(', ')}`)}">${es.slice(0, 2).map(e => `<span class="wk-ci"><img src="${esc(e.img)}" alt="" loading="lazy">${e.free ? `<em>${tt('Zonder recept')}</em>` : ''}</span><b>${esc(e.title)}</b>`).join('')}${es.length > 2 ? `<small>${tt('en {n} meer', { n: es.length - 2 })}</small>` : ''}</button>`
+        : `<button type="button" class="wk-cb wk-ce" data-pick aria-label="${esc(`${name}: ${tt('Kies een gerecht')}`)}">${PLUS_BIG}</button>`}
+      <span class="stepper" role="group" aria-label="${esc(`${tt('Aantal porties')}, ${name}`)}"><button type="button" data-min aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i>${day.persons}</i></span><button type="button" data-plus aria-label="${tt('Meer porties')}">+</button></span></section>`;
+  }
+  const countText = w => { const n = allEntries(w).length; return `${range(w.start)} · ${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}`; };
+  function mainHtml(w, acts, mode = viewMode()) {
+    const cards = () => w.days.map((d, i) => cardHtml(w, i)).join('');
+    if (mode === 'land' || mode === 'board') return `<div class="wk-wrap"><div class="mm-main wk wk-${mode}" data-week="${esc(w.id)}"><header class="wk-bar"><button type="button" class="icon-btn" data-back aria-label="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1>${esc(title(w))}</h1><p>${esc(range(w.start))}</p><span class="wk-acts">${acts}</span></header><div class="wk-cards">${cards()}${mode === 'land' ? laterHtml(w) : ''}</div></div>${mode === 'board' ? stripHtml() : ''}</div>`;
+    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht"><h1>${esc(title(w))}</h1><p>${esc(countText(w))}</p></div>${acts ? `<div class="mm-acts">${acts}</div>` : ''}</div>
+      ${mode === 'grid' ? `<div class="wk-cards wk-grid">${cards()}${laterHtml(w)}</div>` : `<div class="wk-rows">${w.days.map((d, i) => rowHtml(w, i)).join('')}</div>${laterHtml(w, true)}`}</div>${mode === 'grid' ? stripHtml() : ''}`;
+  }
+  // Het vakje Later: gerechten die deze week niet meer passen. Vasthouden en slepen, of aantikken en dan een dag kiezen.
+  function laterHtml(w, row = false) {
+    const es = entries({ dishes: w.later || [] });
+    return `<section class="wk-later${row ? ' wk-lrow' : ''}${es.length ? ' full' : ''}" data-later aria-label="${tt('Later')}"${row && !es.length ? ' hidden' : ''}><h3>${tt('Later')}</h3>${es.length ? `<ul>${es.map(e => `<li data-item="${esc(e.key)}"><button type="button" class="wk-li" data-take><img src="${esc(e.img)}" alt=""><b>${esc(e.title)}</b></button><button type="button" class="wk-x" data-lrm aria-label="${esc(tt('{t} weghalen', { t: e.title }))}">${CROSS}</button></li>`).join('')}</ul>`
+      : `<p>${tt('Houd een dag even vast om hem te verslepen. Wat niet meer past, komt hier te staan.')}</p>`}</section>`;
+  }
+  // iPad: strook met recepten onder de week, om naar een dag te slepen
+  const strip = { tab: 'recepten', q: '', x: 0 };
+  const main = r => (r.courses || []).includes('Hoofdgerecht');
+  const listOf = (tab, q) => tab === 'los' ? [...dishes.values()].filter(d => !q || searchKey(d.title).includes(q)).sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0))
+    : state.recipes.filter(r => (tab !== 'fav' || r.favorite) && (!q || searchKey(r.title).includes(q))).sort((a, b) => main(b) - main(a) || a.title.localeCompare(b.title, 'nl'));
+  const stripHtml = () => `<section class="wk-strip" data-later><div class="wk-sh"><h2>${tt('Sleep naar een dag')}</h2><div class="chips">${[['recepten', tt('Recepten')], ['los', tt('Zonder recept')], ['fav', tt('Favorieten')], ['later', tt('Later')]].map(([k, l]) => `<button type="button" class="chip" data-stab="${k}">${l}<i></i></button>`).join('')}</div>
+    <div class="search">${ICONS.search}<input type="search" id="wkQ" placeholder="${tt('Zoek een recept')}" aria-label="${tt('Zoek een recept')}" autocomplete="off" value="${esc(strip.q)}"></div></div><ul class="wk-sl"></ul></section>`;
+  function drawStrip(view, w) {
+    const el = view.querySelector('.wk-strip'); if (!el) return;
+    const q = searchKey(strip.q.trim()), later = strip.tab === 'later', free = strip.tab === 'los', n = entries({ dishes: w.later || [] }).length;
+    const list = later ? entries({ dishes: w.later || [] }).filter(e => !q || searchKey(e.title).includes(q)) : listOf(strip.tab, q).map(x => ({ key: String(x.id), title: x.title, img: (free ? okPhoto(x.photo) : x.photo) || placeholder(x.id), r: free ? null : x }));
+    el.querySelectorAll('[data-stab]').forEach(b => { const on = b.dataset.stab === strip.tab; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (b.dataset.stab === 'later') b.querySelector('i').textContent = n ? ` ${n}` : ''; });
+    const ul = el.querySelector('.wk-sl');
+    ul.innerHTML = list.length ? list.map(e => { const t = e.r && formatTime((+e.r.prepTime || 0) + (+e.r.cookTime || 0));
+      return `<li data-item="${esc(e.key)}"${free ? ' data-free' : ''}><button type="button" class="wk-sc" data-take><img src="${esc(e.img)}" alt="" loading="lazy"><b>${esc(e.title)}</b>${t ? `<small>${t}</small>` : ''}</button>${later ? `<button type="button" class="wk-x" data-lrm aria-label="${esc(tt('{t} weghalen', { t: e.title }))}">${CROSS}</button>` : ''}</li>`; }).join('')
+      : `<li class="wk-none">${q ? tt('Niets gevonden.') : later ? tt('Houd een dag even vast om hem te verslepen. Wat niet meer past, komt hier te staan.') : free ? tt('Tik op een dag om zelf een gerecht toe te voegen.') : strip.tab === 'fav' ? tt('Je hebt nog geen favorieten.') : tt('Geen recepten gevonden')}</li>`;
+    ul.scrollLeft = strip.x;
+    markPicked(view);
+  }
+  function bindStrip(view, w) {
+    const el = view.querySelector('.wk-strip'); if (!el) return;
+    el.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { strip.tab = b.dataset.stab; strip.x = 0; drop(view); drawStrip(view, w); });
+    el.querySelector('#wkQ').oninput = e => { strip.q = e.target.value; strip.x = 0; drawStrip(view, w); };
+    const ul = el.querySelector('.wk-sl');
+    ul.addEventListener('scroll', () => { strip.x = ul.scrollLeft; }, { passive: true });
+    drawStrip(view, w);
+  }
+
+  /* ---------- Dagen en gerechten verplaatsen ---------- */
+  // Een wijziging in de hele week (volgorde van de dagen, vakje Later), met Ongedaan maken
+  function editWeek(view, w, fn, msg) {
+    const before = JSON.parse(JSON.stringify([w.days, w.later || []]));
+    fn(w); const p = change(w, fn); redraw(view, w);
+    if (msg) toast(msg, { label: tt('Ongedaan maken'), fn: () => {
+      const back = x => { [x.days, x.later] = JSON.parse(JSON.stringify(before)); };
+      if (onScreen(w)) { back(open.w); redraw(open.view, open.w); }
+      p.then(() => change(w, back));
+    } });
+  }
+  const keyOf = x => String(x.id || x.dish);
+  const without = (list, x) => (list || []).filter(y => keyOf(y) !== keyOf(x));
+  const at = (x, id) => x.days.findIndex(d => d.id === id);
+  // Gerecht erbij op een dag
+  const addTo = (id, item, later) => x => { const d = x.days[at(x, id)]; if (!d) return;
+    if (later) x.later = without(x.later, item);
+    d.dishes = [...without(d.dishes, item), item]; };
+  // Gerecht ertussen: de rest schuift een dag op tot de eerste lege dag. Is alles vol, dan gaat de laatste dag naar Later.
+  const insertAt = (id, after, item, later, newId) => x => { if (at(x, id) < 0) return;
+    const k = Math.min(6, at(x, id) + (after ? 1 : 0));
+    if (later) x.later = without(x.later, item);
+    let j = x.days.findIndex((d, i) => i >= k && !d.dishes.length); if (j < 0) j = 6;
+    const [off] = x.days.splice(j, 1);
+    off.dishes.forEach(y => { x.later = [...without(x.later, y), y]; });
+    x.days.splice(k, 0, { id: newId, persons: x.persons, dishes: [item] }); };
+  const moveDay = (id, ref, after) => x => { const a = at(x, id), b = at(x, ref); if (a < 0 || b < 0 || a === b) return;
+    const [d] = x.days.splice(a, 1); x.days.splice(at(x, ref) + (after ? 1 : 0), 0, d); };
+  const swapDays = (id, ref) => x => { const a = at(x, id), b = at(x, ref); if (a < 0 || b < 0) return; [x.days[a], x.days[b]] = [x.days[b], x.days[a]]; };
+  const toLater = id => x => { const d = x.days[at(x, id)]; if (!d) return; d.dishes.forEach(y => { x.later = [...without(x.later, y), y]; }); d.dishes = []; };
+
+  // Aantikken in plaats van slepen: gerecht aantikken, dan de dag
+  let picked = null;
+  const markPicked = view => view.querySelectorAll('[data-item]').forEach(li => li.classList.toggle('picked', !!picked && picked.key === li.dataset.item));
+  function drop(view) { picked = null; view.classList.remove('wk-picking'); markPicked(view); }
+  function itemOf(w, li) {
+    const key = li.dataset.item, later = !li.closest('.wk-strip') || strip.tab === 'later';
+    const item = later ? (w.later || []).find(x => keyOf(x) === key) : 'free' in li.dataset ? { dish: key, title: dishes.get(key)?.title || '' } : { id: recipeById(key)?.id ?? key };
+    return item && { key, item, later, title: li.querySelector('b').textContent };
+  }
+  function placeOn(view, w, i, p) {
+    const day = w.days[i], dup = day.dishes.some(x => keyOf(x) === p.key);
+    if (dup && !p.later) return toast(tt('{t} staat al op deze dag', { t: p.title }));
+    editWeek(view, w, addTo(day.id, p.item, p.later), tt('{t} staat op {d}', { t: p.title, d: dayName(w, i).toLowerCase() }));
+  }
+  function bindMove(view, w) {
+    const root = view.querySelector('.wk').parentElement, HOLD = 320;
+    let src = null, t = null, x0 = 0, y0 = 0, x = 0, y = 0, ghost = null, line = null, raf = 0, to = null;
+    root.addEventListener('click', e => {
+      const li = e.target.closest('[data-item]'); if (!li) return;
+      const p = itemOf(w, li); if (!p) return;
+      if (e.target.closest('[data-lrm]')) { drop(view); editWeek(view, w, x => { x.later = without(x.later, p.item); }, tt('{t} weggehaald', { t: p.title })); return; }
+      if (!e.target.closest('[data-take]')) return;
+      if (picked && picked.key === p.key) return drop(view);
+      picked = p; view.classList.add('wk-picking'); markPicked(view); toast(tt('Tik nu op een dag voor {t}', { t: p.title }));
+    });
+    // Waar komt het terecht: op een dag, ertussen, of bij Later
+    const target = () => {
+      const days = [...root.querySelectorAll('.wk [data-day]')], rows = days[0].matches('.wk-row');
+      for (const el of days) {
+        const r = el.getBoundingClientRect(), g = rows ? 0 : 6;
+        if (x < r.left - g || x > r.right + g || y < r.top - g || y > r.bottom + g) continue;
+        const rel = rows ? (y - r.top) / r.height : (x - r.left) / r.width, edge = src.day ? .28 : .16, id = w.days[+el.dataset.day].id;
+        if (src.day && id === src.day.id) return null;
+        const side = rel < edge ? 'before' : rel > 1 - edge ? 'after' : 'on';
+        if (src.day && side !== 'on') { const a = at(w, src.day.id), k = +el.dataset.day + (side === 'after' ? 1 : 0); if (k === a || k === a + 1) return null; }
+        return { el, r, rows, side, id, i: +el.dataset.day };
+      }
+      if (src.day) { const el = [...root.querySelectorAll('[data-later]')].find(el => { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }); if (el) return { el, side: 'later' }; }
+      return null;
+    };
+    const show = () => {
+      root.querySelectorAll('.drop-on').forEach(el => el.classList.remove('drop-on')); line.hidden = true;
+      to = target(); if (!to) return;
+      if (to.side === 'on' || to.side === 'later') { to.el.classList.add('drop-on'); return; }
+      const r = to.r, a = to.side === 'after'; line.hidden = false;
+      Object.assign(line.style, to.rows ? { left: r.left + 'px', width: r.width + 'px', top: (a ? r.bottom : r.top) - 2 + 'px', height: '4px' } : { top: r.top + 'px', height: r.height + 'px', left: (a ? r.right + 2 : r.left - 7) + 'px', width: '5px' });
+    };
+    // Bij de rand schuift de week (liggend) of de pagina vanzelf mee
+    const auto = () => {
+      if (!ghost) return;
+      const land = root.querySelector('.wk-land .wk-cards'), v = (p, max) => p < 50 ? -(50 - p) / 5 : p > max - 50 ? (p - max + 50) / 5 : 0;
+      if (Math.hypot(x - x0, y - y0) > 12) { if (land) land.scrollLeft += v(x, innerWidth); else if (v(y, innerHeight)) scrollBy(0, v(y, innerHeight)); show(); }
+      raf = requestAnimationFrame(auto);
+    };
+    const begin = () => {
+      t = null; if (!src || !src.el.isConnected) { src = null; return; }
+      drop(view); $('#toast').classList.remove('show');
+      const r = src.el.getBoundingClientRect(); ghost = src.el.cloneNode(true);
+      ghost.classList.add('wk-ghost'); ghost.removeAttribute('data-day'); ghost.setAttribute('aria-hidden', 'true');
+      Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      line = document.createElement('div'); line.className = 'wk-line'; line.hidden = true;
+      document.body.append(ghost, line); src.el.classList.add('drag-src'); document.body.classList.add('shop-dragging');
+      navigator.vibrate?.(10); move(); raf = requestAnimationFrame(auto);
+    };
+    const move = () => { ghost.style.transform = `translate(${x - x0}px,${y - y0}px) rotate(-3deg)`; show(); };
+    const end = ok => {
+      clearTimeout(t); t = null; const s = src, d = to; src = to = null;
+      if (!ghost) return;
+      cancelAnimationFrame(raf); ghost.remove(); line.remove(); ghost = null;
+      root.querySelectorAll('.drop-on, .drag-src').forEach(el => el.classList.remove('drop-on', 'drag-src')); document.body.classList.remove('shop-dragging');
+      if (!ok || !d) return;
+      if (s.day) {
+        if (d.side === 'later') editWeek(view, w, toLater(s.day.id), tt('Bij Later gezet'));
+        else if (d.side === 'on') editWeek(view, w, swapDays(s.day.id, d.id), tt('Dagen omgewisseld'));
+        else editWeek(view, w, moveDay(s.day.id, d.id, d.side === 'after'), tt('Dag verplaatst'));
+      } else if (d.side === 'on') placeOn(view, w, d.i, s.p);
+      else { const id = uid(), last = w.days[6].dishes.length && !w.days.some((q, i) => i >= Math.min(6, d.i + (d.side === 'after' ? 1 : 0)) && !q.dishes.length);
+        editWeek(view, w, insertAt(d.id, d.side === 'after', s.p.item, s.p.later, id), last ? tt('Ertussen gezet. De laatste dag staat nu bij Later.') : tt('Ertussen gezet')); }
+    };
+    const grab = (e, cx, cy) => {
+      const el = e.target.closest('.wk [data-day], [data-item]'); src = null;
+      if (!el || e.target.closest('.stepper, .wk-x, input')) return false;
+      if ('day' in el.dataset) { const day = w.days[+el.dataset.day]; if (!day.dishes.length) return false; src = { el, day }; }
+      else { const p = itemOf(w, el); if (!p) return false; src = { el, p }; }
+      x = x0 = cx; y = y0 = cy; return true;
+    };
+    root.addEventListener('touchstart', e => {
+      if (e.touches.length > 1) { end(false); return; }
+      clearTimeout(t); t = null; if (grab(e, e.touches[0].clientX, e.touches[0].clientY)) t = setTimeout(begin, HOLD);
+    }, { passive: true });
+    root.addEventListener('touchmove', e => {
+      const q = e.touches[0];
+      if (!ghost) { if (t && Math.hypot(q.clientX - x0, q.clientY - y0) > 10) { clearTimeout(t); t = null; src = null; } return; }
+      e.preventDefault(); x = q.clientX; y = q.clientY; move();
+    }, { passive: false });
+    root.addEventListener('touchend', e => { if (ghost) e.preventDefault(); end(true); }, { passive: false });
+    root.addEventListener('touchcancel', () => end(false));
+    root.addEventListener('contextmenu', e => { if (ghost || t) e.preventDefault(); });
+    root.addEventListener('dragstart', e => e.preventDefault());
+    // Muis: meteen slepen zodra je beweegt
+    root.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button || !grab(e, e.clientX, e.clientY)) return;
+      const mv = q => { x = q.clientX; y = q.clientY; if (!ghost) { if (Math.hypot(x - x0, y - y0) < 6) return; begin(); if (!ghost) return; } move(); };
+      const up = () => { stop(); if (ghost) { const no = c => { c.stopPropagation(); c.preventDefault(); }; addEventListener('click', no, { capture: true, once: true }); setTimeout(() => removeEventListener('click', no, true), 0); } end(true); };
+      const key = q => { if (q.key === 'Escape') { stop(); end(false); } };
+      const stop = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('keydown', key); };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('keydown', key);
+    });
+  }
+
+  let open = null, scroll = { id: '', x: 0 };   // open: de week die nu op het scherm staat, met het dagvenster als dat open is
+  function bindDay(view, w, i) {
+    const el = view.querySelector(`.wk [data-day="${i}"]`); if (!el) return;
+    const pick = el.matches('.wk-row') ? el : el.querySelector('[data-pick]');
+    pick.onclick = e => { if (picked) { const p = picked; drop(view); placeOn(view, w, i, p); } else openDay(view, w, i, e); };
+    [['[data-min]', -1], ['[data-plus]', 1]].forEach(([q, n]) => { const b = el.querySelector(q); if (b) b.onclick = () => {
+      const p = okPersons(Math.max(1, w.days[i].persons + n));
+      if (p !== w.days[i].persons) { edit(view, w, i, d => { d.persons = p; }); view.querySelector(`.wk [data-day="${i}"] ${q}`)?.focus({ preventScroll: true }); } }; });
+  }
   function bind(view, w) {
-    open = { view, w, day: null };
-    view.querySelectorAll('.wk-row').forEach(b => b.onclick = e => openDay(view, w, +b.dataset.day, e));
+    open = { view, w, day: open && open.w.id === w.id ? open.day : null };   // draaien met een open dagvenster: dat venster hoort nog bij deze week
+    w.days.forEach((d, i) => bindDay(view, w, i));
+    drop(view); bindStrip(view, w); bindMove(view, w);
     document.querySelectorAll('[data-wkedit]').forEach(b => b.onclick = e => openDate(w, e));
+    const mode = viewMode(); if (mode === 'board' || mode === 'split') boardWas = mode === 'board';
+    const cards = view.querySelector('.wk-land .wk-cards');
+    if (cards) {
+      // Naar vandaag, of naar waar je was
+      const now = cards.querySelector('.now');
+      cards.scrollLeft = scroll.id === w.id ? scroll.x : now ? now.offsetLeft - cards.firstElementChild.offsetLeft : 0;
+      cards.addEventListener('scroll', () => { scroll = { id: w.id, x: cards.scrollLeft }; }, { passive: true });
+    }
+    if (mode === 'rows') askTurn();
+  }
+  // iPhone rechtop: vragen om te draaien, één keer per keer dat je de app opent
+  function askTurn() {
+    let seen = false; try { seen = sessionStorage.getItem('ricetta-draaien') === '1'; } catch { /* geen opslag */ }
+    if (seen || askTurn.done || document.querySelector('.wk-turn') || !matchMedia('(pointer: coarse)').matches) return;
+    document.body.insertAdjacentHTML('beforeend', `<div class="wk-turn" role="dialog" aria-modal="true" aria-label="${tt('Draai je iPhone')}"><div class="wk-tp" aria-hidden="true"><i></i><svg viewBox="0 0 60 60"><path d="M8 38A24 24 0 0 1 44 12"/><path d="M34 9l11 3-4 11"/></svg><span><b></b><b></b><b></b><b></b><b></b></span></div>
+      <h2>${tt('Draai je iPhone')}</h2><p>${tt('Liggend zie je de dagen van je week naast elkaar.')}</p><small>${tt('Draait het scherm niet mee? Zet dan de rotatievergrendeling uit in het bedieningspaneel.')}</small>
+      <button type="button" class="btn">${tt('Toch staand bekijken')}</button></div>`);
+    const el = document.querySelector('.wk-turn'), b = el.querySelector('button');
+    const close = () => { el.remove(); removeEventListener('hashchange', close); LAND.removeEventListener('change', done); MID.removeEventListener('change', done); document.removeEventListener('keydown', key); };
+    const done = () => { askTurn.done = true; try { sessionStorage.setItem('ricetta-draaien', '1'); } catch { /* geen opslag */ } close(); };
+    const key = e => { if (e.key === 'Escape') done(); else if (e.key === 'Tab') { e.preventDefault(); b.focus(); } };
+    b.onclick = done; b.focus({ preventScroll: true });
+    addEventListener('hashchange', close); LAND.addEventListener('change', done); MID.addEventListener('change', done); document.addEventListener('keydown', key);
   }
   // Rondjes met de gerechten en de telling, voor het kaartje in het overzicht
   const stackHtml = w => { const es = allEntries(w); return `${es.slice(0, 5).map(e => `<img src="${esc(e.img)}" alt="" loading="lazy">`).join('')}<span>${es.length ? tn(es.length, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>`; };
   // Laat de versie uit de opslag zien, als die anders is dan wat er staat
-  const same = (a, b) => a.start === b.start && JSON.stringify(a.days) === JSON.stringify(b.days);
+  const same = (a, b) => a.start === b.start && JSON.stringify([a.days, a.later || []]) === JSON.stringify([b.days, b.later || []]);
   function show(now, force) {
     if (!onScreen(now) || (!force && same(open.w, now))) return;
     const o = open; Object.assign(o.w, now);
-    const h = o.view.querySelector('.wk .mm-head h1'); if (h) h.textContent = title(o.w);
-    o.w.days.forEach((d, i) => refresh(o.view, o.w, i));
+    const h = o.view.querySelector('.wk h1'); if (h) h.textContent = title(o.w);
+    redraw(o.view, o.w);
     if (o.day) o.day();
   }
   // Er kwam iets binnen van een ander toestel terwijl de week openstaat (na wat hier nog bewaard wordt; komt er intussen een wijziging bij, dan tekent die)
@@ -174,14 +404,27 @@ const Weeks = (() => {
     const now = (await all()).find(x => x.id === o.w.id);
     if (!now) gone(o.w); else if (!pending) show(now, true);
   }).catch(err => { toast(err.message); }));
-  // Na een wijziging alleen de rij en de telling bijwerken; de rest van de pagina blijft staan
+  // Na een wijziging alleen de rij of het kaartje en de telling bijwerken; de rest van de pagina blijft staan
   function refresh(view, w, i) {
-    const row = view.querySelector(`.wk-row[data-day="${i}"]`); if (!row) return;
-    row.outerHTML = rowHtml(w, i);
-    view.querySelector(`.wk-row[data-day="${i}"]`).onclick = e => openDay(view, w, i, e);
-    const n = allEntries(w).length, p = view.querySelector('.wk .mm-head p');
+    const el = view.querySelector(`.wk [data-day="${i}"]`); if (!el) return;
+    el.outerHTML = el.matches('.wk-row') ? rowHtml(w, i) : cardHtml(w, i);
+    bindDay(view, w, i);
+    const p = view.querySelector('.wk .mm-head p'), r = view.querySelector('.wk-bar p');
     const stack = view.querySelector('.mm-week.on .mm-stack'); if (stack) stack.innerHTML = stackHtml(w);   // iPad: het kaartje in de strook
-    if (p) p.textContent = `${range(w.start)} · ${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}`;
+    if (p) p.textContent = countText(w);
+    if (r) r.textContent = range(w.start);
+  }
+  // Alle dagen en het vakje Later opnieuw tekenen
+  function redraw(view, w) {
+    w.days.forEach((d, i) => refresh(view, w, i));
+    const el = view.querySelector('.wk-later'); if (el) el.outerHTML = laterHtml(w, el.matches('.wk-lrow'));
+    drawStrip(view, w);
+  }
+  // Alleen dat ene gerecht of het aantal porties van een dag wijzigen, op het scherm en in de opslag
+  function edit(view, w, i, fn) {
+    const id = w.days[i].id; fn(w.days[i]);
+    change(w, x => { const d = x.days.find(d => d.id === id) || x.days[i]; fn(d); });
+    refresh(view, w, i);
   }
 
   /* ---------- Eén dag: porties en gerechten kiezen ---------- */
@@ -191,7 +434,7 @@ const Weeks = (() => {
     const s = openAccSheet(`<div class="sheet-head"><h3>${esc(dayName(w, i))}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
       <div class="wk-top"><span class="stepper" role="group" aria-label="${tt('Aantal porties')}"><button type="button" id="wdMin" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i id="wdPers"></i></span><button type="button" id="wdPlus" aria-label="${tt('Meer porties')}">+</button></span></div>
       <div class="wk-picks" id="wdPicks"></div>
-      <div class="chips wk-tabs">${[['recepten', tt('Recepten')], ['los', tt('Zonder recept')], ['fav', tt('Favorieten')]].map(([k, l]) => `<button type="button" class="chip" data-tab="${k}">${l}</button>`).join('')}</div>
+      <div class="chips wk-tabs">${[['recepten', tt('Recepten')], ['los', tt('Zonder recept')], ['fav', tt('Favorieten')], ['later', tt('Later')]].map(([k, l]) => `<button type="button" class="chip" data-tab="${k}">${l}</button>`).join('')}</div>
       <div class="search mp-search">${ICONS.search}<input type="search" id="wdQ" placeholder="${tt('Zoek een recept')}" aria-label="${tt('Zoek een recept')}" autocomplete="off"></div>
       <form class="wk-new" id="wdNew" hidden><label class="wk-cam"><input type="file" accept="image/*" id="wdFile" hidden><span id="wdPrev"></span></label>
         <input type="text" id="wdName" maxlength="80" placeholder="${tt('Naam, bijv. Pizza')}" aria-label="${tt('Naam')}" enterkeyhint="done" autocomplete="off"><button class="btn" id="wdAdd">${tt('Voeg toe')}</button></form>
@@ -201,9 +444,8 @@ const Weeks = (() => {
     // Toetsenbord open: alleen zoeken (of de naam) en de lijst, anders blijft er op een klein scherm geen ruimte over
     const onKb = () => { if (!s.el.isConnected) return vv.removeEventListener('resize', onKb); sheet.classList.toggle('kb', innerHeight - vv.height > 80); };
     if (vv) vv.addEventListener('resize', onKb);
-    // Alleen dat ene gerecht of het aantal porties wijzigen, op het scherm en in de opslag
-    const persist = fn => { const id = day.id; fn(day); change(w, x => { const d = x.days.find(d => d.id === id) || x.days[i]; fn(d); }); refresh(view, w, i); };
-    if (open) open.day = () => { if (s.el.isConnected) { day = w.days[i]; draw(); } };
+    const persist = fn => edit(view, w, i, fn);
+    if (open) open.day = () => { if (s.el.isConnected) { w = open.w; day = w.days[i]; draw(); } };
     const has = (k, free) => day.dishes.some(x => String(free ? x.dish : x.id) === String(k));
     const toggle = (k, free, name) => {
       const add = has(k, free) ? [] : [free ? { dish: k, title: name } : { id: recipeById(k)?.id ?? k }];
@@ -213,7 +455,7 @@ const Weeks = (() => {
     const setPersons = n => { persist(d => { d.persons = okPersons(n, 1); }); head(); };
     s.$('#wdMin').onclick = () => { if (day.persons > 1) setPersons(day.persons - 1); };
     s.$('#wdPlus').onclick = () => setPersons(day.persons + 1);
-    const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', PLUS = '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+    const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', PLUS = '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>';
     // Wat er al gekozen is: tik op een recept om het te openen, op het kruisje om het weg te halen
     const drawPicks = () => {
       const es = entries(day);
@@ -225,9 +467,13 @@ const Weeks = (() => {
     };
     const drawList = () => {
       const q = searchKey(s.$('#wdQ').value.trim()), free = tab === 'los';
-      const main = r => (r.courses || []).includes('Hoofdgerecht');
-      const list = free ? [...dishes.values()].filter(d => !q || searchKey(d.title).includes(q)).sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0))
-        : state.recipes.filter(r => (tab !== 'fav' || r.favorite) && (!q || searchKey(r.title).includes(q))).sort((a, b) => main(b) - main(a) || a.title.localeCompare(b.title, 'nl'));
+      if (tab === 'later') {
+        const l = entries({ dishes: w.later || [] }).filter(e => !q || searchKey(e.title).includes(q));
+        s.$('#wdList').innerHTML = l.length ? l.map(e => `<li><button type="button" class="mp-row" data-lt="${esc(e.key)}"><img src="${esc(e.img)}" alt="" loading="lazy"><b>${esc(e.title)}</b><span class="tick" aria-hidden="true">${PLUS}</span></button></li>`).join('') : `<li class="pick-none">${tt('Niets gevonden.')}</li>`;
+        s.el.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { const item = w.later.find(x => keyOf(x) === b.dataset.lt); if (!item) return; editWeek(view, w, addTo(day.id, item, true)); if (!w.later.length) tab = 'recepten'; draw(); });
+        return;
+      }
+      const list = listOf(tab, q);
       s.$('#wdList').innerHTML = (free && list.length ? `<li class="wk-lh">${tt('Eerder gebruikt')}</li>` : '') + (list.length ? list.map(x => { const on = has(x.id, free);
         return `<li${free ? ' class="wk-fr"' : ''}><button type="button" class="mp-row${on ? ' on' : ''}" data-mp="${esc(x.id)}" aria-pressed="${on}"><img src="${esc((free ? okPhoto(x.photo) : x.photo) || placeholder(x.id))}" alt="" loading="lazy"><b>${esc(x.title)}</b><span class="tick" aria-hidden="true">${on ? CHECK : PLUS}</span></button>${free ? `<button type="button" class="wk-x" data-forget="${esc(x.id)}" aria-label="${esc(tt('{t} uit deze lijst halen', { t: x.title }))}">${CROSS}</button>` : ''}</li>`; }).join('')
         : `<li class="pick-none">${free ? (q ? tt('Niets gevonden.') : tt('Hier komen de gerechten die je zelf toevoegt. Je kunt ze elke week opnieuw kiezen.')) : tab === 'fav' && !q ? tt('Je hebt nog geen favorieten.') : tt('Geen recepten gevonden')}</li>`);
@@ -236,12 +482,12 @@ const Weeks = (() => {
         toggle(b.dataset.mp, free, d && d.title); });
       s.el.querySelectorAll('[data-forget]').forEach(b => b.onclick = async () => { const d = dishes.get(b.dataset.forget);
         if (!d || !confirm(tt('{t} uit deze lijst halen? In je weken blijft de naam staan.', { t: d.title }))) return;
-        await DB.remove(d.id); dishes.delete(d.id); view.querySelectorAll('.wk-row').forEach(r => refresh(view, w, +r.dataset.day)); draw(); });
+        await DB.remove(d.id); dishes.delete(d.id); view.querySelectorAll('.wk [data-day]').forEach(r => refresh(view, w, +r.dataset.day)); draw(); });
     };
     const drawPhoto = () => { s.$('#wdPrev').innerHTML = photo ? `<img src="${esc(photo)}" alt="${tt('Foto')}">` : `${ICONS.camera}<small>${tt('Foto')}</small>`; };
     const draw = () => {
       head(); drawPicks(); drawList();
-      s.$('#wdNew').hidden = tab !== 'los';
+      s.$('#wdNew').hidden = tab !== 'los'; s.el.querySelector('[data-tab=later]').hidden = !entries({ dishes: w.later || [] }).length;
       s.el.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-pressed', b.dataset.tab === tab); });
       s.$('#wdQ').placeholder = tab === 'los' ? tt('Zoek op naam') : tt('Zoek een recept'); s.$('#wdQ').setAttribute('aria-label', s.$('#wdQ').placeholder);
     };
@@ -274,5 +520,5 @@ const Weeks = (() => {
     location.hash = `#/r/${encodeURIComponent(id)}`;
   }
 
-  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, stackHtml, bind, remote, closeOnLeave, ignoreDouble };
+  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, remote, closeOnLeave, ignoreDouble };
 })();

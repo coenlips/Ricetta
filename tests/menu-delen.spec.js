@@ -16,7 +16,9 @@ for (const [naam, size] of [['iPhone', null], ['kleine iPhone', { width: 320, he
   await expect(page.locator('.mm-big')).toHaveCount(3);
   const knop = id => page.locator(`[data-sharecard="${id}"]`);
   await expect(knop('__week-leeg')).toHaveCount(0);   // nog niets te delen
-  for (const id of ['__week-a', '__menu-a']) {   // naast de naam: niet eroverheen en niet buiten het kaartje
+  for (const breed of [false, true]) for (const id of ['__week-a', '__menu-a']) {   // breed: de voet van het kaartje loopt over twee regels
+    if (breed) await page.addStyleTag({ content: '.mm-ft { font-size: 19px !important; }' });
+      // naast de naam: niet eroverheen en niet buiten het kaartje
     const b = await knop(id).boundingBox(), t = await page.locator(`.mm-big[data-mid="${id}"] .mm-bd > b`).boundingBox(), k = await page.locator(`.mm-big[data-mid="${id}"]`).boundingBox(), f = await page.locator(`.mm-big[data-mid="${id}"] .mm-ft`).boundingBox();
     expect(b.x).toBeGreaterThanOrEqual(t.x + t.width - 1); expect(b.x + b.width).toBeLessThanOrEqual(k.x + k.width); expect(b.y + b.height).toBeLessThanOrEqual(f.y + 1);
   }

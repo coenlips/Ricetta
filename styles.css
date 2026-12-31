@@ -4121,8 +4121,9 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .wk-ph.two + .wk-t b { -webkit-line-clamp: 3; }
 @media (max-width: 359.98px) { .wk-rb { gap: 8px; } .wk-ph, .wk-plus { width: 56px; } .wk-t b { font-size: 15px; } }
 
-/* Deel-icoon op het ruime kaartje, rechts naast de naam (boven de voet van het kaartje) */
+/* Deel-icoon op het ruime kaartje, rechts naast de naam: gemeten vanaf de foto's, want de voet kan twee regels hoog zijn */
 .mm-bigw { position: relative; }
-.mm-bigw .mm-sh { position: absolute; right: 8px; bottom: 46px; width: 44px; height: 44px; color: var(--accent); }
+.mm-bigw .mm-sh { position: absolute; right: 8px; top: 160px; width: 44px; height: 44px; color: var(--accent); }
+@media (min-width: 600px) { .mm-bigw .mm-sh { top: 210px; } }
 .mm-bigw:has(.mm-sh) .mm-bd { padding-right: 58px; }
 .mm-bigw:has(.mm-big.past) .mm-sh { opacity: .65; }

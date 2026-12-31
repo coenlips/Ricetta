@@ -661,7 +661,6 @@ const Importer = (() => {
       for (const [btn, part] of [['#showShot', '#partShot'], ['#showText', '#partText']]) {
         $$(part).hidden = part !== id; $$(btn).setAttribute('aria-expanded', part === id);
       }
-      if (id) $$(id).scrollIntoView({ block: 'nearest' });
     };
     const showText = (focus = true) => { showPart('#partText'); if (focus) $$('#pasteText').focus(); };
     const openDraft = draft => {
@@ -684,7 +683,11 @@ const Importer = (() => {
     if (opts.message) { msg(opts.message, 'warn'); showText(); $$('#addMsg').scrollIntoView({ block: 'nearest' }); }   // op een kleine telefoon schuift het plakveld de melding anders uit beeld
     $$('#manualBtn').onclick = () => { close(); location.hash = '#/new'; };
     $$('#showText').onclick = () => { if ($$('#partText').hidden) showText(); else showPart(); };
-    $$('#showShot').onclick = () => showPart($$('#partShot').hidden ? '#partShot' : null);
+    $$('#showShot').onclick = () => {
+      const on = $$('#partShot').hidden;
+      showPart(on ? '#partShot' : null);
+      if (on) $$('#partShot').scrollIntoView({ block: 'nearest' });
+    };
 
     const go = async () => {
       if ($$('#fetchBtn').disabled) return;   // al bezig

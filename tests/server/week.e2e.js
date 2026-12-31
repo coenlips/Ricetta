@@ -60,7 +60,11 @@ test('een week met beschadigde receptgegevens legt de app van de ontvanger niet 
   const code = (await S.call('invite_create', {}, a.u.token)).data.code; await S.call('invite_accept', { code }, b.u.token);
   // Met een eigen verzoek (niet via de app): tags is geen lijst
   await S.call('send_week', { to: [b.u.id], week: { start: '2027-01-04', persons: 2, days: [{ persons: 2, dishes: [{ r: 0 }] }] }, recipes: [{ title: 'Kapot', ingredients: 'a', steps: 'b', tags: 5 }] }, a.u.token);
-  await b.evaluate(async () => { location.hash = '#/'; await Importer.checkInbox(); }); await b.click('#inboxBanner a'); await b.click('#wrSave');
-  await b.waitForTimeout(1000); await b.evaluate(() => { location.hash = '#/'; }); await b.reload(); await b.waitForTimeout(2000);
+  await b.evaluate(async () => { location.hash = '#/'; await Importer.checkInbox(); }); await b.evaluate(() => { Importer.dropInbox = async () => {}; });   // geen internet bij het weghalen uit het postvak
+  await b.click('#inboxBanner a'); await b.click('#wrSave'); await b.waitForTimeout(1000);
+  // Recept aangepast, week weggegooid en de week nog eens bewaard: de eigen aanpassing blijft
+  await b.evaluate(async () => { const r = state.recipes.find(x => x.title === 'Kapot'); await DB.put({ ...r, steps: 'Zelf aangepast' }); const [w] = await Weeks.all(); await DB.put({ id: w.id, type: 'week', deleted: true }); await loadRecipes(); location.hash = '#/'; await Importer.checkInbox(); });
+  await b.click('#inboxBanner a'); await b.click('#wrSave'); await b.waitForTimeout(1000);
+  expect(await b.evaluate(async () => [(await Weeks.all()).length, state.recipes.filter(r => r.title === 'Kapot').map(r => r.steps)])).toEqual([1, ['Zelf aangepast']]); await b.evaluate(() => { location.hash = '#/'; }); await b.reload(); await b.waitForTimeout(2000);
   expect(b.fouten).toEqual([]); await expect(b.locator('#view')).toContainText('Kapot');
 });

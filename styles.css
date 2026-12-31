@@ -4106,3 +4106,16 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
   .sheet.tall.wk-day { grid-template-rows: 48px auto auto minmax(0, 1fr) auto; }
   .wk-day .wk-done { grid-area: 5 / 1 / 6 / 5; margin: 0; min-height: 46px; }
 }
+
+/* Meerdere gerechten op een dag: een opsomming, zodat je ziet waar het volgende begint */
+.wk-ph.two + .wk-t b { position: relative; padding-left: 13px; }
+.wk-ph.two + .wk-t b + b { margin-top: 5px; }
+.wk-ph.two + .wk-t b::before { content: ''; position: absolute; left: 0; top: .45em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.wk-ph.two + .wk-t small { display: block; margin-top: 3px; padding-left: 13px; }
+.wk-ttl { display: flex; align-items: center; gap: 12px; }
+.wk-span { flex: none; display: grid; gap: 2px; font: 500 14px/1 var(--font-label); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wk-span i { font-style: normal; }
+.wk-bar .wk-span { margin-left: 10px; font-size: 13px; }
+.wk-board .wk-span { font-size: 17px; }
+.wk-ph.two + .wk-t b { -webkit-line-clamp: 3; }
+@media (max-width: 359.98px) { .wk-rb { gap: 8px; } .wk-ph, .wk-plus { width: 56px; } .wk-t b { font-size: 15px; } }

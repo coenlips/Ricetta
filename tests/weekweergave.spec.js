@@ -355,3 +355,16 @@ for (const [naam, size] of [['iPhone', null], ['kleine iPhone', { width: 320, he
   }
   expect(errors).toEqual([]);
 });
+
+test('opsomming bij meer gerechten op een dag, en eerste en laatste dag naast het weeknummer', async ({ page }) => {
+  const errors = await setup(page, { start: '2026-12-31' });
+  await page.evaluate(async () => { const r = await DB.get('x2'); await DB.put({ ...r, title: 'Ricotta gnudi met citroen-saliesaus' }); }); await page.reload();
+  const dot = i => day(page, i).locator('.wk-t b').first().evaluate(e => getComputedStyle(e, '::before').content);
+  expect(await dot(2)).toBe('""'); expect(await dot(0)).toBe('none');   // één gerecht: geen bolletje
+  await expect(page.locator('.wk-span i')).toHaveText(['do', 'wo']); await pic(page, 'opsomming');
+  for (const [n, size] of [['klein', { width: 320, height: 568 }], ['liggend', { width: 667, height: 375 }], ['ipad', { width: 820, height: 1180 }], ['breed', { width: 1180, height: 820 }]]) {
+    await page.setViewportSize(size); await page.waitForTimeout(400); await expect(page.locator('.wk-span i')).toHaveText(['do', 'wo']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); await pic(page, 'opsomming-' + n);
+  }
+  expect(errors).toEqual([]);
+});

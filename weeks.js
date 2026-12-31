@@ -217,6 +217,8 @@ const Weeks = (() => {
   const again = name => `<button type="button" class="wk-again" data-pnext aria-label="${esc(tt('Ander gerecht voor {d}', { d: name.toLowerCase() }))}">${AGAIN} <span>${tt('Ander')}</span></button>`;
 
   /* ---------- De week: zeven dagen onder elkaar ---------- */
+  // Naast het weeknummer klein de eerste en de laatste dag, boven elkaar (do / wo)
+  const spanHtml = w => `<span class="wk-span" aria-hidden="true">${[0, 6].map(i => `<i>${esc(short(toDate(addDays(w.start, i))))}</i>`).join('')}</span>`;
   const tickKey = (w, d) => `${w.id}/${d.id}`;   // vinkjes per dag: hetzelfde recept op twee dagen telt apart
   const dayName = (w, i) => cap(loc(toDate(addDays(w.start, i)), { weekday: 'long', day: 'numeric', month: 'long' }));
   // Koksmuts: de kookstand met de recepten van die dag. Niet als er alleen gerechten zonder recept zijn.
@@ -261,15 +263,15 @@ const Weeks = (() => {
   function mainHtml(w, acts, mode = viewMode()) {
     const cards = () => w.days.map((d, i) => cardHtml(w, i)).join('');
     if (mode === 'land' || mode === 'board') return `<div class="wk-wrap"><div class="mm-main wk wk-${mode}" data-week="${esc(w.id)}"><header class="wk-bar"><button type="button" class="icon-btn" data-back aria-label="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h1>${esc(title(w))}</h1><p>${esc(range(w.start))}</p><span class="wk-acts"><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>${acts}</span></header><div class="wk-cards">${cards()}${mode === 'land' ? laterHtml(w) : ''}</div></div>${mode === 'board' ? stripHtml() : ''}</div>`;
-    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht"><h1>${esc(title(w))}</h1><p>${esc(countText(w))}</p></div>${acts ? `<div class="mm-acts">${acts}</div>` : ''}</div><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>
+      <h1>${esc(title(w))}</h1>${spanHtml(w)}<p>${esc(range(w.start))}</p><span class="wk-acts"><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>${acts}</span></header><div class="wk-cards">${cards()}${mode === 'land' ? laterHtml(w) : ''}</div></div>${mode === 'board' ? stripHtml() : ''}</div>`;
+    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht"><div class="wk-ttl"><h1>${esc(title(w))}</h1>${spanHtml(w)}</div><p>${esc(countText(w))}</p></div>${acts ? `<div class="mm-acts">${acts}</div>` : ''}</div><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>
       ${mode === 'grid' ? `<div class="wk-cards wk-grid">${cards()}${laterHtml(w)}</div>` : `<div class="wk-rows">${w.days.map((d, i) => rowHtml(w, i)).join('')}</div>${laterHtml(w, true)}`}</div>${mode === 'grid' ? stripHtml() : ''}`;
   }
   // Het vakje Later: gerechten die deze week niet meer passen. Vasthouden en slepen, of aantikken en dan een dag kiezen.
   function laterHtml(w, row = false) {
     const es = entries({ dishes: w.later || [] });
     return `<section class="wk-later${row ? ' wk-lrow' : ''}${es.length ? ' full' : ''}" data-later aria-label="${tt('Later')}"${row && !es.length ? ' hidden' : ''}><h3>${tt('Later')}</h3>${es.length ? `<ul>${es.map(e => `<li data-item="${esc(e.key)}"><button type="button" class="wk-li" data-take><img src="${esc(e.img)}" alt=""><b>${esc(e.title)}</b></button><button type="button" class="wk-x" data-lrm aria-label="${esc(tt('{t} weghalen', { t: e.title }))}">${CROSS}</button></li>`).join('')}</ul>`
-      : `<p>${tt('Houd een dag even vast om hem te verslepen. Wat niet meer past, komt hier te staan.')}</p>`}</section>`;
+      : `<p>${tt('Eet je iets toch niet? Sleep die dag hierheen en kies later een nieuwe dag.')}</p>`}</section>`;
   }
   // iPad: strook met recepten onder de week, om naar een dag te slepen
   const strip = { tab: 'recepten', q: '', x: 0 };
@@ -286,7 +288,7 @@ const Weeks = (() => {
     const ul = el.querySelector('.wk-sl');
     ul.innerHTML = list.length ? list.map(e => { const t = e.r && formatTime((+e.r.prepTime || 0) + (+e.r.cookTime || 0));
       return `<li data-item="${esc(e.key)}"${free ? ' data-free' : ''}><button type="button" class="wk-sc" data-take><img src="${esc(e.img)}" alt="" loading="lazy"><b>${esc(e.title)}</b>${t ? `<small>${t}</small>` : ''}</button>${later ? `<button type="button" class="wk-x" data-lrm aria-label="${esc(tt('{t} weghalen', { t: e.title }))}">${CROSS}</button>` : ''}</li>`; }).join('')
-      : `<li class="wk-none">${q ? tt('Niets gevonden.') : later ? tt('Houd een dag even vast om hem te verslepen. Wat niet meer past, komt hier te staan.') : free ? tt('Tik op een dag om zelf een gerecht toe te voegen.') : strip.tab === 'fav' ? tt('Je hebt nog geen favorieten.') : tt('Geen recepten gevonden')}</li>`;
+      : `<li class="wk-none">${q ? tt('Niets gevonden.') : later ? tt('Eet je iets toch niet? Sleep die dag hierheen en kies later een nieuwe dag.') : free ? tt('Tik op een dag om zelf een gerecht toe te voegen.') : strip.tab === 'fav' ? tt('Je hebt nog geen favorieten.') : tt('Geen recepten gevonden')}</li>`;
     ul.scrollLeft = strip.x;
     markPicked(view);
   }
@@ -714,7 +716,7 @@ const Weeks = (() => {
     const n = new Set(list.flat().filter(x => x.r).map(x => x.n)).size;
     document.body.dataset.page = 'menus'; updateTabs('menu');
     setHeader({ title: title(w), back: true, timer: false, actions: `${accBtnHtml()}` });
-    view.innerHTML = `<div class="mm-solo"><div class="mm-main wk wk-in"><div class="mm-head"><div class="mm-ht"><h1>${esc(title(w))}</h1><p>${esc(range(w.start))}${from ? ` · ${esc(tt('van {n}', { n: from }))}` : ''}</p></div></div>
+    view.innerHTML = `<div class="mm-solo"><div class="mm-main wk wk-in"><div class="mm-head"><div class="mm-ht"><div class="wk-ttl"><h1>${esc(title(w))}</h1>${spanHtml(w)}</div><p>${esc(range(w.start))}${from ? ` · ${esc(tt('van {n}', { n: from }))}` : ''}</p></div></div>
       ${item.data.message ? `<p class="wk-msg">“${esc(item.data.message)}”</p>` : ''}
       <p class="acc-sheet-text">${tt('Je krijgt een eigen kopie. Wat jij verandert, ziet de ander niet.')}${n ? ` ${tn(n, 'Er komt {n} recept bij je eigen recepten, als je het nog niet hebt.', 'Er komen {n} recepten bij je eigen recepten, als je ze nog niet hebt.')}` : ''}</p>
       ${weeks.some(x => overlaps(x, w.start)) ? `<p class="acc-sheet-text wk-note">${tt('Je hebt al een week in deze periode.')} ${tt('Na het bewaren kun je een andere begindatum kiezen met het potlood.')}</p>` : ''}
@@ -724,12 +726,15 @@ const Weeks = (() => {
     const save = view.querySelector('#wrSave');
     save.onclick = async () => {
       if (save.disabled) return; save.disabled = true;
-      try { const id = await saveReceived(item.id, w, list, from); await Importer.dropInbox(item.id); toast(tt('Bewaard in je weken')); location.hash = hashOf(id, true); }
+      try { const id = await saveReceived(`${item.id}-${item.created_at || 0}`, w, list, from); await Importer.dropInbox(item.id); toast(tt('Bewaard in je weken')); location.hash = hashOf(id, true); }
       catch (err) { save.disabled = false; toast(err.message); }
     };
     view.querySelector('#wrDrop').onclick = async () => { if (!confirm(tt('{t} weggooien?', { t: title(w) }))) return; await Importer.dropInbox(item.id); location.hash = '#/'; };
   }
   // Vaste id's per ontvangen week, recept en gerecht: twee keer tikken, of op iPhone en iPad tegelijk bewaren, geeft niets dubbel
+  // (met de tijd erbij: een database kan het nummer van een weggehaald bericht opnieuw gebruiken).
+  // Staat zo'n recept of gerecht er nog van een vorige keer, dan blijft het zoals het is: je kunt het zelf hebben aangepast.
+  const kept = async id => { const x = await DB.get(id); return x && !x.deleted ? x : null; };
   async function saveReceived(inboxId, w, list, from) {
     const id = `${PRE}ontvangen-${inboxId}`, old = await DB.get(id); if (old && !old.deleted) return id;
     await all(); const own = new Map(), same2 = (a, b) => ['title', 'ingredients', 'steps'].every(k => String(a[k] || '').trim() === String(b[k] || '').trim());
@@ -737,11 +742,12 @@ const Weeks = (() => {
     for (const [i, es] of list.entries()) { const out = [];
       for (const x of es) {
         if (x.r) {
-          if (!own.has(x.n)) { const have = state.recipes.find(r => same2(r, x.r)); if (have) own.set(x.n, have.id); else { const c = { ...copyOf(x.r, from), id: `ontvangen-week-${inboxId}-${x.n}` }; await DB.put(c); state.recipes.push(c); own.set(x.n, c.id); } }
+          if (!own.has(x.n)) { const have = state.recipes.find(r => same2(r, x.r)); if (have) own.set(x.n, have.id); else { const id = `ontvangen-week-${inboxId}-${x.n}`; if (!await kept(id)) { const c = { ...copyOf(x.r, from), id }; await DB.put(c); state.recipes.push(c); } own.set(x.n, id); } }
           if (!out.some(y => y.id === own.get(x.n))) out.push({ id: own.get(x.n) });
         } else {
-          let d = [...dishes.values()].find(y => searchKey(y.title) === searchKey(x.title));
-          if (!d) { d = { id: `${DISH}ontvangen-${inboxId}-${i}-${es.indexOf(x)}`, type: 'dish', title: x.title, photo: x.photo, usedAt: Date.now() }; await DB.put(d); dishes.set(d.id, d); }
+          const did = `${DISH}ontvangen-${inboxId}-${i}-${es.indexOf(x)}`;
+          let d = [...dishes.values()].find(y => searchKey(y.title) === searchKey(x.title)) || await kept(did);
+          if (!d) { d = { id: did, type: 'dish', title: x.title, photo: x.photo, usedAt: Date.now() }; await DB.put(d); dishes.set(d.id, d); }
           else if (x.photo && !okPhoto(d.photo)) { d = { ...d, photo: x.photo }; await DB.put(d); dishes.set(d.id, d); }
           if (!out.some(y => y.dish === d.id)) out.push({ dish: d.id, title: d.title });
         } }

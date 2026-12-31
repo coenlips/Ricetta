@@ -2556,7 +2556,7 @@ switch ($action) {
                     $k = $x['r']; $r = $src[$k] ?? null;
                     if (!isset($pos[$k])) {
                         if (!is_array($r) || !is_string($r['title'] ?? null) || trim($r['title']) === '') continue;
-                        unset($r['links'], $r['favorite'], $r['shared'], $r['starter'], $r['notes'], $r['_inboxId'], $r['thumb'], $r['thumbS'], $r['thumbV']);
+                        unset($r['links'], $r['favorite'], $r['shared'], $r['starter'], $r['notes'], $r['fromUser'], $r['_inboxId'], $r['thumb'], $r['thumbS'], $r['thumbV']);
                         $pos[$k] = count($recipes);
                         $recipes[] = clean_recipe_images($r);
                     }

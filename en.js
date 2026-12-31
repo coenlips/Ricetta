@@ -82,7 +82,7 @@ const I18N_EN = {
 "Boodschappen {t}": "Groceries {t}",
 "Boodschappen voor de week": "Groceries for the week",
 "Alles is omgerekend naar de porties per dag. Tik weg wat je al in huis hebt.": "Everything is scaled to the servings per day. Untick what you already have.",
-"Houd een dag even vast om hem te verslepen. Wat niet meer past, komt hier te staan.": "Press and hold a day to drag it. Whatever no longer fits ends up here.",
+"Eet je iets toch niet? Sleep die dag hierheen en kies later een nieuwe dag.": "Not having something after all? Drag that day here and pick a new day later.",
 "Sleep naar een dag": "Drag to a day",
 "Tik op een dag om zelf een gerecht toe te voegen.": "Tap a day to add your own dish.",
 "{t} staat al op deze dag": "{t} is already on this day",

@@ -1726,7 +1726,6 @@ const I18N_EN = {
   "Wacht op {n}": "Waiting for {n}",
   "Je bent nog alleen": "You’re the only one so far",
   "Nog niet alles is verstuurd": "Not everything has been sent yet",
-  "Maak je weken en diners samen met een huisgenoot": "Plan your weeks and dinners with someone at home",
   "Nieuwe weken en diners zijn vanzelf van jullie samen. Wie meedoet, kan alles veranderen.": "New weeks and dinners are automatically shared. Everyone taking part can change everything.",
   "Jullie krijgen een gezamenlijke boodschappenlijst.": "You get a shared shopping list.",
   "Weken en diners die je al had, blijven van jou alleen.": "Weeks and dinners you already had stay yours alone.",

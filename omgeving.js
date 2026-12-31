@@ -343,8 +343,9 @@ const Omgeving = (() => {
     if (rec.days) { for (const d of rec.days) d.dishes = await all(d.dishes); rec.later = await all(rec.later); } else rec.dishes = await all(rec.dishes);
   }
   // Een recept dat ik zelf niet heb, wordt een eigen gerecht: een naam met foto
+  let past = new Map();   // de recepten van anderen van net voor het stoppen: een diner dat nog openstaat, heeft ze nog nodig
   async function asOwn(x, r, week, rows, name, at) {
-    const b = rows.get(R + r) || {}, title = String(b.title || name || x.title || '').trim(), { id, dish, item, ...more } = x;
+    const b = rows.get(R + r) || past.get(R + r) || {}, title = String(b.title || name || x.title || '').trim(), { id, dish, item, ...more } = x;
     if (!title) return null;
     if (!week) return { ...more, item: 'uit-' + r, title, photo: b.photo || '' };
     const d = '__dish-uit-' + r;
@@ -413,6 +414,7 @@ const Omgeving = (() => {
       await rawPut({ ...own, id: `${rec.days ? '__week' : '__menu'}-uit-${docId(rec.id)}-${nr}`, updatedAt: await dirty(rec) ? at + rec.updatedAt % 100 : Math.min(rec.om.rev, at - 1) });
     }
     for (const rec of mine(rows)) if (dishesIn(rec).some(x => String(x.item ?? x.id ?? x.dish).startsWith(R))) await rawPut({ ...await own(copy(rec)), updatedAt: Date.now() });
+    past = new Map([...rows].filter(([id]) => String(id).startsWith(R)));
     Sync.syncNow();
     for (const id of rows.keys()) if (isId(id)) await rawRemove(id);
     const was = env; env = null;

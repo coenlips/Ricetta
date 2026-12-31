@@ -21,28 +21,25 @@ const Plannen = (() => {
   // Klein merkje bij een week of menu van iedereen
   const tag = w => isShared(w) && Omgeving.env ? `<span class="sp-tag">${ICONS.people}<span>${esc(nameOf(Omgeving.env))}</span></span>` : '';
 
-  /* ---------- Bovenaan Menu's ---------- */
-  const row = (attr, title, sub, cls = '') => `<button type="button" class="sp-row${cls}" ${attr}><span class="sp-ic" aria-hidden="true">${ICONS.people}</span><span class="sp-t"><b>${title}</b><small>${sub}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`;
-  function slotInner() {
-    const env = Omgeving.env, asks = Omgeving.invited.map(x => row(`data-spask="${esc(x.id)}"`, tt('{n} vraagt je om samen te plannen', { n: esc(x.by || tt('Iemand')) }), esc(inviteName(x)), ' ask')).join('');
-    if (env) {
-      const o = others(env), a = asked(env), sub = o.length ? tt('Samen met {n}', { n: esc(list(o.map(m => m.name))) }) : a.length ? tt('Wacht op {n}', { n: esc(list(a.map(m => m.name))) }) : tt('Je bent nog alleen');
-      return asks + row('data-spenv', esc(String(env.name || '').trim() || tt('Samen plannen')), Omgeving.off ? tt('Staat even uit') : Omgeving.error && o.length ? tt('Nog niet alles is verstuurd') : sub);
-    }
-    if (asks) return asks;
-    return Omgeving.can ? row('data-spstart', tt('Samen plannen'), tt('Maak je weken en diners samen met een huisgenoot')) : '';
+  /* ---------- Bovenaan Menu's ----------
+     In de bovenbalk een ronde knop naar het venster; alleen een vraag van iemand staat op de pagina zelf, want daar moet je op antwoorden. */
+  const slotInner = () => Omgeving.invited.map(x => `<button type="button" class="sp-row ask" data-spask="${esc(x.id)}"><span class="sp-ic" aria-hidden="true">${ICONS.people}</span><span class="sp-t"><b>${tt('{n} vraagt je om samen te plannen', { n: esc(x.by || tt('Iemand')) })}</b><small>${esc(inviteName(x))}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`).join('');
+  function topInner() {
+    const env = Omgeving.env, btn = (attr, label, cls = '', dot = '') => `<button type="button" class="sp-topbtn${cls}" ${attr} aria-label="${esc(label)}" title="${esc(label)}"><span class="sp-ic" aria-hidden="true">${ICONS.people}</span>${dot}</button>`;
+    if (!env) return Omgeving.can && !Omgeving.invited.length ? btn('data-spstart', tt('Samen plannen'), ' start') : '';
+    const o = others(env), a = asked(env), stuck = !Omgeving.off && Omgeving.error && o.length;
+    const sub = Omgeving.off ? tt('Staat even uit') : stuck ? tt('Nog niet alles is verstuurd') : o.length ? tt('Samen met {n}', { n: list(o.map(m => m.name)) }) : a.length ? tt('Wacht op {n}', { n: list(a.map(m => m.name)) }) : tt('Je bent nog alleen');
+    return btn('data-spenv', `${String(env.name || '').trim() || tt('Samen plannen')}: ${sub}`, '', stuck ? '<i class="sp-dot" aria-hidden="true"></i>' : '');
   }
   const slotHtml = () => `<div class="sp-slot">${slotInner()}</div>`;
+  const topHtml = () => `<span class="sp-top">${topInner()}</span>`;
   function bind(root = document) {
     root.querySelectorAll('[data-spstart]').forEach(b => b.onclick = openStart);
     root.querySelectorAll('[data-spenv]').forEach(b => b.onclick = openEnv);
     root.querySelectorAll('[data-spask]').forEach(b => b.onclick = () => openAnswer(b.dataset.spask));
   }
-  let drawn = '';
   function refresh() {
-    const now = slotInner();
-    document.querySelectorAll('.sp-slot').forEach(el => { if (el.innerHTML && now === drawn && el.dataset.s === '1') return; el.innerHTML = now; el.dataset.s = '1'; bind(el); });
-    drawn = now;
+    for (const [sel, now] of [['.sp-slot', slotInner()], ['.sp-top', topInner()]]) document.querySelectorAll(sel).forEach(el => { if (el._now === now) return; el.innerHTML = el._now = now; bind(el); });
     Importer.renderBanner();
   }
   // Melding op het beginscherm, op de plek van een ontvangen recept
@@ -118,7 +115,7 @@ const Plannen = (() => {
     let sel = new Set(), before = '', more = false, bin = 0;   // more: 'Nog iemand vragen' is open; bin: hoeveel er onlangs verwijderd zijn
     const draw = () => {
       const env = Omgeving.env; if (!env || !s.el.isConnected) return;
-      const key = JSON.stringify([env.name, env.members, env.owner, Omgeving.error, more, bin]); if (key === before) return;
+      const key = JSON.stringify([env.name, env.members, env.owner, Omgeving.error, Omgeving.off, more, bin]); if (key === before) return;
       if (before && box.contains(document.activeElement) && document.activeElement.id === 'spName') return;   // niet onder je vingers opnieuw tekenen
       const typed = before && !s.$('#spSave').hidden ? s.$('#spName').value : null;   // een half getypte naam blijft staan
       before = key;
@@ -128,7 +125,7 @@ const Plannen = (() => {
         ${!owner && first ? `<p class="small-note">${tt('{n} kan iemand erbij vragen of weghalen.', { n: esc(first.name) })}</p>` : owner && full ? `<p class="small-note">${tt('Je kunt met hooguit 6 mensen samen plannen.')}</p>` : ''}
         ${owner && !full && !pick ? `<button type="button" class="btn ghost" id="spMore">${ICONS.plus} ${tt('Nog iemand vragen')}</button>` : ''}
         ${pick ? `<div id="spWho"><p class="people-none">${tt('Laden…')}</p></div><button type="button" class="btn" id="spGo" disabled>${tt('Vraag om mee te doen')}</button>` : ''}
-        ${Omgeving.error ? `<p class="acc-sheet-text warn">${tt('Nog niet alles is verstuurd')}: ${esc(Omgeving.error)}</p>` : ''}${HOW()}
+        ${Omgeving.off ? `<p class="acc-sheet-text warn">${tt('Staat even uit')}</p>` : ''}${Omgeving.error ? `<p class="acc-sheet-text warn">${tt('Nog niet alles is verstuurd')}: ${esc(Omgeving.error)}</p>` : ''}${HOW()}
         ${bin ? `<button type="button" class="sp-bin" id="spBin"><span>${tt('Onlangs verwijderd')}</span><b>${bin}</b><span class="mm-go" aria-hidden="true">›</span></button>` : ''}
         <button type="button" class="btn ghost" id="spStop">${tt('Stoppen met samen plannen')}</button>`;
       const name = s.$('#spName'), save = s.$('#spSave');
@@ -219,5 +216,5 @@ const Plannen = (() => {
     toast(by ? tt('{n} heeft je weggehaald bij {t}. Je houdt een eigen kopie van alle weken en diners.', { n: by, t: nameOf(was) }) : tt('Je plant niet meer samen. Je houdt een eigen kopie van alle weken en diners.'));
   };
 
-  return { nameOf, nameById, isShared, borrowed, plan, mayMove, move, tag, slotHtml, bind, refresh, bannerHtml, openEnv, openStart, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
+  return { nameOf, nameById, isShared, borrowed, plan, mayMove, move, tag, slotHtml, topHtml, bind, refresh, bannerHtml, openEnv, openStart, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
 })();

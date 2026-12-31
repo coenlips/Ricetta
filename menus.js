@@ -251,6 +251,7 @@ const Menus = (() => {
   async function remote() {
     const ed = atEdit() ? editing : null, cur = ed || (shown && isOpen(shown.id) ? shown : null);
     if (cur && cur.id === moving) return;
+    if (ed && !Omgeving.env) await ed.left();
     if (cur && Omgeving.isDoc(cur.id)) {
       const now = await DB.get(cur.id); if (!isOpen(cur.id)) return;
       if (!now || now.deleted) { if (ed) { ed.stop(); ed.drop(); } shown = null; Plannen.goneToast(cur.id); if (location.hash === '#/menus') route(); else location.hash = '#/menus'; return; }
@@ -290,7 +291,7 @@ const Menus = (() => {
       // iPhone: bewerken als ronde rode knop rechtsonder (op de plek van de plusknop)
       document.body.insertAdjacentHTML('beforeend', `<button class="page-fab" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`);
     }
-    else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${one && !m ? viewBtn() : ''}${accBtnHtml()}` });
+    else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${one && !m ? viewBtn() : ''}${Plannen.topHtml()}${accBtnHtml()}` }); Plannen.bind();
     const side = stripHtml(menus, m && m.id, one && !m && bigView());
     let main = `<div class="mm-main"><p class="mm-intro">${tt('Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.')}</p></div>`;
     let dishes = [], entries = [], courses = [], acts_html = '';
@@ -350,7 +351,7 @@ const Menus = (() => {
       if (!grid) document.body.insertAdjacentHTML('beforeend', `<button type="button" class="page-fab" data-wkshop aria-label="${shopL}" title="${shopL}">${ICONS.basketPlus}</button>`);
       view.innerHTML = `<div class="mm-solo">${grid ? `<div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}</div>` : ''}${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') + save : btn('icon-btn'), mode, share + save)}</div>`;
     } else {
-      setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
+      setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${Plannen.topHtml()}${accBtnHtml()}` }); Plannen.bind();
       if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn') + save, mode);
       else {
         view.innerHTML = `<div class="mm">${stripHtml(menus, m.id)}${Weeks.mainHtml(w, `<a class="wk-all" href="${Weeks.hashOf(w.id, true)}">${tt('Hele week')}</a>${acts}${btn('icon-btn')}`, mode)}</div>`;
@@ -815,13 +816,16 @@ ${blocks.join('\n\n---\n\n')}
     };
     const persist = () => { clearTimeout(timer); timer = setTimeout(store, 300); };
     const together = () => draft && shared && !!Plannen.plan();
+    const lends = () => (m.dishes || []).some(d => Omgeving.isId(d.item ?? d.id));
     const finish = async () => {
-      if (draft && !together()) { delete m.draft; if ((m.dishes || []).some(d => Omgeving.isId(d.item ?? d.id))) await Omgeving.own(m); }   // toch voor jezelf: een recept van een ander wordt een naam met foto
+      if (draft && !together()) { delete m.draft; if (lends()) await Omgeving.own(m); }   // toch voor jezelf: een recept van een ander wordt een naam met foto
       await store();
     };
     const others = q => was || (draft && shared && Plannen.plan()) ? Plannen.borrowed(q) : [];   // recepten van anderen, alleen in een menu van jullie samen
     const publish = async () => { const { updatedAt, draft: _, ...rest } = JSON.parse(JSON.stringify(m)), x = { ...rest, id: Omgeving.M + Omgeving.newId() }; await DB.put(x); await DB.remove(m.id); return x; };
-    const ed = editing = { id: m.id, stop() { if (editing === ed) editing = null; if (isNew && state.newMenu === m.id) state.newMenu = null; }, drop() { clearTimeout(timer); timer = null; } };
+    const ed = editing = { id: m.id, stop() { if (editing === ed) editing = null; if (isNew && state.newMenu === m.id) state.newMenu = null; }, drop() { clearTimeout(timer); timer = null; },
+      // Je plant niet meer samen terwijl je een nieuw menu maakt: dan is het gewoon van jezelf
+      async left() { if (!draft || busy || !(shared || lends())) return; shared = m.draft = false; if (lends()) await Omgeving.own(m); await store(); if (atEdit() && editing === ed) draw(); } };
     // Weg zonder Bewaar of Annuleer (terugvegen, een ander tabblad): je menu blijft, en een nieuw menu is dan ook van jullie samen
     addEventListener('hashchange', async () => {
       if (editing !== ed || atEdit()) return;

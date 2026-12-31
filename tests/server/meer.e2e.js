@@ -5,6 +5,7 @@ let S; const open = [];
 test.beforeAll(async () => { S = await (await import('./start.mjs')).start({ port: 8898, origins: ['http://localhost:8123'] }); });
 test.afterAll(async () => { const e = S?.phpErrors() || []; S?.stop(); expect(e).toEqual([]); });
 test.afterEach(async () => { for (const c of open.splice(0)) await c.close(); for (const t of ['recepten_omg', 'recepten_omg_members', 'recepten', 'recepten_samen_lists', 'recepten_samen_members']) S.sql(`DELETE FROM ${t}`); });
+const met = t => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 const foto = async (p, naam) => { if (process.env.FOTO) { await p.waitForTimeout(400); await p.screenshot({ path: `${process.env.FOTO}/${naam}.png` }); } };
 
 async function telefoon(browser, u, more = {}) {
@@ -44,14 +45,14 @@ test('een derde persoon erbij, en iemand weghalen', async ({ browser }) => {
   await expect(a.locator('#spWho .ppl', { hasText: bram.user.name })).toBeDisabled(); await expect(a.locator('#spWho .ppl', { hasText: bram.user.name })).toContainText('doet al mee');
   await foto(a, 's1-erbij'); await a.locator('#spWho .ppl', { hasText: sofie.user.name }).click(); await a.locator('#spGo').click(); await expect(a.locator('[data-spback]')).toHaveCount(1); await dicht(a);
   await sync(c); await c.locator('.sp-row.ask').click(); await expect(c.locator('.sheet')).toContainText(`Ook ${bram.user.name} doet mee`); await c.locator('#spYes').click(); await expect(c.locator('.mm-week')).toContainText('1 gerecht');
-  await sync(a, b); await expect(a.locator('.sp-row')).toContainText(`Samen met ${bram.user.name} en ${sofie.user.name}`);
+  await sync(a, b); await expect(a.locator('.sp-topbtn')).toHaveAccessibleName(met(`Samen met ${bram.user.name} en ${sofie.user.name}`));
   // Alle drie wijzigen dezelfde week
   await recept(b, 'rb', 'Soep'); await recept(c, 'rc', 'Curry'); for (const [p, d, t] of [[b, 1, 'Soep'], [c, 2, 'Curry']]) { await naarMenus(p); await p.locator('.mm-week').click(); await kies(p, d, t); }
   await sync(b, c, a, b, c); for (const p of [a, b, c]) expect(await p.evaluate(async () => (await Weeks.all())[0].days.map(d => d.dishes.length).join(''))).toBe('1110000');
   // Bram weghalen: hij houdt een kopie, de anderen gaan door
   await omgeving(a); await foto(a, 's2-mensen'); await a.locator('[data-spout]').first().click(); expect(a.vraag).toContain(`${bram.user.name} weghalen?`); await expect(a.locator('#toast')).toContainText('doet niet meer mee'); await expect(a.locator('[data-spout]')).toHaveCount(1); await dicht(a);
-  await sync(b); await expect(b.locator('#toast')).toContainText('Coen heeft je weggehaald'); await expect(b.locator('.sp-row')).toHaveCount(0); await expect(b.locator('.mm-week')).toContainText('3 gerechten');
-  await sync(c); await naarMenus(c); await expect(c.locator('.sp-row')).toContainText('Samen met Coen'); await expect(c.locator('.mm-week')).toContainText('3 gerechten');
+  await sync(b); await expect(b.locator('#toast')).toContainText('Coen heeft je weggehaald'); await expect(b.locator('.sp-row, .sp-topbtn')).toHaveCount(0); await expect(b.locator('.mm-week')).toContainText('3 gerechten');
+  await sync(c); await naarMenus(c); await expect(c.locator('.sp-topbtn')).toHaveAccessibleName(met('Samen met Coen')); await expect(c.locator('.mm-week')).toContainText('3 gerechten');
   for (const p of [a, b, c]) expect(p.fouten).toEqual([]);
 });
 
@@ -133,5 +134,41 @@ test('eigen recept staat niet bij Van anderen, keuze blijft staan, offline eerli
   await a.evaluate(() => Menus.create('anders')); await a.locator('[data-add="Hoofdgerecht"]').click(); await a.locator('#mpList .mp-row', { hasText: 'Soep' }).click(); await dicht(a); await a.locator('.sp-sw').click(); await a.waitForTimeout(700);
   await a.reload(); await a.waitForTimeout(500); await a.evaluate(() => Omgeving.leave());
   const d = await a.evaluate(async () => (await DB.all()).filter(r => r.type === 'menu' && !r.deleted).flatMap(r => r.dishes)); expect(d.length).toBe(1); expect(d[0].item).toMatch(/^uit-/); expect(d[0].title).toBe('Soep');
+  expect(a.fouten).toEqual([]);
+});
+
+test('weigert de server een week (recept te groot), dan blijft hij van jezelf en ziet de ander niets; bij stoppen blijven eigen menu\'s en weken zoals ze waren', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'rg', 'Reuzenrecept', { ingredients: 'x'.repeat(1700000) }); await recept(b, 'rb', 'Soep');
+  await a.evaluate(() => DB.put({ id: '__week-eigen', type: 'week', start: '2027-01-04', persons: 4, later: [], createdAt: 1, days: Array.from({ length: 7 }, (_, i) => ({ id: 'd' + i, persons: 4, dishes: i ? [] : [{ id: 'rg' }] })) }));
+  await a.evaluate(() => { location.hash = '#/menu/__week-eigen'; }); await a.locator('[data-wkedit]').click(); await a.waitForTimeout(450); await a.locator('.sp-sw').click(); await a.locator('#wkGo').click();
+  await expect(a.locator('#toast')).toContainText('te groot'); await sync(a, b, a);
+  for (const p of [a, b]) expect(await p.evaluate(async () => (await Omgeving.trash()).length)).toBe(0);
+  expect(await a.evaluate(async () => (await Weeks.all()).map(w => w.id))).toEqual(['__week-eigen']);
+  expect(await b.evaluate(async () => (await Weeks.all()).length)).toBe(0);
+  // Bram heeft alleen iets van zichzelf: stoppen verandert daar niets aan
+  await b.evaluate(() => DB.put({ id: '__menu-eigen', type: 'menu', kind: 'anders', title: 'Eigen', date: '', persons: 5, courses: ['Hoofdgerecht'], dishes: [{ id: 'rb', course: 'Hoofdgerecht' }], createdAt: 1 }));
+  const eigen = () => b.evaluate(async () => JSON.stringify(await DB.get('__menu-eigen'))), voor = await eigen();
+  await b.evaluate(() => Omgeving.leave()); expect(await eigen()).toBe(voor);
+  expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
+});
+
+test('weggehaald terwijl je een nieuw diner maakt: het recept van de ander blijft als naam staan, ook na Bewaar', async ({ browser }) => {
+  const [a, b, bram] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
+  await b.evaluate(() => Menus.create('anders')); await b.locator('[data-add="Hoofdgerecht"]').click(); await b.locator('#mpList .mp-row', { hasText: 'Lasagne' }).click(); await dicht(b); await b.locator('#msTitle').fill('Feest');
+  await a.evaluate(id => Omgeving.kick(id), bram.id); await sync(b);
+  await expect(b.locator('.ms-free')).toContainText('Lasagne'); await expect(b.locator('.sp-sw')).toHaveCount(0); await expect(b.locator('#msTitle')).toHaveValue('Feest');
+  await b.locator('#mkDone').click(); await expect(b.locator('.mm-free')).toContainText('Lasagne'); expect(b.fouten).toEqual([]);
+});
+
+test('knop in de bovenbalk: op smalle iPhone, iPad staand en liggend, ook bij een geopende week', async ({ browser }) => {
+  const [a] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await nieuweWeek(a); await kies(a, 0, 'Lasagne'); const week = await a.evaluate(() => location.hash);
+  for (const [w, h] of [[320, 568], [390, 844], [820, 1180], [1180, 820]]) {
+    await a.setViewportSize({ width: w, height: h }); await a.evaluate(() => { location.hash = '#/'; }); await a.locator('.mm-side').waitFor({ state: 'detached' }); await a.evaluate(() => { location.hash = '#/menus'; }); await a.locator('.mm-side, .wk').first().waitFor();
+    await expect(a.locator('.sp-row')).toHaveCount(0); const knop = a.locator('.topbar .sp-topbtn'); await expect(knop).toBeVisible(); await foto(a, `t-${w}`);
+    const [k, t, r] = [await knop.boundingBox(), await a.locator('.topbar h1').boundingBox(), await a.locator('.topbar .acc-btn').boundingBox()];
+    expect(k.x).toBeGreaterThanOrEqual(t.x + t.width - 1); expect(k.x + k.width).toBeLessThanOrEqual(r.x + 1); expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await knop.click(); await expect(a.locator('#spStop')).toBeVisible(); await dicht(a);
+  }
+  await a.evaluate(h => { location.hash = h; }, week); await a.locator('.wk').first().waitFor(); await foto(a, 't-week'); await a.locator('.topbar .sp-topbtn').click(); await expect(a.locator('#spStop')).toBeVisible();
   expect(a.fouten).toEqual([]);
 });

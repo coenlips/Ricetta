@@ -4127,3 +4127,12 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 @media (min-width: 600px) { .mm-bigw .mm-sh { top: 210px; } }
 .mm-bigw:has(.mm-sh) .mm-bd { padding-right: 58px; }
 .mm-bigw:has(.mm-big.past) .mm-sh { opacity: .65; }
+
+/* iPhone: potlood achter de datum van de week */
+.wk-dt { display: flex; align-items: center; gap: 2px; }
+.wk-dt p { min-width: 0; }
+.wk-dt .icon-btn { flex: none; width: 44px; height: 44px; margin: -12px 0; color: var(--accent); }
+.wk-dt .icon-btn svg { width: 22px; height: 22px; }
+
+/* Lange titel van de lijst: op de iPhone op één regel */
+@media (max-width: 699.98px) { .mm-title { font-size: min(38px, 9.6vw); white-space: nowrap; } }

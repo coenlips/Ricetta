@@ -216,7 +216,7 @@ const Menus = (() => {
       <p>${wk ? tt('Zet voor zeven dagen klaar wat je gaat eten.') : tt('Kies de gerechten per gang. Ricetta zet de boodschappen voor je klaar.')}</p>
       <button type="button" class="btn" data-new="${{ alles: 'kies', diners: 'anders', weken: 'week' }[filter]}">${wk ? tt('Week plannen') : tt('Menu maken')}</button></div>`;
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
-      <h2 class="page-title">${tt('Menu\'s')}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}
+      <h2 class="page-title mm-title">${tt('Menu\'s en Weekplanning')}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}
       <div class="mm-new" role="group" aria-label="${tt('Filter')}">${[['alles', tt('Alles')], ['diners', tt('Diners')], ['weken', tt('Weken')]].map(([k, l]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
       ${invite}${upcoming.length ? `<div class="mm-h">${tt('Binnenkort')}</div>${upcoming.map(item).join('')}` : ''}
         ${past.length ? `<details class="mm-past"${pastOpen ? ' open' : ''}><summary class="mm-h">${tt('Geweest')}<span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>${past.map(item).join('')}</details>` : ''}
@@ -306,16 +306,17 @@ const Menus = (() => {
     const w = m.week, mode = Weeks.viewMode(), label = tt('Week aanpassen'), btn = cls => `<button type="button" class="${cls}" data-wkedit aria-label="${label}" title="${label}">${ICONS.edit}</button>`,
       ib = (attr, l, icon) => `<button type="button" class="icon-btn" ${attr} aria-label="${l}" title="${l}">${icon}</button>`,
       save = `<button type="button" class="btn small wk-save" data-wksave>${tt('Bewaar')}</button>`,
-      acts = ib('data-wkshop', tt('Boodschappen op de lijst zetten'), ICONS.basketPlus) + ib('data-wkshare', tt('Week delen'), ICONS.share);
+      shopL = tt('Boodschappen op de lijst zetten'), share = ib('data-wkshare', tt('Week delen'), ICONS.share),
+      acts = ib('data-wkshop', shopL, ICONS.basketPlus) + share;
     if (mode === 'land') {   // iPhone liggend: eigen smalle balk, zonder kopbalk en tabbladen
       document.body.dataset.page = 'week';
       setHeader({ title: Weeks.title(w), back: true, timer: false });
       view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn') + save, mode);
     } else if (one) {
       setHeader({ title: Weeks.title(w), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge();
-      const grid = mode === 'grid';   // iPad staand: het potlood staat naast de titel, onderin staat de strook met recepten
-      if (!grid) document.body.insertAdjacentHTML('beforeend', btn('page-fab'));
-      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${grid ? '' : `<span class="crumb-acts">${acts}${save}</span>`}</div>${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') + save : '', mode)}</div>`;
+      const grid = mode === 'grid';   // iPad staand: alles naast de titel, onderin staat de strook met recepten. iPhone: boodschappen als ronde knop, potlood achter de datum
+      if (!grid) document.body.insertAdjacentHTML('beforeend', `<button type="button" class="page-fab" data-wkshop aria-label="${shopL}" title="${shopL}">${ICONS.basketPlus}</button>`);
+      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${grid ? '' : `<span class="crumb-acts">${share}${save}</span>`}</div>${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') + save : btn('icon-btn'), mode)}</div>`;
     } else {
       setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
       if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn') + save, mode);
@@ -597,7 +598,7 @@ ${blocks.join('\n\n---\n\n')}
       <p class="acc-sheet-text">${o.text}</p>
       ${Shopping.pickerHtml()}${o.days ? `<div class="wk-sdays" role="group" aria-label="${tt('Voor welke dagen')}"></div>` : ''}<div class="shop-pick" id="shopPick"></div>
       <button class="btn" id="shopAdd"></button>`, o.label);
-    if (o.days) { sheetDrag(s); Weeks.closeOnLeave(s); }
+    if (o.days) { sheetDrag(s); Weeks.closeOnLeave(s); Weeks.ignoreDouble(s, o.e); }   // tweede tik van een dubbele tik: anders gaat er ongemerkt iets uit
     const draw = () => {
       if (o.days) {
         s.$('.wk-sdays').innerHTML = o.days.map(d => `<button type="button" data-sday="${esc(d.id)}" class="${d.on ? 'on' : ''}" aria-pressed="${d.on}" aria-label="${esc(d.name)}"${d.has ? '' : ' disabled'}>${esc(d.short)}</button>`).join('');

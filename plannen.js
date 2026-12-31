@@ -72,7 +72,7 @@ const Plannen = (() => {
     } catch (e) { box.innerHTML = `<p class="people-none">${esc(shareErr(e))}</p>`; }
     return sel;
   }
-  const HOW = () => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Allebei kun je alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${tt('Weken en diners die je al had, blijven van jou alleen.')}</li><li>${tt('De ander kan de recepten daarin openen, zonder jouw notities.')}</li></ul>`;
+  const HOW = () => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Allebei kun je alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${tt('Weken en diners die je al had, blijven van jou alleen.')}</li><li>${tt('De ander kan de recepten daarin openen, zonder jouw notities. Wat je bij de kookplanning van een diner invult, ziet de ander wel.')}</li></ul>`;
 
   async function openStart() {
     const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning en je diners samen met een huisgenoot.')}</p>${HOW()}

@@ -499,7 +499,8 @@ ${blocks.join('\n\n---\n\n')}
 `;
   }
 
-  function openPlan(m, dishes, courses) {
+  async function openPlan(m, dishes, courses) {
+    const newest = await DB.get(m.id); if (newest && !newest.deleted) m = newest;   // de ander kan de planning intussen hebben aangepast
     const P = planOf(m);
     const s = openAccSheet(`
       <div class="sheet-head"><h3>${tt('Kookplanning met AI')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
@@ -527,9 +528,16 @@ ${blocks.join('\n\n---\n\n')}
     s.$('#planGuests').oninput = () => { guestsSet = true; };
     s.$('#planTime').oninput = () => { if (!guestsSet && s.$('#planTime').value) s.$('#planGuests').value = clockMinus(s.$('#planTime').value, 60); };
     // Keuzes onthouden bij het menu (voor de volgende keer)
-    const remember = async () => { const o = opts(), plan = { ...o, guests: guestsSet ? o.guests : '' };
-      if (JSON.stringify(plan) === JSON.stringify(m.plan || {})) return;
-      m.plan = plan; const fresh = await DB.get(m.id); if (fresh) await save({ ...fresh, plan }); };
+    // Alleen wat je hier veranderde: bij een menu van jullie samen kan de ander intussen iets anders hebben ingevuld
+    const chosen = () => { const o = opts(); return { ...o, guests: guestsSet ? o.guests : '' }; };
+    let start = chosen();
+    const remember = async () => {
+      const now = chosen(), was = m, mine = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== start[k])); start = now;
+      if (!Object.keys(mine).length) return;
+      m = { ...m, plan: { ...m.plan, ...mine } };
+      if (Omgeving.isDoc(m.id)) await Omgeving.putFrom(m, was);
+      else { const fresh = await DB.get(m.id); if (fresh) await save({ ...fresh, plan: { ...fresh.plan, ...mine } }); }
+    };
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
     s.$('#planCopy').onclick = async () => {
       const text = planPrompt(m, dishes, courses, opts()); remember();
@@ -783,6 +791,7 @@ ${blocks.join('\n\n---\n\n')}
     const m = await DB.get(id);
     if (isStale(seq)) return;
     if (!m) { location.hash = '#/menus'; return; }
+    if (m.deleted) { location.replace('#/menus'); return; }   // staat er nog voor Ongedaan maken
     const wide = SPLIT.matches;
     let menus = [];
     if (wide) {

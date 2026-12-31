@@ -144,7 +144,7 @@ test('opnieuw gestart midden in een nieuw diner, en terugvegen tijdens het omzet
   await nieuw(a, 'Alleen ik'); await a.locator('.sp-sw').click(); await herstart(); await expect(a.locator('#msShared')).not.toBeChecked(); const eigen = await bewaar(a); expect(eigen).toMatch(/^__menu-/); expect(await a.evaluate(async id => 'draft' in await DB.get(id), eigen)).toBe(false);
   // Herstart en dan Annuleer: het blijft van jezelf, ook als je later nog eens kijkt
   await nieuw(a, 'Toch niet'); await herstart(); await a.locator('#mkCancel').click(); await a.locator('.page-fab').click(); await expect(a.locator('#msShared')).not.toBeChecked(); await naarMenus(a); await a.waitForTimeout(300);
-  await a.evaluate(async () => { for (const m of await DB.all()) if (m.title === 'Nieuw menu') await DB.remove(m.id); });
+  await a.evaluate(async () => { for (const m of await DB.all()) if (m.title === 'Toch niet') await DB.remove(m.id); });
   await sync(a, b); await expect(b.locator('.mm-item')).toHaveCount(1);
   await open_(a, id); await a.locator('.page-fab').click(); await a.locator('.sp-sw').click();
   await a.route('**/api.php?action=omg_*', async r => { await new Promise(f => setTimeout(f, 700)); r.continue(); });
@@ -152,4 +152,25 @@ test('opnieuw gestart midden in een nieuw diner, en terugvegen tijdens het omzet
   await expect.poll(async () => (await menus(a)).sort()).toEqual(['__menu-', '__menu-']); await a.waitForTimeout(1500);
   await expect(a.locator('#toast')).not.toContainText('verwijderd'); await expect(a.locator('.mm-solo h1')).toHaveText('Samen'); await expect(a.locator('.sp-tag')).toHaveCount(0); await expect(a.locator('body')).not.toHaveClass(/ms-busy/);
   expect(a.fouten).toEqual([]);
+});
+
+test('kookplanning: wat de ander invulde blijft staan, ook met het menu of het venster open', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne');
+  for (const p of [a, b]) await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.tekst = t; } } }); });
+  await nieuw(a, 'Etentje'); await voegToe(a, 'Hoofdgerecht', 'Lasagne'); const id = await bewaar(a); await sync(a, b); await open_(b, id); await expect(b.locator('#mkPlan')).toBeVisible();
+  const vul = async (p, doe) => { await p.locator('#mkPlan').click(); await expect(p.locator('#planNotes')).toBeVisible(); await doe(p); };
+  const kopieer = async p => { await p.locator('#planCopy').click(); await expect(p.locator('#planCopy')).toContainText('Gekopieerd'); await p.waitForTimeout(150); };
+  const dicht = async p => { await p.locator('.sheet [data-close]').first().click(); await expect(p.locator('.sheet')).toHaveCount(0); };
+  const plan = p => p.evaluate(async id => (await DB.get(id)).plan, id);
+  await vul(a, async p => { await p.locator('#planNotes').fill('Oma: geen noten'); await p.locator('#planCooks').selectOption('2'); }); await kopieer(a); await dicht(a); await sync(a, b);
+  // Bram had het menu al open
+  await vul(b, async p => { await expect(p.locator('#planNotes')).toHaveValue('Oma: geen noten'); }); await kopieer(b); expect(await b.evaluate(() => window.tekst)).toContain('Oma: geen noten');
+  // Coen verandert iets terwijl Bram het venster nog open heeft
+  await vul(a, p => p.locator('#planNotes').fill('Oma: geen noten en geen vis')); await kopieer(a); await sync(a, b);
+  await b.locator('#planOvens').selectOption('2'); await kopieer(b); await sync(b, a, b);
+  expect(await plan(a)).toEqual({ notes: 'Oma: geen noten en geen vis', cooks: 2, ovens: 2 }); expect(await plan(b)).toEqual(await plan(a));
+  await dicht(b); await dicht(a);
+  // Verwijderd en dan terugvegen: niet meer aan te passen
+  await a.locator('.page-fab').click(); await a.locator('#msDel').click(); await expect(a.locator('.mm-one')).toBeVisible(); await a.goBack(); await a.waitForTimeout(300); await expect(a.locator('#msTitle')).toHaveCount(0);
+  expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
 });

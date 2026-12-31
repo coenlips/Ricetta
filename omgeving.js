@@ -389,9 +389,11 @@ const Omgeving = (() => {
     }
     return true;
   }
+  // Eigen weken en diners. In een nieuw diner dat nog niet bewaard is, kan een recept van een ander staan
+  const mine = rows => [...rows.values()].filter(r => !r.deleted && !isId(r.id) && (r.days || r.dishes));
   // Recepten van anderen die nergens meer in staan
   async function tidy() {
-    const rows = await everything(), used = new Set(docs(rows).flatMap(dishesIn).map(x => String(x.item ?? x.id ?? x.dish)));
+    const rows = await everything(), used = new Set([...docs(rows), ...mine(rows)].flatMap(dishesIn).map(x => String(x.item ?? x.id ?? x.dish)));
     for (const id of rows.keys()) if (String(id).startsWith(R) && !used.has(id)) await rawRemove(id);
     for (const r of docs(rows)) if (r.deleted && !r.om.wait && r.om.at < Date.now() - 31 * 864e5) await rawRemove(r.id);   // niet meer terug te halen
   }
@@ -410,6 +412,7 @@ const Omgeving = (() => {
       // Alles ligt vóór of op het moment van stoppen, zodat elke wijziging daarna nieuwer is.
       await rawPut({ ...own, id: `${rec.days ? '__week' : '__menu'}-uit-${docId(rec.id)}-${nr}`, updatedAt: await dirty(rec) ? at + rec.updatedAt % 100 : Math.min(rec.om.rev, at - 1) });
     }
+    for (const rec of mine(rows)) if (dishesIn(rec).some(x => String(x.item ?? x.id ?? x.dish).startsWith(R))) await rawPut({ ...await own(copy(rec)), updatedAt: Date.now() });
     Sync.syncNow();
     for (const id of rows.keys()) if (isId(id)) await rawRemove(id);
     const was = env; env = null;

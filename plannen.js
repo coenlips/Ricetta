@@ -53,22 +53,23 @@ const Plannen = (() => {
   }
 
   // Recepten van anderen die in jullie weken en diners staan: ook te kiezen voor een andere dag of gang
-  const borrowed = (q = '') => [...state.lent.values()].filter(r => String(r.title || '').trim() && (!q || searchKey(r.title).includes(q))).sort((a, b) => a.title.localeCompare(b.title, 'nl'));
+  const borrowed = (q = '') => [...state.lent.values()].filter(r => r.om?.by && r.om.by !== me() && String(r.title || '').trim() && (!q || searchKey(r.title).includes(q))).sort((a, b) => a.title.localeCompare(b.title, 'nl'));
 
   /* ---------- Vensters ---------- */
   function sheet(title, html) {
     const s = openAccSheet(`<div class="sheet-head"><h3>${title}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>${html}<p class="sync-msg" data-err role="alert" hidden></p>`, title);
     sheetDrag(s); Weeks.closeOnLeave(s); return s;
   }
+  const oops = e => navigator.onLine === false ? tt('Geen internet. Probeer het straks opnieuw.') : shareErr(e);   // dit gebeurt niet vanzelf later
   // Knop met wachten en een foutmelding in het venster zelf
   const act = (s, b, fn) => { if (b) b.onclick = async () => {
     const err = s.$('[data-err]'), all = [...s.el.querySelectorAll('.sheet button:not([data-close])')].filter(x => !x.disabled); all.forEach(x => { x.disabled = true; }); err.hidden = true;
-    try { await fn(); } catch (e) { err.hidden = false; err.textContent = shareErr(e); err.scrollIntoView({ block: 'nearest' }); }
+    try { await fn(); } catch (e) { err.hidden = false; err.textContent = oops(e); err.scrollIntoView({ block: 'nearest' }); }
     all.forEach(x => { x.disabled = false; });
   }; };
   const nameField = value => `<label class="sp-l" for="spName">${tt('Naam')}</label><input class="msg-in sp-name" id="spName" maxlength="40" placeholder="${EXAMPLE}" value="${esc(value)}" autocomplete="off" enterkeyhint="done">`;
-  async function picker(s, onChange) {
-    const box = s.$('#spWho'), sel = new Set();
+  async function picker(s, onChange, init = []) {
+    const box = s.$('#spWho'), sel = new Set(init);
     try {
       const d = await loadPeople(); if (!box.isConnected) return sel;
       peopleRow(box, { people: d.people, top: d.top, selected: sel, single: true, title: tt('Wie vraag je?'), disabled: p => { const m = (Omgeving.env?.members || []).find(x => x.id === p.id); return m ? m.asked ? tt('al gevraagd') : tt('doet al mee') : p.accept ? '' : tt('ontvangt geen recepten'); }, onChange, invites: d.invites });
@@ -141,7 +142,7 @@ const Plannen = (() => {
       }));
       if (s.$('#spMore')) s.$('#spMore').onclick = () => { name.blur(); more = true; draw(); };
       if (s.$('#spBin')) s.$('#spBin').onclick = () => { s.close(); openBin(); };
-      if (s.$('#spGo')) { act(s, s.$('#spGo'), async () => { if (sel.size) { await ask(sel); more = false; draw(); } }); picker(s, () => { s.$('#spGo').disabled = !sel.size; }).then(x => { sel = x; }); }
+      if (s.$('#spGo')) { act(s, s.$('#spGo'), async () => { if (sel.size) { await ask(sel); sel = new Set(); more = false; draw(); } }); const ready = () => { const go = s.$('#spGo'); if (go) go.disabled = !sel.size; }; picker(s, ready, [...sel].filter(id => !env.members.some(m => m.id === id))).then(x => { sel = x; ready(); }); }   // wie je koos blijft gekozen als er intussen iets verandert
       act(s, s.$('#spStop'), async () => {
         if (!confirm(others(env).length ? tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners. De rest gaat gewoon verder.') : tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners.'))) return;
         await Omgeving.leave(); s.close();
@@ -192,7 +193,7 @@ const Plannen = (() => {
     toast(n ? tt('{n} heeft deze week verwijderd', { n }) : tt('Deze week is op een ander toestel verwijderd'), undo);
   }
   async function bringBack(id) {
-    try { await Omgeving.restore(id); await loadRecipes(); await Menus.remote(); toast(isMenu(id) ? tt('Het menu is terug') : tt('De week is terug')); } catch (e) { toast(shareErr(e)); }
+    try { await Omgeving.restore(id); await loadRecipes(); await Menus.remote(); toast(isMenu(id) ? tt('Het menu is terug') : tt('De week is terug')); } catch (e) { toast(oops(e)); }
   }
   /* Een week of menu van jezelf voortaan samen, of andersom. Eerst staat de nieuwe er, dan pas gaat de oude weg. Geeft de nieuwe.
      edit: wat er meteen aan verandert (record → record) */
@@ -206,7 +207,7 @@ const Plannen = (() => {
     await DB.put(x);
     if (shared) {
       await Omgeving.sync();
-      if (!(await DB.get(x.id))?.om?.rev) { const why = Omgeving.error; await Omgeving.drop(x.id); throw new Error(why || offline()); }   // niet aangekomen: dan blijft het van jezelf
+      if (!(await DB.get(x.id))?.om?.rev) { const why = Omgeving.error; await Omgeving.drop(x.id, { priv: true }); throw new Error(why || offline()); }   // niet aangekomen: dan blijft het van jezelf
       await DB.remove(id);
     } else { await Omgeving.drop(id, { priv: true }); Omgeving.sync(); }
     return x;

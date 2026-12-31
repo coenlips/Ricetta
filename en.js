@@ -1796,5 +1796,5 @@ const I18N_EN = {
   "Verwijderd op {d}": "Deleted on {d}",
   "Er is niets meer om terug te halen.": "There’s nothing left to restore.",
   "Van anderen": "From others",
-  "Samen plannen (proef): plan met meer mensen samen (hooguit 6), haal een verwijderde week of verwijderd diner tot 30 dagen later terug, en kies ook recepten van anderen die al eens in jullie weken of diners stonden.": "Plan together (trial): plan with more people (at most 6), restore a deleted week or dinner for up to 30 days, and also choose other people’s recipes that have been in your shared weeks or dinners.",
+  "Samen plannen (proef): plan met meer mensen samen (hooguit 6), haal een verwijderde week of verwijderd diner tot 30 dagen later terug, en kies ook recepten van anderen die in jullie weken of diners staan.": "Plan together (trial): plan with more people (at most 6), restore a deleted week or dinner for up to 30 days, and also choose other people’s recipes that are in your shared weeks or dinners.",
 };

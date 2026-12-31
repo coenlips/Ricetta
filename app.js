@@ -3435,7 +3435,7 @@ function renderSetPassword() {
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
   { v: '1.91.0', date: '31 december 2026', sections: [{ items: [
-    'Samen plannen (proef): plan met meer mensen samen (hooguit 6), haal een verwijderde week of verwijderd diner tot 30 dagen later terug, en kies ook recepten van anderen die al eens in jullie weken of diners stonden.',
+    'Samen plannen (proef): plan met meer mensen samen (hooguit 6), haal een verwijderde week of verwijderd diner tot 30 dagen later terug, en kies ook recepten van anderen die in jullie weken of diners staan.',
   ] }] },
   { v: '1.90.0', date: '31 december 2026', sections: [{ items: [
     'Samen plannen (proef): ook diners maak je nu samen. Een nieuw diner staat vanzelf bij allebei, of je houdt het voor jezelf met de schakelaar bij <b>Menu aanpassen</b>.',

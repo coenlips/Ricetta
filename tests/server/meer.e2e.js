@@ -96,3 +96,42 @@ test('iPad liggend: recepten van anderen in de strook en bij het aanpassen van e
   await a.evaluate(() => Menus.create('kerst')); await expect(a.locator('#meList .wk-lh')).toHaveText('Van anderen'); await expect(a.locator('#meList .me-item')).toHaveCount(2); await foto(a, 's7-ipad'); await a.locator('.sp-sw').click(); await expect(a.locator('#meList .me-item')).toHaveCount(1);
   expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
 });
+
+test('mislukt het omzetten naar samen, dan komt er niets bij Onlangs verwijderd', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne');
+  await a.evaluate(() => DB.put({ id: '__menu-eigen', type: 'menu', kind: 'anders', title: 'Alleen van mij', date: '', persons: 4, courses: ['Hoofdgerecht'], dishes: [{ id: 'ra', course: 'Hoofdgerecht' }], createdAt: 1 }));
+  await a.evaluate(() => { location.hash = '#/menu/__menu-eigen/bewerk'; }); await a.locator('.sp-sw').click();
+  // de verbinding valt precies weg bij het versturen van het menu zelf
+  await a.route(/action=omg_put/, r => r.abort()); await a.locator('#mkDone').click(); await expect(a.locator('#toast')).toContainText(/internet|verbinding/i); await a.unroute(/action=omg_put/);
+  await a.locator('#mkCancel').click(); await sync(a, b);
+  expect(await a.evaluate(async () => (await DB.get('__menu-eigen'))?.title)).toBe('Alleen van mij');   // het blijft van jezelf
+  expect(await a.evaluate(async () => (await Omgeving.trash()).map(x => x.title))).toEqual([]);   // en er is niets verwijderd, dus niets terug te halen
+});
+
+test('twee toestellen halen dezelfde week tegelijk terug: een keer terug, bij iedereen', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
+  await b.evaluate(async () => { for (const r of await DB.all()) if (Omgeving.isDoc(r.id)) await DB.remove(r.id); }); await sync(b, a);
+  for (const p of [a, b]) { await omgeving(p); await p.locator('#spBin').click(); await expect(p.locator('[data-spget]')).toHaveCount(1); }
+  await Promise.all([a, b].map(p => p.locator('[data-spget]').click()));
+  for (const p of [a, b]) await expect(p.locator('#spTrash')).toContainText('niets meer');
+  await sync(a, b, a);
+  for (const p of [a, b]) { expect(await p.evaluate(async () => (await Weeks.all()).map(w => w.days[0].dishes.length))).toEqual([1]); expect(p.fouten).toEqual([]); }
+});
+
+test('eigen recept staat niet bij Van anderen, keuze blijft staan, offline eerlijke melding, en een nieuw diner houdt zijn gerecht na stoppen', async ({ browser }) => {
+  const [a, b, bram] = await samen(browser), sofie = await bekende('Sofie'); await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
+  await nieuweWeek(b); await kies(b, 0, 'Soep'); await sync(b, a); await naarMenus(a); await a.locator('.mm-week').click(); await kies(a, 1, 'Lasagne'); await sync(a, b);
+  // Eigen recept weggegooid: het komt terug als geleend recept, maar niet onder Van anderen
+  await a.evaluate(async () => { await DB.remove('ra'); await loadRecipes(); }); await b.evaluate(async () => { const w = (await Weeks.all())[0]; await DB.put({ ...w, persons: 3 }); }); await sync(b, a);
+  expect(await a.evaluate(async () => { await loadRecipes(); return Plannen.borrowed().map(r => r.title); })).toEqual(['Soep']);
+  // Gekozen persoon blijft gekozen als de naam elders verandert
+  await omgeving(a); await a.locator('#spMore').click(); await a.locator('#spWho .ppl', { hasText: sofie.user.name }).click(); await expect(a.locator('#spGo')).toBeEnabled();
+  await b.evaluate(() => Omgeving.rename('Anders')); await sync(a); await expect(a.locator('#spName')).toHaveValue('Anders'); await expect(a.locator('#spGo')).toBeEnabled();
+  // Offline weghalen: niets gebeurt, en dat staat er ook
+  await a.context().setOffline(true); await a.locator('[data-spout]').first().click(); await expect(a.locator('[data-err]')).toContainText('Probeer het straks opnieuw'); await a.context().setOffline(false); await dicht(a);
+  // Nieuw diner met een recept van Bram, op alleen voor jezelf gezet en niet bewaard; daarna stoppen
+  await a.evaluate(() => Menus.create('anders')); await a.locator('[data-add="Hoofdgerecht"]').click(); await a.locator('#mpList .mp-row', { hasText: 'Soep' }).click(); await dicht(a); await a.locator('.sp-sw').click(); await a.waitForTimeout(700);
+  await a.reload(); await a.waitForTimeout(500); await a.evaluate(() => Omgeving.leave());
+  const d = await a.evaluate(async () => (await DB.all()).filter(r => r.type === 'menu' && !r.deleted).flatMap(r => r.dishes)); expect(d.length).toBe(1); expect(d[0].item).toMatch(/^uit-/); expect(d[0].title).toBe('Soep');
+  expect(a.fouten).toEqual([]);
+});

@@ -155,18 +155,19 @@ test('typen in een venster: de receptenlijst is weg, en daarna weer terug op dez
   const errors = await openApp(page, { recipes: 12 });
   await page.evaluate(() => scrollTo(0, 300));
   const y = await page.evaluate(() => scrollY);
-  const lijst = () => page.evaluate(() => getComputedStyle(document.querySelector('#view .recipe-row, #view a[href^="#/r/"]')).visibility);
+  const lijst = () => page.evaluate(() => getComputedStyle(document.querySelector('#view')).opacity);
   await page.click('#addBtn');
   await page.waitForTimeout(600);
-  expect(await lijst()).toBe('visible');
+  expect(await lijst()).toBe('1');
   await page.click('#showText');
   await expect(page.locator('#pasteText')).toBeFocused();
-  expect(await lijst()).toBe('hidden');
+  expect(await lijst()).toBe('0');
+  expect(await page.evaluate(() => document.querySelector('#view').innerText)).toContain('RECEPT 01');   // wel te lezen: bewaren in het bewerkscherm leest de tekst zo
   await page.evaluate(() => document.activeElement.blur());
-  expect(await lijst()).toBe('visible');
+  expect(await lijst()).toBe('1');
   await page.focus('#pasteText');
   await page.evaluate(() => document.querySelector('.sheet-backdrop').remove());   // venster weg terwijl je nog typt
-  expect(await lijst()).toBe('visible');
+  expect(await lijst()).toBe('1');
   expect(await page.evaluate(() => scrollY)).toBe(y);
   noErrors(errors);
 });

@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.88.3 · 31 december 2026';
+const APP_VERSION = '1.88.4 · 31 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -5480,7 +5480,16 @@ const sendBoxHtml = () => `<div id="sendPicker"><p class="people-none">${tt('Lad
 async function bindSendBox(s, send) {
   const selected = new Set();
   let people = [];
-  const btn = s.$('#sendBtn');
+  const btn = s.$('#sendBtn'), vv = window.visualViewport, sheet = s.el.querySelector('.sheet'), msgIn = s.$('#sendMsg');
+  // Toetsenbord open bij het berichtje: alleen personen, berichtje en knop, met de knop vrij boven de balk van iOS.
+  // De hoogte zonder offsetTop: die blijft op de iPhone soms op een oude waarde staan, en dan schuift de knop achter het toetsenbord.
+  const onKb = () => {
+    if (!s.el.isConnected) { vv.removeEventListener('resize', onKb); return; }
+    const h = Math.round(innerHeight - vv.height), on = h > 80 && document.activeElement === msgIn;
+    sheet.classList.toggle('send-kb', on); sheet.style.setProperty('--kb-full', on ? h + 'px' : '0px');
+    if (on) setTimeout(() => { if (sheet.classList.contains('send-kb')) btn.scrollIntoView({ block: 'nearest' }); }, 120);   // na het schuiven naar het invoerveld
+  };
+  if (vv) { vv.addEventListener('resize', onKb); msgIn.addEventListener('focus', onKb); }
   const update = () => {
     const names = people.filter(p => selected.has(p.id)).map(p => p.name);
     s.$('#sendBox').hidden = btn.disabled = !names.length;

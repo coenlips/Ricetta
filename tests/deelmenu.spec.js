@@ -254,3 +254,18 @@ test('dubbel tikken op Kopieer link raakt niets op de pagina eronder', async ({ 
   await expect(page.locator('.share-menu')).toHaveCount(0);
   expect(await page.evaluate(() => __ernaast)).toBe(0);
 });
+
+// Toetsenbord nabootsen: het zichtbare deel wordt lager. "stil" = de iPhone geeft een verkeerde (oude) offsetTop door, zoals op Coens iPhone.
+for (const [naam, size, kb, top] of [['iPhone', { width: 393, height: 798 }, 380, 0], ['iPhone, oude stand', { width: 393, height: 798 }, 380, 91], ['kleine iPhone', { width: 320, height: 568 }, 260, 0]])
+  test(`berichtje typen: de knop Stuur blijft vrij boven het toetsenbord (${naam})`, async ({ page }) => {
+    await page.setViewportSize(size); await open(page);
+    await page.locator('.ppl').first().click(); await page.locator('#sendMsg').tap();
+    await page.evaluate(([kb, top]) => { const vv = visualViewport; Object.defineProperty(vv, 'height', { get: () => innerHeight - kb, configurable: true }); Object.defineProperty(vv, 'offsetTop', { get: () => top, configurable: true }); vv.dispatchEvent(new Event('resize')); }, [kb, top]);
+    await page.waitForTimeout(500);
+    const vis = size.height - kb - 56, b = await page.locator('#sendBtn').boundingBox(), m = await page.locator('#sendMsg').boundingBox();   // 56: zwevende balk van iOS
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kb-${naam.replace(/\W+/g, '-')}.png` });
+    expect(b.y + b.height).toBeLessThanOrEqual(vis); expect(m.y).toBeGreaterThanOrEqual(0); expect(m.y + m.height).toBeLessThanOrEqual(b.y);
+    await expect(page.locator('.share-opts')).toBeHidden();
+    await page.evaluate(() => { delete visualViewport.height; delete visualViewport.offsetTop; visualViewport.dispatchEvent(new Event('resize')); });
+    await expect(page.locator('.share-opts')).toBeVisible(); await expect(page.locator('#sendMsg')).toBeVisible();
+  });

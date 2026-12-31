@@ -4147,3 +4147,7 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .wk-tacts svg { width: 22px; height: 22px; }
 .wk-top .wk-save { margin-left: 4px; }
 @media (max-width: 359.98px) { .wk-top { gap: 6px; } .wk-top h1 { font-size: 33px; } .wk-top .wk-save { padding-left: 11px; padding-right: 11px; margin-left: 0; } }
+
+/* Berichtje typen bij het delen: de knop Stuur blijft vrij boven het toetsenbord en de zwevende balk van iOS (ongeveer 56 px) */
+.sheet.send-kb { padding-bottom: calc(var(--kb-full, 0px) + 72px); scroll-padding-bottom: calc(var(--kb-full, 0px) + 72px); }
+.sheet.send-kb #sendBox ~ * { display: none; }

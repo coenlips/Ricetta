@@ -5502,7 +5502,7 @@ async function bindSendBox(s, send) {
       const res = await send([...selected], s.$('#sendMsg').value.trim());
       s.close();
       toast(tt('Verstuurd naar {w}', { w: res.sent.join(tt(' en ')) }));
-    } catch (err) { const m = s.$('#sendErr'); if (!m) { toast(shareErr(err)); return; } m.hidden = false; m.textContent = shareErr(err); update(); }
+    } catch (err) { const m = s.$('#sendErr'); if (!m) { toast(shareErr(err)); return; } m.hidden = false; m.textContent = shareErr(err); update(); if (sheet.classList.contains('send-kb')) btn.scrollIntoView({ block: 'nearest' }); }   // de melding duwt de knop omlaag
   };
   const box = s.$('#sendPicker');
   try {

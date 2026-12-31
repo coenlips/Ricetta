@@ -266,6 +266,8 @@ for (const [naam, size, kb, top] of [['iPhone', { width: 393, height: 798 }, 380
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kb-${naam.replace(/\W+/g, '-')}.png` });
     expect(b.y + b.height).toBeLessThanOrEqual(vis); expect(m.y).toBeGreaterThanOrEqual(0); expect(m.y + m.height).toBeLessThanOrEqual(b.y);
     await expect(page.locator('.share-opts')).toBeHidden();
+    await page.evaluate(() => { const c = Sync.call; Sync.call = async (x, b) => { if (x === 'send_recipe') throw new Error('Het versturen lukte niet. Probeer het straks opnieuw.'); return c(x, b); }; document.querySelector('#sendBtn').click(); });
+    await expect(page.locator('#sendErr')).toBeVisible(); await page.waitForTimeout(100); const f = await page.locator('#sendBtn').boundingBox(); expect(f.y + f.height).toBeLessThanOrEqual(vis);   // ook na een foutmelding
     await page.evaluate(() => { delete visualViewport.height; delete visualViewport.offsetTop; visualViewport.dispatchEvent(new Event('resize')); });
     await expect(page.locator('.share-opts')).toBeVisible(); await expect(page.locator('#sendMsg')).toBeVisible();
   });

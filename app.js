@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.86.5 · 31 december 2026';
+const APP_VERSION = '1.87.0 · 31 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -842,7 +842,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-back]') &&
 function recipeCrumb() {
   const prev = state.backStack?.length && state.recipes.find(x => x.id === state.backStack[state.backStack.length - 1]);
   if (prev) return [prev.title, ''];
-  if (state.fromMenu) return [state.fromMenuTitle || tt('Menu'), state.fromMenuCourse ? tt('gang {c}', { c: tt(state.fromMenuCourse).toLowerCase() }) : ''];
+  if (state.fromMenu) return [state.fromMenuTitle || tt('Menu'), !state.fromMenuCourse ? '' : Weeks.isWeek(state.fromMenu) ? state.fromMenuCourse : tt('gang {c}', { c: tt(state.fromMenuCourse).toLowerCase() })];   // bij een week: de dag
   return [tt('Recepten'), ''];
 }
 
@@ -933,8 +933,8 @@ $('#backBtn').addEventListener('click', () => {
   if (page === 'r' && state.backStack?.length) { location.hash = '#/r/' + encodeURIComponent(state.backStack.pop()); return; }
   const parts = (location.hash || '#/').split('/');
   // Menu's: recept uit een menu → terug naar dat menu; menu aanpassen → menu; menu → overzicht van menu's
-  if (page === 'r' && state.fromMenu) { location.hash = `#/menu/${encodeURIComponent(state.fromMenu)}`; return; }
-  if (page === 'menu' && parts[3]) { location.hash = `#/menu/${parts[2]}`; return; }
+  if (page === 'r' && state.fromMenu) { location.hash = Weeks.isWeek(state.fromMenu) ? Weeks.hashOf(state.fromMenu) : `#/menu/${encodeURIComponent(state.fromMenu)}`; return; }
+  if (page === 'menu' && parts[3] && !(parts[3] === 'week' && Weeks.viewMode() !== 'board')) { location.hash = `#/menu/${parts[2]}`; return; }
   if (page === 'menu') { location.hash = '#/menus'; return; }
   if (page === 'menus') { location.hash = '#/'; return; }
   if (page === 'kookboek' && parts[3]) { location.hash = `#/kookboek/${parts[2]}`; return; }
@@ -946,7 +946,7 @@ $('#backBtn').addEventListener('click', () => {
   if (page === 'r' || !state.navigated) location.hash = '#/';
   else history.back();
 });
-$('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'menu' ? Menus.create('anders') : Importer.openSheet());
+$('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'menu' ? Menus.openNew(e) : Importer.openSheet());
 
 /* ---------- Lijst ---------- */
 
@@ -1842,7 +1842,7 @@ async function renderDetail(id, opts = {}) {
   const base = Math.max(1, +r.servings || 1);
   // Porties: vanuit een menu het aantal personen van dat menu; anders het aantal dat je de vorige keer koos.
   // Het standaardaantal van het recept zelf blijft ongemoeid.
-  const inMenu = !foreign && !!menuList(r) && +state.fromMenuPersons > 0;
+  const inMenu = !foreign && !!state.fromMenu && (state.fromMenuDishes || []).some(d => String(d.id) === String(r.id)) && +state.fromMenuPersons > 0;   // ook bij een menu met één recept
   let servings = inMenu ? +state.fromMenuPersons : (!foreign && servPref(r.id)) || base;
   const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());
@@ -2073,6 +2073,7 @@ async function renderDetail(id, opts = {}) {
       const ok = await setWakeLock(state.cookMode);
       if (state.cookMode && (!ok || !('wakeLock' in navigator))) toast(tt('Scherm-aan wordt niet ondersteund op dit toestel'));
     });
+    if (state.startCook) { state.startCook = false; if (!state.cookMode) setCookMode(true); setWakeLock(true); }   // vanuit de weekplanning: meteen de kookstand
     view.querySelectorAll('[data-fav]').forEach(b => b.onclick = toggleFav);
     if ($('#shareBtn')) $('#shareBtn').onclick = () => openShareSheet(r, servings, factor);
     view.querySelectorAll('[data-share]').forEach(b => b.onclick = () => openShareSheet(r, servings, factor));
@@ -3429,6 +3430,16 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.87.0', date: '31 december 2026', sections: [{ items: [
+    'Nieuw: een weekplanning. Tik bij Menu’s op de plusknop, kies <b>Weekplanning</b> en kies per dag een of meer gerechten en het aantal porties. Je aantal porties wordt onthouden voor je volgende week.',
+    'Eet je iets zonder recept, zoals pizza? Voeg dan alleen een naam en een foto toe. Je kunt het elke week opnieuw kiezen.',
+    'Draai je iPhone om de dagen naast elkaar te zien. Houd een dag of gerecht even vast om te slepen. Wat niet meer past, zet je in het vakje <b>Later</b>.',
+    'Alle boodschappen van de week zet je in één keer op je lijst. Je kiest zelf voor welke dagen.',
+    'Bovenaan Menu’s zie je wat je vandaag eet, met een knop om meteen te koken.',
+    'Deel je week via WhatsApp, als foto of als pdf, met of zonder alle recepten.',
+    'Weinig inspiratie? Kopieer een eerdere week, of tik op <b>Vul lege dagen</b> voor een voorstel uit je eigen hoofdgerechten.',
+    'Je diners en weken staan in één lijst, met een filter. Kerst, Pasen en Etentje kies je voortaan in het menu zelf.',
+  ] }] },
   { v: '1.86.0', date: '30 december 2026', sections: [{ items: [
     'Recept toevoegen ziet er nu uit als het deelmenu: bovenaan plak je een link, daaronder staan knoppen voor een screenshot, geplakte tekst en zelf invullen. Je sluit het menu ook door het omlaag te trekken.',
   ] }] },
@@ -4743,7 +4754,7 @@ const MenuTicks = {
       const dish = recipeById(d.id);
       return !!dish && relatedOf(dish).parts.some(p => p && p.id === r.id);
     });
-    return hit ? state.fromMenu : null;
+    return hit ? state.fromMenuKey || state.fromMenu : null;   // fromMenuKey: bij een weekplanning per dag
   },
   lineKeys(ingr) { const seen = new Map(); return ingr.map(l => { const n = seen.get(l) || 0; seen.set(l, n + 1); return n ? `${l}\n${n}` : l; }); },
   get(menuId, id) { const l = this.read()[menuId]?.[id]; return new Set(Array.isArray(l) ? l : []); },
@@ -4760,7 +4771,7 @@ const MenuSteps = { ...MenuTicks, KEY: 'recepten-menu-stappen' };
 // Hoe ver je bent met een recept in een menu, op de foto in de strook en op de pagina van het menu: een rood bolletje met het aantal ingrediënten dat je
 // nog moet afvinken, één groen vinkje als ze allemaal zijn afgevinkt, twee als je alle kookstappen hebt doorlopen.
 // Benodigdheden (onder hun eigen kopje) tellen niet mee.
-function menuBadgeHtml(r, menuId = state.fromMenu) {
+function menuBadgeHtml(r, menuId = state.fromMenuKey || state.fromMenu) {
   const open = (store, all, count) => {
     const got = store.get(menuId, r.id), keys = MenuTicks.lineKeys(all);
     const own = all.map((l, i) => i).filter(i => count(all[i]));
@@ -4785,7 +4796,7 @@ function updateMenuBadge(r) {
 const menuList = r => { const l = (state.fromMenu && state.fromMenuDishes || []).filter(d => recipeById(d.id)); return l.length > 1 && l.some(d => String(d.id) === String(r.id)) ? l : null; };
 function menuRailHtml(r) {
   const list = menuList(r); if (!list) return '';
-  return `<div class="mr-bar"><a class="mr-menu" href="#/menu/${encodeURIComponent(state.fromMenu)}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || tt('Menu'))}</b></a><div class="mr-rail" id="mrRail" aria-label="${tt('Recepten van {t}', { t: esc(state.fromMenuTitle || tt('het menu')) })}">${list.map((d, i) => { const x = recipeById(d.id);
+  return `<div class="mr-bar"><a class="mr-menu" href="${Weeks.isWeek(state.fromMenu) ? Weeks.hashOf(state.fromMenu) : `#/menu/${encodeURIComponent(state.fromMenu)}`}">${Menus.MENU_ICON}<b>${esc(state.fromMenuTitle || tt('Menu'))}</b></a><div class="mr-rail" id="mrRail" aria-label="${tt('Recepten van {t}', { t: esc(state.fromMenuTitle || tt('het menu')) })}">${list.map((d, i) => { const x = recipeById(d.id);
     return `<button type="button" class="mr-card${d.id === r.id ? ' on' : ''}" data-id="${esc(d.id)}" data-course="${esc(d.course)}"${d.id === r.id ? ' aria-current="true"' : ''}>
       <span class="mr-ph"><img src="${esc(x.photo || placeholder(x.id))}" alt="">${menuBadgeHtml(x)}</span><span class="mr-tx"><small>${esc(tt(d.course))} · ${i + 1}/${list.length}</small><b>${esc(x.title)}</b></span></button>`; }).join('')}</div></div>`;
 }
@@ -5950,6 +5961,7 @@ async function route() {
   state.pendingBack = backY > 0 ? { hash, y: backY } : null;   // wordt direct na het tekenen teruggezet (zie hashchange)
 
   if (page !== 'r' && state.cookMode) setCookMode(false);
+  if (page !== 'r') state.startCook = false;
   if (page !== 'r') state.backStack = [];
   if (hash !== state.cookTabFor) state.cookTabFor = null;   // recept verlaten: kookstand begint weer bij de ingrediënten
   document.getElementById('cookServings')?.remove();   // hoort bij het vorige recept
@@ -6181,6 +6193,7 @@ Sync.onRemoteChange = async () => {
   if (page === 'settings') renderCourseSettings();
   Importer.checkInbox();
   if (page === 'boodschappen') Shopping.render(view);
+  if (page === 'menu' || page === 'menus') await Weeks.remote();
   Samen.soon(200);   // misschien is er op een ander toestel een lijst gedeeld
 };
 
@@ -6207,7 +6220,7 @@ Sync.onRemoteChange = async () => {
 // Ververst de app zichzelf (nieuwe versie) terwijl een recept uit een menu open staat: na het laden hoort het recept
 // nog steeds bij dat menu, met de strook en de vinkjes. Alleen als dezelfde pagina weer opent.
 const MenuBack = {
-  KEY: 'recepten-menu-terug', FIELDS: ['fromMenu', 'fromMenuTitle', 'fromMenuCourse', 'fromMenuDishes', 'fromMenuPersons'],
+  KEY: 'recepten-menu-terug', FIELDS: ['fromMenu', 'fromMenuKey', 'fromMenuTitle', 'fromMenuCourse', 'fromMenuDishes', 'fromMenuPersons'],
   save() {
     try {
       if (!state.fromMenu || !location.hash.startsWith('#/r/')) { sessionStorage.removeItem(this.KEY); return; }

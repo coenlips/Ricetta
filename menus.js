@@ -49,12 +49,13 @@ const Menus = (() => {
   function sortMenus(menus) {
     const t = today();
     return menus.sort((a, b) => {
-      const ga = !a.date ? 1 : a.date >= t ? 0 : 2, gb = !b.date ? 1 : b.date >= t ? 0 : 2;
+      const ga = !a.date ? 1 : (a.end || a.date) >= t ? 0 : 2, gb = !b.date ? 1 : (b.end || b.date) >= t ? 0 : 2;   // end: laatste dag van een week
       return ga - gb || (ga === 2 ? b.date.localeCompare(a.date) : (a.date || '').localeCompare(b.date || '')) || (b.updatedAt || 0) - (a.updatedAt || 0);
     });
   }
   // Serveerstolp met plusje: recept toevoegen aan een menu
   const MENU_PLUS = '<svg viewBox="0 0 24 24"><path d="M2.5 19a8 8 0 0 1 16 0"/><path d="M1.5 19h18"/><path d="M10.5 11V9M9 9h3"/><path d="M5.7 15.9a5 5 0 0 1 2.6-2.75"/><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';   // plusje op dezelfde plek als bij het pannetje (POT_PLUS)
+  const WEEK_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 10v10M15 10v10"/></svg>';
   const NEXT = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
 
   // Vanuit een recept: kies een menu, dan een gang
@@ -117,6 +118,16 @@ const Menus = (() => {
     location.hash = `#/menu/${encodeURIComponent(m.id)}/bewerk`;
   }
 
+  // Plusknop bij Menu's: kies een diner (gerechten per gang) of een weekplanning (weeks.js)
+  function openNew(e) {
+    const tile = (k, icon, t, sub) => `<button type="button" class="mn-tile" data-kind="${k}"><span class="mn-ic" aria-hidden="true">${icon}</span><b>${t}</b><small>${sub}</small></button>`;
+    const s = openAccSheet(`<div class="sheet-head"><h3>${tt('Nieuw menu')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+      <div class="mn-tiles">${tile('diner', MENU_ICON, tt('Diner'), tt('Eén avond, gerechten per gang'))}${tile('week', WEEK_ICON, tt('Weekplanning'), tt('Zeven dagen in één overzicht'))}</div>`, tt('Nieuw menu'));
+    sheetDrag(s); Weeks.closeOnLeave(s); Weeks.ignoreDouble(s, e);
+    let done = false;
+    s.el.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { if (done) return; done = true; s.close(); b.dataset.kind === 'week' ? Weeks.openDate() : create('anders'); });
+  }
+
   /* ---------- Overzicht ---------- */
   async function renderList(view) {
     return renderSplit(view, null);   // zelfde stijl op alle schermen; de oude opzet hieronder wordt niet meer gebruikt
@@ -145,15 +156,34 @@ const Menus = (() => {
   /* ---------- iPad liggend en laptop: strook met alle menu's links, gerechten van het gekozen menu rechts ---------- */
   const SPLIT = matchMedia('(min-width: 900px)');
   let stripScroll = 0;
-  SPLIT.addEventListener('change', () => { if (/^#\/menus?(\/[^/]+)?$/.test(location.hash)) route(); });
+  SPLIT.addEventListener('change', () => { if (/^#\/menus?(\/[^/]+(\/week)?)?$/.test(location.hash)) route(); });
   let pastOpen = false;   // menu's die geweest zijn: standaard ingeklapt; opengeklapt blijft zo tot de app opnieuw start
+  let filter = 'alles';   // alles, diners of weken; blijft staan tot de app opnieuw start
+  const inFilter = x => filter === 'alles' || (filter === 'weken') === !!x.week;
   // De strook met alle menu's (links op iPad liggend en laptop)
-  function stripHtml(menus, selId, big = false) {
-    const t = today();
-    const upcoming = menus.filter(x => !(x.date && x.date < t)), past = menus.filter(x => x.date && x.date < t);
+  function stripHtml(items, selId, big = false) {
+    const t = today(), menus = items.filter(inFilter), isPast = x => !!x.date && (x.end || x.date) < t;
+    const upcoming = menus.filter(x => !isPast(x)), past = menus.filter(isPast);
     // Kaartje: datumblok (of het icoon van het soort menu), titel, wat het is en de gerechten als rondjes
     const until = d => { const n = Math.round((new Date(d + 'T12:00') - new Date(t + 'T12:00')) / 864e5);
       return n < 0 ? '' : n === 0 ? tt('vandaag') : n === 1 ? tt('morgen') : tt('nog {n} dagen', { n }); };
+    // Een week: van en tot, het weeknummer als titel en of hij bezig is
+    const weekInfo = x => [Weeks.range(x.date), x.date <= t && x.end >= t ? tt('nu bezig') : until(x.date)].filter(Boolean).join(' · ');
+    const weekItem = x => {
+      const es = Weeks.allEntries(x.week), n = es.length, a = new Date(x.date + 'T12:00'), b = new Date(x.end + 'T12:00'), title = Weeks.title(x.week);
+      const mon = esc(a.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', '')), count = n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten');
+      if (big) {
+        const imgs = es.slice(0, 3).map(e => e.img);
+        for (let i = 0; imgs.length < 3; i++) imgs.push(`images/placeholders/p${(hashStr(x.id) + i) % 8 + 1}.svg`);
+        return `<a class="mm-big${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}"><div class="mm-mos">${imgs.map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
+          <span class="mm-cal" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}</b></span></div><div class="mm-bd"><span class="mm-tag">${tt('Weekplanning')}</span><b>${esc(title)}</b></div>
+          <div class="mm-ft"><span>${esc(weekInfo(x))}</span><span class="mm-ftn">${count}</span></div></a>`;
+      }
+      const on = x.id === selId;
+      return `<a class="mm-item mm-week${on ? ' on' : ''}${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
+        <span class="mm-dt" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}–${b.getDate()}</b><small>${tt('7 dagen')}</small></span><div class="mm-mid"><b>${esc(title)}</b><small>${esc(weekInfo(x))}</small>
+        <span class="mm-stack">${Weeks.stackHtml(x.week)}</span></div><span class="mm-go" aria-hidden="true">›</span></a>`;
+    };
     const dateBox = x => {
       if (!x.date) return `<span class="mm-dt nodate" aria-hidden="true">${KINDS[x.kind]?.emoji || MENU_ICON}</span>`;
       const d = new Date(x.date + 'T12:00');
@@ -169,7 +199,7 @@ const Menus = (() => {
         ${d ? `<span class="mm-cal" aria-hidden="true"><i>${esc(d.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', ''))}</i><b>${d.getDate()}</b></span>` : ''}</div>
         <div class="mm-bd"><span class="mm-tag">${esc(tag)}</span><b>${esc(x.title || tt('Menu'))}</b></div>
         <div class="mm-ft"><span>${ICONS.people} ${esc(x.persons || 0)}</span><span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>${cd ? `<span class="mm-cd">${esc(cd)}</span>` : ''}</div></a>`; };
-    const item = x => { if (big) return bigItem(x);
+    const item = x => { if (x.week) return weekItem(x); if (big) return bigItem(x);
       const ds = entriesOf(x), n = ds.length, on = x.id === selId;
       const kind = x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}`.trim() : '';
       const info = [x.date ? kind : (kind ? `${KINDS[x.kind]?.label}` : ''), x.date ? '' : tt('Nog geen datum'), tn(x.persons, '{n} persoon', '{n} personen'), x.date ? until(x.date) : ''].filter(Boolean).join(' · ');
@@ -178,20 +208,23 @@ const Menus = (() => {
         ${dateBox(x)}<div class="mm-mid"><b>${esc(x.title || tt('Menu'))}</b><small>${esc(info)}</small>
         <span class="mm-stack">${dots}<span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span></span></div><span class="mm-go" aria-hidden="true">›</span></a>`; };
     // Geen komend menu: aanmoediging om er een te maken; de knop doet hetzelfde als de plusknop
-    const invite = upcoming.length ? '' : `<div class="mm-invite"><span class="mm-inv-ic" aria-hidden="true">${MENU_ICON}</span>
-      <h3>${menus.length ? tt('Wat wordt je volgende menu?') : tt('Maak je eerste menu')}</h3>
-      <p>${tt('Kies de gerechten per gang. Ricetta zet de boodschappen voor je klaar.')}</p>
-      <button type="button" class="btn" data-new="anders">${tt('Menu maken')}</button></div>`;
+    const wk = filter === 'weken';
+    const invite = upcoming.length ? '' : `<div class="mm-invite"><span class="mm-inv-ic" aria-hidden="true">${wk ? WEEK_ICON : MENU_ICON}</span>
+      <h3>${wk ? tt('Wat eten jullie deze week?') : menus.length ? tt('Wat wordt je volgende menu?') : tt('Maak je eerste menu')}</h3>
+      <p>${wk ? tt('Zet voor zeven dagen klaar wat je gaat eten.') : tt('Kies de gerechten per gang. Ricetta zet de boodschappen voor je klaar.')}</p>
+      <button type="button" class="btn" data-new="${{ alles: 'kies', diners: 'anders', weken: 'week' }[filter]}">${wk ? tt('Week plannen') : tt('Menu maken')}</button></div>`;
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
-      <h2 class="page-title">${tt('Menu\'s')}</h2>
-      <div class="mm-new">${['kerst', 'pasen', 'etentje'].map(k => `<button class="chip" data-new="${k}">${KINDS[k].emoji} ${KINDS[k].label}</button>`).join('')}</div>
+      <h2 class="page-title">${tt('Menu\'s')}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}
+      <div class="mm-new" role="group" aria-label="${tt('Filter')}">${[['alles', tt('Alles')], ['diners', tt('Diners')], ['weken', tt('Weken')]].map(([k, l]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
       ${invite}${upcoming.length ? `<div class="mm-h">${tt('Binnenkort')}</div>${upcoming.map(item).join('')}` : ''}
         ${past.length ? `<details class="mm-past"${pastOpen ? ' open' : ''}><summary class="mm-h">${tt('Geweest')}<span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>${past.map(item).join('')}</details>` : ''}
     </aside>`;
   }
-  function bindStrip(view, beforeLeave, page) {
+  function bindStrip(view, beforeLeave, page, id, menus) {
+    Weeks.bindToday(view, menus.filter(x => x.week).map(x => x.week));
     const strip = view.querySelector('.mm-side');
-    view.querySelectorAll('.mm-side [data-new]').forEach(b => b.onclick = async () => { if (beforeLeave) await beforeLeave(); create(b.dataset.new); });
+    view.querySelectorAll('.mm-side [data-new]').forEach(b => b.onclick = async () => { if (beforeLeave) await beforeLeave(); const k = b.dataset.new; k === 'kies' ? openNew() : k === 'week' ? Weeks.openDate() : create(k); });
+    view.querySelectorAll('.mm-side [data-filter]').forEach(b => b.onclick = async () => { filter = b.dataset.filter; stripScroll = 0; await renderSplit(view, id); view.querySelector(`[data-filter="${filter}"]`)?.focus({ preventScroll: true }); });
     const pastBox = strip.querySelector('.mm-past');
     if (pastBox) pastBox.addEventListener('toggle', () => { pastOpen = pastBox.open; });
     if (page) return;   // eigen pagina (iPhone): gewone links, de pagina scrolt zelf
@@ -209,10 +242,12 @@ const Menus = (() => {
     const seq = routeSeq;
     document.body.dataset.page = 'menus';
     const one = !SPLIT.matches;   // iPhone en iPad staand: het overzicht en een menu elk als eigen pagina
-    const menus = sortMenus(await all());
+    const menus = sortMenus([...await all(), ...(await Weeks.all()).map(Weeks.asItem)]);
     if (isStale(seq)) return;
-    const m = (id && menus.find(x => x.id === id)) || (!id && !one && menus[0]) || null;
+    document.querySelectorAll('body > .page-fab').forEach(b => b.remove());   // opnieuw getekend zonder van pagina te wisselen (filter)
+    const m = (id && menus.find(x => x.id === id)) || (!id && !one && menus.find(inFilter)) || null;
     if (id && !m) { location.replace('#/menus'); return; }
+    if (m && m.week) return renderWeek(view, menus, m, one);
     if (one && m) {
       setHeader({ title: m.title || tt('Menu'), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge();
       // iPhone: bewerken als ronde rode knop rechtsonder (op de plek van de plusknop)
@@ -245,20 +280,45 @@ const Menus = (() => {
       </div>`;
     }
     if (one && !m) {
-      view.innerHTML = `<div class="mm-one">${side}</div>`; bindStrip(view, null, true);
+      view.innerHTML = `<div class="mm-one">${side}</div>`; bindStrip(view, null, true, null, menus);
       const vb = document.getElementById('mmView');
       if (vb) vb.onclick = () => { try { localStorage.setItem('ricetta-menu-view', bigView() ? 'compact' : 'ruim'); } catch { /* geen opslag */ } renderSplit(view, null); };
     }
     else if (one) view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${m ? `<span class="crumb-acts">${acts_html}</span>` : ''}</div>${main}</div>`;
-    else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view); }
+    else { view.innerHTML = `<div class="mm">${side}${main}</div>`; bindStrip(view, null, false, id, menus); }
     if (m) {
       view.querySelectorAll('a.mm-dish').forEach(el => el.addEventListener('click', () => {
-        state.fromMenu = m.id; state.fromMenuTitle = m.title || tt('Menu'); state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
+        state.fromMenu = m.id; state.fromMenuKey = ''; state.fromMenuTitle = m.title || tt('Menu'); state.fromMenuCourse = el.dataset.course || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
       }));
       $('#mkShop').onclick = () => openShop(m, entries);
       $('#mkPdf').onclick = () => openPdf(m, entries, courses);
       $('#mkPlan').onclick = () => openPlan(m, dishes, courses.filter(c => dishes.some(d => d.course === c)));
     }
+  }
+
+  // Een week: op de iPhone een eigen pagina, op iPad liggend en laptop naast de strook
+  function renderWeek(view, menus, m, one) {
+    const w = m.week, mode = Weeks.viewMode(), label = tt('Week aanpassen'), btn = cls => `<button type="button" class="${cls}" data-wkedit aria-label="${label}" title="${label}">${ICONS.edit}</button>`,
+      ib = (attr, l, icon) => `<button type="button" class="icon-btn" ${attr} aria-label="${l}" title="${l}">${icon}</button>`,
+      acts = ib('data-wkshop', tt('Boodschappen op de lijst zetten'), ICONS.basketPlus) + ib('data-wkshare', tt('Week delen'), ICONS.share);
+    if (mode === 'land') {   // iPhone liggend: eigen smalle balk, zonder kopbalk en tabbladen
+      document.body.dataset.page = 'week';
+      setHeader({ title: Weeks.title(w), back: true, timer: false });
+      view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn'), mode);
+    } else if (one) {
+      setHeader({ title: Weeks.title(w), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge();
+      const grid = mode === 'grid';   // iPad staand: het potlood staat naast de titel, onderin staat de strook met recepten
+      if (!grid) document.body.insertAdjacentHTML('beforeend', btn('page-fab'));
+      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${grid ? '' : `<span class="crumb-acts">${acts}</span>`}</div>${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') : '', mode)}</div>`;
+    } else {
+      setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
+      if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn'), mode);
+      else {
+        view.innerHTML = `<div class="mm">${stripHtml(menus, m.id)}${Weeks.mainHtml(w, `<a class="wk-all" href="${Weeks.hashOf(w.id, true)}">${tt('Hele week')}</a>${acts}${btn('icon-btn')}`, mode)}</div>`;
+        bindStrip(view, null, false, m.id, menus);
+      }
+    }
+    Weeks.bind(view, w);
   }
 
   /* ---------- Kookplanning met je eigen AI ---------- */
@@ -483,7 +543,7 @@ ${blocks.join('\n\n---\n\n')}
       </div>
     </section>`;
     view.querySelectorAll('.mk-dish').forEach(el => el.addEventListener('click', () => {
-      state.fromMenu = m.id; state.fromMenuTitle = m.title || tt('Menu'); state.fromMenuCourse = el.closest('.mk-course')?.querySelector('h4')?.textContent || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
+      state.fromMenu = m.id; state.fromMenuKey = ''; state.fromMenuTitle = m.title || tt('Menu'); state.fromMenuCourse = el.closest('.mk-course')?.querySelector('h4')?.textContent || ''; state.fromMenuDishes = dishOrder(m); state.fromMenuPersons = +m.persons || 0;
     }));
     $('#mkShop').onclick = () => openShop(m, dishes);
     $('#mkPdf').onclick = () => openPdf(m, dishes, courses);
@@ -493,43 +553,62 @@ ${blocks.join('\n\n---\n\n')}
   // Boodschappen voor het hele menu. Elk gerecht en elk gekoppeld onderdeel (bijv. oubliehoorntjes) is een groep
   // met een eigen portiekiezer; alles begint op het aantal personen van het menu.
   function openShop(m, dishes) {   // dishes: recepten en afbeeldingen met een naam
+    shopSheet({ title: tt('Boodschappen voor {t}', { t: esc(m.title) }), label: tt('Boodschappen voor het menu'),
+      text: tn(m.persons, 'Omgerekend naar {n} persoon; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.', 'Omgerekend naar {n} personen; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.'),
+      dishes: dishes.map(d => ({ ...d, g: d.r.id, persons: Math.max(1, +m.persons || 4) })),
+      meta: gr => ({ course: gr.course || '', courses: coursesOfMenu(m), menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons }) });
+  }
+  // Venster met alle ingrediënten, voor een diner of een week. o.dishes: { g (uniek), r, course, persons, day?, was? }; bij een week:
+  // day = id van de dag, was = staat al op de lijst, o.days = de dagen om aan of uit te zetten, o.done = welke gerechten erop zijn gezet
+  function shopSheet(o) {
     const groups = [];
-    dishes.forEach(({ r, course }) => {
-      // Afbeelding met een naam: één boodschap met die naam, zonder porties
-      if (r.item) { groups.push({ g: r.id, src: null, item: true, title: r.title, course, skip: new Set() }); return; }
+    o.dishes.forEach(({ r, course, g, persons, day, was }) => {
+      const x = { course, day, was, dish: g, serv: persons };
+      // Zonder recept: één boodschap met die naam. Bij een diner zonder porties, bij een week naam × porties.
+      if (r.item) { groups.push({ ...x, g, src: null, item: true, count: !!o.days, title: r.title, skip: new Set() }); return; }
       const parts = relatedOf(r).parts.filter(Boolean);
       const linked = ingredientLinks(ingrNoTools(r.ingredients), parts);
-      groups.push({ g: r.id, src: r, title: r.title, course, skip: new Set(linked.keys()) });
-      parts.forEach(p => groups.push({ g: r.id + '>' + p.id, src: p, title: p.title, course, sub: tt('onderdeel van {t}', { t: r.title }), skip: new Set() }));
+      groups.push({ ...x, g, src: r, title: r.title, skip: new Set(linked.keys()) });
+      parts.forEach(p => groups.push({ ...x, g: g + '>' + p.id, src: p, title: p.title, sub: tt('onderdeel van {t}', { t: r.title }), skip: new Set() }));
     });
-    groups.forEach(gr => { gr.base = gr.item ? 1 : Math.max(1, +gr.src.servings || 1); gr.serv = gr.item ? 1 : Math.max(1, +m.persons || 4); });
+    groups.forEach(gr => { gr.base = gr.item ? 1 : Math.max(1, +gr.src.servings || 1); });
     const rows = [];
-    groups.filter(gr => gr.item).forEach(gr => rows.push({ key: gr.g + ':0', gr, line: gr.title, buy: true, home: false }));
-    groups.filter(gr => !gr.item).forEach(gr => ingrNoTools(gr.src.ingredients).forEach((l, i) => {
-      if (l.startsWith('#') || gr.skip.has(i) || Shopping.isHeading(l)) return;
-      const home = inPantry(l);
-      rows.push({ key: gr.g + ':' + i, gr, line: l, buy: !home, home });
-    }));
+    // Op volgorde van de week; bij een diner eerst de gerechten zonder recept
+    (o.days ? groups : [...groups.filter(gr => gr.item), ...groups.filter(gr => !gr.item)]).forEach(gr => {
+      if (gr.item) { rows.push({ key: gr.g + ':0', gr, line: gr.title, buy: !gr.was, home: false }); return; }
+      ingrNoTools(gr.src.ingredients).forEach((l, i) => {
+        if (l.startsWith('#') || gr.skip.has(i) || Shopping.isHeading(l)) return;
+        const home = inPantry(l);
+        rows.push({ key: gr.g + ':' + i, gr, line: l, buy: !home && !gr.was, home });
+      });
+    });
+    const active = gr => !o.days || !!o.days.find(d => d.id === gr.day)?.on;
     const tmp = document.createElement('div');
-    const textOf = x => { tmp.innerHTML = scaleLine(x.line, x.gr.serv / x.gr.base); return tmp.textContent; };
+    const textOf = x => { if (x.gr.item) return x.gr.count ? `${x.gr.serv} × ${x.line}` : x.line; tmp.innerHTML = scaleLine(x.line, x.gr.serv / x.gr.base); return tmp.textContent; };
     const s = openAccSheet(`
       <div class="sheet-head shop-sheet-head"><button class="text-btn" data-close>${tt('Annuleer')}</button><button class="btn small" id="shopAddTop"></button></div>
-      <h3 class="shop-title">${tt('Boodschappen voor {t}', { t: esc(m.title) })}</h3>
-      <p class="acc-sheet-text">${tn(m.persons, 'Omgerekend naar {n} persoon; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.', 'Omgerekend naar {n} personen; per gerecht of onderdeel aan te passen. Tik weg wat je al in huis hebt.')}</p>
-      ${Shopping.pickerHtml()}<div class="shop-pick" id="shopPick"></div>
-      <button class="btn" id="shopAdd"></button>`, tt('Boodschappen voor het menu'));
+      <h3 class="shop-title">${o.title}</h3>
+      <p class="acc-sheet-text">${o.text}</p>
+      ${Shopping.pickerHtml()}${o.days ? `<div class="wk-sdays" role="group" aria-label="${tt('Voor welke dagen')}"></div>` : ''}<div class="shop-pick" id="shopPick"></div>
+      <button class="btn" id="shopAdd"></button>`, o.label);
+    if (o.days) { sheetDrag(s); Weeks.closeOnLeave(s); }
     const draw = () => {
-      s.$('#shopPick').innerHTML = groups.map(gr => {
+      if (o.days) {
+        s.$('.wk-sdays').innerHTML = o.days.map(d => `<button type="button" data-sday="${esc(d.id)}" class="${d.on ? 'on' : ''}" aria-pressed="${d.on}" aria-label="${esc(d.name)}"${d.has ? '' : ' disabled'}>${esc(d.short)}</button>`).join('');
+        s.el.querySelectorAll('[data-sday]').forEach(b => b.onclick = () => { const d = o.days.find(x => x.id === b.dataset.sday); d.on = !d.on; draw(); s.el.querySelector(`[data-sday="${CSS.escape(d.id)}"]`).focus({ preventScroll: true }); });
+      }
+      const html = groups.filter(active).map(gr => {
         const rs = rows.filter(x => x.gr === gr);
         if (!rs.length) return '';
         return `<div class="shop-group">
-          <div class="shop-head mx-shop-head"><span class="mx-shop-title"><b>${esc(gr.title)}</b>${gr.sub ? `<small>${esc(gr.sub)}</small>` : ''}${gr.item ? `<small>${tt('Zonder recept')}</small>` : ''}</span>
-            ${gr.item ? '' : `<span class="stepper shop-stepper" aria-label="${tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${tt('Meer porties')}">+</button></span>`}</div>
+          <div class="shop-head mx-shop-head"><span class="mx-shop-title">${o.days && !gr.sub ? `<small class="wk-sd">${esc(gr.course)}</small>` : ''}<b>${esc(gr.title)}</b>${gr.sub ? `<small>${esc(gr.sub)}</small>` : ''}${gr.item ? `<small>${tt('Zonder recept')}</small>` : ''}${gr.was ? `<small>${tt('Al op je lijst gezet')}</small>` : ''}</span>
+            ${gr.item && !gr.count ? '' : `<span class="stepper shop-stepper" aria-label="${gr.item ? tt('Aantal') : tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${gr.item ? tt('Minder') : tt('Minder porties')}">−</button><span>${gr.item ? '' : ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${gr.item ? tt('Meer') : tt('Meer porties')}">+</button></span>`}</div>
           ${rs.map(x => `<button type="button" class="shop-row${x.buy ? ' on' : ''}" data-k="${esc(x.key)}" role="checkbox" aria-checked="${x.buy}">
-            <span class="tick" aria-hidden="true">${x.buy ? '✓' : ''}</span><span class="shop-text"><span class="shop-name">${esc(textOf(x))}</span>${x.home && !x.buy ? '<small>meestal in huis</small>' : ''}</span></button>`).join('')}
+            <span class="tick" aria-hidden="true">${x.buy ? '✓' : ''}</span><span class="shop-text"><span class="shop-name">${esc(textOf(x))}</span>${x.home && !x.buy ? `<small>${tt('meestal in huis')}</small>` : ''}</span></button>`).join('')}
         </div>`;
       }).join('');
-      const n = rows.filter(x => x.buy).length;
+      s.$('#shopPick').innerHTML = html || (o.days ? `<p class="acc-sheet-text">${tt('Kies hierboven voor welke dagen je boodschappen doet.')}</p>` : '');
+      const n = rows.filter(x => x.buy && active(x.gr)).length;
       for (const id of ['#shopAdd', '#shopAddTop']) { s.$(id).textContent = n ? `${tt('Toevoegen')} (${n})` : tt('Niets toevoegen'); s.$(id).disabled = !n; }
       s.el.querySelectorAll('.shop-row').forEach(b => b.onclick = () => { const x = rows.find(y => y.key === b.dataset.k); x.buy = !x.buy; draw(); });
       s.el.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { const gr = groups.find(g => g.g === b.dataset.min); if (gr.serv > 1) { gr.serv--; draw(); } });
@@ -538,18 +617,47 @@ ${blocks.join('\n\n---\n\n')}
     draw();
     s.$('#shopAddTop').onclick = () => s.$('#shopAdd').click();
     const target = Shopping.bindPicker(s.el);
+    let busy = false;
     s.$('#shopAdd').onclick = async () => {
-      const pick = rows.filter(x => x.buy);
+      if (busy) return; busy = true;   // dubbel tikken zet niets dubbel op de lijst
+      const pick = rows.filter(x => x.buy && active(x.gr)), did = new Set();
       for (const gr of groups) {
         const ls = pick.filter(x => x.gr === gr);
-        if (ls.length) await Shopping.addFromRecipe(ls.map(x => x.line), gr.serv / gr.base, gr.title, {
-          ...(gr.item ? {} : { recipeId: gr.src.id, servings: gr.serv }), sub: gr.sub || '', course: gr.course || '', courses: coursesOfMenu(m),
-          menuId: m.id, menuTitle: m.title || tt('Menu'), menuEmoji: (KINDS[m.kind || 'anders'] || {}).emoji || '', menuDate: m.date || '', persons: m.persons }, target(), !!gr.item);
+        if (!ls.length) continue;
+        did.add(gr.dish);
+        await Shopping.addFromRecipe(ls.map(x => x.line), gr.item ? 1 : gr.serv / gr.base, gr.title, { ...(gr.item ? {} : { recipeId: gr.src.id, servings: gr.serv }), sub: gr.sub || '', ...o.meta(gr) }, target(), gr.item ? (gr.count ? gr.serv : true) : false);
       }
-      await rememberPantry(rows.filter(x => !x.gr.item).map(x => ({ line: x.line, buy: x.buy })));
+      await rememberPantry(rows.filter(x => !x.gr.item && !x.gr.was && active(x.gr)).map(x => ({ line: x.line, buy: x.buy })));
+      if (o.done) await o.done(did);
       s.close(); Shopping.updateBadge();
       toast(tn(pick.length, '{n} item op de lijst', '{n} items op de lijst'));
     };
+  }
+
+  // Een gemaakte foto of pdf laten zien, met de knoppen om hem te delen of te bewaren (menu en weekplanning)
+  function showFile(s, blob, name, text, img, title, alt = '') {
+    if (!s.el.isConnected) return;
+    const file = new File([blob], name, { type: img ? 'image/jpeg' : 'application/pdf' }), href = URL.createObjectURL(blob);
+    s.$('#pdfBody').innerHTML = `
+      <p class="acc-sheet-text">${text}</p>
+      ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} ${tt('Delen…')}</button>` : ''}
+      ${img ? `<img class="mk-img" src="${href}" alt="${esc(alt || tt('Menukaart'))}">` : ''}
+      <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${img ? `${ICONS.camera} ${tt('Afbeelding bekijken of bewaren')}` : `${ICONS.pdf} ${tt('Pdf bekijken of bewaren')}`}</a>`;
+    const send = s.$('#pdfSend');
+    if (send) send.onclick = async () => { try { await navigator.share({ files: [file], title }); s.close(); } catch { /* geannuleerd */ } };
+  }
+  // Recepten voor in een pdf ([{ r, persons }]): ingrediënten omgerekend (het recept zelf blijft zoals het is) en per recept
+  // een deellink voor de QR-code (ingelogd); anders verwijst de code naar Ricetta zelf
+  async function forPdf(list, s) {
+    const tmp = document.createElement('div');
+    const scaled = ({ r, persons }) => { const base = Math.max(1, +r.servings || 1), f = (+persons || base) / base;
+      if (f === 1) return r;
+      const ing = String(r.ingredients || '').split('\n').map(l => { if (/^\s*#/.test(l) || !l.trim()) return l; tmp.innerHTML = scaleLine(l.trim(), f); return tmp.textContent; }).join('\n');
+      return { ...r, servings: +persons, ingredients: ing }; };
+    const urls = {}, rs = [...new Set(list.map(x => x.r))];
+    if (loggedIn()) await Promise.all(rs.map(async r => { try { const { token } = await Sync.call('link_create', { recipe: r }); urls[r.id] = `${APP_URL()}#/deel/${token}`; } catch { /* dan de app zelf */ } }));
+    return { recipes: list.map(scaled), opts: { from: Sync.status().user?.name || '', urlOf: r => urls[r.id] || APP_URL(), placeholderOf: r => placeholder(r.id),
+      onStep: (i, n) => { const w = s.$('#pdfWait'); if (w) w.innerHTML = loaderHtml(tt('Recept {i} van {n}…', { i, n })); } } };
   }
 
   async function openPdf(m, dishes, courses) {   // dishes: recepten en afbeeldingen met een naam
@@ -565,17 +673,7 @@ ${blocks.join('\n\n---\n\n')}
       </div>`, tt('Menu delen'));
     const groups = () => courses.map(c => ({ course: c, dishes: dishes.filter(d => d.course === c).map(d => ({ ...d.r, _ph: placeholder(d.r.id) })) }));
     const slug = (m.title || 'menu').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'menu';
-    const ready = (blob, name, text, img = false) => {
-      const file = new File([blob], name, { type: img ? 'image/jpeg' : 'application/pdf' }), href = URL.createObjectURL(blob);
-      if (!s.el.isConnected) return;
-      s.$('#pdfBody').innerHTML = `
-        <p class="acc-sheet-text">${text}</p>
-        ${navigator.canShare && navigator.canShare({ files: [file] }) ? `<button class="btn" id="pdfSend">${ICONS.share} ${tt('Delen…')}</button>` : ''}
-        ${img ? `<img class="mk-img" src="${href}" alt="${tt('Menukaart')}">` : ''}
-        <a class="btn ghost" id="pdfOpen" href="${href}" download="${esc(name)}" target="_blank" rel="noopener">${img ? `${ICONS.camera} ${tt('Afbeelding bekijken of bewaren')}` : `${ICONS.pdf} ${tt('Pdf bekijken of bewaren')}`}</a>`;
-      const send = s.$('#pdfSend');
-      if (send) send.onclick = async () => { try { await navigator.share({ files: [file], title: m.title }); s.close(); } catch { /* geannuleerd */ } };
-    };
+    const ready = (blob, name, text, img = false) => showFile(s, blob, name, text, img, m.title);
     const fail = err => { if (s.el.isConnected) s.$('#pdfBody').innerHTML = `<p class="sync-msg">${esc(err.message)}</p>`; };
     s.$('#pdfImg').onclick = async () => {
       s.$('#pdfBody').innerHTML = loaderHtml(tt('Menukaart maken…'));
@@ -588,20 +686,9 @@ ${blocks.join('\n\n---\n\n')}
     if (s.$('#pdfBook')) s.$('#pdfBook').onclick = async () => {
       s.$('#pdfBody').innerHTML = `<div id="pdfWait">${loaderHtml(tt('Pdf maken…'))}</div>`;
       try {
-        // Ingrediënten omgerekend naar het aantal personen van het menu (het recept zelf blijft zoals het is)
-        const tmp = document.createElement('div');
-        const scaled = r => { const base = Math.max(1, +r.servings || 1), f = (+m.persons || base) / base;
-          if (f === 1) return r;
-          const ing = String(r.ingredients || '').split('\n').map(l => { if (/^\s*#/.test(l) || !l.trim()) return l; tmp.innerHTML = scaleLine(l.trim(), f); return tmp.textContent; }).join('\n');
-          return { ...r, servings: +m.persons, ingredients: ing }; };
         const list = courses.flatMap(c => dishes.filter(d => d.course === c && !d.r.item).map(d => d.r));
-        // Per recept een deellink voor de QR-code (ingelogd); anders verwijst de code naar Ricetta zelf
-        const urls = {};
-        if (loggedIn()) await Promise.all(list.map(async r => { try { const { token } = await Sync.call('link_create', { recipe: r }); urls[r.id] = `${APP_URL()}#/deel/${token}`; } catch { /* dan de app zelf */ } }));
-        const blob = await RecipePdf.book({ ...m, dateText: fmtDate(m.date) }, groups(), list.map(scaled), {
-          from: Sync.status().user?.name || '', urlOf: r => urls[r.id] || APP_URL(), placeholderOf: r => placeholder(r.id),
-          onStep: (i, n) => { const w = s.$('#pdfWait'); if (w) w.innerHTML = loaderHtml(`Recept ${i} van ${n}…`); },
-        });
+        const { recipes, opts } = await forPdf(list.map(r => ({ r, persons: m.persons })), s);
+        const blob = await RecipePdf.book({ ...m, dateText: fmtDate(m.date) }, groups(), recipes, opts);
         ready(blob, `menu-${slug}-recepten.pdf`, tt('De pdf van <strong>{t}</strong> is klaar: de menukaart met alle {n} recepten ({k} kB).', { t: esc(m.title), n: list.length, k: Math.max(1, Math.round(blob.size / 1024)) }));
       } catch (err) { fail(err); }
     };
@@ -651,6 +738,7 @@ ${blocks.join('\n\n---\n\n')}
   }
 
   async function renderEdit(view, id) {
+    if (Weeks.isWeek(id)) { location.replace(`#/menu/${encodeURIComponent(id)}`); return; }   // een week pas je op de pagina zelf aan
     const seq = routeSeq;
     document.body.dataset.page = 'menus';
     const m = await DB.get(id);
@@ -865,5 +953,5 @@ ${blocks.join('\n\n---\n\n')}
     if (wide) { view.querySelector('#meQ').oninput = drawPanel; setTimeout(() => dragHint(view), 500); }
   }
 
-  return { create, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter };
+  return { create, openNew, renderList, renderMenu, renderEdit, openAddSheet, MENU_ICON, MENU_PLUS, KINDS, easter, shopSheet, showFile, forPdf };
 })();

@@ -647,13 +647,14 @@ const Weeks = (() => {
     const opt = (id, icon, label, tag = 'button type="button"') => `<${tag} class="share-opt" id="${id}"><span class="share-ic">${icon}</span><span class="share-lb">${label}</span></${tag.split(' ')[0]}>`;
     const name = title(w), text = asText(w), slug = name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase(), recipes = allEntries(w).some(x => x.r);
     const s = openAccSheet(`<div class="sheet-head"><h3>${tt('{t} delen', { t: esc(name) })}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
-      <div id="pdfBody"><div class="share-opts">
+      <div id="pdfBody">${loggedIn() ? sendBoxHtml() : ''}<div class="share-opts">
         ${opt('wsWa', ICONS.whatsapp, 'WhatsApp', `a href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener"`)}
         ${opt('wsImg', PICTURE, tt('Foto'))}
         ${opt('wsPdf', ICONS.pdf, tt('Pdf met QR-code'))}
         ${opt('wsCopy', ICONS.copy, tt('Kopieer tekst'))}
         ${navigator.share ? opt('wsMore', ICONS.share, tt('Meer')) : ''}</div></div>`, tt('{t} delen', { t: name }));
     s.el.querySelector('.sheet').classList.add('share-menu'); sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
+    if (loggedIn()) bindSendBox(s, async (to, message) => Sync.call('send_week', { to, message, ...await packWeek(w) }));
     const y = toDate(endOf(w)).getFullYear(), body = s.$('#pdfBody'), from = Sync.status().user?.name || '';
     const data = () => ({ title: name, sub: `${range(w.start)} ${y}`, days: w.days.map((d, i) => { const t = toDate(addDays(w.start, i));
       return { name: loc(t, { weekday: 'long' }), date: loc(t, { day: 'numeric', month: 'short' }).replace('.', ''), persons: d.persons, dishes: entries(d).map(x => ({ title: x.title, img: x.img })) }; }) });
@@ -679,6 +680,72 @@ const Weeks = (() => {
       s.$('#wpWeek').onclick = () => pdf(false); s.$('#wpAll').onclick = () => pdf(true);
     };
   }
+  // Een week om te versturen: de recepten apart (elk één keer), zonder eigen notities. Bij veel grote foto's gaan die kleiner mee.
+  async function packWeek(w) {
+    const recipes = [], pos = new Map();
+    const days = w.days.map(d => ({ persons: d.persons, dishes: entries(d).map(x => {
+      if (!x.r) return { title: x.title, photo: okPhoto(dishes.get(x.key)?.photo) };
+      if (!pos.has(x.key)) { pos.set(x.key, recipes.length); const r = { ...x.r }; ['id', 'links', 'favorite', 'shared', 'starter', 'notes', 'thumb', 'thumbS', 'thumbV', '_inboxId', 'updatedAt'].forEach(k => delete r[k]); recipes.push(r); }
+      return { r: pos.get(x.key) };
+    }) }));
+    const pack = { week: { start: w.start, persons: w.persons, days }, recipes }, all = [...recipes, ...days.flatMap(d => d.dishes)];
+    for (const max of [900, 600]) {
+      if (JSON.stringify(pack).length < 4e6) break;
+      for (const x of all) if (x.photo) try { const p = await resizeImage(x.photo, max); if (p.length < x.photo.length) x.photo = p; } catch { /* dan de foto zoals hij is */ }
+    }
+    return pack;
+  }
+  /* ---------- Een week van iemand anders: bekijken en als eigen kopie bewaren ---------- */
+  // Wat binnenkomt eerst nalopen: geldige datum, zeven dagen, alleen gerechten die er echt bij zitten
+  function readReceived(data) {
+    const w = clean({ ...(data.week || {}), days: (Array.isArray(data.week?.days) ? data.week.days : []).map(d => ({ persons: d?.persons, dishes: [] })) }), recipes = Array.isArray(data.recipes) ? data.recipes : [];
+    const list = w.days.map((d, i) => { const l = data.week?.days?.[i]?.dishes; return (Array.isArray(l) ? l : []).map(x => {
+      const r = x && Number.isInteger(x.r) ? recipes[x.r] : null;
+      if (r && String(r.title || '').trim()) return { n: x.r, r, title: String(r.title), img: okPhoto(r.photo) };
+      const t = x && x.r === undefined ? String(x.title || '').trim() : ''; return t && { title: t, photo: okPhoto(x.photo), img: okPhoto(x.photo) };
+    }).filter(Boolean); });
+    return { w, list };
+  }
+  const receivedTitle = data => { const { w } = readReceived(data); return `${title(w)}, ${range(w.start)}`; };
+  async function renderReceived(view, item) {
+    const seq = routeSeq, { w, list } = readReceived(item.data), from = String(item.data.from?.name || ''), weeks = await all(); if (isStale(seq)) return;
+    const n = new Set(list.flat().filter(x => x.r).map(x => x.n)).size;
+    document.body.dataset.page = 'menus';
+    setHeader({ title: title(w), back: true, timer: false, actions: `${accBtnHtml()}` });
+    view.innerHTML = `<div class="mm-solo"><div class="mm-main wk wk-in"><div class="mm-head"><div class="mm-ht"><h1>${esc(title(w))}</h1><p>${esc(range(w.start))}${from ? ` · ${esc(tt('van {n}', { n: from }))}` : ''}</p></div></div>
+      ${item.data.message ? `<p class="wk-msg">“${esc(item.data.message)}”</p>` : ''}
+      <p class="acc-sheet-text">${tt('Je krijgt een eigen kopie. Wat jij verandert, ziet de ander niet.')}${n ? ` ${tn(n, 'Er komt {n} recept bij je eigen recepten, als je het nog niet hebt.', 'Er komen {n} recepten bij je eigen recepten, als je ze nog niet hebt.')}` : ''}</p>
+      ${weeks.some(x => overlaps(x, w.start)) ? `<p class="acc-sheet-text wk-note">${tt('Je hebt al een week in deze periode.')} ${tt('Na het bewaren kun je een andere begindatum kiezen met het potlood.')}</p>` : ''}
+      <button type="button" class="btn" id="wrSave">${tt('Bewaar in mijn weken')}</button><button type="button" class="wk-del" id="wrDrop">${tt('Weggooien')}</button>
+      <div class="wk-rows">${list.map((es, i) => { const d = toDate(addDays(w.start, i)); return `<div class="wk-row"><div class="wk-rb"><span class="wk-d"><i>${esc(short(d))}</i> ${d.getDate()}</span>
+        ${es.length ? `<span class="wk-ph${es.length > 1 ? ' two' : ''}">${es.slice(0, 2).map(x => `<img src="${esc(x.img || placeholder(x.title))}" alt="" loading="lazy">`).join('')}</span><span class="wk-t">${es.map(x => `<b>${esc(x.title)}</b>`).join('')}</span><span class="wk-p">${ICONS.people} ${w.days[i].persons}</span>` : `<span class="wk-t"><small>${tt('Nog niets gepland')}</small></span>`}</div></div>`; }).join('')}</div></div></div>`;
+    const save = view.querySelector('#wrSave');
+    save.onclick = async () => {
+      if (save.disabled) return; save.disabled = true;
+      try { const id = await saveReceived(item.id, w, list, from); await Importer.dropInbox(item.id); toast(tt('Bewaard in je weken')); location.hash = hashOf(id, true); }
+      catch (err) { save.disabled = false; toast(err.message); }
+    };
+    view.querySelector('#wrDrop').onclick = async () => { if (!confirm(tt('{t} weggooien?', { t: title(w) }))) return; await Importer.dropInbox(item.id); location.hash = '#/'; };
+  }
+  // Vaste id per ontvangen week: twee keer tikken, of op iPhone en iPad tegelijk bewaren, geeft één week
+  async function saveReceived(inboxId, w, list, from) {
+    const id = `${PRE}ontvangen-${inboxId}`, old = await DB.get(id); if (old && !old.deleted) return id;
+    await all(); const own = new Map(), same2 = (a, b) => ['title', 'ingredients', 'steps'].every(k => String(a[k] || '').trim() === String(b[k] || '').trim());
+    const days = [];
+    for (const [i, es] of list.entries()) { const out = [];
+      for (const x of es) {
+        if (x.r) {
+          if (!own.has(x.n)) { const have = state.recipes.find(r => same2(r, x.r)); if (have) own.set(x.n, have.id); else { const c = copyOf(x.r, from); await DB.put(c); state.recipes.push(c); own.set(x.n, c.id); } }
+          if (!out.some(y => y.id === own.get(x.n))) out.push({ id: own.get(x.n) });
+        } else {
+          let d = [...dishes.values()].find(y => searchKey(y.title) === searchKey(x.title));
+          if (!d) { d = { id: DISH + uid(), type: 'dish', title: x.title, photo: x.photo, usedAt: Date.now() }; await DB.put(d); dishes.set(d.id, d); }
+          if (!out.some(y => y.dish === d.id)) out.push({ dish: d.id, title: d.title });
+        } }
+      days.push({ id: uid(), persons: w.days[i].persons, dishes: out }); }
+    await DB.put({ id, type: 'week', start: w.start, persons: w.persons, days, later: [], fromUser: from, createdAt: Date.now() });
+    await loadRecipes(); return id;
+  }
   const PICTURE = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4.5 17l4.5-4 3 2.5 3.5-4 4.5 5"/></svg>';
 
   /* ---------- Alle boodschappen van de week in één keer ---------- */
@@ -701,5 +768,5 @@ const Weeks = (() => {
     location.hash = `#/r/${encodeURIComponent(id)}`;
   }
 
-  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, todayHtml, bindToday, remote, closeOnLeave, ignoreDouble };
+  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, remote, closeOnLeave, ignoreDouble };
 })();

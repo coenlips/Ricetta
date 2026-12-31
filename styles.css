@@ -4087,3 +4087,8 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .wk-copy small { font-size: 14px; color: var(--muted); }
 .wk-copy .wk-mini { justify-content: flex-start; gap: 6px; margin-top: 10px; }
 .wk-mini img { flex: 0 1 38px; min-width: 0; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+
+/* Weekplanning: een week van iemand anders */
+.wk-in .wk-t small { color: var(--muted); font: inherit; font-size: 15px; text-transform: none; letter-spacing: 0; }
+.wk-in .wk-rows { margin-top: 10px; }
+.wk-msg { margin: 14px 0; font-size: 17px; font-style: italic; overflow-wrap: anywhere; }

@@ -830,7 +830,7 @@ const Importer = (() => {
     if (Sync.status().state !== 'on') { inbox = []; renderBanner(); return inbox; }
     if (maxAge && Date.now() - lastCheck < maxAge) { renderBanner(); return inbox; }
     lastCheck = Date.now();
-    try { inbox = await Sync.call('inbox_list', { v: 2 }); } catch { /* volgende keer opnieuw */ }
+    try { inbox = await Sync.call('inbox_list', { v: 3 }); } catch { /* volgende keer opnieuw */ }
     // Boodschappen uit de Paklijst: meteen op het lijstje Vakantie zetten (of er weer af halen)
     const shop = inbox.filter(x => x.data && x.data.kind === 'shopping');
     if (shop.length) {
@@ -848,12 +848,13 @@ const Importer = (() => {
     el.hidden = !inbox.length;
     if (!inbox.length) return;
     const first = inbox[0].data || {};
-    if (first.kind === 'recipe') {   // recept van een andere gebruiker
+    if (first.kind === 'recipe' || first.kind === 'week') {   // recept of weekplanning van een andere gebruiker
+      const week = first.kind === 'week';
       el.innerHTML = `
         <div class="acc-avatar inbox-av" aria-hidden="true">${esc((first.from?.name || '?').charAt(0).toUpperCase())}</div>
-        <div class="inbox-text"><strong>${tt('{n} stuurde je een recept', { n: esc(first.from?.name || tt('Iemand')) })}${inbox.length > 1 ? ` <span class="req-count">+${inbox.length - 1}</span>` : ''}</strong>
-          <small>${esc(oneLine(first.title || ''))}${first.message ? ` · “${esc(first.message)}”` : ''}</small></div>
-        <a class="btn small" href="#/ontvangen/${inbox[0].id}">Bekijken</a>`;
+        <div class="inbox-text"><strong>${tt(week ? '{n} stuurde je een weekplanning' : '{n} stuurde je een recept', { n: esc(first.from?.name || tt('Iemand')) })}${inbox.length > 1 ? ` <span class="req-count">+${inbox.length - 1}</span>` : ''}</strong>
+          <small>${esc(week ? Weeks.receivedTitle(first) : oneLine(first.title || ''))}${first.message ? ` · “${esc(first.message)}”` : ''}</small></div>
+        <a class="btn small" href="#/ontvangen/${inbox[0].id}">${tt('Bekijken')}</a>`;
       return;
     }
     el.innerHTML = `

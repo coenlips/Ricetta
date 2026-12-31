@@ -435,6 +435,28 @@ function inbox_count(int $userId, bool $shopping): int {
     return (int) $st->fetchColumn();
 }
 
+// Een recept of week in het postvak van anderen leggen. Alleen bij mensen die je kent, hooguit 20 per keer en 50 per dag.
+// Geeft de namen terug van wie het heeft gekregen.
+function inbox_send(array $u, $to, string $json): array {
+    $sent = [];
+    $to_ids = array_values(array_intersect(array_unique(array_map('intval', array_filter((array) $to, 'is_scalar'))), contact_ids($u)));
+    if (count($to_ids) > 20) fail(400, L('Je kunt een recept naar hooguit 20 mensen tegelijk sturen.'));
+    $st = db()->prepare('SELECT COUNT(*) FROM recepten_sends WHERE from_id = ? AND at > ?');
+    $st->execute([$u['id'], now_ms() - 86400 * 1000]);
+    if ($to_ids && (int) $st->fetchColumn() + count($to_ids) > 50) fail(429, L('Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens.'));
+    $find = db()->prepare('SELECT id, name, accept_send FROM recepten_users WHERE id = ?');
+    foreach ($to_ids as $id) {
+        $find->execute([$id]);
+        $t = $find->fetch();
+        if (!$t || !$t['accept_send']) continue;
+        if (inbox_count($id, false) >= 50) continue;
+        db()->prepare('INSERT INTO recepten_inbox (user_id, created_at, data) VALUES (?, ?, ?)')->execute([$id, now_ms(), $json]);
+        db()->prepare('INSERT INTO recepten_sends (from_id, to_id, at) VALUES (?, ?, ?)')->execute([$u['id'], $id, now_ms()]);
+        $sent[] = $t['name'];
+    }
+    return $sent;
+}
+
 // Aantal boodschappen dat nog open staat (op het standaardlijstje + nog in het postvak). Wat naar het lijstje Vakantie gaat (v 2) telt niet mee.
 function shop_badge(int $userId): int {
     $pdo = db();
@@ -2509,24 +2531,49 @@ switch ($action) {
         $data = ['kind' => 'recipe', 'from' => ['id' => (int) $u['id'], 'name' => $u['name']], 'message' => $msg, 'recipe' => $r, 'title' => $r['title']];
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         if (strlen($json) > 6 * 1024 * 1024) fail(413, 'Dit recept is te groot om te versturen (te grote foto).');
-        $sent = [];
-        // Alleen naar mensen die je kent, hooguit 20 per keer en 50 per dag
-        $to_ids = array_values(array_intersect(array_unique(array_map('intval', array_filter((array) ($b['to'] ?? []), 'is_scalar'))), contact_ids($u)));
-        if (count($to_ids) > 20) fail(400, L('Je kunt een recept naar hooguit 20 mensen tegelijk sturen.'));
-        $st = db()->prepare('SELECT COUNT(*) FROM recepten_sends WHERE from_id = ? AND at > ?');
-        $st->execute([$u['id'], now_ms() - 86400 * 1000]);
-        if ($to_ids && (int) $st->fetchColumn() + count($to_ids) > 50) fail(429, L('Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens.'));
-        $find = db()->prepare('SELECT id, name, accept_send FROM recepten_users WHERE id = ?');
-        foreach ($to_ids as $to) {
-            $find->execute([$to]);
-            $t = $find->fetch();
-            if (!$t || !$t['accept_send']) continue;
-            if (inbox_count($to, false) >= 50) continue;
-            db()->prepare('INSERT INTO recepten_inbox (user_id, created_at, data) VALUES (?, ?, ?)')->execute([$to, now_ms(), $json]);
-            db()->prepare('INSERT INTO recepten_sends (from_id, to_id, at) VALUES (?, ?, ?)')->execute([$u['id'], $to, now_ms()]);
-            $sent[] = $t['name'];
-        }
+        $sent = inbox_send($u, $b['to'] ?? [], $json);
         if (!$sent) fail(400, 'Het recept kon niet worden verstuurd. Misschien ontvangt deze persoon geen recepten.');
+        out(['sent' => $sent]);
+    }
+
+    // Een week uit de weekplanning naar anderen sturen, met de recepten erbij: zij krijgen een eigen kopie als ze hem bewaren.
+    // week: { start, persons, days: 7 × { persons, dishes: [{ r: nummer in recipes } of { title, photo }] } }
+    case 'send_week': {
+        $u = require_user();
+        $b = body();
+        $w = is_array($b['week'] ?? null) ? $b['week'] : [];
+        $start = is_string($w['start'] ?? null) ? $w['start'] : '';
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $start, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) fail(400, L('Geen week ontvangen.'));
+        $persons = fn($v) => is_numeric($v) ? max(1, min(99, (int) $v)) : 4;
+        $src = array_values(array_slice((array) ($b['recipes'] ?? []), 0, 100));
+        $recipes = []; $pos = []; $days = []; $n = 0;
+        for ($i = 0; $i < 7; $i++) {
+            $d = is_array($w['days'][$i] ?? null) ? $w['days'][$i] : [];
+            $dishes = [];
+            foreach (array_slice((array) ($d['dishes'] ?? []), 0, 30) as $x) {
+                if (!is_array($x)) continue;
+                if (is_int($x['r'] ?? null)) {   // alleen recepten die echt in de week staan gaan mee
+                    $k = $x['r']; $r = $src[$k] ?? null;
+                    if (!isset($pos[$k])) {
+                        if (!is_array($r) || !is_string($r['title'] ?? null) || trim($r['title']) === '') continue;
+                        unset($r['links'], $r['favorite'], $r['shared'], $r['starter'], $r['notes'], $r['_inboxId'], $r['thumb'], $r['thumbS'], $r['thumbV']);
+                        $pos[$k] = count($recipes);
+                        $recipes[] = clean_recipe_images($r);
+                    }
+                    $dishes[] = ['r' => $pos[$k]]; $n++;
+                } elseif (is_string($x['title'] ?? null) && ($t = mb_substr(trim(preg_replace('/\s+/u', ' ', $x['title']) ?? ''), 0, 80)) !== '') {
+                    $dishes[] = ['title' => $t, 'photo' => real_image($x['photo'] ?? '')]; $n++;
+                }
+            }
+            $days[] = ['persons' => $persons($d['persons'] ?? null), 'dishes' => $dishes];
+        }
+        if (!$n) fail(400, L('Geen week ontvangen.'));
+        $msg = mb_substr(trim(preg_replace('/\s+/u', ' ', is_string($b['message'] ?? null) ? $b['message'] : '') ?? ''), 0, 200);
+        $json = json_encode(['kind' => 'week', 'from' => ['id' => (int) $u['id'], 'name' => $u['name']], 'message' => $msg,
+            'week' => ['start' => $start, 'persons' => $persons($w['persons'] ?? null), 'days' => $days], 'recipes' => $recipes], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        if (!is_string($json) || strlen($json) > 6 * 1024 * 1024) fail(413, L('Deze week is te groot om te versturen (te grote foto’s).'));
+        $sent = inbox_send($u, $b['to'] ?? [], $json);
+        if (!$sent) fail(400, L('De week kon niet worden verstuurd. Misschien ontvangt deze persoon geen recepten.'));
         out(['sent' => $sent]);
     }
 
@@ -2837,6 +2884,8 @@ switch ($action) {
         $rows = array_map(fn($r) => ['id' => (int) $r['id'], 'created_at' => (int) $r['created_at'], 'data' => json_decode($r['data'], true)], $st->fetchAll());
         // Een oudere app kent weghalen en het lijstje Vakantie niet: die regels blijven liggen tot de app is bijgewerkt
         if ((int) (body()['v'] ?? 1) < 2) $rows = array_values(array_filter($rows, fn($r) => ($r['data']['v'] ?? 1) !== 2));
+        // Net zo voor een gestuurde week (vanaf v 3)
+        if ((int) (body()['v'] ?? 1) < 3) $rows = array_values(array_filter($rows, fn($r) => ($r['data']['kind'] ?? '') !== 'week'));
         out($rows);
     }
 
@@ -3046,6 +3095,9 @@ function en_texts(): array {
         "Je hebt vandaag al veel video’s opgehaald. Probeer het morgen nog eens, of plak de tekst." => "You've already fetched a lot of videos today. Try again tomorrow, or paste the text.",
         "Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens." => "You've already made a lot of invitations today. Try again tomorrow.",
         "Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens." => "You've already sent a lot of recipes today. Try again tomorrow.",
+        "Geen week ontvangen." => "No week received.",
+        "Deze week is te groot om te versturen (te grote foto’s)." => "This week is too large to send (photos too big).",
+        "De week kon niet worden verstuurd. Misschien ontvangt deze persoon geen recepten." => "The week couldn't be sent. Maybe this person doesn't receive recipes.",
         "Meldingen werken op dit toestel." => "Notifications work on this device.",
     ];
 }

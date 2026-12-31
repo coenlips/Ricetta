@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.87.0 · 31 december 2026';
+const APP_VERSION = '1.88.0 · 31 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3430,6 +3430,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.88.0', date: '31 december 2026', sections: [{ items: [
+    'Stuur je weekplanning naar iemand in Ricetta: tik bij je week op delen en kies een naam. De ander krijgt een eigen kopie, met de recepten erbij.',
+  ] }] },
   { v: '1.87.0', date: '31 december 2026', sections: [{ items: [
     'Nieuw: een weekplanning. Tik bij Menu’s op de plusknop, kies <b>Weekplanning</b> en kies per dag een of meer gerechten en het aantal porties. Je aantal porties wordt onthouden voor je volgende week.',
     'Eet je iets zonder recept, zoals pizza? Voeg dan alleen een naam en een foto toe. Je kunt het elke week opnieuw kiezen.',
@@ -5035,9 +5038,13 @@ function openStarterPicker(onDone) {
   draw();
 }
 
-async function saveCopy(src, fromName) {
+function copyOf(src, fromName) {
   const copy = { ...src, id: uid(), shared: true, starter: false, links: [], favorite: false, fromUser: fromName, createdAt: Date.now() };
   delete copy.updatedAt; delete copy._inboxId; delete copy.thumb; delete copy.thumbS; delete copy.thumbV;
+  return copy;
+}
+async function saveCopy(src, fromName) {
+  const copy = copyOf(src, fromName);
   await DB.put(copy);
   await loadRecipes();
   return copy;
@@ -5340,13 +5347,7 @@ async function openShareSheet(r, servings, factor) {
   const opt = (id, icon, label, tag = 'button type="button"') => `<${tag} class="share-opt" id="${id}"><span class="share-ic">${icon}</span><span class="share-lb">${label}</span></${tag.split(' ')[0]}>`;
   const s = openAccSheet(`
     <div class="sheet-head"><h3>${tt('Recept delen')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
-    <div id="sendPicker"><p class="people-none">${tt('Laden…')}</p></div>
-    <div id="sendBox" hidden>
-      <input class="msg-in" id="sendMsg" maxlength="200" placeholder="${tt('Berichtje (mag leeg blijven)')}" aria-label="${tt('Berichtje (mag leeg blijven)')}">
-      <p class="sync-msg" id="sendErr" hidden></p>
-      <button class="btn" id="sendBtn"></button>
-    </div>
-    <p class="people-head share-other">${tt('Op een andere manier')}</p>
+    ${sendBoxHtml()}
     <div class="share-opts">
       ${opt('waShare', ICONS.whatsapp, 'WhatsApp', 'a href="https://wa.me/" target="_blank" rel="noopener"')}
       ${opt('mailShare', ICONS.mail, tt('Mail'), 'a href="mailto:"')}
@@ -5447,6 +5448,21 @@ async function openShareSheet(r, servings, factor) {
       } catch (err) { toast(err.message); }
     };
   }).catch(() => {});
+  bindSendBox(s, (to, message) => {
+    const recipe = { ...r };
+    delete recipe.links; delete recipe.favorite; delete recipe.shared; delete recipe._inboxId; delete recipe.updatedAt;
+    return Sync.call('send_recipe', { to, recipe, message });
+  });
+}
+// Bovenaan het deelmenu van een recept en van een week: naar iemand in Ricetta sturen. send(personen, berichtje) doet het versturen.
+const sendBoxHtml = () => `<div id="sendPicker"><p class="people-none">${tt('Laden…')}</p></div>
+    <div id="sendBox" hidden>
+      <input class="msg-in" id="sendMsg" maxlength="200" placeholder="${tt('Berichtje (mag leeg blijven)')}" aria-label="${tt('Berichtje (mag leeg blijven)')}">
+      <p class="sync-msg" id="sendErr" hidden></p>
+      <button class="btn" id="sendBtn"></button>
+    </div>
+    <p class="people-head share-other">${tt('Op een andere manier')}</p>`;
+async function bindSendBox(s, send) {
   const selected = new Set();
   let people = [];
   const btn = s.$('#sendBtn');
@@ -5455,22 +5471,21 @@ async function openShareSheet(r, servings, factor) {
     s.$('#sendBox').hidden = btn.disabled = !names.length;
     btn.textContent = tt('Stuur naar {w}', { w: names.length > 2 ? tt('{n} mensen', { n: names.length }) : names.join(tt(' en ')) });
   };
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = tt('Versturen…');
+    try {
+      const res = await send([...selected], s.$('#sendMsg').value.trim());
+      s.close();
+      toast(tt('Verstuurd naar {w}', { w: res.sent.join(tt(' en ')) }));
+    } catch (err) { const m = s.$('#sendErr'); if (!m) { toast(shareErr(err)); return; } m.hidden = false; m.textContent = shareErr(err); update(); }
+  };
+  const box = s.$('#sendPicker');
   try {
     const d = await loadPeople();
     people = d.people;
-    if (!s.el.isConnected) return;
-    peopleRow(s.$('#sendPicker'), { people, top: d.top, selected, disabled: p => p.accept ? '' : tt('ontvangt geen recepten'), onChange: update, invites: d.invites });
-  } catch (err) { s.$('#sendPicker').innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; }
-  btn.onclick = async () => {
-    btn.disabled = true; btn.textContent = tt('Versturen…');
-    const recipe = { ...r };
-    delete recipe.links; delete recipe.favorite; delete recipe.shared; delete recipe._inboxId; delete recipe.updatedAt;
-    try {
-      const res = await Sync.call('send_recipe', { to: [...selected], recipe, message: s.$('#sendMsg').value.trim() });
-      s.close();
-      toast(tt('Verstuurd naar {w}', { w: res.sent.join(tt(' en ')) }));
-    } catch (err) { const m = s.$('#sendErr'); m.hidden = false; m.textContent = shareErr(err); update(); }
-  };
+    if (!s.el.isConnected || !box.isConnected) return;
+    peopleRow(box, { people, top: d.top, selected, disabled: p => p.accept ? '' : tt('ontvangt geen recepten'), onChange: update, invites: d.invites });
+  } catch (err) { box.innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; }
 }
 
 /* Ontvangen recept bekijken: '#/ontvangen/<postvak-id>' */
@@ -5479,6 +5494,7 @@ async function renderReceived(inboxId) {
   let item = Importer.inboxItem(inboxId);
   if (!item) { await Importer.checkInbox(); item = Importer.inboxItem(inboxId); }
   if (isStale(seq)) return;
+  if (item && item.data.kind === 'week') return Weeks.renderReceived(document.querySelector('#view'), item);
   if (!item || item.data.kind !== 'recipe') { location.hash = '#/'; return; }
   const d = item.data;
   return renderDetail(null, {

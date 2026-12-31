@@ -604,7 +604,7 @@ ${blocks.join('\n\n---\n\n')}
         if (!rs.length) return '';
         return `<div class="shop-group">
           <div class="shop-head mx-shop-head"><span class="mx-shop-title">${o.days && !gr.sub ? `<small class="wk-sd">${esc(gr.course)}</small>` : ''}<b>${esc(gr.title)}</b>${gr.sub ? `<small>${esc(gr.sub)}</small>` : ''}${gr.item ? `<small>${tt('Zonder recept')}</small>` : ''}${gr.was ? `<small>${tt('Al op je lijst gezet')}</small>` : ''}</span>
-            ${gr.item && !gr.count ? '' : `<span class="stepper shop-stepper" aria-label="${gr.item ? tt('Aantal') : tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${gr.item ? tt('Minder') : tt('Minder porties')}">−</button><span>${gr.item ? '' : ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${gr.item ? tt('Meer') : tt('Meer porties')}">+</button></span>`}</div>
+            ${gr.item && !gr.count ? '' : `<span class="stepper shop-stepper" aria-label="${gr.item ? tt('Aantal') : tt('Aantal porties')}"><button type="button" data-min="${esc(gr.g)}" aria-label="${gr.item ? tt('Minder') : tt('Minder porties')}">−</button><span>${ICONS.people} ${gr.serv}</span><button type="button" data-plus="${esc(gr.g)}" aria-label="${gr.item ? tt('Meer') : tt('Meer porties')}">+</button></span>`}</div>
           ${rs.map(x => `<button type="button" class="shop-row${x.buy ? ' on' : ''}" data-k="${esc(x.key)}" role="checkbox" aria-checked="${x.buy}">
             <span class="tick" aria-hidden="true">${x.buy ? '✓' : ''}</span><span class="shop-text"><span class="shop-name">${esc(textOf(x))}</span>${x.home && !x.buy ? `<small>${tt('meestal in huis')}</small>` : ''}</span></button>`).join('')}
         </div>`;

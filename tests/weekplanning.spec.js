@@ -353,3 +353,15 @@ test('dubbel tikken op het potlood van een week laat het venster openstaan', asy
   await page.mouse.click(x, y); await page.waitForTimeout(250); await page.mouse.click(x, y); await page.waitForTimeout(500);
   await expect(page.locator('#wkDel')).toBeVisible();
 });
+
+test('boodschappen van de week: ook bij een gerecht zonder recept staan poppetjes bij het aantal', async ({ page }) => {
+  await openApp(page, { recipes: 3 });
+  await page.evaluate(async () => { const s = new Date(); const start = `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, '0')}-${String(s.getDate()).padStart(2, '0')}`;
+    await DB.put({ id: '__dish-p', type: 'dish', title: 'Pizza', photo: '' });
+    await DB.put({ id: '__week-p', type: 'week', start, persons: 4, createdAt: 1, later: [], days: Array.from({ length: 7 }, (_, i) => ({ id: 'd' + i, persons: 4, dishes: i === 0 ? [{ id: 'x0' }] : i === 1 ? [{ dish: '__dish-p', title: 'Pizza' }] : [] })) });
+    location.hash = '#/menu/__week-p'; });
+  if (await page.locator('.wk-turn button').isVisible({ timeout: 1500 }).catch(() => false)) await page.click('.wk-turn button');
+  await page.locator('[data-wkshop]').first().click(); await page.waitForTimeout(450);
+  await expect(page.locator('.sheet .shop-stepper')).toHaveCount(2); await expect(page.locator('.sheet .shop-stepper span svg')).toHaveCount(2);
+  if (process.env.SHOTS) await page.locator('.sheet .shop-stepper').last().scrollIntoViewIfNeeded().then(() => page.screenshot({ path: process.env.SHOTS + '/poppetjes.png' }));
+});

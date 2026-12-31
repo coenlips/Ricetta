@@ -530,6 +530,29 @@ test('kookstand: twee keer tikken op het terugpijltje blijft bij het recept', as
   noErrors(errors);
 });
 
+test('kookstand op de iPhone: lopende wekkers staan nooit over de portieknoppen; past het niet, dan een eigen regel', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/r/x1'; });
+  await page.locator('body > .cook-fab').click();
+  const measure = () => page.evaluate(() => {
+    const box = e => e.getBoundingClientRect(), vis = e => box(e).width > 0;
+    const timers = [...document.querySelectorAll('.topbar .timer')].filter(vis).map(box);
+    const knobs = [...document.querySelectorAll('#cookTabs > *')].filter(vis).map(box);
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return { timers: timers.length, overlap: timers.some(t => knobs.some(k => hit(t, k))), sameRow: timers.every(t => t.top < knobs[0].bottom && t.bottom > knobs[0].top),
+      out: [...timers, ...knobs].some(r => r.left < 0 || r.right > innerWidth), under: box(document.querySelector('#cookSwitch')).top >= Math.max(...timers.map(t => t.bottom)) };
+  });
+  for (const n of [1, 2]) {
+    await page.evaluate(n => Timers.start(n === 1 ? 180 : 5, 'W' + n), n);
+    for (const width of [320, 360, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 700 }); await page.waitForTimeout(150);
+      // één wekker past vanaf 375 naast de knoppen; met twee wekkers komt er een regel bij
+      expect({ width, ...await measure() }).toEqual({ width, timers: n, overlap: false, sameRow: n === 1 && width >= 375, out: false, under: true });
+    }
+  }
+  noErrors(errors);
+});
+
 test('vergrootglas: zoekveld krijgt meteen focus, dichtklappen haalt de focus weg', async ({ page }) => {
   const errors = await openApp(page);
   const open = await page.getAttribute('#filterToggle', 'aria-expanded');

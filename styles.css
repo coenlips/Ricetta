@@ -3128,6 +3128,9 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
 @media (max-width: 699px) {
   .topbar .timer-tray { position: static; flex: none; display: flex; gap: 6px; margin: 0 auto 0 4px; pointer-events: auto; z-index: auto; }
   body.cook .topbar .timer-tray { margin-left: 0; top: -2px; }   /* niet de oude plek onder de balk; zelfde hoogte als de koksmuts */
+  /* kookstand: past de wekker niet naast de portieknoppen, dan krijgt hij een eigen regel eronder (nooit over elkaar) */
+  body.cook .topbar { flex-wrap: wrap-reverse; gap: 8px 0; }
+  body.cook .topbar #cookTabs { flex: 0 0 auto; margin-left: auto; }
   .topbar .timer-tray { bottom: auto !important; left: auto !important; right: auto !important; }
   .topbar .timer-tray .timer { border-radius: 999px; padding: 0 2px 0 0; gap: 0; box-shadow: none; height: 34px; }
   .topbar .timer-tray .timer:nth-child(n+3) { display: none; }   /* meer dan twee: alleen de eerste twee */
@@ -3142,6 +3145,11 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 14px)); }
   body.has-timers { padding-bottom: calc(96px + var(--safe-bottom)); }
   /* naast het logo is de titel even breed als zijn tekst, zodat de wekker er direct naast staat */
   body:has(.topbar .timer-tray .timer) .topbar h1 { flex: 0 1 auto !important; margin-right: 0 !important; }
+}
+/* Smallere iPhone (375): knoppen iets dichter bij elkaar, zodat één wekker er nog naast past */
+@media (max-width: 389px) {
+  body.cook .topbar #cookTabs { gap: 4px; }
+  body.cook .cook-tabs .cook-stepper { margin-left: 4px; }
 }
 
 

@@ -142,6 +142,9 @@ test('opnieuw gestart midden in een nieuw diner, en terugvegen tijdens het omzet
   const herstart = async () => { await a.waitForTimeout(450); await a.reload(); await expect(a.locator('#msTitle')).toBeVisible(); await a.evaluate(() => Omgeving.ready); };
   await nieuw(a, 'Samen'); await herstart(); await expect(a.locator('#msShared')).toBeChecked(); const id = await bewaar(a); expect(id).toMatch(/^__om-m-/); expect(await a.evaluate(async id => 'draft' in await DB.get(id), id)).toBe(false);
   await nieuw(a, 'Alleen ik'); await a.locator('.sp-sw').click(); await herstart(); await expect(a.locator('#msShared')).not.toBeChecked(); const eigen = await bewaar(a); expect(eigen).toMatch(/^__menu-/); expect(await a.evaluate(async id => 'draft' in await DB.get(id), eigen)).toBe(false);
+  // Herstart en dan Annuleer: het blijft van jezelf, ook als je later nog eens kijkt
+  await nieuw(a, 'Toch niet'); await herstart(); await a.locator('#mkCancel').click(); await a.locator('.page-fab').click(); await expect(a.locator('#msShared')).not.toBeChecked(); await naarMenus(a); await a.waitForTimeout(300);
+  await a.evaluate(async () => { for (const m of await DB.all()) if (m.title === 'Nieuw menu') await DB.remove(m.id); });
   await sync(a, b); await expect(b.locator('.mm-item')).toHaveCount(1);
   await open_(a, id); await a.locator('.page-fab').click(); await a.locator('.sp-sw').click();
   await a.route('**/api.php?action=omg_*', async r => { await new Promise(f => setTimeout(f, 700)); r.continue(); });

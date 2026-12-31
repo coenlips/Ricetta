@@ -841,7 +841,7 @@ ${blocks.join('\n\n---\n\n')}
     $('#mkCancel').onclick = async () => {
       if (busy) return; ed.stop(); clearTimeout(timer);
       if (isNew) { await DB.remove(m.id); location.hash = '#/menus'; return; }
-      await store(orig); location.hash = `#/menu/${encodeURIComponent(m.id)}`;
+      delete orig.draft; await store(orig); location.hash = `#/menu/${encodeURIComponent(m.id)}`;
     };
     const shareHtml = () => { const env = Plannen.plan(); if (!env) return '';
       return Plannen.mayMove(m) ? `<label class="sp-sw"><span><b>${esc(Plannen.nameOf(env))}</b><small id="msWho">${whoText()}</small></span><span class="switch"><input type="checkbox" id="msShared" role="switch" aria-label="${tt('Samen plannen')}"${shared ? ' checked' : ''}></span></label>`

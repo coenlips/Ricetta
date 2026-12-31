@@ -6186,7 +6186,7 @@ Sync.onRemoteChange = async () => {
   if (page === 'settings') renderCourseSettings();
   Importer.checkInbox();
   if (page === 'boodschappen') Shopping.render(view);
-  if (page === 'menu') await Weeks.remote();
+  if (page === 'menu' || page === 'menus') await Weeks.remote();
   Samen.soon(200);   // misschien is er op een ander toestel een lijst gedeeld
 };
 

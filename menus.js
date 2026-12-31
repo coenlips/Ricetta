@@ -123,10 +123,7 @@ const Menus = (() => {
     const tile = (k, icon, t, sub) => `<button type="button" class="mn-tile" data-kind="${k}"><span class="mn-ic" aria-hidden="true">${icon}</span><b>${t}</b><small>${sub}</small></button>`;
     const s = openAccSheet(`<div class="sheet-head"><h3>${tt('Nieuw menu')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
       <div class="mn-tiles">${tile('diner', MENU_ICON, tt('Diner'), tt('Eén avond, gerechten per gang'))}${tile('week', WEEK_ICON, tt('Weekplanning'), tt('Zeven dagen in één overzicht'))}</div>`, tt('Nieuw menu'));
-    sheetDrag(s); Weeks.closeOnLeave(s);
-    // De tweede tik van dubbel tikken op de plusknop valt op een knop van dit venster: niet meetellen
-    const t0 = Date.now();
-    if (e) s.el.addEventListener('click', x => { if (Date.now() - t0 < 400 && Math.hypot(x.clientX - e.clientX, x.clientY - e.clientY) < 30) { x.stopPropagation(); x.preventDefault(); } }, true);
+    sheetDrag(s); Weeks.closeOnLeave(s); Weeks.ignoreDouble(s, e);
     let done = false;
     s.el.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { if (done) return; done = true; s.close(); b.dataset.kind === 'week' ? Weeks.openDate() : create('anders'); });
   }

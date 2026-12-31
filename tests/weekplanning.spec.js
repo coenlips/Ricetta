@@ -100,7 +100,7 @@ test.describe('iPad staand', () => {
 test('recept openen vanuit een dag: porties en vinkjes van die dag, en terug naar de week', async ({ page }) => {
   const errors = await openApp(page, { recipes: 3 });
   await go(page, '#/menus'); await makeWeek(page);
-  for (const [d, n] of [[0, 1], [2, 3]]) { await page.locator('.wk-row').nth(d).click(); await page.click('.sheet [data-mp="x0"]'); for (let i = 0; i < n; i++) await page.click('#wdPlus'); await close(page); }
+  for (const [d, n] of [[0, 1], [2, 3]]) { await page.locator('.wk-row').nth(d).click(); await page.waitForTimeout(450); await page.click('.sheet [data-mp="x0"]'); for (let i = 0; i < n; i++) await page.click('#wdPlus'); await close(page); }
   const open = async d => { await page.locator('.wk-row').nth(d).click(); await page.click('.wk-pick [data-open]'); await expect(page.locator('.detail-title')).toHaveText('Recept 00'); };
   await open(0);
   await expect(page.locator('.section-head .stepper').first()).toContainText('5');   // één gerecht op die dag: toch de porties van de dag
@@ -294,4 +294,15 @@ test('dubbel tikken op een dag opent het venster en kiest nog niets', async ({ p
   await page.mouse.click(x, y); await page.waitForTimeout(220); await page.mouse.click(x, y); await page.waitForTimeout(400);
   await expect(page.locator('#wdList')).toBeVisible();
   expect((await weeks(page))[0].days[3].dishes).toEqual([]);
+});
+
+test('zelfde dag op twee toestellen tegelijk: beide keuzes blijven, ook als de melding nog niet binnen is', async ({ page }) => {
+  await openApp(page, { recipes: 3 });
+  await go(page, '#/menus'); await makeWeek(page);
+  await page.locator('.wk-row').first().click(); await expect(page.locator('#wdList')).toBeVisible();
+  await page.evaluate(async () => { const w = (await DB.all()).find(x => x.type === 'week'); w.days[0].dishes = [{ id: 'x1' }]; w.days[0].persons = 7; await DB.put(w); });
+  await page.click('.sheet [data-mp="x0"]');
+  await expect(page.locator('.wk-pick')).toHaveText([/Recept 01/, /Recept 00/]);
+  await expect(page.locator('#wdPers')).toHaveText('7');
+  expect((await weeks(page))[0].days[0]).toMatchObject({ persons: 7, dishes: [{ id: 'x1' }, { id: 'x0' }] });
 });

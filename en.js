@@ -14,6 +14,7 @@ const I18N_EN = {
 "Week verwijderen": "Delete week",
 "{t} verwijderen? Je recepten blijven bewaard.": "Delete {t}? Your recipes will be kept.",
 "Week verwijderd": "Week deleted",
+"Deze week is op een ander toestel verwijderd": "This week was deleted on another device",
 "Kies een gerecht": "Choose a dish",
 "en {n} meer": "and {n} more",
 "Naam, bijv. Pizza": "Name, e.g. Pizza",

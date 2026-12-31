@@ -314,9 +314,9 @@ const Menus = (() => {
       view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn') + save, mode);
     } else if (one) {
       setHeader({ title: Weeks.title(w), back: true, timer: false, actions: `${accBtnHtml()}` }); Shopping.updateBadge();
-      const grid = mode === 'grid';   // iPad staand: alles naast de titel, onderin staat de strook met recepten. iPhone: boodschappen als ronde knop, potlood achter de datum
+      const grid = mode === 'grid';   // iPad staand: alles naast de titel, onderin staat de strook met recepten. iPhone: pijltje terug, week, delen en Bewaar op één regel, boodschappen als ronde knop, potlood achter de datum
       if (!grid) document.body.insertAdjacentHTML('beforeend', `<button type="button" class="page-fab" data-wkshop aria-label="${shopL}" title="${shopL}">${ICONS.basketPlus}</button>`);
-      view.innerHTML = `<div class="mm-solo"><div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}${grid ? '' : `<span class="crumb-acts">${share}${save}</span>`}</div>${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') + save : btn('icon-btn'), mode)}</div>`;
+      view.innerHTML = `<div class="mm-solo">${grid ? `<div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}</div>` : ''}${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') + save : btn('icon-btn'), mode, share + save)}</div>`;
     } else {
       setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${accBtnHtml()}` });
       if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn') + save, mode);

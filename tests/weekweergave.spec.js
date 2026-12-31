@@ -397,3 +397,14 @@ for (const w of [320, 390, 820, 1180]) test(`titel van de lijst: Menu's en Weekp
   const m = await t.evaluate(e => ({ over: e.scrollWidth - e.clientWidth, h: e.offsetHeight, fs: parseFloat(getComputedStyle(e).fontSize) }));
   expect(m.over).toBeLessThanOrEqual(0); if (w < 900) expect(m.h).toBeLessThan(m.fs * 1.5); await pic(page, 'titel-' + w);
 });
+
+for (const [w, start] of [[320, '2026-12-31'], [375, '2026-12-31'], [390, '2026-12-31'], [390, '2027-01-04']]) test(`terug, weeknummer, delen en Bewaar op één regel (${w} breed, ${start})`, async ({ page }) => {
+  const errors = await setup(page, { start }); await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(300);
+  const els = ['.wk-top [data-back]', '.wk-top h1', '.wk-top .wk-span', '.wk-top [data-wkshare]', '.wk-top [data-wksave]'], bs = [];
+  for (const s of els) { await expect(page.locator(s)).toHaveCount(1); bs.push(await page.locator(s).boundingBox()); }
+  const mid = b => b.y + b.height / 2;
+  bs.forEach((b, i) => { expect(Math.abs(mid(b) - mid(bs[0]))).toBeLessThan(8); if (i) expect(b.x).toBeGreaterThanOrEqual(bs[i - 1].x + bs[i - 1].width - (i === 1 ? 8 : 0)); });
+  expect(bs[0].x).toBeGreaterThanOrEqual(0); expect(bs[4].x + bs[4].width).toBeLessThanOrEqual(w - 15);
+  await expect(page.locator('.crumb-back:visible')).toHaveCount(0); await pic(page, `regel-${w}-${start}`);
+  await page.locator('.wk-top [data-back]').click(); await expect(page).toHaveURL(/#\/menus$/); expect(errors).toEqual([]);
+});

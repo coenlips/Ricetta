@@ -4136,3 +4136,14 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 
 /* Lange titel van de lijst: op de iPhone op één regel */
 @media (max-width: 699.98px) { .mm-title { font-size: min(38px, 9.6vw); white-space: nowrap; } }
+
+/* Week op de iPhone rechtop: pijltje terug, week, delen en Bewaar op één regel */
+.mm-ht:has(> .wk-top) { flex: 1 1 100%; min-width: 0; }
+.wk-top { gap: 10px; }
+.wk-top h1 { margin: 0; white-space: nowrap; font-size: min(44px, 11.3vw); }
+.wk-top .icon-btn { flex: none; width: 44px; height: 44px; color: var(--accent); }
+.wk-top [data-back] { margin: 0 -6px 0 -14px; }
+.wk-tacts { display: flex; align-items: center; margin-left: auto; flex: none; }
+.wk-tacts svg { width: 22px; height: 22px; }
+.wk-top .wk-save { margin-left: 4px; }
+@media (max-width: 359.98px) { .wk-top { gap: 6px; } .wk-top h1 { font-size: 33px; } .wk-top .wk-save { padding-left: 11px; padding-right: 11px; margin-left: 0; } }

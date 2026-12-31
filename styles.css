@@ -2820,6 +2820,8 @@ body.brand-head .topbar h1::before, .welcome-logo::before {
 .sheet { padding-bottom: calc(20px + var(--safe-bottom) + var(--kb, 0px)); max-height: calc(var(--vv-h, 100dvh) + var(--kb, 0px) - 12px);
   overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; scroll-padding-bottom: calc(var(--kb, 0px) + 16px); }
 .sheet.tall { height: min(calc(88dvh + var(--kb, 0px)), calc(var(--vv-h, 100dvh) + var(--kb, 0px) - 12px)); }
+/* Onder het venster, achter het toetsenbord: zelfde kleur als het venster, ernaast (iPad) gedimd */
+.sheet-under { position: absolute; top: 100%; left: 0; right: 0; height: 100vh; background: linear-gradient(var(--bg), var(--bg)) center / min(100%, 520px) 100% no-repeat, rgb(0 0 0 / .35); }
 /* Hoog venster met een lijst: de lijst loopt door tot de onderrand (geen lege balk); de ruimte voor de thuisbalk zit in de lijst zelf */
 .sheet.tall:has(.pick:last-child) { padding-bottom: var(--kb, 0px); }
 .sheet.tall .pick:last-child { padding-bottom: calc(16px + var(--safe-bottom)); }

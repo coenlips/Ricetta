@@ -148,3 +148,36 @@ test('Afbeelding: kies daarna Kies foto of Plak; er staat maar één deel tegeli
   await expect(page.locator('#partShot')).toBeHidden();
   noErrors(errors);
 });
+
+// iPhone, app op het beginscherm: met het toetsenbord open schuift iOS alles wat vaststaat omhoog, tot de onderkant op het
+// toetsenbord ligt. Achter het doorzichtige toetsenbord kwam dan de receptenlijst tevoorschijn.
+test('toetsenbord open: onder het venster is de receptenlijst niet te zien en niet aan te tikken', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fake = Object.assign(new EventTarget(), { height: innerHeight, width: innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true });
+  });
+  const errors = await openApp(page, { recipes: 8 });
+  await page.click('#addBtn');
+  await page.waitForTimeout(600);
+  await page.click('#showText');
+  const onder = () => page.evaluate(() => {
+    const el = document.elementFromPoint(innerWidth / 2, innerHeight - 40);
+    return { inVenster: !!el.closest('.sheet-backdrop'), kleur: getComputedStyle(el).backgroundImage, venster: getComputedStyle(document.querySelector('.sheet')).backgroundColor };
+  });
+  const toetsenbord = open => page.evaluate(open => {
+    const kb = open ? 380 : 0;
+    document.querySelector('.sheet-backdrop').style.cssText = open ? `top:-${kb}px;bottom:${kb}px` : '';
+    Object.assign(visualViewport, { height: innerHeight - kb, offsetTop: kb });
+    visualViewport.dispatchEvent(new Event('resize'));
+  }, open);
+  await toetsenbord(true);
+  await page.waitForTimeout(300);
+  const o = await onder();
+  expect(o.inVenster).toBe(true);
+  expect(o.kleur).toContain(o.venster);
+  await page.mouse.click(190, page.viewportSize().height - 40);
+  await expect(page.locator('.sheet-backdrop.open')).toHaveCount(1);   // een tik daar sluit het venster niet
+  await toetsenbord(false);
+  await expect(page.locator('.sheet-under')).toHaveCount(0);
+  noErrors(errors);
+});

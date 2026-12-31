@@ -371,3 +371,14 @@ test('opsomming bij meer gerechten op een dag, en eerste en laatste dag naast he
   }
   expect(errors).toEqual([]);
 });
+
+for (const [naam, size] of [['iPhone', null], ['kleine iPhone', { width: 320, height: 568 }]]) test(`ronde knop is boodschappen, potlood staat op de regel van de datum (${naam})`, async ({ page }) => {
+  const errors = await setup(page, { start: '2026-12-31' }); if (size) await page.setViewportSize(size); await page.waitForTimeout(300);
+  await expect(page.locator('[data-wkshop]')).toHaveCount(1); await expect(page.locator('.page-fab')).toHaveCount(1);
+  const p = await page.locator('[data-wkedit]').boundingBox(), t = await page.locator('.wk-dt p').boundingBox(), m = page.viewportSize().width;
+  expect(p.x).toBeGreaterThanOrEqual(t.x + t.width - 1); expect(p.x + p.width).toBeLessThanOrEqual(m); expect(Math.abs(p.y + p.height / 2 - t.y - t.height / 2)).toBeLessThan(3);
+  await pic(page, 'mandje-' + naam.replace(/ /g, '-'));
+  await page.click('.page-fab'); await expect(page.locator('.sheet .shop-stepper').first()).toBeVisible(); await page.waitForTimeout(450); await page.click('.sheet [data-close]:visible'); await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+  await page.click('[data-wkedit]'); await expect(page.locator('#wkGrid')).toBeVisible();
+  expect(errors).toEqual([]);
+});

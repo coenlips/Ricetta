@@ -407,12 +407,12 @@ test('op een ander toestel gestopt terwijl hier nog iets klaarstond: dat blijft 
   expect(await alles(ipad)).toBe('melk,taart'); expect(await alles(tel)).toBe('melk,taart');
 });
 
-// Op GitHub draait elke helft op een eigen computer met een eigen database (zie .github/workflows/tests.yml)
-test.describe('tweede helft', () => {
-
 // Alle lijstjes op een toestel, en wat er na het uitloggen en opnieuw inloggen (dus uit de back-up) nog staat
 const alles = page => page.evaluate(async () => (await DB.all()).filter(r => r.id.startsWith('__shopping')).flatMap(r => r.items || []).map(i => i.name).sort().join());
 const backup = async page => { await page.evaluate(async () => { await Sync.syncFresh(); await Sync.syncFresh(); }); };
+
+// Op GitHub draait elke helft op een eigen computer met een eigen database (zie .github/workflows/tests.yml)
+test.describe('tweede helft', () => {
 
 // Telefoon en iPad van dezelfde persoon. De iPad loopt achter; de telefoon gaat door, stopt met delen en gaat weer door.
 for (const [soort, naam] of [['gewoon lijstje', 'Weekend'], ['standaardlijstje', '']])

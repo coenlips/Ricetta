@@ -12,7 +12,7 @@ const go = async (page, hash) => { await page.evaluate(h => { location.hash = h;
 const weeks = page => page.evaluate(async () => (await DB.all()).filter(x => x.type === 'week'));
 const shot = async (page, name) => { if (SHOTS) for (const colorScheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme }); await page.waitForTimeout(350); await page.screenshot({ path: path.join(SHOTS, `week-${name}-${colorScheme}.png`) }); } await page.emulateMedia({ colorScheme: 'light' }); };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-const close = async page => { await page.locator('.sheet-backdrop [data-close]:visible').click(); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); };
+const close = async page => { await page.locator('.sheet-backdrop [data-close]:visible').first().click(); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); };
 // Een tik binnen 0,4 seconde op dezelfde plek telt niet (dubbel tikken op de plusknop of een dag); een mens is langzamer dan deze test
 const plus = async page => { await page.click('#addBtn'); await page.waitForTimeout(450); };
 const makeWeek = async page => { await plus(page); await page.click('.mn-tile[data-kind=week]'); await page.click('#wkGo'); await expect(page.locator(ROW)).toHaveCount(7); await toSplit(page); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); };

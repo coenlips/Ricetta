@@ -548,7 +548,7 @@ const Weeks = (() => {
   function openDay(view, w, i, e) {
     let day = w.days[i];
     let tab = 'recepten', photo = '', busy = false;
-    const s = openAccSheet(`<div class="sheet-head"><h3>${esc(dayName(w, i))}</h3><button class="text-btn wk-kbx" data-close>${tt('Klaar')}</button></div>
+    const s = openAccSheet(`<div class="sheet-head"><h3>${esc(dayName(w, i))}</h3><button type="button" class="icon-btn wk-kbx" data-close aria-label="${tt('Sluiten')}" title="${tt('Sluiten')}">${CROSS}</button></div>
       <div class="wk-top"><span class="stepper" role="group" aria-label="${tt('Aantal porties')}"><button type="button" id="wdMin" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i id="wdPers"></i></span><button type="button" id="wdPlus" aria-label="${tt('Meer porties')}">+</button></span></div>
       <div class="wk-picks" id="wdPicks"></div>
       <div class="chips wk-tabs">${[['recepten', tt('Recepten')], ['los', tt('Zonder recept')], ['fav', tt('Favorieten')], ['later', tt('Later')]].map(([k, l]) => `<button type="button" class="chip" data-tab="${k}">${l}</button>`).join('')}</div>
@@ -777,5 +777,5 @@ const Weeks = (() => {
     location.hash = `#/r/${encodeURIComponent(id)}`;
   }
 
-  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, remote, closeOnLeave, ignoreDouble };
+  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, openShare, remote, closeOnLeave, ignoreDouble };
 })();

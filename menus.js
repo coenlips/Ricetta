@@ -175,15 +175,17 @@ const Menus = (() => {
       if (big) {
         const imgs = es.slice(0, 3).map(e => e.img);
         for (let i = 0; imgs.length < 3; i++) imgs.push(`images/placeholders/p${(hashStr(x.id) + i) % 8 + 1}.svg`);
-        return `<a class="mm-big${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}"><div class="mm-mos">${imgs.map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
+        return withShare(x, n, title, `<a class="mm-big${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}"><div class="mm-mos">${imgs.map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
           <span class="mm-cal" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}</b></span></div><div class="mm-bd"><span class="mm-tag">${tt('Weekplanning')}</span><b>${esc(title)}</b></div>
-          <div class="mm-ft"><span>${esc(weekInfo(x))}</span><span class="mm-ftn">${count}</span></div></a>`;
+          <div class="mm-ft"><span>${esc(weekInfo(x))}</span><span class="mm-ftn">${count}</span></div></a>`);
       }
       const on = x.id === selId;
       return `<a class="mm-item mm-week${on ? ' on' : ''}${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
         <span class="mm-dt" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}–${b.getDate()}</b><small>${tt('7 dagen')}</small></span><div class="mm-mid"><b>${esc(title)}</b><small>${esc(weekInfo(x))}</small>
         <span class="mm-stack">${Weeks.stackHtml(x.week)}</span></div><span class="mm-go" aria-hidden="true">›</span></a>`;
     };
+    // Ruim kaartje met een icoon om meteen te delen; de knop staat naast de link (een knop in een link mag niet)
+    const withShare = (x, n, name, html) => `<div class="mm-bigw">${html}${n ? `<button type="button" class="icon-btn mm-sh" data-sharecard="${esc(x.id)}" aria-label="${esc(tt('{t} delen', { t: name }))}" title="${tt('Delen')}">${ICONS.share}</button>` : ''}</div>`;
     const dateBox = x => {
       if (!x.date) return `<span class="mm-dt nodate" aria-hidden="true">${KINDS[x.kind]?.emoji || MENU_ICON}</span>`;
       const d = new Date(x.date + 'T12:00');
@@ -194,11 +196,11 @@ const Menus = (() => {
       const kind = x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}`.trim() : '';
       const tag = [kind, d ? d.toLocaleDateString(I18N.locale, { weekday: 'long' }) : tt('Nog geen datum')].filter(Boolean).join(' · ');
       const cd = x.date ? until(x.date) : '';
-      return `<a class="mm-big${d ? '' : ' nodate'}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}">
+      return withShare(x, n, x.title || tt('Menu'), `<a class="mm-big${d ? '' : ' nodate'}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}">
         <div class="mm-mos">${coverImgs(x, 3).map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
         ${d ? `<span class="mm-cal" aria-hidden="true"><i>${esc(d.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', ''))}</i><b>${d.getDate()}</b></span>` : ''}</div>
         <div class="mm-bd"><span class="mm-tag">${esc(tag)}</span><b>${esc(x.title || tt('Menu'))}</b></div>
-        <div class="mm-ft"><span>${ICONS.people} ${esc(x.persons || 0)}</span><span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>${cd ? `<span class="mm-cd">${esc(cd)}</span>` : ''}</div></a>`; };
+        <div class="mm-ft"><span>${ICONS.people} ${esc(x.persons || 0)}</span><span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>${cd ? `<span class="mm-cd">${esc(cd)}</span>` : ''}</div></a>`); };
     const item = x => { if (x.week) return weekItem(x); if (big) return bigItem(x);
       const ds = entriesOf(x), n = ds.length, on = x.id === selId;
       const kind = x.kind && x.kind !== 'anders' ? `${KINDS[x.kind]?.emoji || ''} ${KINDS[x.kind]?.label || ''}`.trim() : '';
@@ -223,6 +225,8 @@ const Menus = (() => {
   function bindStrip(view, beforeLeave, page, id, menus) {
     Weeks.bindToday(view, menus.filter(x => x.week).map(x => x.week));
     const strip = view.querySelector('.mm-side');
+    strip.querySelectorAll('[data-sharecard]').forEach(b => b.onclick = e => { const x = menus.find(y => y.id === b.dataset.sharecard); if (!x) return;
+      x.week ? Weeks.openShare(x.week, e) : openPdf(x, entriesOf(x), coursesOfMenu(x).filter(c => entriesOf(x).some(d => d.course === c))); });
     view.querySelectorAll('.mm-side [data-new]').forEach(b => b.onclick = async () => { if (beforeLeave) await beforeLeave(); const k = b.dataset.new; k === 'kies' ? openNew() : k === 'week' ? Weeks.openDate() : create(k); });
     view.querySelectorAll('.mm-side [data-filter]').forEach(b => b.onclick = async () => { filter = b.dataset.filter; stripScroll = 0; await renderSplit(view, id); view.querySelector(`[data-filter="${filter}"]`)?.focus({ preventScroll: true }); });
     const pastBox = strip.querySelector('.mm-past');

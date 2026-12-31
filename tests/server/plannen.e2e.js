@@ -177,3 +177,52 @@ test('uitloggen: een wijziging zonder internet gaat eerst nog naar de ander', as
   expect(await b.evaluate(async () => [(await DB.all()).length, Omgeving.env, state.lent.size])).toEqual([0, null, 0]);
   await sync(a); await expect(a.locator('.wk-rows [data-day="3"]')).toContainText('Soep');
 });
+
+test('na aanraken zonder slepen blijft wat de ander wijzigt binnenkomen', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
+  const w = await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
+  await b.evaluate(h => { location.hash = h; }, '#/menu/' + w); await expect(b.locator('.wk-rows')).toBeVisible();
+  const cdp = await a.context().newCDPSession(a);
+  const vingers = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
+  await a.evaluate(() => scrollTo(0, 0)); const r = await a.locator('.wk-rows [data-day="0"]').boundingBox(), p = [r.x + r.width / 2, r.y + r.height / 2], q = [p[0], p[1] + r.height];
+  expect(await a.evaluate(p => !!document.elementFromPoint(...p).closest('.wk-rows [data-day="0"]'), p)).toBe(true);
+  const komt = async dag => { await kies(b, dag, 'Soep'); await sync(b); await a.evaluate(() => Omgeving.sync()); await expect(a.locator(`.wk-rows [data-day="${dag}"]`)).toContainText('Soep', { timeout: 2000 }); };
+  // vegen
+  await vingers('touchStart', p); await vingers('touchMove', [p[0], p[1] - 60]); await vingers('touchEnd'); await a.evaluate(() => scrollTo(0, 0)); await komt(2);
+  // afgebroken door het toestel
+  await vingers('touchStart', p); await vingers('touchCancel'); await komt(3);
+  // twee vingers, terwijl ze er nog op liggen
+  await vingers('touchStart', p); await vingers('touchStart', p, q); await komt(4); await vingers('touchEnd');
+  // vasthouden: pas na loslaten verschijnt het
+  await a.evaluate(() => scrollTo(0, 0)); await a.waitForTimeout(400);
+  await vingers('touchStart', p); await expect(a.locator('.wk-ghost')).toHaveCount(1); await kies(b, 5, 'Soep'); await sync(b); await a.evaluate(() => Omgeving.sync()); await a.waitForTimeout(400);
+  await expect(a.locator('.wk-rows [data-day="5"]')).not.toContainText('Soep'); await vingers('touchEnd'); await expect(a.locator('.wk-rows [data-day="5"]')).toContainText('Soep', { timeout: 2000 });
+  expect(a.fouten).toEqual([]);
+});
+
+test('week voor jezelf houden: wat de ander net toevoegde gaat mee, en zonder internet gebeurt er niets', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
+  const w = await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
+  const om = async () => { await a.locator('[data-wkedit]').click(); await a.waitForTimeout(450); await a.locator('.sp-sw').click(); await a.locator('#wkGo').click(); };
+  await b.evaluate(async id => { const x = await DB.get(id); x.days[2].dishes.push({ id: 'rb' }); await DB.put(x); }, w); await sync(b);
+  await a.context().setOffline(true); await om(); await expect(a.locator('#toast')).toContainText('alleen met internet'); await a.context().setOffline(false);
+  await a.locator('.sheet [data-close]').first().click(); await expect(a.locator('.sheet')).toHaveCount(0); expect(await a.evaluate(async () => (await Weeks.all()).map(x => x.id))).toEqual([w]);
+  await b.evaluate(h => { location.hash = h; }, '#/menu/' + w); await expect(b.locator('.wk')).toBeVisible();
+  await om(); await expect(a.locator('.wk')).toHaveAttribute('data-week', /^__week-/); await expect(a.locator('.wk [data-day="2"]')).toContainText('Soep');
+  await sync(a, b); await expect(b.locator('#toast')).toContainText('Coen houdt deze week voortaan voor zichzelf'); await expect(b.locator('.toast-act')).toHaveCount(0);
+  // Terug naar samen zonder internet: de eigen week blijft
+  await a.context().setOffline(true); await om(); await expect(a.locator('#toast')).toContainText('alleen met internet'); await a.context().setOffline(false);
+  expect(await a.evaluate(async () => (await Weeks.all()).map(x => x.id.slice(0, 7)))).toEqual(['__week-']);
+  expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
+});
+
+test('noodrem of intussen gestopt: een nieuwe week is gewoon van jezelf', async ({ browser }) => {
+  const [a] = await samen(browser);
+  S.sql("REPLACE INTO recepten_kv (k, v) VALUES ('omg_uit', '1')");
+  try {
+    await a.evaluate(() => Omgeving.sync()); await naarMenus(a); await expect(a.locator('.sp-row')).toContainText('Staat even uit');
+    expect(await nieuweWeek(a, async p => { await expect(p.locator('#wkShared')).toHaveCount(0); })).toMatch(/^__week-/);
+  } finally { S.sql("DELETE FROM recepten_kv WHERE k = 'omg_uit'"); }
+  await sync(a); expect(await nieuweWeek(a, async p => { await expect(p.locator('#wkShared')).toBeChecked(); await p.evaluate(() => Omgeving.leave()); })).toMatch(/^__week-/);
+  expect(a.fouten).toEqual([]);
+});

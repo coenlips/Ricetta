@@ -239,7 +239,7 @@ const Menus = (() => {
   // Samen plannen: er kwam iets binnen terwijl het overzicht in beeld is (op de iPad staat het naast de week)
   async function remote() {
     const page = /^#\/(menus|menu\/[^/]+)(\/week)?$/.test(location.hash), side = document.querySelector('#view .mm-side'); if (!page || !side) return;
-    if (document.body.classList.contains('shop-dragging')) { setTimeout(remote, 1000); return; }
+    if (Weeks.holding() || document.body.classList.contains('shop-dragging')) { setTimeout(remote, 1000); return; }
     const seq = routeSeq, menus = sortMenus([...await all(), ...(await Weeks.all()).map(Weeks.asItem)]); if (isStale(seq) || !side.isConnected) return;
     const one = !!side.closest('.mm-one'), id = side.querySelector('.mm-item.on')?.dataset.mid || null, view = document.getElementById('view');
     if (!one && !menus.some(x => x.id === id)) return route();

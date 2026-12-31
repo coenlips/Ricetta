@@ -22,7 +22,7 @@ const Plannen = (() => {
     const env = Omgeving.env, asks = Omgeving.invited.map(x => row(`data-spask="${esc(x.id)}"`, tt('{n} vraagt je om samen te plannen', { n: esc(x.by || tt('Iemand')) }), esc(inviteName(x)), ' ask')).join('');
     if (env) {
       const o = others(env), a = asked(env), sub = o.length ? tt('Samen met {n}', { n: esc(list(o.map(m => m.name))) }) : a.length ? tt('Wacht op {n}', { n: esc(list(a.map(m => m.name))) }) : tt('Je bent nog alleen');
-      return asks + row('data-spenv', esc(String(env.name || '').trim() || tt('Samen plannen')), Omgeving.error && o.length ? tt('Nog niet alles is verstuurd') : sub);
+      return asks + row('data-spenv', esc(String(env.name || '').trim() || tt('Samen plannen')), Omgeving.off ? tt('Staat even uit') : Omgeving.error && o.length ? tt('Nog niet alles is verstuurd') : sub);
     }
     if (asks) return asks;
     return Omgeving.can ? row('data-spstart', tt('Samen plannen'), tt('Maak je weken samen met een huisgenoot')) : '';
@@ -142,11 +142,12 @@ const Plannen = (() => {
   Omgeving.onChange = async () => { await loadRecipes(); await Weeks.remote(); await Menus.remote(); };
   const gone = new Map();   // week → wie hem weghaalde
   Omgeving.onGone = (id, om, lost) => {
-    gone.set(id, om.by === me() ? '' : nameById(om.by));
+    gone.set(id, { n: om.by === me() ? '' : nameById(om.by), priv: !om.base });   // zonder inhoud: de maker houdt hem voortaan voor zichzelf
     if (lost && !Weeks.isOpen(id)) goneToast(id);
   };
   function goneToast(id) {
-    const n = gone.get(id);
+    const { n = '', priv = false } = gone.get(id) || {};
+    if (priv) return toast(n ? tt('{n} houdt deze week voortaan voor zichzelf', { n }) : tt('Deze week is nu alleen van jou'));
     toast(n ? tt('{n} heeft deze week verwijderd', { n }) : tt('Deze week is op een ander toestel verwijderd'), { label: tt('Terughalen'), fn: () => bringBack(id) });
   }
   async function bringBack(id) {

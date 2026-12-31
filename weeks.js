@@ -119,7 +119,7 @@ const Weeks = (() => {
   async function openDate(w = null, e, copy = null) {
     const weeks = (await all()).filter(x => !w || x.id !== w.id);
     let start = w ? w.start : nextStart(weeks), persons = usualPersons(weeks), month = start.slice(0, 7) + '-01', busy = false;
-    const env = Omgeving.env, was = Plannen.isShared(w), free = !was || !w.om?.rev || w.om.made === Sync.status().user?.id;   // alleen wie een week maakte, kan hem weer voor zichzelf houden
+    const plan = () => Omgeving.off ? null : Omgeving.env, env = plan(), was = Plannen.isShared(w), free = !was || !w.om?.rev || w.om.made === Sync.status().user?.id;   // alleen wie een week maakte, kan hem weer voor zichzelf houden
     let shared = w ? was : !!env;
     const s = openAccSheet(`<div class="sheet-head"><h3>${w ? tt('Week aanpassen') : tt('Wanneer begint je week?')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
       <div class="wk-cal"><div class="wk-cal-h"><button type="button" class="icon-btn" id="wkPrev" aria-label="${tt('Vorige maand')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="wkMonth" aria-live="polite"></b><button type="button" class="icon-btn" id="wkNext" aria-label="${tt('Volgende maand')}"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
@@ -155,12 +155,13 @@ const Weeks = (() => {
       s.$('#wkMin').onclick = () => { persons = Math.max(1, persons - 1); draw(); };
       s.$('#wkPlus').onclick = () => { persons = Math.min(99, persons + 1); draw(); };
     } else s.$('#wkDel').onclick = async () => {
-      if (!confirm(was && env ? tt('{t} verwijderen? De week verdwijnt bij iedereen die meedoet.', { t: title(w) }) : tt('{t} verwijderen? Je recepten blijven bewaard.', { t: title(w) }))) return;
+      if (!confirm(was ? tt('{t} verwijderen? De week verdwijnt bij iedereen die meedoet.', { t: title(w) }) : tt('{t} verwijderen? Je recepten blijven bewaard.', { t: title(w) }))) return;
       await DB.remove(w.id); w.days.forEach(d => { MenuTicks.forget(tickKey(w, d)); MenuSteps.forget(tickKey(w, d)); });
       toMenus(); toast(tt('Week verwijderd'), was ? { label: tt('Ongedaan maken'), fn: () => Plannen.bringBack(w.id) } : undefined);
     };
     s.$('#wkGo').onclick = async () => {
       if (busy) return; busy = true;   // dubbel tikken maakt geen twee weken
+      const env = plan();   // intussen gestopt op een ander toestel? Dan is een nieuwe week gewoon van jezelf
       if (w) { await change(w, x => { x.start = start; }); let id = w.id; if (env && shared !== was) { try { id = await move(w, shared); } catch (err) { busy = false; return toast(err.message); } } s.close(); const h = hashOf(id); if (location.hash === h) route(); else location.hash = h; return; }   // op de iPad staat hij soms alleen naast de lijst: dan zijn eigen adres, anders komt er een ander menu in beeld
       const x = { id: env && shared ? Omgeving.W + Omgeving.newId() : PRE + uid(), type: 'week', start, persons: copy ? copy.persons : persons, later: [], createdAt: Date.now(),
         days: Array.from({ length: 7 }, (_, i) => { const d = copy && copy.days[i]; return { id: uid(), persons: d ? d.persons : persons, dishes: d ? d.dishes.filter(y => entries({ dishes: [y] }).length).map(({ shop, ...y }) => y) : [] }; }) };
@@ -174,12 +175,17 @@ const Weeks = (() => {
   // Een week van jezelf voortaan samen, of andersom. Eerst staat de nieuwe er, dan pas gaat de oude weg. Geeft het nieuwe nummer.
   async function move(w, shared) {
     await queue;
+    if (!await Omgeving.fresh()) throw new Error(tt('Dit kan alleen met internet. Probeer het straks opnieuw.'));   // eerst alles van de ander binnen: na het omzetten is het bij de server echt weg
     const now = await DB.get(w.id); if (!now || now.deleted) throw new Error(tt('Deze week is op een ander toestel verwijderd'));
     const { om, draft, fromUser, updatedAt, ...rest } = JSON.parse(JSON.stringify(clean(now)));
     const x = { ...rest, id: shared ? Omgeving.W + Omgeving.newId() : PRE + uid() };
     if (!shared) await Omgeving.own(x);
     await DB.put(x);
-    if (shared) await DB.remove(w.id); else await Omgeving.drop(w.id, { priv: true });
+    if (shared) {
+      await Omgeving.sync();
+      if (!(await DB.get(x.id))?.om?.rev) { const why = Omgeving.error; await Omgeving.drop(x.id); throw new Error(why || tt('Dit kan alleen met internet. Probeer het straks opnieuw.')); }   // niet aangekomen: dan blijft het je eigen week
+      await DB.remove(w.id);
+    } else { await Omgeving.drop(w.id, { priv: true }); Omgeving.sync(); }
     for (const T of [MenuTicks, MenuSteps]) w.days.forEach(d => T.rename(tickKey(w, d), tickKey(x, d)));   // vinkjes gaan mee
     await all(); return x.id;
   }
@@ -805,5 +811,5 @@ const Weeks = (() => {
     location.hash = `#/r/${encodeURIComponent(id)}`;
   }
 
-  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, openShare, remote, closeOnLeave, ignoreDouble, isOpen: id => onScreen({ id }) };
+  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, openShare, remote, closeOnLeave, ignoreDouble, isOpen: id => onScreen({ id }), holding: () => hold };
 })();

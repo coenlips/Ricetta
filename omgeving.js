@@ -190,6 +190,8 @@ const Omgeving = (() => {
     })();
     return busy;
   }
+  // Precies gelijk met de server? Voor stappen die je niet mag doen met een oude versie (offline, noodrem)
+  async function fresh() { await sync(); return online() && !old && !off && !error && !!env; }
   function soon(ms = 800) { clearTimeout(timer); timer = setTimeout(sync, ms); }
 
   async function run() {
@@ -429,7 +431,7 @@ const Omgeving = (() => {
   const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
   const then = fn => async (...a) => { const r = await fn(...a); await sync(); return r; };
 
-  return { isId, isDoc, W, M, R, newId, sync, soon, watch, flush, waiting, leave, drop, restore, ready, own, titleOf,
+  return { isId, isDoc, W, M, R, newId, sync, fresh, soon, watch, flush, waiting, leave, drop, restore, ready, own, titleOf,
     create: then(name => Sync.call('omg_create', { id: newId(), name })), invite: then(users => Sync.call('omg_invite', { users })), answer: then((id, yes) => Sync.call('omg_answer', { id, yes })),
     rename: then(name => Sync.call('omg_name', { name })), kick: then(user => Sync.call('omg_leave', { user })),
     get env() { return env; }, get invited() { return invited; }, get can() { return can && online(); }, get off() { return off; }, get error() { return error; },

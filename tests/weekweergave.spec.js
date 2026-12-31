@@ -333,3 +333,25 @@ for (const [naam, size, sub] of [['staand', null, ''], ['liggend', LAND, ''], ['
   await s.click(); await expect(page).toHaveURL(/#\/menus$/); await expect(page.locator('.mm-side .mm-week')).toBeVisible(); await expect(page.locator('#toast')).toContainText('Week 1 bewaard');
   expect((await state(page)).days[5]).toBe('x7'); expect(errors).toEqual([]);
 });
+
+for (const [naam, size] of [['iPhone', null], ['kleine iPhone', { width: 320, height: 568 }], ['iPhone liggend', LAND], ['iPad staand', { width: 820, height: 1180 }], ['iPad liggend', { width: 1180, height: 820 }]]) test(`balk met gerechten: het volgende gerecht steekt altijd in beeld (${naam})`, async ({ page }) => {
+  const errors = await setup(page);
+  await page.evaluate(async () => { for (const id of ['x0', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6']) { const r = await DB.get(id); await DB.put({ ...r, title: id === 'x3' ? 'Hottentottententententoonstellingstaart met bloemkoolbucatini' : 'Ricotta gnudi met citroen-saliesaus en geroosterde pompoen ' + id }); } });
+  await page.reload(); if (size) await page.setViewportSize(size);
+  for (const cook of [false, true]) {
+    // Het dag-eten van woensdag (3 gerechten) en de hele week (7 gerechten), als lijst boven het recept
+    for (const ids of [['x2', 'x3', 'x4'], ['x0', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6']]) {
+      await page.evaluate(async ({ ids, cook }) => {
+        if (document.body.classList.contains('cook')) setCookMode(false); location.hash = '#/'; await new Promise(r => setTimeout(r, 250));
+        state.fromMenu = '__week-a'; state.fromMenuTitle = 'Week 1'; state.fromMenuDishes = ids.map(id => ({ id, course: 'Wo' }));
+        location.hash = '#/r/' + ids[0]; await new Promise(r => setTimeout(r, 400)); if (cook) setCookMode(true); await new Promise(r => setTimeout(r, 200));
+      }, { ids, cook });
+      const m = await page.locator('.mr-rail').evaluate(e => { const v = e.getBoundingClientRect(), c = [...e.querySelectorAll('.mr-card')].map(x => x.getBoundingClientRect()); return { right: v.right, first: c[0].left - v.left, cards: c.map(x => [x.left, x.right]), over: document.documentElement.scrollWidth - innerWidth }; });
+      expect(m.first).toBeLessThan(20); expect(m.over).toBeLessThanOrEqual(0);
+      const next = m.cards.find(c => c[1] > m.right);   // het eerste kaartje dat niet helemaal past
+      if (next) expect(m.right - next[0]).toBeGreaterThan(40); else expect(ids.length).toBe(3);
+      await pic(page, `balk-${naam.replace(/ /g, '-')}-${ids.length}${cook ? '-kook' : ''}`);
+    }
+  }
+  expect(errors).toEqual([]);
+});

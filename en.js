@@ -15,6 +15,7 @@ const I18N_EN = {
 "{t} verwijderen? Je recepten blijven bewaard.": "Delete {t}? Your recipes will be kept.",
 "Week verwijderd": "Week deleted",
 "Hele week": "Full week",
+"In de balk met gerechten boven een recept zie je nu altijd een stukje van het volgende gerecht.": "In the bar with dishes above a recipe you now always see a bit of the next dish.",
 "Nieuwe rode knoppen: <b>Voeg toe aan dag</b> onderin als je gerechten kiest, en <b>Bewaar</b> bij de week om terug te gaan naar je menu’s.": "New red buttons: <b>Add to day</b> at the bottom when you pick dishes, and <b>Save</b> on the week to go back to your menus.",
 "Geen internet. Probeer het straks opnieuw.": "No internet. Try again later.",
 "{t} bewaard": "{t} saved",

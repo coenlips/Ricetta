@@ -3433,6 +3433,7 @@ const CHANGELOG = [
   { v: '1.88.0', date: '31 december 2026', sections: [{ items: [
     'Stuur je weekplanning naar iemand in Ricetta: tik bij je week op delen en kies een naam. De ander krijgt een eigen kopie, met de recepten erbij.',
     'Nieuwe rode knoppen: <b>Voeg toe aan dag</b> onderin als je gerechten kiest, en <b>Bewaar</b> bij de week om terug te gaan naar je menu’s.',
+    'In de balk met gerechten boven een recept zie je nu altijd een stukje van het volgende gerecht.',
   ] }] },
   { v: '1.87.0', date: '31 december 2026', sections: [{ items: [
     'Nieuw: een weekplanning. Tik bij Menu’s op de plusknop, kies <b>Weekplanning</b> en kies per dag een of meer gerechten en het aantal porties. Je aantal porties wordt onthouden voor je volgende week.',

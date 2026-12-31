@@ -34,6 +34,7 @@ const flow = async (page, name) => {
   expect(past.y).toBeGreaterThanOrEqual(box.y + box.height);
   // de knop begint een nieuw menu
   await invite.getByRole('button', { name: 'Menu maken' }).click();
+  await page.click('.mn-tile[data-kind=diner]');
   await expect(page).toHaveURL(/#\/menu\/[^/]+\/bewerk$/);
   expect(await page.evaluate(async () => (await DB.all()).filter(x => x.type === 'menu').length)).toBe(2);
   // nog helemaal geen menu's
@@ -68,6 +69,7 @@ test('aanmoediging: komt terug na Annuleer, niet bij een menu van vandaag of zon
   await setMenu(page, -1);
   await go(page, '#/menus');
   await invite.getByRole('button', { name: 'Menu maken' }).click();
+  await page.click('.mn-tile[data-kind=diner]');
   await expect(page).toHaveURL(/\/bewerk$/);
   await page.locator('#mkCancel').click();
   await expect(page).toHaveURL(/#\/menus$/);

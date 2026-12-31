@@ -1,7 +1,7 @@
 // Service worker: zorgt dat de app ook offline werkt.
 // Verhoog VERSION na elke wijziging, samen met APP_VERSION in app.js (major.minor.patch:
 // hele punt = grote vernieuwing, tiende = nieuwe functie, honderdste = kleine aanpassing of fix).
-const VERSION = 'v1.86.4';
+const VERSION = 'v1.87.0';
 const CACHE = `recepten-${VERSION}`;
 const FILES = [
   './',
@@ -23,6 +23,7 @@ const FILES = [
   'scanner.js',
   'pdf.js',
   'menus.js',
+  'weeks.js',
   'adapt.js',
   'nutrition.js',
   'egg.js',

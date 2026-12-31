@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.86.4 · 31 december 2026';
+const APP_VERSION = '1.87.0 · 31 december 2026';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -946,7 +946,7 @@ $('#backBtn').addEventListener('click', () => {
   if (page === 'r' || !state.navigated) location.hash = '#/';
   else history.back();
 });
-$('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'menu' ? Menus.create('anders') : Importer.openSheet());
+$('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'menu' ? Menus.openNew() : Importer.openSheet());
 
 /* ---------- Lijst ---------- */
 
@@ -1842,7 +1842,7 @@ async function renderDetail(id, opts = {}) {
   const base = Math.max(1, +r.servings || 1);
   // Porties: vanuit een menu het aantal personen van dat menu; anders het aantal dat je de vorige keer koos.
   // Het standaardaantal van het recept zelf blijft ongemoeid.
-  const inMenu = !foreign && !!menuList(r) && +state.fromMenuPersons > 0;
+  const inMenu = !foreign && !!state.fromMenu && (state.fromMenuDishes || []).some(d => String(d.id) === String(r.id)) && +state.fromMenuPersons > 0;   // ook bij een menu met één recept
   let servings = inMenu ? +state.fromMenuPersons : (!foreign && servPref(r.id)) || base;
   const setServ = n => { servings = n; if (!inMenu && !foreign) servPref(r.id, n === base ? 0 : n); draw(); };
   const crumb = (location.hash || '').startsWith('#/deel/') ? null : opts.crumb || (foreign ? [tt('Recepten'), ''] : recipeCrumb());
@@ -3429,6 +3429,11 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.87.0', date: '31 december 2026', sections: [{ items: [
+    'Nieuw: een weekplanning. Tik bij Menu’s op de plusknop, kies <b>Weekplanning</b> en kies per dag een of meer gerechten en het aantal porties. Je aantal porties wordt onthouden voor je volgende week.',
+    'Eet je iets zonder recept, zoals pizza? Voeg dan alleen een naam en een foto toe. Je kunt het elke week opnieuw kiezen.',
+    'Je diners en weken staan in één lijst, met een filter. Kerst, Pasen en Etentje kies je voortaan in het menu zelf.',
+  ] }] },
   { v: '1.86.0', date: '30 december 2026', sections: [{ items: [
     'Recept toevoegen ziet er nu uit als het deelmenu: bovenaan plak je een link, daaronder staan knoppen voor een screenshot, geplakte tekst en zelf invullen. Je sluit het menu ook door het omlaag te trekken.',
   ] }] },
@@ -4743,7 +4748,7 @@ const MenuTicks = {
       const dish = recipeById(d.id);
       return !!dish && relatedOf(dish).parts.some(p => p && p.id === r.id);
     });
-    return hit ? state.fromMenu : null;
+    return hit ? state.fromMenuKey || state.fromMenu : null;   // fromMenuKey: bij een weekplanning per dag
   },
   lineKeys(ingr) { const seen = new Map(); return ingr.map(l => { const n = seen.get(l) || 0; seen.set(l, n + 1); return n ? `${l}\n${n}` : l; }); },
   get(menuId, id) { const l = this.read()[menuId]?.[id]; return new Set(Array.isArray(l) ? l : []); },
@@ -4760,7 +4765,7 @@ const MenuSteps = { ...MenuTicks, KEY: 'recepten-menu-stappen' };
 // Hoe ver je bent met een recept in een menu, op de foto in de strook en op de pagina van het menu: een rood bolletje met het aantal ingrediënten dat je
 // nog moet afvinken, één groen vinkje als ze allemaal zijn afgevinkt, twee als je alle kookstappen hebt doorlopen.
 // Benodigdheden (onder hun eigen kopje) tellen niet mee.
-function menuBadgeHtml(r, menuId = state.fromMenu) {
+function menuBadgeHtml(r, menuId = state.fromMenuKey || state.fromMenu) {
   const open = (store, all, count) => {
     const got = store.get(menuId, r.id), keys = MenuTicks.lineKeys(all);
     const own = all.map((l, i) => i).filter(i => count(all[i]));
@@ -6214,7 +6219,7 @@ Sync.onRemoteChange = async () => {
 // Ververst de app zichzelf (nieuwe versie) terwijl een recept uit een menu open staat: na het laden hoort het recept
 // nog steeds bij dat menu, met de strook en de vinkjes. Alleen als dezelfde pagina weer opent.
 const MenuBack = {
-  KEY: 'recepten-menu-terug', FIELDS: ['fromMenu', 'fromMenuTitle', 'fromMenuCourse', 'fromMenuDishes', 'fromMenuPersons'],
+  KEY: 'recepten-menu-terug', FIELDS: ['fromMenu', 'fromMenuKey', 'fromMenuTitle', 'fromMenuCourse', 'fromMenuDishes', 'fromMenuPersons'],
   save() {
     try {
       if (!state.fromMenu || !location.hash.startsWith('#/r/')) { sessionStorage.removeItem(this.KEY); return; }

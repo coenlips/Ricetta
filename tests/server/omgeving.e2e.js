@@ -262,13 +262,16 @@ test('onverstuurd werk blijft als de ander de week verwijdert en zelf terughaalt
   for (const p of [a, b]) expect(await namen(p, doc(24))).toBe('Lasagne|Curry||||||');
 });
 
+// In één keer: haalt een telefoon iets op terwijl nog maar de helft terug is, dan ziet hij weken zonder recepten (op GitHub gebeurde dat).
+const terugzetten = l => S.sql(['START TRANSACTION', ...l.flatMap(([t, bak]) => [`DELETE FROM ${t}`, `INSERT INTO ${t} SELECT * FROM ${bak}`]), 'COMMIT'].join('; '));
+
 test('server teruggezet naar een oudere back-up, en een recept met rare inhoud', async ({ browser }) => {
   const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await recept(a, 'rc', 'Curry', { tags: 5 });
   await maakWeek(a, doc(25), [[{ id: 'ra' }]]); await sync(a, b);
   const T = ['', '_docs', '_recipes', '_uses']; for (const t of T) { S.sql(`DROP TABLE IF EXISTS bak_omg${t}`); S.sql(`CREATE TABLE bak_omg${t} AS SELECT * FROM recepten_omg${t}`); }
   await wijzig(a, doc(25), w => { w.days[1].dishes.push({ id: 'rc' }); }); await maakWeek(a, doc(26), [[{ id: 'rc' }]]); await sync(a, b); expect(await namen(b, doc(26))).toBe('Curry|||||||');
   expect(await b.evaluate(async () => (await DB.all()).find(r => r.title === 'Curry').tags)).toEqual([]);
-  for (const t of T) { S.sql(`DELETE FROM recepten_omg${t}`); S.sql(`INSERT INTO recepten_omg${t} SELECT * FROM bak_omg${t}`); }
+  terugzetten(T.map(t => [`recepten_omg${t}`, `bak_omg${t}`]));
   await sync(a, b, a);
   expect(await namen(b, doc(26))).toBe('Curry|||||||');   // wat na de back-up kwam, gaat er opnieuw naartoe
   await wijzig(a, doc(25), w => { w.days[3].dishes.push({ id: 'ra' }); }); await sync(a, b);
@@ -281,7 +284,7 @@ test('server teruggezet naar een back-up: toestel en server zijn het daarna weer
   const T = ['recepten_omg', 'recepten_omg_members', 'recepten_omg_docs', 'recepten_omg_recipes', 'recepten_omg_uses'];
   for (const t of T) { S.sql(`DROP TABLE IF EXISTS bk_${t}`); S.sql(`CREATE TABLE bk_${t} AS SELECT * FROM ${t}`); }
   await wijzig(a, doc(31), w => { w.days[1].dishes.push({ id: 'rc' }); }); await sync(a);   // na de back-up, en daarna kijkt dit toestel niet meer
-  for (const t of T) { S.sql(`DELETE FROM ${t}`); S.sql(`INSERT INTO ${t} SELECT * FROM bk_${t}`); S.sql(`DROP TABLE bk_${t}`); }
+  terugzetten(T.map(t => [t, `bk_${t}`])); for (const t of T) S.sql(`DROP TABLE bk_${t}`);
   await sync(a, a);
   const server = JSON.parse(S.sql(`SELECT data FROM recepten_omg_docs WHERE doc_id = '${doc(31)}'`)[0].data);
   expect(await a.evaluate(async id => (await DB.get(id)).days.map(d => d.dishes.length).join(''), '__om-w-' + doc(31))).toBe(server.days.map(d => d.dishes.length).join(''));
@@ -292,7 +295,7 @@ test('server teruggezet terwijl een ander toestel alweer verder is', async ({ br
   const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await recept(a, 'rc', 'Curry'); await maakWeek(a, doc(32), [[{ id: 'ra' }]]); await sync(a, b);
   const T = ['', '_docs', '_recipes', '_uses']; for (const t of T) { S.sql(`DROP TABLE IF EXISTS bk_omg${t}`); S.sql(`CREATE TABLE bk_omg${t} AS SELECT * FROM recepten_omg${t}`); }
   await wijzig(a, doc(32), w => { w.days[1].dishes.push({ id: 'rc' }); }); await sync(a, b, a);
-  for (const t of T) { S.sql(`DELETE FROM recepten_omg${t}`); S.sql(`INSERT INTO recepten_omg${t} SELECT * FROM bk_omg${t}`); S.sql(`DROP TABLE bk_omg${t}`); }
+  terugzetten(T.map(t => [`recepten_omg${t}`, `bk_omg${t}`])); for (const t of T) S.sql(`DROP TABLE bk_omg${t}`);
   const env = S.sql('SELECT id FROM recepten_omg')[0].id; await S.call('omg_put', { id: env, doc: doc(33), soort: 'week', rev: 0, data: { start: '2027-02-01', persons: 2, days: [], later: [] } }, b.u.token);   // een derde toestel zet iets nieuws neer
   await sync(a, b, a, b); const rev = await a.evaluate(() => Omgeving.env.rev);
   for (const p of [a, b]) { expect(await namen(p, doc(32))).toBe('Lasagne|Curry||||||'); expect(await namen(p, doc(33))).toBe('|||||||'); }

@@ -29,7 +29,7 @@ Receptenapp (PWA) voor iPhone en iPad: recepten bewaren en omrekenen, kookstand,
 ## Starten en testen
 - Starten: `python3 -m http.server 8000` in de hoofdmap, open http://localhost:8000
 - Testen: `cd tests && npm ci && npx playwright test --trace off`
-- GitHub draait de tests bij elke push en pull request (Actions → Tests).
+- GitHub draait de tests bij elke pull request en bij elke push naar `main` (Actions → Tests), in groepen naast elkaar. Een test mag dus nooit leunen op een andere test.
 - Schermafbeeldingen van tests horen buiten de repo.
 
 ## Versienummer bij een wijziging aan de app

@@ -3,7 +3,8 @@ name: Tests
 # Bij elke wijziging (en op verzoek) de app automatisch testen in een nagebootste iPhone en iPad.
 on:
   push:
-  pull_request:
+    branches: [main]
+  pull_request:   # niet ook bij elke push op een eigen branch: dan draaide alles dubbel
   workflow_dispatch:
 
 permissions:
@@ -14,7 +15,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # In vier groepen naast elkaar: alle tests draaien, in een kwart van de tijd
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        groep: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -29,17 +35,21 @@ jobs:
           cache-dependency-path: tests/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --trace off
+      - run: npx playwright test --trace off --fully-parallel --shard=${{ matrix.groep }}/4
       - name: Bewaar de resultaten als er iets misging
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: testresultaten
+          name: testresultaten-${{ matrix.groep }}
           path: tests/test-results
           retention-days: 7
 
   # De echte server (server/api.php) met een lege testdatabase: gedeelde boodschappenlijst, ook met twee telefoons tegelijk, en recepten uit een video
   server:
+    strategy:
+      fail-fast: false
+      matrix:
+        groep: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -65,15 +75,19 @@ jobs:
       - run: php -v && php -m | grep -E 'pdo_mysql|gd|openssl|curl|mbstring'
       - run: npm ci
       - run: node server/samen.mjs
+        if: matrix.groep == 1
       - run: node server/video.mjs
+        if: matrix.groep == 1
       - run: node server/weekmail.mjs
+        if: matrix.groep == 1
       - run: node server/week.mjs
+        if: matrix.groep == 1
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test -c server
+      - run: npx playwright test -c server ${{ matrix.groep == 1 && '--grep-invert' || '--grep' }} "tweede helft"   # groep 2: de tweede helft van samen.e2e.js
       - name: Bewaar de resultaten als er iets misging
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: testresultaten-server
+          name: testresultaten-server-${{ matrix.groep }}
           path: tests/server/test-results
           retention-days: 7

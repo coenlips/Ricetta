@@ -172,3 +172,16 @@ test('knop in de bovenbalk: op smalle iPhone, iPad staand en liggend, ook bij ee
   await a.evaluate(h => { location.hash = h; }, week); await a.locator('.wk').first().waitFor(); await foto(a, 't-week'); await a.locator('.topbar .sp-topbtn').click(); await expect(a.locator('#spStop')).toBeVisible();
   expect(a.fouten).toEqual([]);
 });
+
+test('met Menu\'s open verschijnt en verdwijnt de knop vanzelf, en een diner voor jezelf in bewerking houdt zijn gerecht na terugvegen', async ({ browser }) => {
+  const [a, b, bram] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
+  await b.evaluate(() => Menus.create('anders')); await b.locator('[data-add="Hoofdgerecht"]').click(); await b.locator('#mpList .mp-row', { hasText: 'Lasagne' }).click(); await dicht(b); await b.locator('.sp-sw').click();
+  await a.evaluate(id => Omgeving.kick(id), bram.id); await sync(b); await expect(b.locator('.ms-free')).toContainText('Lasagne');
+  await b.locator('#msTitle').fill('Na het stoppen'); await b.waitForTimeout(500); await naarMenus(b);
+  await expect(b.locator('.sp-topbtn')).toHaveCount(0);
+  await expect.poll(() => b.evaluate(async () => (await DB.all()).filter(r => r.type === 'menu' && !r.deleted).flatMap(r => r.dishes.map(d => d.title || '??')))).toEqual(['Lasagne']);
+  // Opnieuw gevraagd en ja: de knop komt erbij zonder dat je van scherm wisselt
+  await a.evaluate(id => Omgeving.invite([id]), bram.id); await sync(b); await expect(b.locator('.sp-row.ask')).toBeVisible(); await expect(b.locator('.sp-topbtn')).toHaveCount(0);
+  await b.evaluate(() => Omgeving.answer(Omgeving.invited[0].id, true)); await expect(b.locator('.sp-topbtn')).toBeVisible(); await expect(b.locator('.sp-row')).toHaveCount(0);
+  expect(b.fouten).toEqual([]);
+});

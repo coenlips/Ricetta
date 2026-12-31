@@ -60,6 +60,18 @@ try {
   S.sql(`INSERT INTO recepten_fails (name_key, ip, at) VALUES ${Array(40).fill(`('video:${u.id}', '', ${Date.now()})`).join()}`);
   ok('na veertig keer op een dag: nee', (await S.call('video_info', { url: reel }, u.token)).status, 429);
   ok('de pagina zelf wordt niet opgehaald', (await S.call('fetch', { url: reel }, u.token)).data.blocked, true);
+  // Websites en foto's: ook een grens per dag. 127.0.0.1 mag de server nooit ophalen (400), maar het telt wel mee
+  const intern = 'http://127.0.0.1/', rijen = (soort, n) => S.sql(`INSERT INTO recepten_fails (name_key, ip, at) VALUES ${Array(n).fill(`('${soort}:${u.id}', '', ${Date.now()})`).join()}`);
+  rijen('page', 99); rijen('image', 199);
+  ok('website nummer honderd mag nog', (await S.call('fetch', { url: intern }, u.token)).status, 400);
+  const vol = await S.call('fetch', { url: intern }, u.token);
+  ok('daarna niet meer, met uitleg', [vol.status, /morgen/.test(vol.data.error)], [429, true]);
+  ok('foto nummer tweehonderd mag nog', (await S.call('image', { url: intern }, u.token)).status, 400);
+  ok('daarna geen foto meer', (await S.call('image', { url: intern }, u.token)).status, 429);
+  const ander = await S.user('Ander');
+  ok('een ander account merkt er niets van', [(await S.call('fetch', { url: intern }, ander.token)).status, (await S.call('image', { url: intern }, ander.token)).status], [400, 400]);
+  S.sql(`UPDATE recepten_fails SET at = ${Date.now() - 25 * 3600e3} WHERE name_key IN ('page:${u.id}', 'image:${u.id}')`);
+  ok('een dag later mag het weer', [(await S.call('fetch', { url: intern }, u.token)).status, (await S.call('image', { url: intern }, u.token)).status], [400, 400]);
   // Bij een mislukte video bewaren we niet welke het was, ook niet als een oudere app de link meestuurt
   const oud = Date.now() - 25 * 3600e3;
   S.sql(`INSERT INTO recepten_import_fails (user_id, site, url, reason, status, at) VALUES (${u.id}, 'vm.tiktok.com', 'https://vm.tiktok.com/oud/', 'blocked', 0, ${oud})`);

@@ -671,7 +671,7 @@ const Importer = (() => {
     wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
     sheetDrag({ el: wrap, close });
     if (opts.url) $$('[name=url]').value = opts.url;
-    if (opts.message) { msg(opts.message, 'warn'); showText(); }
+    if (opts.message) { msg(opts.message, 'warn'); showText(); $$('#addMsg').scrollIntoView({ block: 'nearest' }); }   // op een kleine telefoon schuift het plakveld de melding anders uit beeld
     $$('#manualBtn').onclick = () => { close(); location.hash = '#/new'; };
     $$('#showText').onclick = () => { if ($$('#partText').hidden) showText(); else toggleText(false); };
 
@@ -709,7 +709,7 @@ const Importer = (() => {
         }
       } catch (e) {
         const u = $$('[name=url]').value.trim();
-        if (!/foutmelding \(\d+\)|returned an error \(\d+\)|Plak eerst|Paste an address|Log eerst|Log in first/.test(e.message) && /\S+\.\S+/.test(u)) reportFail(u, 'error');
+        if (e.status !== 429 && !/foutmelding \(\d+\)|returned an error \(\d+\)|Plak eerst|Paste an address|Log eerst|Log in first/.test(e.message) && /\S+\.\S+/.test(u)) reportFail(u, 'error');
         msg(esc(e.message), 'bad');
       } finally {
         busy(false);
@@ -891,7 +891,8 @@ const Importer = (() => {
       // Alleen een adres, of een pagina die de iPhone niet mocht ophalen: via de server proberen
       if (page.blocked || (!page.jsonld && !page.text)) {
         let fetched = null;
-        try { fetched = await Sync.call('fetch', { url: page.url }); } catch { /* geen verbinding */ }
+        try { fetched = await Sync.call('fetch', { url: page.url }); }
+        catch (e) { if (e.status === 429) { openSheet({ url: page.url, inboxId: item.id, message: esc(e.message) }); return; } /* daggrens: blijft in het postvak voor morgen; anders geen verbinding */ }
         if (fetched && !fetched.blocked && fetched.status < 400 && findRecipe(fetched.jsonld || [])) {
           Object.assign(page, { jsonld: fetched.jsonld, og: fetched.og, title: fetched.title, text: '' });
         } else {

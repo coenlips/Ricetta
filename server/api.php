@@ -626,6 +626,15 @@ function limit_check(string $kind, int $max, int $minutes): void {
     $st->execute([limit_key($kind), now_ms() - $minutes * 60 * 1000]);
     if ((int) $st->fetchColumn() >= $max) fail(429, L('Dit is te vaak geprobeerd. Probeer het later nog eens.'));
 }
+// Grens per account per dag voor alles wat de server voor iemand ophaalt. Telt ook als het ophalen mislukt. We bewaren niet wat er is opgehaald.
+function day_limit(string $kind, array $u, int $max, string $message): void {
+    clean_fails();
+    $key = $kind . ':' . $u['id'];
+    $st = db()->prepare("SELECT COUNT(*) FROM recepten_fails WHERE name_key = ? AND ip = '' AND at > ?");
+    $st->execute([$key, now_ms() - 86400 * 1000]);
+    if ((int) $st->fetchColumn() >= $max) fail(429, L($message));
+    db()->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES (?, '', ?)")->execute([$key, now_ms()]);
+}
 function limit_hit(string $kind): void {
     db()->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES (?, '', ?)")->execute([limit_key($kind), now_ms()]);
 }
@@ -691,7 +700,7 @@ function welcome_mail(string $name, string $password, string $url, string $email
     $text = L("Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\n"
         . "Je naam: {name}\nTijdelijk wachtwoord: {password}\n\nOpen Ricetta: {site}\n\n"
         . "Zo begin je:\n1. Log in met je naam en het tijdelijke wachtwoord hierboven.\n2. Kies meteen een eigen wachtwoord van minstens 8 tekens.\n"
-        . "3. Tip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm.\n\n"
+        . "3. Tip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) en kies Zet op beginscherm.\n\n"
         . "Eet smakelijk!\nTeam Ricetta\n\n--\nJe krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.\nVragen? Mail naar beheer@ricetta-app.nl\n",
         ['{name}' => $name, '{password}' => $password, '{site}' => $site]);
     $lbl = 'font:600 11px/1.4 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a8821f;';
@@ -718,7 +727,7 @@ function welcome_mail(string $name, string $password, string $url, string $email
       . '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="font:15px/1.5 Helvetica,Arial,sans-serif;color:#5b4c41;">'
       . '<tr><td valign="top" width="34" style="padding:0 0 10px;"><span style="' . $dot . '">1</span></td><td style="padding:2px 0 10px;">' . L('Log in met je naam en het tijdelijke wachtwoord hierboven.') . '</td></tr>'
       . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">2</span></td><td style="padding:2px 0 10px;">' . L('Kies meteen een eigen wachtwoord van minstens 8 tekens.') . '</td></tr>'
-      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">3</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> ' . L('zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>.') . '</td></tr>'
+      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">3</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> ' . L('zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) en kies <i>Zet op beginscherm</i>.') . '</td></tr>'
       . '</table></td></tr>'
       . '<tr><td style="padding:14px 32px 26px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . L('Eet smakelijk!') . '<br><span style="color:#2b1d14;font-weight:700;">Team Ricetta</span></td></tr>'
       . '<tr><td style="background:#efe8da;padding:16px 32px 20px;border-top:2px solid #5fa39a;font:12px/1.6 Helvetica,Arial,sans-serif;color:#8a7a6c;">'
@@ -734,7 +743,7 @@ function welcome_mail_verified(string $name, string $email, string $url): array 
     $site = rtrim($url, '/') . '/';
     $logo = 'https://ricetta-app.nl/images/mail-logo.png';
     $text = L("Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe logt in met je e-mailadres ({email}) en het wachtwoord dat je zelf hebt gekozen.\n\n"
-        . "Open Ricetta: {site}\n\nTip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm. Log daar één keer in.\n\n"
+        . "Open Ricetta: {site}\n\nTip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) en kies Zet op beginscherm. Log daar één keer in.\n\n"
         . "Eet smakelijk!\nTeam Ricetta\n\n--\nVragen? Mail naar beheer@ricetta-app.nl\n",
         ['{name}' => $name, '{email}' => $email, '{site}' => $site]);
     $dot = 'display:inline-block;width:24px;height:24px;border-radius:12px;background:#c62d1f;color:#fff;font:700 13px/24px Helvetica,Arial,sans-serif;text-align:center;';
@@ -750,7 +759,7 @@ function welcome_mail_verified(string $name, string $email, string $url): array 
       . '<p style="margin:0 0 18px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . L('Vanaf nu staan al je recepten op één plek: bewaar ze van een website of uit een kookboek, stel menu\'s samen en zet de boodschappen met één tik op je lijst.') . '</p></td></tr>'
       . '<tr><td style="padding:0 32px 8px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="font:15px/1.5 Helvetica,Arial,sans-serif;color:#5b4c41;">'
       . '<tr><td valign="top" width="34" style="padding:0 0 10px;"><span style="' . $dot . '">1</span></td><td style="padding:2px 0 10px;">' . L('Je logt in met je e-mailadres {email} en het wachtwoord dat je zelf hebt gekozen.', ['{email}' => '<b style="color:#2b1d14;">' . $h($email) . '</b>']) . '</td></tr>'
-      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">2</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> ' . L('zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>. Log daar één keer in.') . '</td></tr>'
+      . '<tr><td valign="top" style="padding:0 0 10px;"><span style="' . $dot . '">2</span></td><td style="padding:2px 0 10px;"><b style="color:#2b1d14;">Tip:</b> ' . L('zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) en kies <i>Zet op beginscherm</i>. Log daar één keer in.') . '</td></tr>'
       . '</table></td></tr>'
       . '<tr><td align="center" style="padding:16px 32px 8px;"><a href="' . $h($site) . '" style="display:inline-block;background:#c62d1f;color:#ffffff;text-decoration:none;font:700 16px/1 Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:16px 34px;border-radius:4px;">Open Ricetta</a></td></tr>'
       . '<tr><td style="padding:14px 32px 26px;font:16px/1.6 Helvetica,Arial,sans-serif;color:#5b4c41;">' . L('Eet smakelijk!') . '<br><span style="color:#2b1d14;font-weight:700;">Team Ricetta</span></td></tr>'
@@ -1354,6 +1363,8 @@ function resolve_url(string $base, string $rel): string {
    Uitzetten kan zonder nieuwe versie: regel 'video_uit' met waarde 1 in recepten_kv. */
 
 const VIDEO_PER_DAY = 40;
+const PAGES_PER_DAY = 100;    // websites ophalen
+const IMAGES_PER_DAY = 200;   // foto's: ruim genoeg voor elke website en video hierboven
 
 function video_site(string $url): string {
     $host = strtolower((string) parse_url($url, PHP_URL_HOST));
@@ -2094,7 +2105,7 @@ switch ($action) {
                 L("Hoi {name},\n\nHier zijn je inloggegevens voor Ricetta.\n\n"
                 . "Open de app: {url}\nNaam: {name}\nTijdelijk wachtwoord: {password}\n\n"
                 . "Bij het inloggen kies je zelf een nieuw wachtwoord.\n"
-                . "Tip: op de iPhone open je de app in Safari en kies je Deel → Zet op beginscherm.\n\n"
+                . "Tip: op de iPhone open je de app in Safari en kies je Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) → Zet op beginscherm.\n\n"
                 . "Eet smakelijk!\n{admin}\n", ['{name}' => $u['name'], '{url}' => $url, '{password}' => $pw, '{admin}' => $me['name']])));
         }
         out(['name' => $u['name'], 'password' => $pw, 'email' => $email, 'mailed' => $mailed]);
@@ -2206,12 +2217,13 @@ switch ($action) {
     }
 
     case 'fetch': {
-        require_user();
+        $u = require_user();
         $url = trim((string) (body()['url'] ?? ''));
         if ($url === '' || strlen($url) > 2000) fail(400, 'Geef een adres op.');
         if (!str_contains($url, '://')) $url = 'https://' . $url;   // 'www.jumbo.com/...' mag ook
         // Instagram en TikTok gaan via video_info; de pagina zelf halen we niet op (een oudere app vraagt dan om de tekst)
         if ($site = video_site($url)) out(['status' => 200, 'url' => $url, 'jsonld' => [], 'og' => [], 'title' => $site, 'blocked' => true]);
+        day_limit('page', $u, PAGES_PER_DAY, 'Je hebt vandaag al veel websites opgehaald. Probeer het morgen nog eens, of plak de tekst van het recept.');
         $r = http_get($url, 4 * 1024 * 1024, 'text/html,application/xhtml+xml');
         $page = extract_page($r['body']);
         out(['status' => $r['status'], 'url' => $r['url']] + $page);
@@ -2227,13 +2239,7 @@ switch ($action) {
         if ($site === '') fail(400, L('Dit is geen link van Instagram of TikTok.'));
         $no = fn(string $at) => out(['blocked' => true, 'site' => $site, 'url' => $at]);
         if (db()->query("SELECT v FROM recepten_kv WHERE k = 'video_uit'")->fetchColumn() === '1') $no($url);
-        // Grens per account per dag
-        clean_fails();
-        $key = 'video:' . $u['id'];
-        $st = db()->prepare('SELECT COUNT(*) FROM recepten_fails WHERE name_key = ? AND at > ?');
-        $st->execute([$key, now_ms() - 86400 * 1000]);
-        if ((int) $st->fetchColumn() >= VIDEO_PER_DAY) fail(429, L('Je hebt vandaag al veel video’s opgehaald. Probeer het morgen nog eens, of plak de tekst.'));
-        db()->prepare("INSERT INTO recepten_fails (name_key, ip, at) VALUES (?, '', ?)")->execute([$key, now_ms()]);
+        day_limit('video', $u, VIDEO_PER_DAY, 'Je hebt vandaag al veel video’s opgehaald. Probeer het morgen nog eens, of plak de tekst.');
         $ref = video_ref($url);
         // Korte link (vm.tiktok.com, instagram.com/share): alleen kijken waar hij heen gaat
         if (!$ref) {
@@ -2257,8 +2263,9 @@ switch ($action) {
     }
 
     case 'image': {
-        require_user();
+        $u = require_user();
         $url = trim((string) (body()['url'] ?? ''));
+        day_limit('image', $u, IMAGES_PER_DAY, 'Je hebt vandaag al veel foto’s opgehaald. Probeer het morgen nog eens.');
         $r = http_get($url, 8 * 1024 * 1024, 'image/avif,image/webp,image/jpeg,image/png,image/*');
         $type = strtolower(explode(';', $r['type'])[0]);
         if ($r['status'] !== 200 || !str_starts_with($type, 'image/')) fail(502, 'De foto kon niet worden opgehaald.');
@@ -2976,8 +2983,8 @@ function en_texts(): array {
     return [
         "Er is al iemand met de naam {name}." => "There is already someone called {name}.",
         "Er is al iemand met de naam {name}. Kies een andere naam, bijvoorbeeld met je achternaam erbij." => "There is already someone called {name}. Choose another name, for example with your surname added.",
-        "Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe naam: {name}\nTijdelijk wachtwoord: {password}\n\nOpen Ricetta: {site}\n\nZo begin je:\n1. Log in met je naam en het tijdelijke wachtwoord hierboven.\n2. Kies meteen een eigen wachtwoord van minstens 8 tekens.\n3. Tip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm.\n\nEet smakelijk!\nTeam Ricetta\n\n--\nJe krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.\nVragen? Mail naar beheer@ricetta-app.nl\n" => "Hi {name},\n\nWelcome to Ricetta! Your account is ready.\n\nYour name: {name}\nTemporary password: {password}\n\nOpen Ricetta: {site}\n\nHow to start:\n1. Log in with your name and the temporary password above.\n2. Choose your own password of at least 8 characters right away.\n3. Tip: put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share and choose Add to Home Screen.\n\nEnjoy your meal!\nTeam Ricetta\n\n--\nYou're receiving this email because you requested a Ricetta account with this email address. Didn't do that? Then you can ignore this email.\nQuestions? Email beheer@ricetta-app.nl\n",
-        "Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe logt in met je e-mailadres ({email}) en het wachtwoord dat je zelf hebt gekozen.\n\nOpen Ricetta: {site}\n\nTip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies Zet op beginscherm. Log daar één keer in.\n\nEet smakelijk!\nTeam Ricetta\n\n--\nVragen? Mail naar beheer@ricetta-app.nl\n" => "Hi {name},\n\nWelcome to Ricetta! Your account is ready.\n\nYou log in with your email address ({email}) and the password you chose yourself.\n\nOpen Ricetta: {site}\n\nTip: put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share and choose Add to Home Screen. Log in there once.\n\nEnjoy your meal!\nTeam Ricetta\n\n--\nQuestions? Email beheer@ricetta-app.nl\n",
+        "Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe naam: {name}\nTijdelijk wachtwoord: {password}\n\nOpen Ricetta: {site}\n\nZo begin je:\n1. Log in met je naam en het tijdelijke wachtwoord hierboven.\n2. Kies meteen een eigen wachtwoord van minstens 8 tekens.\n3. Tip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) en kies Zet op beginscherm.\n\nEet smakelijk!\nTeam Ricetta\n\n--\nJe krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren.\nVragen? Mail naar beheer@ricetta-app.nl\n" => "Hi {name},\n\nWelcome to Ricetta! Your account is ready.\n\nYour name: {name}\nTemporary password: {password}\n\nOpen Ricetta: {site}\n\nHow to start:\n1. Log in with your name and the temporary password above.\n2. Choose your own password of at least 8 characters right away.\n3. Tip: put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share (sometimes behind the ≡ or ⋯ button next to the address bar) and choose Add to Home Screen.\n\nEnjoy your meal!\nTeam Ricetta\n\n--\nYou're receiving this email because you requested a Ricetta account with this email address. Didn't do that? Then you can ignore this email.\nQuestions? Email beheer@ricetta-app.nl\n",
+        "Hoi {name},\n\nWelkom bij Ricetta! Je account is klaar.\n\nJe logt in met je e-mailadres ({email}) en het wachtwoord dat je zelf hebt gekozen.\n\nOpen Ricetta: {site}\n\nTip: zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) en kies Zet op beginscherm. Log daar één keer in.\n\nEet smakelijk!\nTeam Ricetta\n\n--\nVragen? Mail naar beheer@ricetta-app.nl\n" => "Hi {name},\n\nWelcome to Ricetta! Your account is ready.\n\nYou log in with your email address ({email}) and the password you chose yourself.\n\nOpen Ricetta: {site}\n\nTip: put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share (sometimes behind the ≡ or ⋯ button next to the address bar) and choose Add to Home Screen. Log in there once.\n\nEnjoy your meal!\nTeam Ricetta\n\n--\nQuestions? Email beheer@ricetta-app.nl\n",
         "Welkom bij Ricetta" => "Welcome to Ricetta",
         "Hoi {name}, je account is klaar!" => "Hi {name}, your account is ready!",
         "Vanaf nu staan al je recepten op één plek: bewaar ze van een website of uit een kookboek, stel menu's samen en zet de boodschappen met één tik op je lijst." => "From now on all your recipes are in one place: save them from a website or a cookbook, put together menus and add the shopping to your list with one tap.",
@@ -2987,8 +2994,8 @@ function en_texts(): array {
         "Zo begin je" => "How to start",
         "Log in met je naam en het tijdelijke wachtwoord hierboven." => "Log in with your name and the temporary password above.",
         "Kies meteen een eigen wachtwoord van minstens 8 tekens." => "Choose your own password of at least 8 characters right away.",
-        "zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>." => "put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share and choose <i>Add to Home Screen</i>.",
-        "zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel en kies <i>Zet op beginscherm</i>. Log daar één keer in." => "put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share and choose <i>Add to Home Screen</i>. Log in there once.",
+        "zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) en kies <i>Zet op beginscherm</i>." => "put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share (sometimes behind the ≡ or ⋯ button next to the address bar) and choose <i>Add to Home Screen</i>.",
+        "zet Ricetta op je beginscherm. Op de iPhone: open de app in Safari, tik op Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) en kies <i>Zet op beginscherm</i>. Log daar één keer in." => "put Ricetta on your home screen. On iPhone: open the app in Safari, tap Share (sometimes behind the ≡ or ⋯ button next to the address bar) and choose <i>Add to Home Screen</i>. Log in there once.",
         "Je logt in met je e-mailadres {email} en het wachtwoord dat je zelf hebt gekozen." => "You log in with your email address {email} and the password you chose yourself.",
         "Eet smakelijk!" => "Enjoy your meal!",
         "Je krijgt deze mail omdat je een account voor Ricetta hebt aangevraagd met dit e-mailadres. Heb je dat niet gedaan? Dan kun je deze mail negeren." => "You're receiving this email because you requested a Ricetta account with this email address. Didn't do that? Then you can ignore this email.",
@@ -3009,7 +3016,7 @@ function en_texts(): array {
         "Nieuw wachtwoord voor Ricetta" => "New password for Ricetta",
         "Hoi {name},\n\nJe hebt gevraagd om een nieuw wachtwoord voor Ricetta. Kies het via deze link (een uur geldig):\n\n{url}\n\nDaarna log je in met je e-mailadres: {email}\n\nHeb je dit niet zelf gevraagd? Dan kun je deze mail negeren; je wachtwoord blijft hetzelfde.\n" => "Hi {name},\n\nYou asked for a new password for Ricetta. Choose it via this link (valid for one hour):\n\n{url}\n\nAfter that you log in with your email address: {email}\n\nDidn't ask for this yourself? Then you can ignore this email; your password stays the same.\n",
         "Je inloggegevens voor Ricetta" => "Your login details for Ricetta",
-        "Hoi {name},\n\nHier zijn je inloggegevens voor Ricetta.\n\nOpen de app: {url}\nNaam: {name}\nTijdelijk wachtwoord: {password}\n\nBij het inloggen kies je zelf een nieuw wachtwoord.\nTip: op de iPhone open je de app in Safari en kies je Deel → Zet op beginscherm.\n\nEet smakelijk!\n{admin}\n" => "Hi {name},\n\nHere are your login details for Ricetta.\n\nOpen the app: {url}\nName: {name}\nTemporary password: {password}\n\nWhen you log in you choose a new password yourself.\nTip: on iPhone, open the app in Safari and choose Share → Add to Home Screen.\n\nEnjoy your meal!\n{admin}\n",
+        "Hoi {name},\n\nHier zijn je inloggegevens voor Ricetta.\n\nOpen de app: {url}\nNaam: {name}\nTijdelijk wachtwoord: {password}\n\nBij het inloggen kies je zelf een nieuw wachtwoord.\nTip: op de iPhone open je de app in Safari en kies je Deel (soms achter de knop ≡ of ⋯ naast de adresbalk) → Zet op beginscherm.\n\nEet smakelijk!\n{admin}\n" => "Hi {name},\n\nHere are your login details for Ricetta.\n\nOpen the app: {url}\nName: {name}\nTemporary password: {password}\n\nWhen you log in you choose a new password yourself.\nTip: on iPhone, open the app in Safari and choose Share (sometimes behind the ≡ or ⋯ button next to the address bar) → Add to Home Screen.\n\nEnjoy your meal!\n{admin}\n",
         "Wekker" => "Timer",
         "De wekker is afgelopen." => "The timer has gone off.",
         " en " => " and ",
@@ -3034,6 +3041,8 @@ function en_texts(): array {
         "Samen boodschappen doen is nog in de proeffase." => "Shopping together is still being tested.",
         "Dit is geen link van Instagram of TikTok." => "This isn't a link from Instagram or TikTok.",
         "Deze link gaat niet naar een video. Kopieer de link bij de video zelf." => "This link doesn't lead to a video. Copy the link from the video itself.",
+        "Je hebt vandaag al veel websites opgehaald. Probeer het morgen nog eens, of plak de tekst van het recept." => "You've already fetched a lot of websites today. Try again tomorrow, or paste the text of the recipe.",
+        "Je hebt vandaag al veel foto’s opgehaald. Probeer het morgen nog eens." => "You've already fetched a lot of photos today. Try again tomorrow.",
         "Je hebt vandaag al veel video’s opgehaald. Probeer het morgen nog eens, of plak de tekst." => "You've already fetched a lot of videos today. Try again tomorrow, or paste the text.",
         "Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens." => "You've already made a lot of invitations today. Try again tomorrow.",
         "Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens." => "You've already sent a lot of recipes today. Try again tomorrow.",

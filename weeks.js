@@ -260,11 +260,12 @@ const Weeks = (() => {
       <span class="stepper" role="group" aria-label="${esc(`${tt('Aantal porties')}, ${name}`)}"><button type="button" data-min aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i>${day.persons}</i></span><button type="button" data-plus aria-label="${tt('Meer porties')}">+</button></span></section>`;
   }
   const countText = w => { const n = allEntries(w).length; return `${range(w.start)} · ${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}`; };
-  function mainHtml(w, acts, mode = viewMode()) {
+  function mainHtml(w, acts, mode = viewMode(), top = '') {   // top: knoppen naast de titel (iPhone rechtop)
+    const back = `<button type="button" class="icon-btn" data-back aria-label="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>`;
     const cards = () => w.days.map((d, i) => cardHtml(w, i)).join('');
-    if (mode === 'land' || mode === 'board') return `<div class="wk-wrap"><div class="mm-main wk wk-${mode}" data-week="${esc(w.id)}"><header class="wk-bar"><button type="button" class="icon-btn" data-back aria-label="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    if (mode === 'land' || mode === 'board') return `<div class="wk-wrap"><div class="mm-main wk wk-${mode}" data-week="${esc(w.id)}"><header class="wk-bar">${back}
       <h1>${esc(title(w))}</h1>${spanHtml(w)}<p>${esc(range(w.start))}</p><span class="wk-acts"><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>${acts}</span></header><div class="wk-cards">${cards()}${mode === 'land' ? laterHtml(w) : ''}</div></div>${mode === 'board' ? stripHtml() : ''}</div>`;
-    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht"><div class="wk-ttl"><h1>${esc(title(w))}</h1>${spanHtml(w)}</div>${mode === 'rows' ? `<div class="wk-dt"><p>${esc(countText(w))}</p>${acts}</div>` : `<p>${esc(countText(w))}</p>`}</div>${acts && mode !== 'rows' ? `<div class="mm-acts">${acts}</div>` : ''}</div><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>
+    return `<div class="mm-main wk" data-week="${esc(w.id)}"><div class="mm-head"><div class="mm-ht">${mode === 'rows' ? `<div class="wk-ttl wk-top">${back}<h1>${esc(title(w))}</h1>${spanHtml(w)}<span class="wk-tacts">${top}</span></div>` : `<div class="wk-ttl"><h1>${esc(title(w))}</h1>${spanHtml(w)}</div>`}${mode === 'rows' ? `<div class="wk-dt"><p>${esc(countText(w))}</p>${acts}</div>` : `<p>${esc(countText(w))}</p>`}</div>${acts && mode !== 'rows' ? `<div class="mm-acts">${acts}</div>` : ''}</div><button type="button" class="wk-fill" data-wkfill hidden>${tt('Vul lege dagen')}</button>
       ${mode === 'grid' ? `<div class="wk-cards wk-grid">${cards()}${laterHtml(w)}</div>` : `<div class="wk-rows">${w.days.map((d, i) => rowHtml(w, i)).join('')}</div>${laterHtml(w, true)}`}</div>${mode === 'grid' ? stripHtml() : ''}`;
   }
   // Het vakje Later: gerechten die deze week niet meer passen. Vasthouden en slepen, of aantikken en dan een dag kiezen.

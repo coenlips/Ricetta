@@ -492,6 +492,67 @@ test('Eet smakelijk na de laatste stap, niet als animaties uit staan', async ({ 
   noErrors(errors);
 });
 
+test('kookstand: rood terugpijltje naast Ingrediënten/Bereiding sluit de kookstand; op de iPad het kruisje', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/r/x1'; });
+  await page.locator('body > .cook-fab').click();
+  const back = page.locator('#cookBack'), seg = page.locator('#cookSwitch .segmented');
+  await expect(back).toBeVisible();
+  const b = await back.boundingBox(), s = await seg.boundingBox();
+  expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(b.x + b.width).toBeLessThanOrEqual(s.x);
+  expect(s.x + s.width).toBeLessThanOrEqual(page.viewportSize().width - 16);
+  await page.locator('#cookSwitch [data-tab=steps]').click();
+  await page.waitForTimeout(300); await page.screenshot({ path: 'test-results/kookstand-terugpijltje.png' });
+  await back.click();
+  await expect.poll(() => page.evaluate(() => document.body.classList.contains('cook'))).toBe(false);
+  await expect(page.locator('#cookSwitch')).toBeHidden();
+  expect(await page.evaluate(() => location.hash)).toBe('#/r/x1');
+  // iPad staand: geen dubbele knop, daar staat het kruisje
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await page.evaluate(() => setCookMode(true));
+  await expect(seg).toBeVisible();
+  await expect(back).toBeHidden();
+  await expect(page.locator('#cookClose')).toBeVisible();
+  noErrors(errors);
+});
+
+test('kookstand: twee keer tikken op het terugpijltje blijft bij het recept', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/r/x1'; });
+  await page.locator('body > .cook-fab').click();
+  const b = await page.locator('#cookBack').boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.touchscreen.tap(x, y); await page.waitForTimeout(200); await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => document.body.classList.contains('cook'))).toBe(false);
+  expect(await page.evaluate(() => location.hash)).toBe('#/r/x1');
+  noErrors(errors);
+});
+
+test('kookstand op de iPhone: lopende wekkers staan nooit over de portieknoppen; past het niet, dan een eigen regel', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/r/x1'; });
+  await page.locator('body > .cook-fab').click();
+  const measure = () => page.evaluate(() => {
+    const box = e => e.getBoundingClientRect(), vis = e => box(e).width > 0;
+    const timers = [...document.querySelectorAll('.topbar .timer')].filter(vis).map(box);
+    const knobs = [...document.querySelectorAll('#cookTabs > *')].filter(vis).map(box);
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return { timers: timers.length, overlap: timers.some(t => knobs.some(k => hit(t, k))), sameRow: timers.every(t => t.top < knobs[0].bottom && t.bottom > knobs[0].top),
+      out: [...timers, ...knobs].some(r => r.left < 0 || r.right > innerWidth), under: box(document.querySelector('#cookSwitch')).top >= Math.max(...timers.map(t => t.bottom)) };
+  });
+  for (const n of [1, 2]) {
+    await page.evaluate(n => Timers.start(n === 1 ? 180 : 5, 'W' + n), n);
+    for (const width of [320, 360, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 700 }); await page.waitForTimeout(150);
+      // één wekker past vanaf 375 naast de knoppen; met twee wekkers komt er een regel bij
+      expect({ width, ...await measure() }).toEqual({ width, timers: n, overlap: false, sameRow: n === 1 && width >= 375, out: false, under: true });
+    }
+  }
+  noErrors(errors);
+});
+
 test('vergrootglas: zoekveld krijgt meteen focus, dichtklappen haalt de focus weg', async ({ page }) => {
   const errors = await openApp(page);
   const open = await page.getAttribute('#filterToggle', 'aria-expanded');

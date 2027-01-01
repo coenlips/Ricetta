@@ -108,3 +108,35 @@ test('kopiëren: evenveel dagen als de week waar je van kopieert, minder dagen k
   await kies(page, '2027-01-11', '2027-01-12'); await page.click('#wkGo'); await expect(page.locator(ROW)).toHaveCount(2);
   const w = (await ruw(page)).find(x => x.start === '2027-01-11'); expect(w.days.map(d => d.dishes.map(x => x.id).join())).toEqual(['x0', 'x1', '', '', '', '', '']); expect(w.later.map(x => x.id)).toEqual(['x2', 'x3']);
 });
+
+test('Privé-schuifje: alleen bij samen plannen, en aan maakt de week van jou alleen', async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => Weeks.openDate()); await page.waitForTimeout(450);
+  await expect(page.locator('#wkPriv')).toHaveCount(0);
+  await page.locator('.sheet [data-close]').click(); await expect(page.locator('.sheet')).toHaveCount(0);
+  await page.evaluate(() => { Plannen.plan = () => ({}); });   // nagebootst samen plannen, zonder server
+  await page.evaluate(() => Weeks.openDate()); await page.waitForTimeout(450);
+  await expect(page.locator('.wk-priv small')).toHaveText('Privé'); await expect(page.locator('#wkPriv')).not.toBeChecked();
+  await page.locator('.wk-priv').click(); await expect(page.locator('#wkPriv')).toBeChecked(); await kies(page, '2027-01-04', '2027-01-05'); await page.click('#wkGo');
+  await expect(page.locator(ROW)).toHaveCount(2);
+  const [w] = await ruw(page); expect(w.id).toMatch(/^__week-/); expect(w.len).toBe(2);
+});
+
+test('gerechten vallen ook weg bij evenveel of meer dagen: dat staat er dan bij', async ({ page }) => {
+  await setup(page); await nieuw(page, '2027-01-04', '2027-01-06'); await vul(page, 3);
+  await bewerk(page, '2027-01-06', '2027-01-10'); await expect(page.locator('#wkLess')).toBeVisible();   // langer, maar later
+  await kies(page, '2027-01-07', '2027-01-09'); await expect(page.locator('#wkLess')).toBeHidden();   // evenveel dagen: alles schuift mee
+  await kies(page, '2027-01-04', '2027-01-08'); await expect(page.locator('#wkLess')).toBeHidden();
+  await kies(page, '2027-01-06', '2027-01-10'); await page.click('#wkGo'); await expect(page.locator(ROW)).toHaveCount(5);
+  expect(await staat(page)).toEqual({ start: '2027-01-06', dagen: ['x2', '', '', '', ''], later: ['x0', 'x1'] });
+});
+
+for (const [width, height] of [[844, 390], [667, 375]]) test(`liggende iPhone ${width}: kalender en knop samen in beeld`, async ({ page }) => {
+  await page.setViewportSize({ width, height }); await setup(page);
+  await page.evaluate(() => { Plannen.plan = () => ({}); Weeks.openDate(); }); await page.waitForTimeout(450);
+  for (const s of ['#wkGo', '.wk-priv', '#wkPlus', '[data-d="2027-01-04"]']) await expect(page.locator(s)).toBeInViewport({ ratio: 1 });
+  const [p, q] = [await page.locator('.wk-priv .switch').boundingBox(), await page.locator('.wk-sum .stepper').boundingBox()]; expect(p.x + p.width).toBeLessThanOrEqual(q.x);   // niet over elkaar
+  await expect(page.locator('#wkMonth')).toHaveText('januari 2027'); await page.click('#wkNext'); await expect(page.locator('#wkMonth')).toHaveText('februari 2027'); await page.waitForTimeout(500);
+  await expect(page.locator('[data-d="2027-02-01"]')).toBeInViewport({ ratio: 1 });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/land-${width}.png` });
+});

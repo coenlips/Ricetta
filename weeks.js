@@ -149,7 +149,7 @@ const Weeks = (() => {
       <div class="wk-cal"><div class="wk-cal-h"><button type="button" class="icon-btn" id="wkPrev" aria-label="${tt('Vorige maand')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="wkMonth" aria-live="polite"></b><button type="button" class="icon-btn" id="wkNext" aria-label="${tt('Volgende maand')}"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
         <div class="wk-cal-g wk-cal-d" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<small>${esc(short(new Date(2024, 0, 1 + i, 12)))}</small>`).join('')}</div>
         <div class="wk-cal-g wk-cal-s" id="wkGrid"></div></div>
-      <div class="wk-sum"><div class="wk-sl1"><small id="wkLbl"></small><b id="wkRange" aria-live="polite"></b></div>
+      <div class="wk-side"><div class="wk-sum"><div class="wk-sl1"><small id="wkLbl"></small><b id="wkRange" aria-live="polite"></b></div>
         ${env && free ? `<label class="wk-priv"><small>${tt('Privé')}</small><span class="switch"><input type="checkbox" id="wkPriv" role="switch" aria-label="${tt('Alleen voor jezelf')}"${shared ? '' : ' checked'}></span></label>` : ''}
         ${w || copy ? '' : `<div class="wk-sl2"><span class="stepper" role="group" aria-label="${tt('Aantal porties')}"><button type="button" id="wkMin" aria-label="${tt('Minder porties')}">−</button><span>${ICONS.people} <i id="wkPers"></i></span><button type="button" id="wkPlus" aria-label="${tt('Meer porties')}">+</button></span></div>`}</div>
       ${env && !free ? `<p class="acc-sheet-text">${tt('Deze week is van jullie samen: {t}.', { t: esc(Plannen.nameOf(env)) })}</p>` : ''}
@@ -158,18 +158,18 @@ const Weeks = (() => {
       ${copy ? `<p class="acc-sheet-text">${tt('Gerechten en porties komen uit {t}.', { t: esc(title(copy).toLowerCase()) })}</p>` : ''}
       <button type="button" class="btn" id="wkGo">${w ? tt('Bewaar') : tt('Maak weekplanning')}</button>
       ${!w && !copy && weeks.some(x => allEntries(x).length) ? `<button type="button" class="wk-del" id="wkCopy">${tt('Kopieer een eerdere week')}</button>` : ''}
-      ${w ? `<button type="button" class="wk-del" id="wkDel">${tt('Week verwijderen')}</button>` : ''}`, name);
-    sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
+      ${w ? `<button type="button" class="wk-del" id="wkDel">${tt('Week verwijderen')}</button>` : ''}</div>`, name);
+    s.el.firstElementChild.classList.add('wk-pick'); sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
     // Eén doorlopende kalender, een regel per week: van een half jaar terug tot anderhalf jaar vooruit
-    const box = s.$('#wkGrid'), ROWS = 5, monday = d => addDays(d, -((toDate(d).getDay() + 6) % 7)), t = today();
+    const box = s.$('#wkGrid'), monday = d => addDays(d, -((toDate(d).getDay() + 6) % 7)), t = today();
     const from = monday(addDays(start < t ? start : t, -182)), rows = Math.ceil((toDate(start > t ? start : t) - toDate(from)) / 6048e5) + 78;
     const rowOf = d => Math.floor(Math.round((toDate(d) - toDate(from)) / 864e5) / 7), dates = Array.from({ length: rows * 7 }, (_, i) => addDays(from, i));
     box.innerHTML = dates.map(d => `<button type="button" data-d="${d}" aria-label="${esc(loc(toDate(d), { weekday: 'long', day: 'numeric', month: 'long' }))}">${+d.slice(8)}</button>`).join('');
-    const cells = [...box.children], high = () => cells[0].offsetHeight || 44;
+    const cells = [...box.children], high = () => cells[0].offsetHeight || 44, seen = () => Math.round(box.clientHeight / high()) || 5;   // vijf regels in beeld, op een liggende iPhone drie
     let month = '';
     // De maand van de middelste regel staat erboven; de dagen van een andere maand zijn grijs
     const look = () => {
-      const mid = Math.min(rows - 1, Math.round(box.scrollTop / high()) + Math.floor(ROWS / 2)), m = dates[mid * 7 + 3].slice(0, 7); if (m === month) return;
+      const mid = Math.min(rows - 1, Math.round(box.scrollTop / high()) + Math.floor(seen() / 2)), m = dates[mid * 7 + 3].slice(0, 7); if (m === month) return;
       month = m; s.$('#wkMonth').textContent = loc(toDate(m + '-01'), { month: 'long', year: 'numeric' });
       cells.forEach((b, i) => { const other = !dates[i].startsWith(m); b.classList.toggle('out', other); b.tabIndex = other ? -1 : 0; });
     };
@@ -183,10 +183,12 @@ const Weeks = (() => {
       s.$('#wkRange').textContent = end ? range({ start, len: n }, true) : tt('Kies de laatste dag');
       if (s.$('#wkPers')) s.$('#wkPers').textContent = persons;
       s.$('#wkNote').hidden = !end || !weeks.some(x => overlaps(x, start, n));
-      const old = w || copy; s.$('#wkLess').hidden = !old || !end || n >= len0 || !old.days.some(d => entries(d).length);
+      // Bij evenveel dagen schuift alles mee; anders blijven gerechten op hun eigen dag en valt weg wat buiten begin en eind ligt (bij kopiëren: de laatste dagen)
+      const gone = copy ? copy.days.slice(n) : w && n !== len0 ? w.days.filter((d, i) => { const x = addDays(w.start, i); return x < start || x > end; }) : [];
+      s.$('#wkLess').hidden = !end || !gone.some(d => entries(d).length);
       s.$('#wkGo').disabled = !end;
     };
-    const step = n => { const d = toDate(month + '-01'); d.setMonth(d.getMonth() + n); const to = iso(d); if (to < dates[0] && n < 0) return box.scrollTo({ top: 0, behavior: 'smooth' }); box.scrollTo({ top: Math.min(rows - ROWS, rowOf(to)) * high(), behavior: 'smooth' }); };
+    const step = n => { const d = toDate(month + '-01'); d.setMonth(d.getMonth() + n); const to = iso(d); if (to < dates[0] && n < 0) return box.scrollTo({ top: 0, behavior: 'smooth' }); box.scrollTo({ top: Math.min(rows - seen(), rowOf(to)) * high(), behavior: 'smooth' }); };
     s.$('#wkPrev').onclick = () => step(-1);
     s.$('#wkNext').onclick = () => step(1);
     // Eerst het begin, dan het eind. Een dag ervoor of te ver erna is een nieuw begin.
@@ -221,7 +223,7 @@ const Weeks = (() => {
       location.hash = hashOf(x.id, true);
     };
     draw();
-    box.scrollTop = Math.max(rowOf(start.slice(0, 7) + '-01'), rowOf(start) - ROWS + 2) * high(); look();
+    box.scrollTop = Math.max(rowOf(start.slice(0, 7) + '-01'), rowOf(start) - seen() + 2) * high(); look();
   }
 
   // Een week van jezelf voortaan samen, of andersom. Geeft het nieuwe nummer.

@@ -1231,6 +1231,9 @@ body.has-requests:not(.sync-problem) .settings-btn::after, body.has-connects:not
 .inv-btns .link { padding: 10px 4px; }
 .my-people li { cursor: default; }
 .st-dot[hidden] { display: none; }
+.bk-team { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin: 0 0 18px; }
+.bk-team .btn { width: auto; margin: 0; padding-inline: 11px; }
+.bk-team .link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
 .con-card .opt-head:first-child { margin-top: 0; }
 .con-in li, .con-out li { cursor: default; }
 .con-in li { flex-wrap: wrap; }

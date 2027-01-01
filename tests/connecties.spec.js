@@ -305,3 +305,29 @@ test('geen connecties, vrienden of volgers in de teksten van de app', async ({ p
     .map(([nl]) => nl.slice(-90)));
   expect(fout).toEqual([]);
 });
+
+test('tabblad Brigade: uitnodigen vanaf daar, en een bolletje bij een nieuwe uitnodiging', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page, { asks: [ANNA] });
+  await page.evaluate(() => { const c = Sync.call; window.__books = []; Sync.call = (a, b) => a === 'books' ? Promise.resolve(__books) : c(a, b); return Connecties.check(); });
+  await page.evaluate(() => { location.hash = '#/kookboeken'; });
+  await expect(page.locator('[data-tab=ricette]:visible')).toHaveText('Brigade');
+  await expect(page.locator('.bk-side .page-title')).toHaveText('Keukenbrigade');
+  await expect(page.locator('.bk-side')).toContainText('Er deelt nog niemand recepten met je.');
+  await expect(page.locator('.bk-team [data-connects]')).toHaveText('1');
+  await page.click('#bkInvite');
+  await page.fill('#askMail', 'iemand@voorbeeld.nl');
+  await page.click('#askForm button');
+  await expect(page.locator('.ask-done')).toBeVisible();
+  expect(await calls(page, 'connect_ask')).toEqual([{ email: 'iemand@voorbeeld.nl' }]);
+  await page.locator('.sheet [data-close]').first().click();
+  // met kookboeken erbij staat de knop er ook
+  await page.evaluate(() => { __books = [{ id: 3, name: 'Bram', count: 2, thumbs: [] }]; location.hash = '#/'; });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { location.hash = '#/kookboeken'; });
+  await expect(page.locator('.bk-side')).toContainText('Bram');
+  await expect(page.locator('#bkInvite')).toBeVisible();
+  await page.click('.bk-team .link');
+  await expect.poll(() => hash(page)).toBe(PAGE);
+  expect(errors).toEqual([]);
+});

@@ -1,0 +1,144 @@
+'use strict';
+
+/* Connecties: pas na een ja van de ander kun je iemand iets sturen of samen plannen. Hier: verzoeken ophalen en beantwoorden,
+   de pagina bij Instellingen, het bolletje en het kaartje op het beginscherm. Uitnodigen met een link of code zit in app.js.
+   Een oudere api.php kent geen verzoeken: dan blijven die delen weg en werken alleen de link, de code en de lijst. */
+const Connecties = (() => {
+  const PAGE = '#/settings/delen/connecties';
+  let data = null, known = null, last = 0, uid = null, busy = null, refresh = null;   // refresh: de open pagina bijwerken; known: kent de server verzoeken? null = nog niet gevraagd
+  const empty = { in: [], out: [], links: 0, email: true };
+  const on = () => loggedIn() && !Sync.status().user?.mustChange;
+  const get = () => data || empty;
+  const count = () => on() ? get().in.length : 0;
+  const oops = e => navigator.onLine === false ? tt('Geen internet. Probeer het straks opnieuw.') : shareErr(e);   // dit gebeurt niet vanzelf later
+
+  function show() {
+    document.body.classList.toggle('has-connects', count() > 0);
+    document.querySelectorAll('[data-connects]').forEach(el => { el.hidden = !count(); el.textContent = count() || ''; });
+    Importer.renderBanner();
+    refresh?.();
+  }
+  // Ophalen; maxAge: niet opnieuw als dat net nog is gebeurd
+  async function check(maxAge = 0) {
+    const me = on() ? Sync.status().user?.id ?? 0 : null;
+    if (me !== uid) { uid = me; data = null; known = null; last = 0; show(); }
+    if (me === null || (maxAge && Date.now() - last < maxAge)) return data;
+    if (busy && busy.me === me && maxAge) return busy.p;
+    last = Date.now();
+    const p = (async () => {
+      try {
+        const d = await Sync.call('connect_list');
+        if (me !== uid || busy?.p !== p) return data;   // intussen uitgelogd, of er is al nieuwer gevraagd
+        known = Array.isArray(d?.in) && Array.isArray(d?.out); data = known ? d : null;
+      } catch (e) { if (me === uid && /Onbekende actie/.test(e.message)) { known = false; data = null; } else if (!maxAge) throw e; }
+      show();
+      return data;
+    })();
+    busy = { me, p };
+    try { return await p; } finally { if (busy?.p === p) busy = null; }
+  }
+  const changed = () => check().catch(() => {});   // na een verandering: de stand op dit toestel bijwerken
+
+  // Kaartje op het beginscherm, op de plek van een ontvangen recept
+  function bannerHtml() {
+    const x = on() && get().in[0]; if (!x) return '';
+    return `<div class="acc-avatar inbox-av" aria-hidden="true">${esc((x.name || '?').charAt(0).toUpperCase())}</div><div class="inbox-text"><strong>${tt('{n} wil een connectie met je maken', { n: esc(x.name) })}${count() > 1 ? ` <span class="req-count">+${count() - 1}</span>` : ''}</strong>
+      <small>${tt('Accepteren of weigeren')}</small></div><a class="btn small" href="${PAGE}">${tt('Bekijken')}</a>`;
+  }
+
+  /* ---------- De pagina bij Instellingen ---------- */
+  function pageHtml() {
+    const sw = (attrs, checked) => `<span class="switch"><input type="checkbox" role="switch" ${attrs}${checked ? ' checked' : ''}></span>`;
+    return `<p class="st-intro">${tt('Met je connecties kun je recepten en weken delen en samen plannen. De ander moet je verzoek eerst accepteren.')}</p>
+      <div class="card-box st-card con-card"><div id="conBox">${loaderHtml(tt('Laden…'))}</div></div>
+      <div id="conTell" hidden>${stList([
+        stRow({ icon: ST_ICONS.mail, t: tt('Mail bij een nieuw verzoek'), sub: tt('Hooguit één mail per dag'), tag: 'label', right: sw('id="conMail" disabled') }),
+        ...(Push.supported() ? [stRow({ icon: ST_ICONS.bell, t: tt('Melding bij een nieuw verzoek'), sub: tt('Alleen op dit toestel'), tag: 'label', right: sw('class="push-toggle" data-kind="connect"', Push.on('connect')) })] : []),
+      ], tt('Laat het me weten'))}${Push.supported() ? '' : `<p class="small-note st-note">${tt('Een melding op je toestel kan alleen als je Ricetta vanaf je beginscherm opent.')}</p>`}</div>`;
+  }
+  function bindPage() {
+    const box = $('#conBox'); if (!box) return;
+    let people = null, loading = 0;
+    const row = (cls, name, sub, act) => `<li class="${cls}">${avatarHtml(name)}<b>${esc(name)}${sub ? `<small>${sub}</small>` : ''}</b>${act}</li>`;
+    const draw = () => {
+      if (!box.isConnected) return;
+      const d = get();
+      box.innerHTML = `${d.in.length ? `<p class="opt-head">${tt('Verzoeken aan jou')}</p><ul class="people con-in">${d.in.map(r => row('con-ask', r.name, tt('wil een connectie met je maken'),
+          `<span class="con-act"><button type="button" class="btn small" data-yes="${r.id}">${tt('Accepteren')}</button><button type="button" class="btn small ghost" data-no="${r.id}">${tt('Weigeren')}</button></span>`)).join('')}</ul>
+          <p class="small-note">${tt('Accepteer je, dan is er nog niets gedeeld. Ken je deze persoon niet? Kies dan Weigeren.')}</p>` : ''}
+        <p class="opt-head">${tt('Mijn connecties')}</p>
+        ${people.people.length ? `<ul class="people my-people">${people.people.map(p => row('', p.name, '', p.test ? '' : `<button type="button" class="link danger" data-gone="${p.id}">${tt('Verwijderen')}</button>`)).join('')}</ul>` : `<p class="people-none">${tt('Nog niemand.')}</p>`}
+        ${people.invites ? inviteButtonsHtml() : ''}
+        ${d.out.length || d.links ? `<p class="opt-head">${tt('Wacht op antwoord')}</p><ul class="people con-out">
+          ${d.out.map(r => `<li><b>${esc(r.email)}<small>${tt('Gevraagd op {d}', { d: I18N.date(new Date(r.at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })) })}</small></b><button type="button" class="link" data-cancel="${r.id}">${tt('Intrekken')}</button></li>`).join('')}
+          ${d.links ? `<li><b>${tn(d.links, '{n} link of code die nog werkt', '{n} links of codes die nog werken')}<small>${tt('Een week geldig')}</small></b><button type="button" class="link" data-cancel="links">${tt('Intrekken')}</button></li>` : ''}</ul>
+          ${d.out.length ? `<p class="small-note">${tt('Een verzoek blijft 30 dagen staan. Geen antwoord? Stuur dan een link, bijvoorbeeld via WhatsApp.')}</p>` : ''}` : ''}
+        ${known && !d.email ? `<p class="small-note">${tt('Je hebt nog geen bevestigd e-mailadres. Anderen kunnen je nu alleen met een link of code vragen.')}</p>` : ''}`;
+      if (people.invites) bindInviteButtons(box, () => load());
+      const tap = (sel, fn) => box.querySelectorAll(sel).forEach(b => b.onclick = async () => {
+        const all = [...box.querySelectorAll('button')]; all.forEach(x => { x.disabled = true; });
+        try { await fn(b); } catch (e) { toast(oops(e)); }
+        all.forEach(x => { x.disabled = false; });
+      });
+      const answer = async (b, yes) => {
+        const r = d.in.find(x => x.id === +(b.dataset.yes || b.dataset.no));
+        let gone = null;
+        try { await Sync.call('connect_answer', { id: r.id, yes }); } catch (e) { if (e.status !== 410) throw e; gone = e; }
+        await load();
+        // Op een ander toestel al beantwoord? Dan klopt de lijst nu, en is er niets misgegaan
+        if (gone && !(yes && people.people.some(p => p.name === r.name))) { toast(oops(gone)); return; }
+        toast(yes ? tt('{name} is nu je connectie', { name: r.name }) : tt('Verzoek geweigerd'));
+      };
+      tap('[data-yes]', b => answer(b, true));
+      tap('[data-no]', b => answer(b, false));
+      tap('[data-cancel]', async b => { await Sync.call('connect_cancel', b.dataset.cancel === 'links' ? { links: true } : { id: +b.dataset.cancel }); await load(); });
+      tap('[data-gone]', async b => {
+        const p = people.people.find(x => x.id === +b.dataset.gone);
+        if (!p || !confirm(tt('{name} verwijderen uit je connecties? Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld. Links en codes die je eerder stuurde, vervallen.', { name: p.name }) + Shopping.sharedNote(p.id))) return;
+        await Sync.call('contact_remove', { id: p.id });
+        await load();
+      });
+    };
+    async function load() {
+      loading++;
+      try { const [, p] = await Promise.all([check(), loadPeople()]); people = p; } finally { loading--; }
+      draw();
+    }
+    // Elders iets veranderd (nieuw verzoek, link gemaakt, intussen geaccepteerd): de lijst meteen bijwerken
+    refresh = async () => {
+      if (!box.isConnected) { refresh = null; return; }
+      if (loading || !people || !on()) return;
+      try { people = await loadPeople(); } catch { return; }
+      if (!loading) draw();
+    };
+    const again = () => load().catch(e => {
+      if (!box.isConnected) return;
+      box.innerHTML = `<p class="people-none">${esc(oops(e))}</p><button type="button" class="btn ghost" data-again>${tt('Opnieuw proberen')}</button>`;
+      box.querySelector('[data-again]').onclick = () => { box.innerHTML = loaderHtml(tt('Laden…')); again(); };
+    });
+    again();
+    // Mail: een keuze van je account, dus op al je toestellen gelijk
+    const mail = $('#conMail');
+    Sync.call('share_get').then(s => {
+      if (!mail.isConnected || typeof s?.connectMail !== 'boolean') return;
+      mail.checked = s.connectMail; mail.disabled = false; $('#conTell').hidden = false;
+    }).catch(() => {});
+    mail.onchange = async () => {
+      const v = mail.checked; mail.disabled = true;
+      try { await Sync.call('share_set', { connectMail: v }); toast(v ? tt('Je krijgt een mail bij een nieuw verzoek') : tt('Je krijgt geen mail meer bij een nieuw verzoek')); }
+      catch (e) { mail.checked = !v; toast(oops(e)); }
+      mail.disabled = false;
+    };
+  }
+
+  // Iemand vragen met een e-mailadres. De server zegt altijd hetzelfde, dus wij ook: zo is niet te zien wie er een account heeft.
+  async function ask(email) { await Sync.call('connect_ask', { email }); changed(); }
+
+  function start() {
+    Sync.onChange(() => { check(60000); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(60000); });
+    check(60000);
+  }
+  return { PAGE, count, check, changed, bannerHtml, pageHtml, bindPage, ask, canAsk: () => known !== false, oops, start };
+})();
+Connecties.start();

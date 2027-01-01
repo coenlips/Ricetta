@@ -5660,14 +5660,18 @@ function bookStripHtml(b) {
 }
 const bookCountHtml = b => `${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · <span class="bk-new">${tt('{n} nieuw', { n: b.new })}</span>` : ''}`;
 // De kookboeken ophalen en bewaren. De strook en Mijn brigade vragen er tegelijk om: dan maar één keer naar de server.
+// fresh: er is net iets veranderd (iemand weggehaald of erbij), dus niet meeliften met een vraag van daarvoor
 let booksBusy = null;
-function loadBooks() {
+function loadBooks(fresh = false) {
   const key = shareStore.key('books');
-  if (booksBusy?.key === key) return booksBusy.p;
-  const p = Sync.call('books').then(b => { const list = Array.isArray(b) ? b : []; if (shareStore.key('books') === key) shareStore.set('books', list); return list; })
-    .finally(() => { if (booksBusy?.p === p) booksBusy = null; });
-  booksBusy = { key, p };
-  return p;
+  if (!fresh && booksBusy?.key === key && Date.now() - booksBusy.at < 10000) return booksBusy.p;
+  const mine = { key, at: Date.now() };
+  booksBusy = mine;
+  return mine.p = Sync.call('books').then(b => {
+    const list = Array.isArray(b) ? b : [];
+    if (booksBusy === mine && shareStore.key('books') === key) shareStore.set('books', list);   // alleen het nieuwste antwoord, en niet na uitloggen
+    return list;
+  }).finally(() => { if (booksBusy === mine) booksBusy = null; });
 }
 async function renderBooksSplit(ownerId) {
   const seq = routeSeq;
@@ -6013,7 +6017,7 @@ async function route() {
   // Scrollplek per scherm onthouden; terug uit een recept (terugknop, omlaag trekken, tabblad): weer op die plek
   state.scrollPos = state.scrollPos || {};
   if (prevHash) state.scrollPos[prevHash] = scrollY;
-  const backY = prevHash && prevHash.startsWith('#/r/') && page !== 'r' ? state.scrollPos[hash] || 0 : 0;
+  const backY = prevHash && (prevHash.startsWith('#/r/') && page !== 'r' || /^#\/kookboek\/\d+$/.test(prevHash) && page === 'kookboeken') ? state.scrollPos[hash] || 0 : 0;
   // Bij een schermwissel via een link pas naar boven als het nieuwe scherm er staat (zie hashchange);
   // anders zie je het oude scherm (bijv. het overzicht) eerst even naar boven schieten.
   if (state.viaHash) { state.viaHash = false; state.pendingTop = { hash, y: scrollY, old: view.firstElementChild }; } else window.scrollTo(0, 0);

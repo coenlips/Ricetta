@@ -1234,6 +1234,7 @@ body.has-requests:not(.sync-problem) .settings-btn::after, body.has-connects:not
 .con-page .opt-head { margin: 24px 0 4px !important; }
 #conBox .con-in { margin-bottom: 4px; }
 .con-page .inv-btns { justify-content: flex-start; margin: 6px 0 0; }
+.con-page .inv-btns .link { padding-left: 0; }
 .con-page .inv-btns .btn { flex: 0 1 auto; width: auto; padding-inline: 14px; }
 .con-page .people-none { max-width: 60ch; }
 .my-people li.has-book { flex-wrap: wrap; padding-bottom: 14px; }
@@ -2534,7 +2535,6 @@ body.has-requests:not(.sync-problem) .acc-btn::after, body.has-connects:not(.syn
 .mm-past > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 6px 2px 0; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
 .mm-past > summary::-webkit-details-marker { display: none; }
 .mm-past[open] > summary .fold-chevron { transform: rotate(180deg); }
-.mm-none { color: var(--muted); font-size: 14px; }
 .mm-invite { margin: 16px 0 10px; padding: 20px 16px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .mm-inv-ic svg { width: 44px; height: 44px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .mm-invite h3 { font: 400 27px/1.05 var(--font-title); letter-spacing: .02em; margin: 4px 0 6px; }
@@ -2655,7 +2655,7 @@ body.has-requests:not(.sync-problem) .acc-btn::after, body.has-connects:not(.syn
   .bk-main .list-head.closed { box-shadow: none; padding-top: 0 !important; }
   .bk-main .book-flag { margin: 28px 0 18px; }
   .bk-main .book-cards { margin: 0; }
-  .bk-main > .loader, .bk-side > .loader { margin-top: 40px; }
+  .bk-main > .loader { margin-top: 40px; }
 }
 @media (min-width: 900px) {
   .bk-main .bk-head { padding-top: 28px; margin-bottom: 0; }

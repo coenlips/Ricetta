@@ -100,15 +100,15 @@ const Connecties = (() => {
   // onBooks: de strook met kookboeken ernaast (iPad liggend en laptop) bijwerken
   function bindPage(onBooks = () => {}) {
     const box = $('#conBox'); if (!box) return;
-    let people = shareStore.get('people'), books = shareStore.get('books') || [], loading = 0, round = 0;   // round: alleen het antwoord op de laatste vraag telt
+    let people = shareStore.get('people'), books = shareStore.get('books'), loading = 0, round = 0;   // round: alleen het antwoord op de laatste vraag telt
     const row = (cls, name, sub, act) => `<li class="${cls}">${avatarHtml(name)}<b>${esc(name)}${sub ? `<small>${sub}</small>` : ''}</b>${act}</li>`;
     const draw = () => {
       if (!box.isConnected) return;
       const d = get(), all = people.people, mine = new Set(all.map(p => p.id));
-      const book = id => books.find(b => b.id === id);
+      const book = id => (books || []).find(b => b.id === id);
       // Wie iets met je deelt: naam en foto's openen het kookboek
-      const person = (p, b, act) => `<li${b ? ' class="has-book"' : ''}>${avatarHtml(p.name)}<b>${b ? `<a href="#/kookboek/${+b.id}">${esc(p.name)}</a>` : esc(p.name)}<small>${b ? bookCountHtml(b) : tt('Deelt nog geen recepten met jou')}</small></b>${act}${b ? bookStripHtml(b) : ''}</li>`;
-      const open = books.filter(b => !mine.has(b.id));   // niet in je brigade, maar deelt met iedereen
+      const person = (p, b, act) => `<li${b ? ' class="has-book"' : ''}>${avatarHtml(p.name)}<b>${b ? `<a href="#/kookboek/${+b.id}">${esc(p.name)}</a>` : esc(p.name)}<small>${b ? bookCountHtml(b) : books ? tt('Deelt nog geen recepten met jou') : ''}</small></b>${act}${b ? bookStripHtml(b) : ''}</li>`;
+      const open = (books || []).filter(b => !mine.has(b.id));   // niet in je brigade, maar deelt met iedereen
       box.innerHTML = `${d.in.length ? `<p class="opt-head">${tt('Willen bij je brigade')}</p><ul class="people con-in">${d.in.map(r => row('con-ask', r.name, tt('wil samen met jou koken'),
           `<span class="con-act"><button type="button" class="btn small" data-yes="${r.id}">${tt('Accepteren')}</button><button type="button" class="btn small ghost" data-no="${r.id}">${tt('Weigeren')}</button></span>`)).join('')}</ul>
           <p class="small-note">${tt('Accepteer je, dan is er nog niets gedeeld. Ken je deze persoon niet? Kies dan Weigeren.')}</p>` : ''}
@@ -143,17 +143,24 @@ const Connecties = (() => {
       tap('[data-cancel]', async b => { await Sync.call('connect_cancel', b.dataset.cancel === 'links' ? { links: true } : { id: +b.dataset.cancel }); await load(); });
       tap('[data-gone]', async b => {
         const p = people.people.find(x => x.id === +b.dataset.gone);
-        if (p && await remove(p, b)) await load();
+        if (!p || !await remove(p, b)) return;
+        // Meteen uit de bewaarde lijsten; deelt diegene met iedereen, dan komt het kookboek bij het ophalen terug
+        people = { ...people, people: people.people.filter(x => x.id !== p.id) }; shareStore.set('people', people);
+        if (books) { books = books.filter(x => x.id !== p.id); shareStore.set('books', books); onBooks(books); }
+        draw();
+        await load();
       });
     };
     // Lukt een deel niet (geen internet), dan blijft staan wat op dit toestel bewaard is
-    const fetchAll = async () => {
-      const [p, b] = await Promise.all([loadPeople().then(x => { shareStore.set('people', x); return x; }), loadBooks().catch(() => books)]);
-      return () => { people = p; books = b; onBooks(b); };
+    const fetchAll = async fresh => {
+      const key = shareStore.key('people');
+      const [p, b] = await Promise.all([loadPeople(), loadBooks(fresh).catch(() => null)]);
+      if (shareStore.key('people') === key) shareStore.set('people', p);   // niet na uitloggen
+      return () => { people = p; if (b) { books = b; onBooks(b); } };
     };
-    async function load() {
+    async function load(fresh = true) {
       const n = ++round; loading++;
-      try { const [set] = await Promise.all([fetchAll(), check()]); if (n === round && box.isConnected) set(); } finally { loading--; }
+      try { const [set] = await Promise.all([fetchAll(fresh), check()]); if (n === round && box.isConnected) set(); } finally { loading--; }
       if (people) draw();
     }
     // Elders iets veranderd (nieuw verzoek, link gemaakt, intussen geaccepteerd): de lijst meteen bijwerken
@@ -161,10 +168,10 @@ const Connecties = (() => {
       if (!box.isConnected) { refresh = null; return; }
       if (loading || !people || !on()) return;
       const n = ++round;
-      let set; try { set = await fetchAll(); } catch { return; }
+      let set; try { set = await fetchAll(true); } catch { return; }
       if (n === round && box.isConnected) { set(); draw(); }
     };
-    const again = () => load().catch(e => {
+    const again = () => load(false).catch(e => {
       if (!box.isConnected || people) return;   // het bewaarde staat er al
       box.innerHTML = `<p class="people-none">${esc(oops(e))}</p><button type="button" class="btn ghost" data-again>${tt('Opnieuw proberen')}</button>`;
       box.querySelector('[data-again]').onclick = () => { box.innerHTML = loaderHtml(tt('Laden…')); again(); };

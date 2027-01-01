@@ -400,3 +400,49 @@ test('iPad liggend: strook met Mijn brigade en kookboeken; een code invullen wer
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('weghalen terwijl de kookboeken nog onderweg zijn: niet alsnog bij "Deelt met iedereen"', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page);
+  await metBoeken(page, [BOOKS[0]]);   // Bram deelt alleen met jou: na weghalen is zijn kookboek weg
+  await open(page);
+  await expect(page.locator('.my-people .bk-strip')).toHaveCount(1);
+  await page.evaluate(() => { location.hash = '#/'; });
+  await expect(page.locator('#conBox')).toHaveCount(0);
+  // Traag netwerk: het antwoord op de eerste vraag (van vóór het weghalen) komt pas later binnen
+  await page.evaluate(() => {
+    const c = Sync.call; window.__traag = null;
+    Sync.call = async (action, body) => {
+      if (action === 'contact_remove') __books = [];
+      const res = await c(action, body);
+      if (action === 'books' && !__traag) await new Promise(klaar => { __traag = klaar; });
+      return res;
+    };
+  });
+  await page.evaluate(h => { location.hash = h; }, PAGE);   // het bewaarde staat er meteen
+  await page.waitForFunction(() => __traag);
+  page.once('dialog', d => d.accept());
+  await page.click('[data-gone="3"]');
+  await expect.poll(() => calls(page, 'contact_remove')).toHaveLength(1);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => __traag());
+  await expect(page.locator('#conBox')).toContainText('Je brigade is nog leeg');
+  await expect(page.locator('.con-open li')).toHaveCount(0);
+});
+
+test('terug uit een kookboek op iPhone: op dezelfde plek in de lijst', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  const veel = Array.from({ length: 15 }, (_, i) => ({ id: 30 + i, name: `Lid ${i}`, accept: true }));
+  await server(page, { people: veel });
+  await metBoeken(page, veel.map(p => ({ id: p.id, name: p.name, count: 2, thumbs: [] })));
+  await open(page);
+  await expect(page.locator('.my-people > li')).toHaveCount(15);
+  await page.evaluate(() => scrollTo(0, 900));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { location.hash = '#/kookboek/38'; });
+  await expect(page.locator('.book-page h1')).toHaveText('Lid 8');
+  await page.click('.bk-crumb [data-back]');
+  await expect(page.locator('.my-people > li')).toHaveCount(15);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(800);
+});

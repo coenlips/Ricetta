@@ -4229,8 +4229,8 @@ body.ms-busy #view { opacity: .6; }
 .mm-filter { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .sp-top { flex: none; }
 .sp-topbtn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin: -3px -8px 0 0; color: var(--accent); }
-.sp-topbtn > svg { width: 27px; height: 27px; }
-.crumb-acts [data-sphouse] svg, .mm-acts [data-sphouse] svg { width: 25px; height: 25px; }
+.sp-topbtn > svg { width: 27px; height: 27px; stroke-width: 1.7; }
+:is(.crumb-acts, .bk-head .mm-acts) :is([data-gone], [data-sphouse]) svg { width: 25px; height: 25px; stroke-width: 1.8; }   /* even groot en even dik */
 .bk-crumb .icon-btn, .bk-head .mm-acts .icon-btn { width: 44px; height: 44px; color: var(--accent); }
 .bk-crumb .crumb-acts { margin-right: -10px; }
 .bk-head .mm-acts { align-self: flex-end; }

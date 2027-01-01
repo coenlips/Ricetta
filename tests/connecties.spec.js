@@ -611,17 +611,17 @@ test('oudere api.php: het vinkje Ook iedereen in Ricetta staat nooit uit terwijl
 
 /* ---------- Connectie verbreken op de pagina van een brigadelid (v1.95.1) ---------- */
 
-test('verbroken schakel staat rechts boven de lijn en haalt diegene uit je brigade', async ({ page }) => {
+test('verbroken schakel staat rechts op de regel van het kruimelpad en haalt diegene uit je brigade', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
   await open(page);
   await page.click('.my-people a');
-  const knop = page.locator('.bk-head [data-gone="3"]');
+  const knop = page.locator('.bk-crumb [data-gone="3"]');
   await expect(knop).toBeVisible();
-  const [k, h] = [await knop.boundingBox(), await page.locator('.bk-head').boundingBox()];
+  const [k, h] = [await knop.boundingBox(), await page.locator('.bk-crumb .crumb-back').boundingBox()];
   expect(k.width).toBeGreaterThanOrEqual(44); expect(k.height).toBeGreaterThanOrEqual(44);
-  expect(k.x).toBeGreaterThan(h.x + h.width / 2);
-  expect(k.y + k.height).toBeLessThanOrEqual(h.y + h.height + 1);
+  expect(k.x).toBeGreaterThanOrEqual(h.x + h.width - 1);
+  expect(Math.abs(k.y + k.height / 2 - h.y - h.height / 2)).toBeLessThan(4);
   page.once('dialog', d => d.accept());
   await knop.click();
   await expect.poll(() => hash(page)).toBe(PAGE);

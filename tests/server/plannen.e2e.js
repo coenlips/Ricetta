@@ -271,3 +271,38 @@ test('al je weken samen zonder internet: er verandert niets en opnieuw proberen 
   await a.context().setOffline(true); await a.locator('#spAll').click(); await expect(a.locator('.sheet [data-err]')).toContainText('internet'); await expect(a.locator('#spAll')).toHaveText('Deel deze weken'); expect(await starts(a)).toEqual([`eigen ${dag(0)}`, `eigen ${dag(8)}`]);
   await a.context().setOffline(false); await a.locator('#spAll').click(); await expect(a.locator('.sheet')).toHaveCount(0); await expect.poll(() => starts(a)).toEqual([`samen ${dag(0)}`, `samen ${dag(8)}`]);
 });
+
+test('al je weken samen: internet weg nadat de vraag al weg is, dan alleen de rest nog eens, en vinkjes gaan mee', async ({ browser }) => {
+  const [a, , bram] = await twee(browser); await recept(a, 'ra', 'Lasagne'); await eigenWeek(a, 'nu', dag(0), 'ra'); await eigenWeek(a, 'straks', dag(8), 'ra');
+  await a.evaluate(() => { MenuTicks.set('__week-nu/nu0', 'ra', ['500 g gehakt']); location.hash = '#/menu/__week-nu'; });
+  await a.locator('[data-wkshare]').first().click(); await a.locator('#wsAll').click(); await a.waitForTimeout(450); await a.locator('#spWho .ppl', { hasText: bram.user.name }).click();
+  let n = 0; await a.route(u => u.href.includes('action=omg_put'), r => (++n > 1 ? r.abort('internetdisconnected') : r.continue()));   // de eerste week komt aan, de tweede niet
+  await a.locator('#spGo').click(); await expect(a.locator('#spAll')).toBeVisible(); await expect(a.locator('.sp-weeks li')).toHaveCount(1);
+  await a.unrouteAll({ behavior: 'ignoreErrors' }); await a.waitForTimeout(450); await a.locator('#spAll').click(); await expect(a.locator('.sheet')).toHaveCount(0);
+  await expect.poll(() => starts(a)).toEqual([`samen ${dag(0)}`, `samen ${dag(8)}`]);
+  expect(await a.evaluate(() => Object.entries(MenuTicks.read()).map(([k, v]) => [k.startsWith('__om-w-'), v.ra]))).toEqual([[true, ['500 g gehakt']]]);
+  expect(S.sql('SELECT COUNT(*) n FROM recepten_omg')[0].n).toBe(1); expect(a.fouten).toEqual([]);
+});
+
+test('al je weken samen: na een nee blijft de rij staan en vraag je iemand anders; weggaan tijdens het omzetten laat je waar je bent', async ({ browser }) => {
+  const [a, b, bram] = await twee(browser); await recept(a, 'ra', 'Lasagne'); await eigenWeek(a, 'nu', dag(0), 'ra'); await eigenWeek(a, 'straks', dag(8), 'ra');
+  await a.evaluate(async id => { await Omgeving.create(''); await Omgeving.invite([id]); }, bram.id); await sync(b); await b.evaluate(() => Omgeving.answer(Omgeving.invited[0].id, false)); await sync(a);
+  await a.evaluate(() => { location.hash = '#/menu/__week-nu'; }); await a.locator('[data-wkshare]').first().click(); await expect(a.locator('#wsAll')).toContainText('huisgenoot'); await a.locator('#wsAll').click();
+  await expect(a.locator('.sp-weeks li')).toHaveCount(2); await a.waitForTimeout(450); await a.locator('#spWho .ppl', { hasText: bram.user.name }).click();
+  await a.route('**/api.php*', async r => { await new Promise(k => setTimeout(k, 300)); await r.continue(); });
+  await a.locator('#spGo').click(); await expect(a.locator('#spGo')).toHaveText('Bezig…'); await a.evaluate(() => { location.hash = '#/boodschappen'; });
+  await expect.poll(() => starts(a), { timeout: 15000 }).toEqual([`samen ${dag(0)}`, `samen ${dag(8)}`]); await a.waitForTimeout(600); await expect(a).toHaveURL(/#\/boodschappen$/); expect(a.fouten).toEqual([]);
+});
+
+test('huisje bij een brigadelid: beginnen met diegene, daarna is het huisje zonder plusje', async ({ browser }) => {
+  const [a, b, bram] = await twee(browser); await recept(b, 'rb', 'Soep');
+  await expect(a.locator('.mm-filter [data-spstart]')).toBeVisible(); await foto(a, 'huis-menus');
+  await a.evaluate(id => { location.hash = '#/kookboek/' + id; }, bram.id); const huis = a.locator('.bk-crumb [data-sphouse]'); await expect(huis).toBeVisible(); await foto(a, 'huis-1');
+  const [k, h] = [await a.locator('.bk-crumb [data-gone]').boundingBox(), await huis.boundingBox()]; expect(h.x).toBeGreaterThanOrEqual(k.x + k.width - 1); expect(Math.abs(h.y - k.y)).toBeLessThan(2);
+  await huis.click(); await expect(a.locator('#spWho .ppl.on')).toHaveText(met(bram.user.name)); await expect(a.locator('#spGo')).toBeEnabled(); await a.waitForTimeout(450); await foto(a, 'huis-2'); await a.locator('#spGo').click(); await expect(a.locator('.sheet')).toHaveCount(0);
+  await expect(huis).toHaveAccessibleName('Samen plannen: nog geen antwoord'); await sync(b); await b.evaluate(() => Omgeving.answer(Omgeving.invited[0].id, true)); await sync(a); await expect(huis).toHaveAccessibleName('Jullie plannen samen');
+  await huis.click(); await expect(a.locator('#spStop')).toBeVisible();
+  // De ander mag niemand erbij vragen, maar ziet het huisje bij Coen wel
+  await b.evaluate(id => { location.hash = '#/kookboek/' + id; }, S.admin.id); await expect(b.locator('[data-sphouse]')).toHaveAccessibleName('Jullie plannen samen');
+  expect([...a.fouten, ...b.fouten]).toEqual([]);
+});

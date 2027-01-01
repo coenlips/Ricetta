@@ -160,16 +160,17 @@ test('weggehaald terwijl je een nieuw diner maakt: het recept van de ander blijf
   await b.locator('#mkDone').click(); await expect(b.locator('.mm-free')).toContainText('Lasagne'); expect(b.fouten).toEqual([]);
 });
 
-test('knop in de bovenbalk: op smalle iPhone, iPad staand en liggend, ook bij een geopende week', async ({ browser }) => {
+test('huisje naast de filters: op smalle iPhone, iPad staand en liggend, ook bij een geopende week', async ({ browser }) => {
   const [a] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await nieuweWeek(a); await kies(a, 0, 'Lasagne'); const week = await a.evaluate(() => location.hash);
   for (const [w, h] of [[320, 568], [390, 844], [820, 1180], [1180, 820]]) {
     await a.setViewportSize({ width: w, height: h }); await a.evaluate(() => { location.hash = '#/'; }); await a.locator('.mm-side').waitFor({ state: 'detached' }); await a.evaluate(() => { location.hash = '#/menus'; }); await a.locator('.mm-side, .wk').first().waitFor();
-    await expect(a.locator('.sp-row')).toHaveCount(0); const knop = a.locator('.topbar .sp-topbtn'); await expect(knop).toBeVisible(); await foto(a, `t-${w}`);
-    const [k, t, r] = [await knop.boundingBox(), await a.locator('.topbar h1').boundingBox(), await a.locator('.topbar .acc-btn').boundingBox()];
-    expect(k.x).toBeGreaterThanOrEqual(t.x + t.width - 1); expect(k.x + k.width).toBeLessThanOrEqual(r.x + 1); expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await expect(a.locator('.sp-row')).toHaveCount(0); const knop = a.locator('.mm-filter .sp-topbtn'); await expect(knop).toBeVisible(); await foto(a, `t-${w}`);
+    await expect(a.locator('.topbar .sp-topbtn')).toHaveCount(0);
+    const [k, t] = [await knop.boundingBox(), await a.locator('.mm-new .chip').last().boundingBox()];
+    expect(k.x).toBeGreaterThanOrEqual(t.x + t.width - 1); expect(Math.abs(k.y + k.height / 2 - t.y - t.height / 2)).toBeLessThan(4); expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await knop.click(); await expect(a.locator('#spStop')).toBeVisible(); await dicht(a);
   }
-  await a.evaluate(h => { location.hash = h; }, week); await a.locator('.wk').first().waitFor(); await foto(a, 't-week'); await a.locator('.topbar .sp-topbtn').click(); await expect(a.locator('#spStop')).toBeVisible();
+  await a.evaluate(h => { location.hash = h; }, week); await a.locator('.wk').first().waitFor(); await foto(a, 't-week'); await a.locator('.mm-filter .sp-topbtn').click(); await expect(a.locator('#spStop')).toBeVisible();
   expect(a.fouten).toEqual([]);
 });
 

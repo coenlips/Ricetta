@@ -193,7 +193,8 @@ const Weeks = (() => {
     await queue;
     const seen = open && onScreen(open.w) ? open.w.id : null, l = await own(); l.sort((a, b) => (a.id === seen) - (b.id === seen));
     let now = null; for (const w of l) { const id = await move(w, true, w.start); if (w.id === seen) now = id; }
-    ready(); const h = now ? hashOf(now) : location.hash; if (location.hash === h) route(); else location.hash = h;
+    const there = seen ? onScreen({ id: seen }) : false; ready();
+    if (there && now) location.hash = hashOf(now); else if (/^#\/menus/.test(location.hash)) route();   // intussen ergens anders heen gegaan: daar blijven
   }
 
   /* ---------- Vul lege dagen: een voorstel uit je eigen hoofdgerechten; pas na akkoord in de week ---------- */
@@ -678,13 +679,23 @@ const Weeks = (() => {
     const on = date => { for (const w of weeks) { const i = w.days.findIndex((d, k) => addDays(w.start, k) === date); if (i >= 0 && entries(w.days[i]).length) return { w, i, es: entries(w.days[i]) }; } return null; };
     return { now: on(today()), next: on(addDays(today(), 1)) };
   }
+  // Vandaag ingeklapt tot één regel; per toestel onthouden
+  const TODAY_SHUT = 'ricetta-vandaag-dicht', todayShut = () => { try { return localStorage.getItem(TODAY_SHUT) === '1'; } catch { return false; } };
   function todayHtml(weeks) {
     const { now, next } = todayOf(weeks); if (!now) return '';
+    const t = now.es.map(e => esc(e.title)).join(' + '), cook = now.es.some(e => e.r), fold = `<button type="button" class="wk-tfold" data-tfold aria-expanded="${!todayShut()}" aria-label="${todayShut() ? tt('Uitklappen') : tt('Inklappen')}">`;
+    if (todayShut()) return `<section class="wk-today shut" aria-label="${tt('Vandaag eten we')}">${fold.replace(/ aria-label="[^"]*"/, '')}<span><small>${tt('Vandaag:')}</small> <b>${t}</b></span>${ICONS.chevron}</button>${cook ? `<button type="button" class="icon-btn wk-hat" data-tcook aria-label="${tt('Start koken')}" title="${tt('Start koken')}">${ICONS.cook}</button>` : ''}</section>`;
     return `<section class="wk-today" aria-label="${tt('Vandaag eten we')}"><a href="${hashOf(now.w.id)}" class="wk-tl"><span class="wk-tph">${now.es.slice(0, 3).map(e => `<img src="${esc(e.img)}" alt="">`).join('')}</span>
-      <span class="wk-tk"><small>${tt('Vandaag eten we')}</small><span>${ICONS.people} ${now.w.days[now.i].persons}</span></span><b>${now.es.map(e => esc(e.title)).join(' + ')}</b></a>
-      <div class="wk-tf">${next ? `<span>${tt('Morgen: {t}', { t: esc(next.es.map(e => e.title).join(' + ')) })}</span>` : '<span></span>'}${now.es.some(e => e.r) ? `<button type="button" class="btn" data-tcook>${ICONS.cook} ${tt('Start koken')}</button>` : ''}</div></section>`;
+      <span class="wk-tk"><small>${tt('Vandaag eten we')}</small><span>${ICONS.people} ${now.w.days[now.i].persons}</span></span><b>${t}</b></a>${fold}${ICONS.chevron}</button>
+      <div class="wk-tf">${next ? `<span>${tt('Morgen: {t}', { t: esc(next.es.map(e => e.title).join(' + ')) })}</span>` : '<span></span>'}${cook ? `<button type="button" class="btn" data-tcook>${ICONS.cook} ${tt('Start koken')}</button>` : ''}</div></section>`;
   }
-  function bindToday(view, weeks) { const b = view.querySelector('[data-tcook]'), { now } = todayOf(weeks); if (b && now) b.onclick = () => startCook(now.w, now.i); }
+  function bindToday(view, weeks) {
+    const b = view.querySelector('[data-tcook]'), f = view.querySelector('[data-tfold]'), { now } = todayOf(weeks); if (b && now) b.onclick = () => startCook(now.w, now.i);
+    if (f) f.onclick = e => {
+      try { if (todayShut()) localStorage.removeItem(TODAY_SHUT); else localStorage.setItem(TODAY_SHUT, '1'); } catch { return; }
+      guard(e); f.closest('.wk-today').outerHTML = todayHtml(weeks); bindToday(view, weeks); view.querySelector('[data-tfold]')?.focus({ preventScroll: true });
+    };
+  }
 
   /* ---------- Week delen: als tekst, foto of pdf ---------- */
   const asText = w => { const l = w.days.map((d, i) => { const es = entries(d); return es.length ? `${dayName(w, i)} (${tn(d.persons, '{n} persoon', '{n} personen')}): ${es.map(e => e.title).join(' + ')}` : ''; }).filter(Boolean);

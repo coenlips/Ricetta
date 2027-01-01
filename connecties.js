@@ -111,7 +111,7 @@ const Connecties = (() => {
       try { const d = await loadPeople(); if (shareStore.key('people') === key) shareStore.set('people', d); } catch { return; }
     }
     const p = member(id); if (!p) return;
-    btn.hidden = false;
+    btn.hidden = false; Plannen.bindHouse(btn.parentElement.querySelector('[data-sphouse]'));
     btn.onclick = async () => {
       if (removing) return;
       removing = true; btn.disabled = true;

@@ -4178,11 +4178,7 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .sp-t { flex: 1; min-width: 0; }
 .sp-t b { display: block; font: 500 18px/1.2 var(--font-label); overflow-wrap: anywhere; }
 .sp-t small { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
-.sp-top { display: inline-flex; align-items: center; margin-right: 4px; }
 .sp-top:empty { display: none; }
-.sp-topbtn { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
-.sp-topbtn.start .sp-ic { background: none; color: var(--accent); border: 1.5px solid var(--accent); }
-@media (max-width: 359px) { body:not(.no-fab) .topbar:has(.sp-topbtn) h1 { font-size: 34px; margin-right: 0; } .sp-topbtn { width: 38px; } .sp-topbtn .sp-ic { width: 34px; height: 34px; } }   /* kleinste iPhone: alles op één regel */
 .sp-dot { position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--mustard); border: 2px solid var(--bg); }
 .sp-all { margin: 14px 0 0; }
 .sp-weeks { list-style: none; margin: 12px 0; padding: 0; border-top: 1px solid var(--line); }
@@ -4229,6 +4225,27 @@ body.ms-busy #view { opacity: .6; }
 .inbox-text:has(.tell-act) small { white-space: normal; }
 .tell-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .share-count + .choice-list { margin-top: 16px; }
+/* Huisje om samen te plannen: naast de filters van Menu's en op de pagina van een brigadelid */
+.mm-filter { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.sp-top { flex: none; }
+.sp-topbtn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin: -3px -8px 0 0; color: var(--accent); }
+.sp-topbtn > svg { width: 27px; height: 27px; }
+.crumb-acts [data-sphouse] svg, .mm-acts [data-sphouse] svg { width: 25px; height: 25px; }
+.bk-crumb .icon-btn, .bk-head .mm-acts .icon-btn { width: 44px; height: 44px; color: var(--accent); }
+.bk-crumb .crumb-acts { margin-right: -10px; }
 .bk-head .mm-acts { align-self: flex-end; }
-.bk-head .mm-acts .icon-btn { width: 44px; height: 44px; margin-right: -10px; }
-.bk-head .mm-acts .busy { opacity: .4; }
+.bk-head .busy, .bk-crumb .busy { opacity: .4; }
+
+/* Vandaag inklappen tot één regel */
+.wk-today { position: relative; }
+.wk-tfold { color: var(--text); text-align: left; }
+.wk-today:not(.shut) .wk-tfold { position: absolute; top: 0; right: 0; width: 52px; height: 52px; display: grid; place-items: center; }
+.wk-today:not(.shut) .wk-tfold svg { box-sizing: border-box; width: 34px; height: 34px; padding: 6px; border-radius: 50%; background: var(--surface); color: var(--accent); stroke-width: 2.2; transform: rotate(180deg); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+.wk-today.shut { display: flex; align-items: center; }
+.wk-today.shut .wk-tfold { flex: 1; min-width: 0; min-height: 50px; padding: 8px 4px 8px 12px; display: flex; align-items: center; gap: 8px; }
+.wk-today.shut .wk-tfold > span { min-width: 0; overflow-wrap: anywhere; }
+.wk-today.shut small { font: 500 13px var(--font-label); letter-spacing: .1em; text-transform: uppercase; color: var(--mustard); }
+.wk-today.shut b { font: 500 17px/1.25 var(--font-label); text-transform: uppercase; }
+.wk-today.shut .wk-tfold svg { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.wk-today.shut .wk-hat { width: 48px; height: 50px; margin-right: 4px; }
+.wk-today.shut .wk-hat svg { width: 26px; height: 26px; }

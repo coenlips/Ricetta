@@ -123,7 +123,7 @@ const Connecties = (() => {
         if (people) shareStore.set('people', { ...people, people: people.people.filter(x => x.id !== id) });
         if (books) shareStore.set('books', books.filter(x => x.id !== id));
         shareStore.del(`book-${id}`); removed = true;
-        if (location.hash === from) location.replace(PAGE);
+        if (location.hash === from) location.replace(PAGE); else reload?.();   // intussen al naar de lijst: die bijwerken
       } catch (e) { toast(oops(e)); } finally { removing = false; btn.disabled = false; }
     };
   }

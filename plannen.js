@@ -34,7 +34,7 @@ const Plannen = (() => {
   const slotHtml = () => `<div class="sp-slot">${slotInner()}</div>`;
   const topHtml = () => `<span class="sp-top">${topInner()}</span>`;
   function bind(root = document) {
-    root.querySelectorAll('[data-spstart]').forEach(b => b.onclick = openStart);
+    root.querySelectorAll('[data-spstart]').forEach(b => b.onclick = e => openStart(e));
     root.querySelectorAll('[data-spenv]').forEach(b => b.onclick = openEnv);
     root.querySelectorAll('[data-spask]').forEach(b => b.onclick = () => openAnswer(b.dataset.spask));
   }
@@ -73,19 +73,39 @@ const Plannen = (() => {
     } catch (e) { box.innerHTML = `<p class="people-none">${esc(shareErr(e))}</p>`; }
     return sel;
   }
-  const HOW = () => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Wie meedoet, kan alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${tt('Weken en diners die je al had, blijven van jou alleen.')}</li><li>${tt('Wie meedoet, kan de recepten daarin openen, zonder jouw notities. Wat je bij de kookplanning van een diner invult, is wel te zien.')}</li></ul>`;
+  const HOW = (own = tt('Weken en diners die je al had, blijven van jou alleen.')) => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Wie meedoet, kan alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${own}</li><li>${tt('Wie meedoet, kan de recepten daarin openen, zonder jouw notities. Wat je bij de kookplanning van een diner invult, is wel te zien.')}</li></ul>`;
 
-  async function openStart() {
-    const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning en je diners samen met iemand uit je brigade.')}</p>${HOW()}
+  /* ---------- Al je weken samen, vanuit het deelmenu van een week ---------- */
+  const weekRow = () => { const env = plan(), o = env ? others(env) : [], a = env ? asked(env) : [];
+    if (env ? !(o.length || a.length) : !Omgeving.can || Omgeving.off || Omgeving.invited.length) return '';
+    return `<button type="button" class="sp-row sp-all" id="wsAll"><span class="sp-ic" aria-hidden="true">${ICONS.people}</span><span class="sp-t"><b>${tt('Al je weken samen')}</b><small>${env ? tt('Met {n}, in dezelfde planning', { n: esc(list((o.length ? o : a).map(m => m.name))) }) : tt('Plan samen met je huisgenoot')}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`; };
+  const weekList = l => `<ul class="sp-weeks">${l.map(w => `<li><b>${esc(Weeks.title(w))}</b> <span>${esc(Weeks.range(w.start))}</span></li>`).join('')}</ul>`;
+  async function openWeeks(e) {
+    const l = await Weeks.own(), env = plan();
+    if (!env) return openStart(e, l);
+    if (!l.length) { openEnv(); return toast(tt('Je weken zijn al van jullie samen')); }
+    const n = esc(list((others(env).length ? others(env) : asked(env)).map(m => m.name)));
+    const s = sheet(tt('Al je weken samen'), `<p class="acc-sheet-text">${tt('Deze weken worden van jullie samen. {n} kan ze zien en veranderen.', { n })}</p>${weekList(l)}
+      <p class="small-note">${tt('Oude weken blijven van jou alleen. Nieuwe weken zijn vanzelf van jullie samen.')}</p><button type="button" class="btn" id="spAll">${tt('Deel deze weken')}</button>`);
+    Weeks.ignoreDouble(s, e);
+    act(s, s.$('#spAll'), async () => { s.$('#spAll').textContent = tt('Bezig…'); try { await Weeks.shareOwn(s.close); } catch (err) { s.$('#spAll').textContent = tt('Deel deze weken'); throw err; } toast(tt('Je weken zijn nu van jullie samen')); });
+  }
+
+  // weeks: eigen weken die meteen meegaan (alleen vanuit het deelmenu van een week)
+  async function openStart(e, weeks = []) {
+    const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning en je diners samen met iemand uit je brigade.')}</p>${weeks.length ? `<p class="acc-sheet-text">${tt('Deze weken gaan meteen mee:')}</p>${weekList(weeks)}${HOW(tt('Oude weken en diners die je al had, blijven van jou alleen.'))}` : HOW()}
       ${nameField('')}<p class="small-note">${tt('Mag leeg blijven. De naam kun je later nog veranderen.')}</p>
       <div id="spWho"><p class="people-none">${tt('Laden…')}</p></div>
       <button type="button" class="btn" id="spGo" disabled>${tt('Vraag om mee te doen')}</button><p class="small-note">${tt('Dit is een proef. Gaat er iets mis, laat het dan weten.')}</p>`);
-    const go = s.$('#spGo'); let sel = new Set();
+    const go = s.$('#spGo'); let sel = new Set(); if (e) Weeks.ignoreDouble(s, e);
     act(s, go, async () => {
       if (!sel.size) return;
       if (!Omgeving.env) await Omgeving.create(s.$('#spName').value.trim());
       if (!Omgeving.env) throw new Error(Omgeving.error || tt('Geen verbinding met de server.'));
-      await ask(sel); s.close();
+      await ask(sel);
+      if (!weeks.length) return s.close();
+      go.textContent = tt('Bezig…');
+      try { await Weeks.shareOwn(s.close); } catch (err) { s.close(); await openWeeks(); toast(oops(err)); }   // de vraag is al weg: alleen de weken nog een keer proberen
     });
     sel = await picker(s, () => { go.disabled = !sel.size; });
   }
@@ -216,5 +236,5 @@ const Plannen = (() => {
     toast(by ? tt('{n} heeft je weggehaald bij {t}. Je houdt een eigen kopie van alle weken en diners.', { n: by, t: nameOf(was) }) : tt('Je plant niet meer samen. Je houdt een eigen kopie van alle weken en diners.'));
   };
 
-  return { nameOf, nameById, isShared, borrowed, plan, mayMove, move, tag, slotHtml, topHtml, bind, refresh, bannerHtml, openEnv, openStart, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
+  return { nameOf, nameById, isShared, borrowed, plan, mayMove, move, tag, slotHtml, topHtml, bind, refresh, bannerHtml, openEnv, openStart, weekRow, openWeeks, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
 })();

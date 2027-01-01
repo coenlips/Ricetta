@@ -186,6 +186,16 @@ const Weeks = (() => {
     await all(); return x.id;
   }
 
+  // Je eigen weken die nog niet voorbij zijn, ook de lopende
+  const own = async () => (await all()).filter(w => !Plannen.isShared(w) && endOf(w) >= today()).sort((a, b) => a.start.localeCompare(b.start));
+  // Die allemaal voortaan samen. De week op het scherm komt als laatste: dan blijft die tot het eind staan. ready: net voor het naar de nieuwe week gaan.
+  async function shareOwn(ready) {
+    await queue;
+    const seen = open && onScreen(open.w) ? open.w.id : null, l = await own(); l.sort((a, b) => (a.id === seen) - (b.id === seen));
+    let now = null; for (const w of l) { const id = await move(w, true, w.start); if (w.id === seen) now = id; }
+    ready(); const h = now ? hashOf(now) : location.hash; if (location.hash === h) route(); else location.hash = h;
+  }
+
   /* ---------- Vul lege dagen: een voorstel uit je eigen hoofdgerechten; pas na akkoord in de week ---------- */
   let prop = null;   // { id: week, picks: dag-id → recept-id, seen: recepten die al voorbij kwamen }
   addEventListener('hashchange', () => { prop = null; });
@@ -691,6 +701,8 @@ const Weeks = (() => {
         ${opt('wsCopy', ICONS.copy, tt('Kopieer tekst'))}
         ${navigator.share ? opt('wsMore', ICONS.share, tt('Meer')) : ''}</div></div>`, tt('{t} delen', { t: name }));
     s.el.querySelector('.sheet').classList.add('share-menu'); sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
+    const row = loggedIn() && Plannen.weekRow();
+    if (row) { s.$('.share-other').insertAdjacentHTML('beforebegin', row); s.$('#wsAll').onclick = x => { s.close(); Plannen.openWeeks(x); }; }
     if (loggedIn()) bindSendBox(s, async (to, message) => Sync.call('send_week', { to, message, ...await packWeek(w) }));
     const y = toDate(endOf(w)).getFullYear(), body = s.$('#pdfBody'), from = Sync.status().user?.name || '';
     const data = () => ({ title: name, sub: `${range(w.start)} ${y}`, days: w.days.map((d, i) => { const t = toDate(addDays(w.start, i));
@@ -810,5 +822,5 @@ const Weeks = (() => {
     location.hash = `#/r/${encodeURIComponent(id)}`;
   }
 
-  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, openShare, remote, closeOnLeave, ignoreDouble, isOpen: id => onScreen({ id }), holding: () => hold };
+  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, openShare, own, shareOwn, remote, closeOnLeave, ignoreDouble, isOpen: id => onScreen({ id }), holding: () => hold };
 })();

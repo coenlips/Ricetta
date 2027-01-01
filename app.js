@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.95.1 · 1 januari 2027';
+const APP_VERSION = '1.96.0 · 1 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3474,6 +3474,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.96.0', date: '1 januari 2027', sections: [{ items: [
+    'Je deelt nu ook al je weken met je huisgenoot: open een week, tik op delen en kies <b>Al je weken samen</b>.',
+  ] }] },
   { v: '1.95.0', date: '1 januari 2027', sections: [{ items: [
     'Jij en je <b>keukenbrigade</b> zien nu elkaars recepten, ook van wie er later bij komt. Notities bij een recept gaan mee.',
     'Een recept liever voor jezelf? Tik bij het recept op <b>Brigade</b>, dan staat het op <b>Privé</b>. Kiezen per brigadelid kan niet meer.',

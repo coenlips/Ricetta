@@ -238,3 +238,36 @@ test('omzetten zonder internet met een nieuwe begindatum: er verandert niets', a
   await a.locator('.sheet [data-close]').first().click(); await expect(a.locator('.sheet')).toHaveCount(0);
   expect(await start()).toBe(was);
 });
+
+// Dagen vanaf vandaag, in lokale tijd
+const dag = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const eigenWeek = (p, id, start, recept) => p.evaluate(async ({ id, start, recept }) => DB.put({ id: '__week-' + id, type: 'week', start, persons: 2, later: [], createdAt: 1, days: Array.from({ length: 7 }, (_, i) => ({ id: id + i, persons: 2, dishes: i ? [] : [{ id: recept }] })) }), { id, start, recept });
+const starts = p => p.evaluate(async () => (await Weeks.all()).map(w => `${Plannen.isShared(w) ? 'samen' : 'eigen'} ${w.start}`).sort());
+
+test('al je weken samen vanuit het deelmenu: lopende en komende weken gaan mee, oude niet', async ({ browser }) => {
+  const [a, b, bram] = await twee(browser), naam = bram.user.name;
+  await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
+  await eigenWeek(a, 'oud', dag(-7), 'ra'); await eigenWeek(a, 'nu', dag(-6), 'ra'); await eigenWeek(a, 'straks', dag(3), 'ra'); await eigenWeek(b, 'vanb', dag(1), 'rb');
+  await b.evaluate(() => { location.hash = '#/menu/__week-vanb'; }); await b.locator('[data-wkshare]').first().click(); await expect(b.locator('#wsWa')).toBeVisible(); await expect(b.locator('#wsAll')).toHaveCount(0);   // kan nog niet beginnen
+  await b.locator('.sheet [data-close]').first().click();
+  await a.evaluate(() => { location.hash = '#/menu/__week-nu'; }); await a.locator('[data-wkshare]').first().click(); await foto(a, 'al-1'); await a.locator('#wsAll').click({ delay: 20 });
+  await expect(a.locator('.sp-weeks li')).toHaveCount(2); await a.waitForTimeout(450); await a.locator('#spWho .ppl', { hasText: naam }).click(); await foto(a, 'al-2'); await a.locator('#spGo').click();
+  await expect(a.locator('.sheet')).toHaveCount(0); await expect(a).toHaveURL(/__om-w-/); await expect(a.locator('.wk')).toContainText('Lasagne');
+  expect(await starts(a)).toEqual([`eigen ${dag(-7)}`, `samen ${dag(-6)}`, `samen ${dag(3)}`]);
+  await sync(b); await b.evaluate(() => Omgeving.answer(Omgeving.invited[0].id, true)); await sync(b, a);
+  expect(await starts(b)).toEqual([`eigen ${dag(1)}`, `samen ${dag(-6)}`, `samen ${dag(3)}`]);
+  // Nu kan de ander zijn week er ook bij zetten
+  await b.evaluate(() => { location.hash = '#/menu/__week-vanb'; }); await b.locator('[data-wkshare]').first().click(); await expect(b.locator('#wsAll')).toContainText('Met Coen'); await b.locator('#wsAll').click();
+  await expect(b.locator('.sp-weeks li')).toHaveCount(1); await b.waitForTimeout(450); await foto(b, 'al-3'); await b.locator('#spAll').click(); await expect(b.locator('#toast')).toContainText('Je weken zijn nu van jullie samen');
+  await sync(a); expect(await starts(a)).toEqual([`eigen ${dag(-7)}`, `samen ${dag(-6)}`, `samen ${dag(1)}`, `samen ${dag(3)}`]);
+  // Niets meer over: dan gewoon het venster van Samen plannen
+  await b.locator('[data-wkshare]').first().click(); await b.locator('#wsAll').click(); await expect(b.locator('#spStop')).toBeVisible(); await expect(b.locator('#toast')).toContainText('al van jullie samen');
+  expect([...a.fouten, ...b.fouten]).toEqual([]);
+});
+
+test('al je weken samen zonder internet: er verandert niets en opnieuw proberen kan', async ({ browser }) => {
+  const [a] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await eigenWeek(a, 'nu', dag(0), 'ra'); await eigenWeek(a, 'straks', dag(8), 'ra');
+  await a.evaluate(() => { location.hash = '#/menu/__week-nu'; }); await a.locator('[data-wkshare]').first().click(); await a.locator('#wsAll').click(); await expect(a.locator('.sp-weeks li')).toHaveCount(2); await a.waitForTimeout(450);
+  await a.context().setOffline(true); await a.locator('#spAll').click(); await expect(a.locator('.sheet [data-err]')).toContainText('internet'); await expect(a.locator('#spAll')).toHaveText('Deel deze weken'); expect(await starts(a)).toEqual([`eigen ${dag(0)}`, `eigen ${dag(8)}`]);
+  await a.context().setOffline(false); await a.locator('#spAll').click(); await expect(a.locator('.sheet')).toHaveCount(0); await expect.poll(() => starts(a)).toEqual([`samen ${dag(0)}`, `samen ${dag(8)}`]);
+});

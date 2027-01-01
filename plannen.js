@@ -46,12 +46,13 @@ const Plannen = (() => {
   /* Het huisje op de pagina van een brigadelid: met diegene beginnen, of erbij vragen */
   function drawHouse(b) {
     const id = +b.dataset.sphouse, env = Omgeving.env, m = env?.members.find(x => x.id === id), label = m ? m.asked ? tt('Samen plannen: nog geen antwoord') : tt('Jullie plannen samen') : tt('Samen plannen');
-    b.hidden = Omgeving.off || !(env ? m || env.owner === me() && env.members.length < MAX : Omgeving.can && !Omgeving.invited.length);
+    b.hidden = Omgeving.off || (!m && !b._accept) || !(env ? m || env.owner === me() && env.members.length < MAX : Omgeving.can && !Omgeving.invited.length);
     const html = m ? ICONS.house : ICONS.housePlus; if (b._now !== html) b.innerHTML = b._now = html;
     b.setAttribute('aria-label', label); b.title = label;
   }
-  function bindHouse(b) {
+  function bindHouse(b, p) {
     if (!b) return;
+    b._accept = p.accept;
     b.onclick = e => { const id = +b.dataset.sphouse, env = Omgeving.env; if (!env) return openStart(e, id); openEnv(e, env.members.some(m => m.id === id) ? 0 : id); };
     drawHouse(b);
   }
@@ -96,7 +97,9 @@ const Plannen = (() => {
     return `<button type="button" class="sp-row sp-all" id="wsAll"><span class="sp-ic" aria-hidden="true">${ICONS.people}</span><span class="sp-t"><b>${tt('Samen plannen')}</b><small>${o.length ? tt('Met {n}, in dezelfde planning', { n: esc(list(o.map(m => m.name))) }) : a.length ? tt('Wacht op {n}', { n: esc(list(a.map(m => m.name))) }) : tt('Deel al je weken met je huisgenoot')}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`; };
   const weekList = l => `<ul class="sp-weeks">${l.map(w => `<li><b>${esc(Weeks.title(w))}</b> <span>${esc(Weeks.range(w.start))}</span></li>`).join('')}</ul>`;
   async function openWeeks(e) {
-    const l = await Weeks.own(), env = plan();
+    if (opening) return;
+    opening = true; let l; try { l = await Weeks.own(); } finally { opening = false; }
+    const env = plan();
     if (!env || !(others(env).length || asked(env).length)) return openStart(e);   // ook als er (nog) niemand meedoet
     if (!l.length) { openEnv(); return toast(tt('Je weken zijn al van jullie samen')); }
     const o = others(env), n = esc(list((o.length ? o : asked(env)).map(m => m.name)));
@@ -108,8 +111,10 @@ const Plannen = (() => {
 
   // Je lopende en komende weken gaan meteen mee, waar je ook begint
   // who: iemand die vast gekozen is
+  let opening = false;   // de weken lezen duurt even bij veel recepten: een tweede tik opent dan geen tweede venster
   async function openStart(e, who = 0) {
-    const weeks = await Weeks.own();
+    if (opening) return;
+    opening = true; let weeks; try { weeks = await Weeks.own(); } finally { opening = false; }
     const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning en je diners samen met iemand uit je brigade.')}</p>${weeks.length ? `<p class="acc-sheet-text">${tt('Deze weken gaan meteen mee:')}</p>${weekList(weeks)}${HOW(tt('Oude weken en diners die je al had, blijven van jou alleen.'))}` : HOW()}
       ${nameField(Omgeving.env?.name || '')}<p class="small-note">${tt('Mag leeg blijven. De naam kun je later nog veranderen.')}</p>
       <div id="spWho"><p class="people-none">${tt('Laden…')}</p></div>

@@ -306,3 +306,17 @@ test('huisje bij een brigadelid: beginnen met diegene, daarna is het huisje zond
   await b.evaluate(id => { location.hash = '#/kookboek/' + id; }, S.admin.id); await expect(b.locator('[data-sphouse]')).toHaveAccessibleName('Jullie plannen samen');
   expect([...a.fouten, ...b.fouten]).toEqual([]);
 });
+
+test('beginnen via het huisje bij Menu\'s: lopende weken gaan mee, oude weken en diners niet', async ({ browser }) => {
+  const [a, , bram] = await twee(browser); await recept(a, 'ra', 'Lasagne'); await eigenWeek(a, 'oud', dag(-7), 'ra'); await eigenWeek(a, 'nu', dag(0), 'ra');
+  await a.evaluate(() => DB.put({ id: '__menu-d', type: 'menu', title: 'Etentje', date: '2027-02-01', persons: 4, courses: [], dishes: [], plan: {}, createdAt: 1 }));
+  await a.evaluate(() => { location.hash = '#/'; }); await a.evaluate(() => { location.hash = '#/menus'; }); await a.locator('.mm-filter [data-spstart]').click(); await expect(a.locator('.sp-weeks li')).toHaveCount(1); await a.waitForTimeout(450);
+  await a.locator('#spWho .ppl', { hasText: bram.user.name }).click(); await a.locator('#spGo').click(); await expect(a.locator('.sheet')).toHaveCount(0);
+  await expect.poll(() => starts(a)).toEqual([`eigen ${dag(-7)}`, `samen ${dag(0)}`]);
+  expect(await a.evaluate(async () => (await DB.all()).filter(x => x.type === 'menu' && !x.deleted).map(x => x.id))).toEqual(['__menu-d']); expect(a.fouten).toEqual([]);
+});
+
+test('dubbel tikken op het huisje terwijl de weken nog geladen worden: één venster', async ({ browser }) => {
+  const [a] = await twee(browser); await a.evaluate(() => { const g = DB.all; DB.all = async () => { await new Promise(r => setTimeout(r, 400)); return g(); }; });
+  const huis = a.locator('.mm-filter [data-spstart]'); await huis.click(); await a.waitForTimeout(80); await huis.click(); await expect(a.locator('#spWho')).toBeVisible(); await a.waitForTimeout(700); await expect(a.locator('.sheet')).toHaveCount(1);
+});

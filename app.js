@@ -32,7 +32,7 @@ const ICONS = {
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   shared: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.2 14.2a6.2 6.2 0 0 1 4 5.8"/></svg>',
-  brigade: '<svg viewBox="0 0 24 24"><g transform="translate(0 1.8)"><path d="M7.6 9.6V6.9a2.9 2.9 0 1 1 .9-5 4.2 4.2 0 0 1 7 0 2.9 2.9 0 1 1 .9 5v2.7"/><path d="M6.8 9.9q5.2-1 10.4 0"/><path d="M12 14.1c-2-2.1-4.2 1.9-7.4 1.2-1.9-.4-2.3-2.7-.6-3.2M12 14.1c2-2.1 4.2 1.9 7.4 1.2 1.9-.4 2.3-2.7.6-3.2"/><path d="M8.6 17.6c.9 1.3 2 1.9 3.4 1.9s2.5-.6 3.4-1.9"/></g></svg>',   /* kok met krulsnor */
+  brigade: '<svg viewBox="0 0 24 24"><g transform="translate(0 1.1)"><path d="M6.6 8.2V6.3A2.6 2.6 0 1 1 7.9 1.9 4.9 4.9 0 0 1 16.1 1.9 2.6 2.6 0 1 1 17.4 6.3V8.2"/><path d="M5.6 8.4h12.8"/><circle cx="9.2" cy="11.9" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.8" cy="11.9" r="1.15" fill="currentColor" stroke="none"/><path d="M12 15.6c-1.7-1.8-3.6 1.5-6.3.9-1.7-.4-2-2.3-.6-2.9M12 15.6c1.7-1.8 3.6 1.5 6.3.9 1.7-.4 2-2.3.6-2.9"/><path d="M8.2 19.3c1 1.7 2.3 2.5 3.8 2.5s2.8-.8 3.8-2.5"/></g></svg>',   /* kok met krulsnor */
   timerPlus: '<svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="7"/><path d="M10 10.5v3.5l2.2 1.6"/><path d="M8 3.5h4M10 3.5V7"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketPlus: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketShare: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 8.5v-6M16.8 5.2l2.7-2.7 2.7 2.7"/></svg>',
@@ -1894,7 +1894,7 @@ async function renderDetail(id, opts = {}) {
     const b = view.querySelector('[data-seen]'); if (b) { b.outerHTML = seenBtn(); const n = view.querySelector('[data-seen]'); if (n) { n.onclick = toggleSeen; n.focus({ preventScroll: true }); } }
     const off = navigator.onLine === false;
     toast(!r.shared ? (off ? tt('Dit recept wordt privé zodra je weer internet hebt') : tt('Dit recept is nu privé: alleen jij ziet het'))
-      : shareCache().visibility === 'all' ? tt('Iedereen in Ricetta kan dit recept nu zien') : tt('Je brigade kan dit recept nu zien'));
+      : off ? tt('Dit recept wordt gedeeld zodra je weer internet hebt') : shareCache().visibility === 'all' ? tt('Iedereen in Ricetta kan dit recept nu zien') : tt('Je brigade kan dit recept nu zien'));
     if (r.shared) ensureThumbs();
   };
   const moreItems = () => [
@@ -5897,7 +5897,7 @@ async function bindShareSettings() {
   const draw = () => {
     box.innerHTML = `
       <p class="opt-head">${tt('Wie ziet mijn recepten?')}</p>
-      <p class="small-note">${tt('Je brigade ziet je recepten, ook je notities. Een recept op privé zie alleen jij.')}</p>
+      <p class="small-note">${st.brigade ? tt('Je brigade ziet je recepten, ook je notities. Een recept op privé zie alleen jij.') : tt('Delen werkt pas als de server is bijgewerkt (nieuwe api.php).')}</p>
       <button class="btn ghost" id="pickRecipes">${tt('Recepten kiezen')}</button><p class="small-note share-count">${tn(sharedCount(), '{n} van je {m} recepten wordt gedeeld.', '{n} van je {m} recepten worden gedeeld.', { m: state.recipes.length })}</p>
       <div class="choice-list"><label><input type="checkbox" id="visAll" ${st.visibility === 'all' ? 'checked' : ''}><span>${tt('<strong>Ook iedereen in Ricetta</strong>')}<small>${tt('Iedereen met een account ziet dan je naam en je recepten, ook onbekenden.')}</small></span></label></div>
       <p class="opt-head">${tt('Recepten ontvangen')}</p>
@@ -5905,7 +5905,7 @@ async function bindShareSettings() {
     const badge = $('#badge-sharing');
     if (badge) badge.innerHTML = `<span class="badge-muted">${visName(st.visibility)}</span>`;
     $('#visAll').onchange = async e => {
-      const v = e.target.checked ? 'all' : 'brigade';
+      const v = e.target.checked ? 'all' : st.brigade ? 'brigade' : 'none';   // een oudere api.php kent 'brigade' niet en zou iedereen laten staan
       e.target.disabled = true;
       try { await Sync.call('share_set', { visibility: v }); st.visibility = v; setShareCache({ visibility: v }); } catch (err) { toast(shareErr(err)); }
       if (box.isConnected) draw();

@@ -1832,6 +1832,7 @@ const I18N_EN = {
   "Een recept liever voor jezelf? Tik bij het recept op <b>Brigade</b>, dan staat het op <b>Privé</b>. Kiezen per brigadelid kan niet meer.": "Prefer to keep a recipe to yourself? Tap <b>Brigade</b> on the recipe to make it <b>Private</b>. Choosing per brigade member is no longer possible.",
   "Mail en melding bij een nieuwe uitnodiging staan nu bij Instellingen → Meldingen. Het tabblad Brigade heeft een eigen icoon: een kok met een krulsnor.": "Email and notifications for new invitations are now under Settings → Notifications. The Brigade tab has its own icon: a cook with a curly moustache.",
   "Jullie zien dan ook elkaars recepten, behalve wat op privé staat.": "You will also see each other's recipes, except the private ones.",
+  "Dit recept wordt gedeeld zodra je weer internet hebt": "This recipe will be shared once you are back online",
   "Dit recept wordt privé zodra je weer internet hebt": "This recipe will be private once you are back online",
   "Wie ziet mijn recepten?": "Who sees my recipes?",
   "Je brigade ziet je recepten, ook je notities. Een recept op privé zie alleen jij.": "Your brigade sees your recipes, including your notes. Only you can see a private recipe.",

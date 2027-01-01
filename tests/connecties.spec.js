@@ -586,3 +586,23 @@ test('Instellingen: geen keuze per brigadelid, wel iedereen in Ricetta en recept
   await page.click('#recSave');
   await expect.poll(() => page.evaluate(() => state.recipes.filter(r => r.shared).length)).toBe(on);
 });
+
+// Nieuwe app, api.php van voor 1.95 (nog niet geupload): die kent 'brigade' niet en laat 'all' staan, maar zegt wel ok.
+test('oudere api.php: het vinkje Ook iedereen in Ricetta staat nooit uit terwijl de server nog deelt met iedereen', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { vis: 'all' });
+  await page.evaluate(() => {
+    const answer = Sync.call;
+    Sync.call = Sync.publicCall = async (action, body = {}) => {
+      if (action === 'share_get') return { visibility: __srv.vis, accept: true, connectMail: true, people: [] };
+      if (action === 'share_set') { if (['none', 'some', 'all'].includes(body.visibility)) __srv.vis = body.visibility; return { ok: true }; }
+      return answer(action, body);
+    };
+    location.hash = '#/settings/delen';
+  });
+  await expect(page.locator('#visAll')).toBeChecked();
+  await page.locator('#visAll').click();
+  await page.waitForTimeout(500);
+  const server_ = await page.evaluate(() => __srv.vis);
+  expect(await page.locator('#visAll').isChecked()).toBe(server_ === 'all');
+});

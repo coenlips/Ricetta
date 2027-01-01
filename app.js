@@ -942,6 +942,7 @@ $('#backBtn').addEventListener('click', () => {
   if (page === 'kookboek' && parts[3]) { location.hash = `#/kookboek/${parts[2]}`; return; }
   if (page === 'kookboek') { location.hash = '#/kookboeken'; return; }
   if (page === 'kookboeken' || page === 'ontvangen') { location.hash = '#/'; return; }
+  if (brigadeBack()) { location.hash = brigadeBack(); return; }
     if (page === 'settings' && parts[3]) { location.hash = `#/settings/${parts[2]}`; return; }
   if (page === 'settings' && parts[2] && !matchMedia('(min-width: 700px)').matches) { location.hash = '#/settings'; return; }
   if (page === 'settings') { location.hash = state.settingsFrom || '#/'; return; }   // naar het scherm waar je vandaan kwam
@@ -2769,6 +2770,8 @@ function stNav(active) {
     right: g.k === 'delen' ? `<span class="st-dot" data-connects${g.n ? '' : ' hidden'}>${g.n || ''}</span><span class="st-chev">${ST_ICONS.next}</span>` : g.n ? `<span class="st-dot">${g.n}</span>` : undefined })).join('')}</ul>`;
 }
 const stHead = (icon, t, intro = '') => `<div class="st-h">${icon ? `<span class="st-h-ic">${icon}</span>` : ''}<h2>${t}</h2></div>${intro ? `<p class="st-intro">${intro}</p>` : ''}`;
+// Mijn brigade geopend vanaf het tabblad Brigade: terug gaat dan ook daarheen
+const brigadeBack = () => location.hash === Connecties.PAGE && /^#\/kookboek/.test(state.settingsFrom || '') ? state.settingsFrom : '';
 const stCrumb = (g, t) => `<p class="st-crumb"><a href="#/settings/${g.k}">${g.t}</a> › ${t}</p>`;
 
 // Inhoud per groep (en onderdeel). Geeft html terug; bind() hangt de knoppen eraan.
@@ -2784,7 +2787,7 @@ function stPage(k, sub) {
       `<li><label class="st-row"><span class="st-ic">${ST_ICONS.import}</span><span class="st-tx">${tt('<b>Back-up importeren</b>')}<small>${tt('Recepten uit een back-upbestand terugzetten')}</small></span><span class="st-right"><span class="st-chev">${ST_ICONS.next}</span></span><input type="file" accept="application/json,.json" id="importInput" hidden></label></li>`,
     ], 'Back-up als bestand')}
     <p class="small-note st-note">${tt('Ben je ingelogd, dan worden je recepten ook al automatisch online bewaard.')}</p>`;
-  if (k === 'delen' && sub === 'connecties') return `${stCrumb(g, tt('Mijn brigade'))}${stHead('', tt('Keukenbrigade'))}
+  if (k === 'delen' && sub === 'connecties') return `${brigadeBack() ? `<p class="st-crumb"><a href="${esc(brigadeBack())}">${tt('Brigade')}</a> › ${tt('Mijn brigade')}</p>` : stCrumb(g, tt('Mijn brigade'))}${stHead('', tt('Keukenbrigade'))}
     ${sync.state === 'on' ? Connecties.pageHtml() : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}`;
   if (k === 'delen' && !sub) return `${stHead(ICONS.shared, tt('Toevoegen & delen'))}
     ${stList([stRow({ icon: ICONS.share, t: tt('iPhone-opdracht'), sub: tt('Recepten toevoegen vanuit Safari en Chrome'), href: '#/settings/delen/opdracht' })], tt('Toevoegen'))}

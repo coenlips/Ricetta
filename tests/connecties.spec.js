@@ -329,5 +329,54 @@ test('tabblad Brigade: uitnodigen vanaf daar, en een bolletje bij een nieuwe uit
   await expect(page.locator('#bkInvite')).toBeVisible();
   await page.click('.bk-team .link');
   await expect.poll(() => hash(page)).toBe(PAGE);
+  // terug: via het pad bovenaan en via de terugknop meteen weer op het tabblad
+  await expect(page.locator('.st-crumb a')).toHaveText('Brigade');
+  await page.click('.st-crumb a');
+  await expect(page.locator('#bkInvite')).toBeVisible();
+  await page.click('.bk-team .link');
+  await expect.poll(() => hash(page)).toBe(PAGE);
+  await page.evaluate(() => document.querySelector('#backBtn').click());
+  await expect(page.locator('#bkInvite')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('tabblad Brigade: code invullen vanuit het venster toont het nieuwe kookboek, en de strook past', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page);
+  await page.evaluate(() => {
+    const c = Sync.call; window.__books = [];
+    Sync.call = async (action, body) => {
+      if (action === 'books') return JSON.parse(JSON.stringify(__books));
+      if (action === 'book') return { owner: { id: 21, name: 'Carla' }, recipes: [] };
+      if (action === 'inbox_list') return [];
+      if (action === 'invite_info') return { name: 'Carla' };
+      if (action === 'invite_accept') { __books.push({ id: 21, name: 'Carla', count: 1, thumbs: [] }); return { id: 21, name: 'Carla' }; }
+      return c(action, body);
+    };
+    Sync.publicCall = Sync.call;
+  });
+  // knop en link blijven binnen de strook: smalle iPhone en de smalste indeling met twee kolommen
+  const past = () => page.evaluate(() => {
+    const side = document.querySelector('.bk-side').getBoundingClientRect();
+    return [...document.querySelectorAll('#bkInvite, .bk-team .link')].every(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= side.left - 1 && r.right <= side.right + 1 && r.height >= 44; })
+      && document.documentElement.scrollWidth <= innerWidth;
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => { location.hash = '#/kookboeken'; });
+  await expect(page.locator('#bkInvite')).toBeVisible();
+  expect(await past()).toBe(true);
+  await page.click('#bkInvite');
+  await page.click('[data-invcode]');
+  await page.fill('.inv-input', 'ABCDE-FGHJK');
+  await page.click('#invForm button');
+  await page.click('[data-yes]');
+  await expect(page.locator('.bk-row')).toContainText('Carla');
+  await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+  expect(await hash(page)).toBe('#/kookboeken');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.locator('.bk-split #bkInvite')).toBeVisible();
+  expect(await past()).toBe(true);
+  await page.click('#bkInvite');   // ook na het opnieuw opbouwen van de strook doet de knop het
+  await expect(page.locator('.sheet #askForm')).toBeVisible();
   expect(errors).toEqual([]);
 });

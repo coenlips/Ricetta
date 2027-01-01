@@ -1851,4 +1851,5 @@ const I18N_EN = {
   "Deelt met iedereen in Ricetta": "Sharing with everyone in Ricetta",
   "Zij horen niet bij je brigade, maar hun recepten mag iedereen bekijken.": "They are not in your brigade, but anyone can view their recipes.",
   "Nodig uit": "Invite",
+  "Uitleg over je keukenbrigade": "About your kitchen brigade",
 };

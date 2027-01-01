@@ -5652,6 +5652,13 @@ async function cachedLoad(seq, key, fetcher, show, fail) {
 const BOOK_SPLIT = matchMedia('(min-width: 900px)');
 BOOK_SPLIT.addEventListener('change', () => { if (/^#\/kookboek(en|\/\d+)$/.test(location.hash)) route(); });
 let bookStripScroll = 0;
+// Uitleg achter het i-knopje naast de titel Keukenbrigade; open blijft open als de strook opnieuw wordt getekend
+let bookInfoOpen = false;
+document.addEventListener('click', e => {
+  const b = e.target.closest('.bk-info'); if (!b) return;
+  bookInfoOpen = !bookInfoOpen;
+  b.setAttribute('aria-expanded', bookInfoOpen); $('#bkIntro').hidden = !bookInfoOpen;
+});
 function bookCoverList(b, n = 4) {
   const t = (b.thumbs || []).slice(0, n);
   const free = Array.from({ length: PLACEHOLDERS }, (_, i) => `images/placeholders/p${i + 1}.svg`);
@@ -5688,17 +5695,20 @@ async function renderBooksSplit(ownerId) {
     ${ownerId != null ? `${sortBtnHtml('book')}<button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="${tt('Zoeken en filters')}" title="${tt('Zoeken en filters')}">${ICONS.filter}<span class="filter-dot" hidden></span></button>` : ''}
     ${accBtnHtml()}` });
   head(tt('Brigade'));
-  const title = `<h2 class="page-title">${tt('Keukenbrigade')}</h2><p class="bk-intro">${tt('Met wie jij kookt, en welke recepten er met je gedeeld zijn.')}</p>`;
+  bookInfoOpen = false;
+  const title = () => `<div class="bk-title"><h2 class="page-title">${tt('Keukenbrigade')}</h2>
+      <button type="button" class="bk-info" aria-expanded="${bookInfoOpen}" aria-controls="bkIntro" aria-label="${tt('Uitleg over je keukenbrigade')}"><i aria-hidden="true">i</i></button></div>
+    <p class="bk-intro" id="bkIntro"${bookInfoOpen ? '' : ' hidden'}>${tt('Met wie jij kookt, en welke recepten er met je gedeeld zijn.')}</p>`;
   // iPhone en iPad staand: alles onder elkaar, een kookboek opent als eigen pagina
   if (!BOOK_SPLIT.matches) {
-    view.innerHTML = `<div class="mm-one"><section class="mm-side bk-side con-page">${title}${Connecties.pageHtml()}</section></div>`;
+    view.innerHTML = `<div class="mm-one"><section class="mm-side bk-side con-page">${title()}${Connecties.pageHtml()}</section></div>`;
     Connecties.bindPage();
     return;
   }
   const item = (on, href, body) => `<a class="mm-item${on ? ' on' : ''}" href="${href}"${on ? ' aria-current="true"' : ''}>${body}</a>`;
   const strip = books => {
     const side = view.querySelector('.bk-side'); if (!side) return;
-    side.innerHTML = title
+    side.innerHTML = title()
       + item(ownerId == null, Connecties.PAGE, `<span class="bk-all">${ICONS.people}</span><div><b>${tt('Mijn brigade')}<span class="st-dot" data-connects${Connecties.count() ? '' : ' hidden'}>${Connecties.count() || ''}</span></b><small>${tt('Bekijken en uitnodigen')}</small></div>`)
       + books.map(b => item(b.id === ownerId, `#/kookboek/${+b.id}`, `<div class="covers">${bookCovers(b)}</div>
         <div><span class="mm-tag">${tt('Le Ricette di')}</span><b>${esc(b.name)}</b><small>${bookCountHtml(b)}</small></div>`)).join('');

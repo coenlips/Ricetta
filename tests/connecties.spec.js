@@ -326,6 +326,12 @@ test('tabblad Brigade: iedereen staat erop, met en zonder recepten, en wie met i
   await expect(page.locator('[data-tab=ricette]:visible')).toHaveText('Brigade');
   await expect(page.locator('.page-title')).toHaveText('Keukenbrigade');
   await expect(page.locator('#addBtn')).toHaveAccessibleName('Nodig uit voor je brigade');
+  // de uitleg staat achter het i-knopje
+  await expect(page.locator('#bkIntro')).toBeHidden();
+  await page.click('.bk-info');
+  await expect(page.locator('#bkIntro')).toHaveText('Met wie jij kookt, en welke recepten er met je gedeeld zijn.');
+  await page.click('.bk-info');
+  await expect(page.locator('#bkIntro')).toBeHidden();
   const mijn = page.locator('.my-people:not(.con-open) > li'), iedereen = page.locator('.con-open > li');
   await expect(mijn).toHaveCount(2);
   await expect(mijn.nth(0)).toContainText('7 recepten · 1 nieuw');

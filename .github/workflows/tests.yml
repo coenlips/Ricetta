@@ -86,6 +86,8 @@ jobs:
         if: matrix.groep == 1
       - run: node server/connecties.mjs
         if: matrix.groep == 1
+      - run: node server/delen.mjs
+        if: matrix.groep == 1
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test -c server ${{ matrix.groep == 1 && '--grep-invert' || '--grep' }} "tweede helft"   # groep 2: de tweede helft van samen.e2e.js
       - name: Bewaar de resultaten als er iets misging

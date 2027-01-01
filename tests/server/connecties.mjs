@@ -71,6 +71,7 @@ try {
   // Zonder connectie kan er niets
   const without = await Promise.all([call(ann, 'send_recipe', { to: [bas.id], recipe: { title: 'Soep' } }), call(ann, 'send_week', { to: [bas.id], week, recipes: [] })]);
   await call(ann, 'share_set', { visibility: 'some', people: [bas.id] });
+  await call(ann, 'share_set', { visibility: 'brigade' });
   ok('zonder connectie: niets sturen, niemand laten meekijken', without.every(r => r.status === 400) && (await call(ann, 'share_get')).data.people.length === 0 && n(`SELECT COUNT(*) n FROM recepten_inbox WHERE user_id = ${bas.id}`) === 0, without);
 
   // Andermans verzoek
@@ -84,7 +85,7 @@ try {
   // Accepteren, op twee toestellen tegelijk
   const two = await Promise.all([1, 2].map(() => call(bas, 'connect_answer', { id, yes: true })));
   ok('accepteren op twee toestellen: één connectie', two.map(r => r.status).sort().join() === '200,410' && two.find(r => r.status === 200).data.name === 'Ann' && contacts(ann, bas) === 2, two);
-  ok('na accepteren zijn beide lijsten leeg en is er niets gedeeld', (await list(ann)).out.length === 0 && (await list(bas)).in.length === 0 && (await call(ann, 'share_get')).data.people.length === 0 && (await call(bas, 'book', { owner: ann.id })).status === 403);
+  ok('na accepteren zijn beide lijsten leeg en kijken ze bij elkaar mee (standaard)', (await list(ann)).out.length === 0 && (await list(bas)).in.length === 0 && (await call(ann, 'share_get')).data.people.map(p => p.name).join() === 'Bas' && (await call(bas, 'book', { owner: ann.id })).status === 200);
   ok('nu kan sturen wel', (await call(ann, 'send_recipe', { to: [bas.id], recipe: { title: 'Soep' } })).data.sent?.join() === 'Bas');
   await call(ann, 'share_set', { visibility: 'some', people: [bas.id] });
   ok('nu kan meekijken wel', (await call(bas, 'book', { owner: ann.id })).status === 200);

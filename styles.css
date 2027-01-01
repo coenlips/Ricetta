@@ -4228,3 +4228,11 @@ body.ms-busy #view { opacity: .6; }
 .sp-sw > span:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .sp-sw b { font-size: 15px; overflow-wrap: anywhere; }
 .sp-sw small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+
+/* Recept: knop Brigade of Privé (zichtbaar voor je brigade, of alleen voor jou); ruim tikvlak om het kleine label */
+.seen-btn { border: 0; background: none; padding: 9px 8px; margin: -9px -8px; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; font: inherit; }
+.seen-btn .pill { display: inline-flex; align-items: center; gap: 5px; background: none; color: var(--muted); box-shadow: inset 0 0 0 1px currentColor; }
+.seen-btn.on .pill { color: var(--accent); }
+.seen-btn svg { width: 14px; height: 14px; }
+.inbox-text:has(.tell-act) small { white-space: normal; }
+.tell-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

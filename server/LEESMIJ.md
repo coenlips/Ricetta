@@ -59,6 +59,10 @@ Verbinden gaat met een uitnodiging (tabel `recepten_invites`, alleen de hash van
 Bij de eerste aanroep na het uploaden vult de server de tabel één keer: wie elkaar ooit een recept stuurde of koos bij het delen, is al verbonden.
 Verwijder de regel `contacts_v1` uit `recepten_kv` niet: dan vult de server opnieuw en komen ook mensen terug die iemand heeft weggehaald.
 
+Sinds versie 1.95.0 deelt iedereen standaard met de hele brigade (`book_vis` = `brigade`). Bij de eerste aanroep na het uploaden gaat iedereen die
+met niemand of met een paar mensen deelde één keer over; wie met iedereen deelt, blijft dat doen. De oude keuze staat in `book_vis_was` en de
+gekozen mensen in `recepten_book_access`. Verwijder de kolom `share_told` niet: dan gebeurt het overzetten opnieuw voor wie daarna iets anders koos.
+
 Iemand vragen kan ook met een e-mailadres (tabel `recepten_asks`, 30 dagen geldig). De ander ziet het verzoek in de app en kiest accepteren of
 weigeren. De vrager krijgt altijd hetzelfde antwoord, ook als het adres geen account heeft of de ander weigert. Zoek daarom in `connect_ask` nooit
 iets op over dat adres en verstuur daar niets: anders verraadt het antwoord of de wachttijd wie er een account heeft. De mail en de melding gaan

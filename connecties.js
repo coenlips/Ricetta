@@ -30,6 +30,7 @@ const Connecties = (() => {
         const d = await Sync.call('connect_list');
         if (me !== uid || busy?.p !== p) return data;   // intussen uitgelogd, of er is al nieuwer gevraagd
         known = Array.isArray(d?.in) && Array.isArray(d?.out); data = known ? d : null;
+        if (known && d.vis) setShareCache({ visibility: d.vis });   // wie je recepten ziet, ook als dat op een ander toestel is veranderd
       } catch (e) { if (me === uid && /Onbekende actie/.test(e.message)) { known = false; data = null; } else if (!maxAge) throw e; }
       show();
       return data;
@@ -41,9 +42,20 @@ const Connecties = (() => {
 
   // Kaartje op het beginscherm, op de plek van een ontvangen recept
   function bannerHtml() {
-    const x = on() && get().in[0]; if (!x) return '';
+    const x = on() && get().in[0];
+    if (!x) return on() && get().tellShare ? `<div class="acc-avatar inbox-av" aria-hidden="true">${ICONS.shared}</div><div class="inbox-text"><strong>${tt('Je brigade ziet nu je recepten')}</strong>
+      <small>${tt('Ook je notities. Tik bij een recept op Brigade om het op privé te zetten.')}</small><span class="tell-act"><button type="button" class="btn small" data-told>${tt('Oké')}</button><a class="btn small ghost" href="#/settings/delen" data-told>${tt('Instellingen')}</a></span></div>` : '';
     return `<div class="acc-avatar inbox-av" aria-hidden="true">${esc((x.name || '?').charAt(0).toUpperCase())}</div><div class="inbox-text"><strong>${tt('{n} wil bij je brigade', { n: esc(x.name) })}${count() > 1 ? ` <span class="req-count">+${count() - 1}</span>` : ''}</strong>
       <small>${tt('Accepteren of weigeren')}</small></div><a class="btn small" href="${PAGE}">${tt('Bekijken')}</a>`;
+  }
+
+  // Het kaartje over standaard delen hoeft maar één keer. Lukt het doorgeven niet, dan staat het er de volgende keer nog.
+  function bindBanner(el) {
+    el.querySelectorAll('[data-told]').forEach(b => b.onclick = () => {
+      if (data) data.tellShare = false;
+      Sync.call('share_set', { told: true }).catch(() => {});
+      setTimeout(show);   // na de tik, anders is de link al weg
+    });
   }
 
   /* ---------- Verwijderen ---------- */
@@ -112,7 +124,7 @@ const Connecties = (() => {
       const open = (books || []).filter(b => !mine.has(b.id));   // niet in je brigade, maar deelt met iedereen
       box.innerHTML = `${d.in.length ? `<p class="opt-head">${tt('Willen bij je brigade')}</p><ul class="people con-in">${d.in.map(r => row('con-ask', r.name, tt('wil samen met jou koken'),
           `<span class="con-act"><button type="button" class="btn small" data-yes="${r.id}">${tt('Accepteren')}</button><button type="button" class="btn small ghost" data-no="${r.id}">${tt('Weigeren')}</button></span>`)).join('')}</ul>
-          <p class="small-note">${tt('Accepteer je, dan is er nog niets gedeeld. Ken je deze persoon niet? Kies dan Weigeren.')}</p>` : ''}
+          <p class="small-note">${shareLine()} ${tt('Ken je deze persoon niet? Kies dan Weigeren.')}</p>` : ''}
         <p class="opt-head">${tt('Mijn brigade')}</p>
         ${all.length ? `<ul class="people my-people">${all.map(p => person(p, book(p.id), p.test ? '' : `<button type="button" class="link danger" data-gone="${p.id}">${tt('Weghalen')}</button>`)).join('')}</ul>`
           : `<p class="people-none">${tt('Je brigade is nog leeg. Met wie kook jij?')} ${tt('Je keukenbrigade is het team met wie jij kookt: jullie sturen elkaar recepten en plannen samen. Je hoort pas bij elkaar als jullie allebei ja zeggen.')}</p>`}
@@ -201,6 +213,6 @@ const Connecties = (() => {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check($('#conBox') ? 3000 : 60000); });   // op de pagina zelf meteen: je komt misschien net van de melding
     check(60000);
   }
-  return { PAGE, count, check, changed, bannerHtml, pageHtml, bindPage, ask, reload: () => reload?.(), canAsk: () => known !== false, oops, start };
+  return { PAGE, count, check, changed, bannerHtml, bindBanner, pageHtml, bindPage, ask, reload: () => reload?.(), canAsk: () => known !== false, oops, start };
 })();
 Connecties.start();

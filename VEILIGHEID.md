@@ -32,7 +32,7 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 - Wachtwoorden met `password_hash`, inlogcodes als sha256-hash.
 - Pogingen beperkt: 5 per naam en 20 per IP per kwartier.
 - Alle databasevragen met `prepare()` (geen SQL-injectie).
-- Elke gebruiker ziet alleen de eigen recepten. Gedeelde Ricette alleen met toestemming (`can_view`).
+- Elke gebruiker ziet alleen de eigen recepten. Gedeelde recepten alleen met toestemming (`can_view`): standaard voor je hele brigade (sinds 1.95.0, `book_vis = 'brigade'`, alleen wie in `recepten_contacts` staat), of voor wie je kiest, iedereen of niemand. Een recept op privé (`shared = 0`) geeft de server nooit aan een ander. Notities in een gedeeld recept gaan wel mee (keuze van Coen).
 - CORS alleen voor de eigen app (en de Paklijst voor het postvak).
 - Foto's alleen als echte jpg, png of webp (`real_image`). Uitzondering: de foto bij een afbeelding met naam in een menu controleert alleen de app (`okPhoto` in menus.js, alleen data:jpeg/png/webp) en wordt altijd ge-escaped; alleen de eigenaar ziet zijn menu's.
 - Recepten van websites ophalen: alleen openbare adressen, elke doorverwijzing opnieuw gecontroleerd. Hooguit 100 pagina's en 200 foto's per account per dag (sinds 1.86.1).

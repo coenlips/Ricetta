@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.96.4 · 1 januari 2027';
+const APP_VERSION = '1.97.0 · 1 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3475,6 +3475,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.97.0', date: '1 januari 2027', sections: [{ items: [
+    'Je weekplanning hoeft geen zeven dagen meer te zijn: tik op de eerste en op de laatste dag, hoogstens zeven dagen.',
+    'In de kalender scrol je per week door naar de volgende maand.',
+  ] }] },
   { v: '1.96.0', date: '1 januari 2027', sections: [{ items: [
     'Je deelt nu ook al je weken met je huisgenoot: open een week, tik op delen en kies <b>Samen plannen</b>.',
     'Samen plannen begin je nu met de agenda met twee mensen: naast de knoppen Alles, Diners en Weken, en bij iemand uit je brigade.',
@@ -3880,7 +3884,7 @@ function sheetDrag(s) {
   sheet.insertAdjacentHTML('afterbegin', '<div class="sheet-grab" aria-hidden="true"></div>');
   let y0 = null, dy = 0, t0 = 0, dragging = false;
   sheet.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1 || e.target.closest('input, textarea, select, .ppl-row')) { y0 = null; return; }   // .ppl-row schuift zelf opzij
+    if (e.touches.length !== 1 || e.target.closest('input, textarea, select, .ppl-row, .wk-cal-s')) { y0 = null; return; }   // .ppl-row schuift zelf opzij, de kalender op en neer
     y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); dragging = false;
   }, { passive: true });
   sheet.addEventListener('touchmove', e => {

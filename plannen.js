@@ -97,7 +97,7 @@ const Plannen = (() => {
   const weekRow = () => { const env = plan(), o = env ? others(env) : [], a = env ? asked(env) : [];
     if (Omgeving.off || (!env && (!Omgeving.can || Omgeving.invited.length))) return '';
     return `<button type="button" class="sp-row sp-all" id="wsAll"><span class="sp-ic" aria-hidden="true">${ICONS.together}</span><span class="sp-t"><b>${tt('Samen plannen')}</b><small>${o.length ? tt('Met {n}, in dezelfde planning', { n: esc(list(o.map(m => m.name))) }) : a.length ? tt('Wacht op {n}', { n: esc(list(a.map(m => m.name))) }) : tt('Deel al je weken met je huisgenoot')}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`; };
-  const weekList = l => `<ul class="sp-weeks">${l.map(w => `<li><b>${esc(Weeks.title(w))}</b> <span>${esc(Weeks.range(w.start))}</span></li>`).join('')}</ul>`;
+  const weekList = l => `<ul class="sp-weeks">${l.map(w => `<li><b>${esc(Weeks.title(w))}</b> <span>${esc(Weeks.range(w))}</span></li>`).join('')}</ul>`;
   async function openWeeks(e) {
     if (opening) return;
     opening = true; let l; try { l = await Weeks.own(); } finally { opening = false; }
@@ -204,7 +204,7 @@ const Plannen = (() => {
     const draw = async () => {
       const l = await Omgeving.trash(), ul = s.$('#spTrash'); if (!s.el.isConnected) return;
       const who = x => x.by === me() ? tt('Verwijderd door jou op {d}', { d: day(x.at) }) : nameById(x.by) ? tt('Verwijderd door {n} op {d}', { n: esc(nameById(x.by)), d: day(x.at) }) : tt('Verwijderd op {d}', { d: day(x.at) });
-      const html = l.length ? l.map(x => `<li><span><b>${esc(x.week ? /^\d{4}-\d\d-\d\d$/.test(x.start) ? `${Weeks.title(x)} · ${Weeks.range(x.start)}` : tt('Weekplanning') : x.title.trim() || tt('Menu'))}</b><small>${who(x)}</small></span><button type="button" class="btn small" data-spget="${esc(x.id)}">${tt('Terughalen')}</button></li>`).join('') : `<li class="people-none">${tt('Er is niets meer om terug te halen.')}</li>`;
+      const html = l.length ? l.map(x => `<li><span><b>${esc(x.week ? /^\d{4}-\d\d-\d\d$/.test(x.start) ? `${Weeks.title(x)} · ${Weeks.range(x)}` : tt('Weekplanning') : x.title.trim() || tt('Menu'))}</b><small>${who(x)}</small></span><button type="button" class="btn small" data-spget="${esc(x.id)}">${tt('Terughalen')}</button></li>`).join('') : `<li class="people-none">${tt('Er is niets meer om terug te halen.')}</li>`;
       if (ul.dataset.s === html) return; ul.dataset.s = html; ul.innerHTML = html;
       ul.querySelectorAll('[data-spget]').forEach(b => act(s, b, async () => { await bringBack(b.dataset.spget); await draw(); }));
     };

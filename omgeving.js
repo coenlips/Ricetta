@@ -185,7 +185,7 @@ const Omgeving = (() => {
   // Onlangs verwijderd en nog terug te halen, het laatste eerst. Wat iemand voortaan voor zichzelf houdt (priv) hoort daar niet bij.
   async function trash() {
     const l = env ? docs(await everything()).filter(r => r.deleted && soortOf(r.id) && r.om.wait !== 'prive' && !r.om.priv && (r.days || r.dishes || r.om.base)) : [];
-    return l.map(r => { const b = r.days || r.dishes ? r : r.om.base; return { id: r.id, week: soortOf(r.id) === 'week', start: String(b.start || ''), title: String(b.title || ''), by: r.om.wait ? me() : r.om.by, at: r.om.wait ? r.om.gone || r.updatedAt : r.om.at }; })
+    return l.map(r => { const b = r.days || r.dishes ? r : r.om.base; return { id: r.id, week: soortOf(r.id) === 'week', start: String(b.start || ''), len: b.len, title: String(b.title || ''), by: r.om.wait ? me() : r.om.by, at: r.om.wait ? r.om.gone || r.updatedAt : r.om.at }; })
       .filter(x => x.at > Date.now() - 30 * 864e5).sort((a, b) => b.at - a.at);
   }
   const docId = id => String(id).slice(W.length);

@@ -4,7 +4,7 @@ const { test, expect } = require('@playwright/test');
 let S; const open = [];
 test.beforeAll(async () => { S = await (await import('./start.mjs')).start({ port: 8894, origins: ['http://localhost:8123'] }); });
 test.afterAll(async () => { const e = S?.phpErrors() || []; S?.stop(); expect(e).toEqual([]); });
-test.afterEach(async () => { for (const c of open.splice(0)) await c.close(); for (const t of ['recepten_omg', 'recepten_omg_members', 'recepten', 'recepten_samen_lists', 'recepten_samen_members', 'recepten_fails']) S.sql(`DELETE FROM ${t}`);   // recepten_fails: de grens van 20 uitnodigingen per dag telt anders door over de tests heen
+test.afterEach(async () => { for (const c of open.splice(0)) await c.close(); for (const t of ['recepten_omg', 'recepten_omg_members', 'recepten', 'recepten_samen_lists', 'recepten_samen_members', 'recepten_invites', 'recepten_fails']) S.sql(`DELETE FROM ${t}`);   // recepten_fails: de grens van 20 uitnodigingen per dag telt anders door over de tests heen
 });
 const met = t => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 const foto = async (p, naam) => { if (process.env.FOTO) { await p.waitForTimeout(400); await p.screenshot({ path: `${process.env.FOTO}/${naam}.png` }); } };
@@ -57,7 +57,7 @@ test('beginnen, vragen, meedoen en samen een week maken', async ({ browser }) =>
 
   // Een nieuwe week is vanzelf samen
   await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
-  const w = await nieuweWeek(a, async p => { await expect(p.locator('#wkShared')).toBeChecked(); await foto(p, '6-nieuwe-week'); }); expect(w).toMatch(/^__om-w-/);
+  const w = await nieuweWeek(a, async p => { await expect(p.locator('#wkPriv')).not.toBeChecked(); await foto(p, '6-nieuwe-week'); }); expect(w).toMatch(/^__om-w-/);
   await expect(a.locator('.wk .sp-tag')).toContainText('La Famiglia Rossi'); await kies(a, 0, 'Lasagne'); await a.waitForTimeout(100); await sync(a, b);
   await expect(b.locator('.mm-week')).toContainText('1 gerecht'); await expect(b.locator('.mm-week b .sp-mark')).toHaveAccessibleName('La Famiglia Rossi'); await expect(b.locator('.mm-week')).not.toContainText('Rossi'); await foto(b, '7-overzicht');
   // ook in de ruime weergave alleen het icoon, voor de naam
@@ -88,7 +88,7 @@ test('boodschappen: bij een week samen staat de gezamenlijke lijst voor, bij je 
   // De lijst stop je niet los
   await b.evaluate(() => { location.hash = '#/boodschappen'; }); await b.locator('#samenInfo').click(); await expect(b.locator('#samenStop')).toHaveCount(0); await expect(b.locator('#samenInvite')).toHaveCount(0); await b.locator('#samenPlan').click(); await expect(b.locator('#spStop')).toBeVisible();
   // Een week voor jezelf: gewone lijstje, en Bram ziet hem niet
-  const eigen = await nieuweWeek(a, async p => { await p.locator('.sp-sw').click(); await expect(p.locator('#wkWho')).toHaveText('Alleen voor jezelf'); }); expect(eigen).toMatch(/^__week-/);
+  const eigen = await nieuweWeek(a, async p => { await p.locator('.wk-priv').click(); await expect(p.locator('#wkPriv')).toBeChecked(); }); expect(eigen).toMatch(/^__week-/);
   await expect(a.locator('.wk .sp-tag')).toHaveCount(0); await kies(a, 0, 'Lasagne'); await a.locator('.page-fab[data-wkshop]').click(); await expect(a.locator('.list-chip.on')).not.toContainText('Rossi');
   await sync(a, b); expect(await b.evaluate(async () => (await Weeks.all()).length)).toBe(1);
   expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
@@ -98,13 +98,13 @@ test('van samen naar alleen voor jezelf en terug, verwijderen en terughalen', as
   const [a, b, bram] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
   const w = await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b); await b.evaluate(h => { location.hash = h; }, '#/menu/' + w); await kies(b, 1, 'Soep'); await sync(b, a);
   // Bram maakte de week niet: hij kan hem niet voor zichzelf houden
-  await b.locator('[data-wkedit]').click(); await expect(b.locator('#wkShared')).toHaveCount(0); await expect(b.locator('.sheet')).toContainText('Deze week is van jullie samen'); await b.locator('.sheet [data-close]').first().click();
-  await a.locator('[data-wkedit]').click(); await a.locator('.sp-sw').click(); await a.locator('#wkGo').click(); await expect(a.locator('.wk .sp-tag')).toHaveCount(0); await expect(a.locator('.wk')).toHaveAttribute('data-week', /^__week-/);
+  await b.locator('[data-wkedit]').click(); await expect(b.locator('#wkPriv')).toHaveCount(0); await expect(b.locator('.sheet')).toContainText('Deze week is van jullie samen'); await b.locator('.sheet [data-close]').first().click();
+  await a.locator('[data-wkedit]').click(); await a.locator('.wk-priv').click(); await a.locator('#wkGo').click(); await expect(a.locator('.wk .sp-tag')).toHaveCount(0); await expect(a.locator('.wk')).toHaveAttribute('data-week', /^__week-/);
   await expect(a.locator('.wk [data-day="0"]')).toContainText('Lasagne'); await expect(a.locator('.wk [data-day="1"]')).toContainText('Soep');
   expect(await a.evaluate(async () => (await Weeks.all()).map(w => w.days[1].dishes[0].dish))).toEqual([expect.stringMatching(/^__dish-uit-/)]);
   await sync(a, b); await expect(b.locator('.mm-one')).toBeVisible(); await expect(b.locator('.mm-week')).toHaveCount(0);
   // En weer samen
-  await a.locator('[data-wkedit]').click(); await a.locator('.sp-sw').click(); await a.locator('#wkGo').click(); await expect(a.locator('.wk .sp-tag')).toHaveCount(1); await sync(a, b);
+  await a.locator('[data-wkedit]').click(); await a.locator('.wk-priv').click(); await a.locator('#wkGo').click(); await expect(a.locator('.wk .sp-tag')).toHaveCount(1); await sync(a, b);
   await expect(b.locator('.mm-week')).toHaveCount(1); expect(await a.evaluate(async () => (await Weeks.all()).length)).toBe(1);
   // Bram verwijdert, Coen heeft de week open en haalt hem terug
   await b.locator('.mm-week').click(); await b.locator('[data-wkedit]').click(); await b.locator('#wkDel').click(); expect(b.vraag).toContain('verdwijnt bij iedereen'); await expect(b.locator('.mm-week')).toHaveCount(0);
@@ -208,7 +208,7 @@ test('na aanraken zonder slepen blijft wat de ander wijzigt binnenkomen', async 
 test('week voor jezelf houden: wat de ander net toevoegde gaat mee, en zonder internet gebeurt er niets', async ({ browser }) => {
   const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
   const w = await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
-  const om = async () => { await a.locator('[data-wkedit]').click(); await a.waitForTimeout(450); await a.locator('.sp-sw').click(); await a.locator('#wkGo').click(); };
+  const om = async () => { await a.locator('[data-wkedit]').click(); await a.waitForTimeout(450); await a.locator('.wk-priv').click(); await a.locator('#wkGo').click(); };
   await b.evaluate(async id => { const x = await DB.get(id); x.days[2].dishes.push({ id: 'rb' }); await DB.put(x); }, w); await sync(b);
   await a.context().setOffline(true); await om(); await expect(a.locator('#toast')).toContainText('alleen met internet'); await a.context().setOffline(false);
   await a.locator('.sheet [data-close]').first().click(); await expect(a.locator('.sheet')).toHaveCount(0); expect(await a.evaluate(async () => (await Weeks.all()).map(x => x.id))).toEqual([w]);
@@ -226,9 +226,9 @@ test('noodrem of intussen gestopt: een nieuwe week is gewoon van jezelf', async 
   S.sql("REPLACE INTO recepten_kv (k, v) VALUES ('omg_uit', '1')");
   try {
     await a.evaluate(() => Omgeving.sync()); await naarMenus(a); await expect(a.locator('.sp-topbtn')).toHaveAccessibleName(met('Staat even uit'));
-    expect(await nieuweWeek(a, async p => { await expect(p.locator('#wkShared')).toHaveCount(0); })).toMatch(/^__week-/);
+    expect(await nieuweWeek(a, async p => { await expect(p.locator('#wkPriv')).toHaveCount(0); })).toMatch(/^__week-/);
   } finally { S.sql("DELETE FROM recepten_kv WHERE k = 'omg_uit'"); }
-  await sync(a); expect(await nieuweWeek(a, async p => { await expect(p.locator('#wkShared')).toBeChecked(); await p.evaluate(() => Omgeving.leave()); })).toMatch(/^__week-/);
+  await sync(a); expect(await nieuweWeek(a, async p => { await expect(p.locator('#wkPriv')).not.toBeChecked(); await p.evaluate(() => Omgeving.leave()); })).toMatch(/^__week-/);
   expect(a.fouten).toEqual([]);
 });
 
@@ -237,7 +237,7 @@ test('omzetten zonder internet met een nieuwe begindatum: er verandert niets', a
   const w = await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
   const start = () => a.evaluate(async id => (await DB.get(id)).start, w), was = await start();
   await a.context().setOffline(true);
-  await a.locator('[data-wkedit]').click(); await a.waitForTimeout(450); await a.locator('.sp-sw').click(); await a.locator('.sheet button', { hasText: /^13$/ }).click(); await a.locator('#wkGo').click();
+  await a.locator('[data-wkedit]').click(); await a.waitForTimeout(450); await a.locator('.wk-priv').click(); await a.locator('#wkGrid button:not(.out)', { hasText: /^13$/ }).click(); await a.locator('#wkGrid button:not(.out)', { hasText: /^19$/ }).click(); await a.locator('#wkGo').click();
   await expect(a.locator('#toast')).toContainText('alleen met internet');
   await a.locator('.sheet [data-close]').first().click(); await expect(a.locator('.sheet')).toHaveCount(0);
   expect(await start()).toBe(was);
@@ -340,4 +340,14 @@ test('samen plannen: een gerecht dat je toevoegt tijdens het omzetten blijft, oo
   await open('__week-x'); await expect(a.locator('.wk[data-week="__week-x"]')).toBeVisible(); await expect(a.locator('.wk[data-week^="__om-w-"]')).toBeVisible({ timeout: 20000 }); await kies(a, 5, 'Soep');
   await expect.poll(() => inWeek(a, dag(24))).toEqual([true, '1000010']); await expect.poll(async () => (await starts(a)).filter(x => /eigen/.test(x)), { timeout: 20000 }).toEqual([]);
   await expect(a.locator('#toast')).not.toContainText('verwijderd'); await sync(a, b); expect(await inWeek(b, dag(0))).toEqual([true, '1001000']); expect(await inWeek(b, dag(24))).toEqual([true, '1000010']); expect([...a.fouten, ...b.fouten]).toEqual([]);
+});
+
+test('samen een week van vier dagen: de ander ziet er ook vier, korter maken komt ook over', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne');
+  const w = await nieuweWeek(a, async p => { const d = p.locator('#wkGrid button:not(.out)'); await d.filter({ hasText: /^19$/ }).click(); await d.filter({ hasText: /^22$/ }).click(); }); expect(w).toMatch(/^__om-w-/);
+  await expect(a.locator('.wk [data-day]')).toHaveCount(4); await kies(a, 3, 'Lasagne'); await a.waitForTimeout(100); await sync(a, b);
+  await expect(b.locator('.mm-week')).toContainText('4 dagen'); await b.locator('.mm-week').click(); await expect(b.locator('.wk [data-day]')).toHaveCount(4); await expect(b.locator('.wk [data-day="3"]')).toContainText('Lasagne');
+  await b.click('[data-wkedit]'); await b.waitForTimeout(450); const d = b.locator('#wkGrid button:not(.out)'); await d.filter({ hasText: /^19$/ }).click(); await d.filter({ hasText: /^20$/ }).click(); await b.click('#wkGo'); await expect(b.locator('.wk [data-day]')).toHaveCount(2);
+  await b.waitForTimeout(100); await sync(b, a); await expect(a.locator('.wk [data-day]')).toHaveCount(2);
+  const x = await a.evaluate(async id => (await Weeks.all()).find(x => x.id === id), w); expect(x.days.flatMap(q => q.dishes)).toEqual([]); expect(x.later).toHaveLength(1);
 });

@@ -82,7 +82,7 @@ test('recepten van anderen kiezen voor een andere dag en een diner', async ({ br
   await naarMenus(a); await a.locator('.mm-week').click(); await a.locator('.wk [data-day="3"] [data-pick]').click(); await a.waitForTimeout(450); await a.locator('[data-tab=ander]').click(); await expect(a.locator('#wdList .mp-row')).toHaveCount(1); await foto(a, 's4-kiezen'); await a.locator('#wdList .mp-row', { hasText: 'Soep' }).click(); await a.locator('.wk-done').click();
   await a.waitForTimeout(150); await sync(a, b); await expect(b.locator('.wk [data-day="3"]')).toContainText('Soep'); expect(await b.evaluate(async () => (await Weeks.all())[0].days[3].dishes)).toEqual([{ id: 'rb' }]);   // bij Bram is het gewoon zijn eigen recept
   // In een week voor jezelf niet
-  await nieuweWeek(a, p => p.locator('.sp-sw').click()); await a.locator('.wk [data-day="0"] [data-pick]').click(); await expect(a.locator('[data-tab=ander]')).toBeHidden(); await a.waitForTimeout(450); await a.locator('.wk-done').click();
+  await nieuweWeek(a, p => p.locator('.wk-priv').click()); await a.locator('.wk [data-day="0"] [data-pick]').click(); await expect(a.locator('[data-tab=ander]')).toBeHidden(); await a.waitForTimeout(450); await a.locator('.wk-done').click();
   // Diner: onder je eigen recepten; zet je het daarna op alleen voor jezelf, dan wordt het een naam met foto
   const diner = async eigen => { await naarMenus(a); await a.evaluate(() => Menus.create('anders')); await a.locator('[data-add="Hoofdgerecht"]').click(); await expect(a.locator('#mpList .wk-lh')).toHaveText('Van anderen'); await a.locator('#mpList .mp-row', { hasText: 'Soep' }).click(); if (!eigen) await foto(a, 's5-diner'); await dicht(a); if (eigen) await a.locator('.sp-sw').click(); await a.locator('#mkDone').click(); await expect(a.locator('.mm-head h1')).toBeVisible(); return a.evaluate(async () => (await DB.get(decodeURIComponent(location.hash.split('/')[2]))).dishes[0]); };
   expect((await diner(false)).id).toMatch(/^__om-r-/); await a.locator('.mm-dish').click(); await expect(a.locator('.detail-title')).toHaveText('Soep');
@@ -140,7 +140,7 @@ test('eigen recept staat niet bij Van anderen, keuze blijft staan, offline eerli
 test('weigert de server een week (recept te groot), dan blijft hij van jezelf en ziet de ander niets; bij stoppen blijven eigen menu\'s en weken zoals ze waren', async ({ browser }) => {
   const [a, b] = await samen(browser); await recept(a, 'rg', 'Reuzenrecept', { ingredients: 'x'.repeat(1700000) }); await recept(b, 'rb', 'Soep');
   await a.evaluate(() => DB.put({ id: '__week-eigen', type: 'week', start: '2027-01-04', persons: 4, later: [], createdAt: 1, days: Array.from({ length: 7 }, (_, i) => ({ id: 'd' + i, persons: 4, dishes: i ? [] : [{ id: 'rg' }] })) }));
-  await a.evaluate(() => { location.hash = '#/menu/__week-eigen'; }); await a.locator('[data-wkedit]').click(); await a.waitForTimeout(450); await a.locator('.sp-sw').click(); await a.locator('#wkGo').click();
+  await a.evaluate(() => { location.hash = '#/menu/__week-eigen'; }); await a.locator('[data-wkedit]').click(); await a.waitForTimeout(450); await a.locator('.wk-priv').click(); await a.locator('#wkGo').click();
   await expect(a.locator('#toast')).toContainText('te groot'); await sync(a, b, a);
   for (const p of [a, b]) expect(await p.evaluate(async () => (await Omgeving.trash()).length)).toBe(0);
   expect(await a.evaluate(async () => (await Weeks.all()).map(w => w.id))).toEqual(['__week-eigen']);
@@ -168,7 +168,7 @@ test('huisje naast de filters: op smalle iPhone, iPad staand en liggend, ook bij
     await expect(a.locator('.topbar .sp-topbtn')).toHaveCount(0);
     const [k, t] = [await knop.boundingBox(), await a.locator('.mm-new .chip').last().boundingBox()];
     expect(k.x).toBeGreaterThanOrEqual(t.x + t.width - 1); expect(Math.abs(k.y + k.height / 2 - t.y - t.height / 2)).toBeLessThan(4); expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await knop.click(); await expect(a.locator('#spStop')).toBeVisible(); await dicht(a);
+    await knop.click(); await expect(a.locator('#spStop')).toBeVisible(); await a.waitForTimeout(450); await dicht(a);   // op 390 breed komt Sluit precies waar je net tikte: binnen 0,4 seconde telt dat als dubbel tikken
   }
   await a.evaluate(h => { location.hash = h; }, week); await a.locator('.wk').first().waitFor(); await foto(a, 't-week'); await a.locator('.mm-filter .sp-topbtn').click(); await expect(a.locator('#spStop')).toBeVisible();
   expect(a.fouten).toEqual([]);

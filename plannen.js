@@ -89,7 +89,7 @@ const Plannen = (() => {
     } catch (e) { box.innerHTML = `<p class="people-none">${esc(shareErr(e))}</p>`; }
     return sel;
   }
-  const HOW = (own = tt('Weken en diners die je al had, blijven van jou alleen.')) => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Wie meedoet, kan alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${own}</li><li>${tt('Wie meedoet, kan de recepten daarin openen, zonder jouw notities. Wat je bij de kookplanning van een diner invult, is wel te zien.')}</li></ul>`;
+  const HOW = (own = tt('Weken en diners die je al had, blijven van jou alleen.')) => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Wie meedoet, kan alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${own}</li><li>${tt('Wie meedoet, kan de recepten daarin openen, ook als ze op Privé staan, maar zonder jouw notities. Wat je bij de kookplanning van een diner invult, is wel te zien.')}</li></ul>`;
 
   /* ---------- Al je weken samen, vanuit het deelmenu van een week ---------- */
   const weekRow = () => { const env = plan(), o = env ? others(env) : [], a = env ? asked(env) : [];
@@ -101,12 +101,12 @@ const Plannen = (() => {
     opening = true; let l; try { l = await Weeks.own(); } finally { opening = false; }
     const env = plan();
     if (!env || !(others(env).length || asked(env).length)) return openStart(e);   // ook als er (nog) niemand meedoet
-    if (!l.length) { openEnv(); return toast(tt('Je weken zijn al van jullie samen')); }
+    if (!l.length) { openEnv(); return toast(tt('Je lopende en komende weken zijn al van jullie samen')); }
     const o = others(env), n = esc(list((o.length ? o : asked(env)).map(m => m.name)));
     const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${o.length ? tt('Deze weken worden van jullie samen. {n} kan ze zien en veranderen.', { n }) : tt('Deze weken worden van jullie samen zodra {n} ja zegt.', { n })}</p><div id="spList">${weekList(l)}</div>
-      <p class="small-note">${tt('Oude weken blijven van jou alleen. Nieuwe weken zijn vanzelf van jullie samen.')}</p><button type="button" class="btn" id="spAll">${tt('Deel deze weken')}</button>`);
+      <p class="small-note">${tt('De recepten in deze weken gaan mee, ook als ze op Privé staan. Oude weken blijven van jou alleen.')}</p><button type="button" class="btn" id="spAll">${tt('Deel deze weken')}</button>`);
     Weeks.ignoreDouble(s, e);
-    act(s, s.$('#spAll'), async () => { s.$('#spAll').textContent = tt('Bezig…'); try { await Weeks.shareOwn(s.close); } catch (err) { s.$('#spAll').textContent = tt('Deel deze weken'); s.$('#spList').innerHTML = weekList(await Weeks.own()); throw err; } toast(tt('Je weken zijn nu van jullie samen')); });
+    act(s, s.$('#spAll'), async () => { s.$('#spAll').textContent = tt('Bezig…'); try { await Weeks.shareOwn(s.close); } catch (err) { if (!s.el.isConnected) toast(oops(err)); s.$('#spAll').textContent = tt('Deel deze weken'); s.$('#spList').innerHTML = weekList(await Weeks.own()); throw err; } toast(tt('Je weken zijn nu van jullie samen')); });
   }
 
   // Je lopende en komende weken gaan meteen mee, waar je ook begint
@@ -170,7 +170,7 @@ const Plannen = (() => {
         ${!owner && first ? `<p class="small-note">${tt('{n} kan iemand erbij vragen of weghalen.', { n: esc(first.name) })}</p>` : owner && full ? `<p class="small-note">${tt('Je kunt met hooguit 6 mensen samen plannen.')}</p>` : ''}
         ${owner && !full && !pick ? `<button type="button" class="btn ghost" id="spMore">${ICONS.plus} ${tt('Nog iemand vragen')}</button>` : ''}
         ${pick ? `<div id="spWho"><p class="people-none">${tt('Laden…')}</p></div><button type="button" class="btn" id="spGo" disabled>${tt('Vraag om mee te doen')}</button>` : ''}
-        ${Omgeving.off ? `<p class="acc-sheet-text warn">${tt('Staat even uit')}</p>` : ''}${Omgeving.error ? `<p class="acc-sheet-text warn">${tt('Nog niet alles is verstuurd')}: ${esc(Omgeving.error)}</p>` : ''}${HOW(tt('Een week die nog alleen van jou is, deel je via het deelmenu van die week.'))}
+        ${Omgeving.off ? `<p class="acc-sheet-text warn">${tt('Staat even uit')}</p>` : ''}${Omgeving.error ? `<p class="acc-sheet-text warn">${tt('Nog niet alles is verstuurd')}: ${esc(Omgeving.error)}</p>` : ''}${HOW(tt('Lopende en komende weken die nog alleen van jou zijn, deel je via het deelmenu van een week.'))}
         ${bin ? `<button type="button" class="sp-bin" id="spBin"><span>${tt('Onlangs verwijderd')}</span><b>${bin}</b><span class="mm-go" aria-hidden="true">›</span></button>` : ''}
         <button type="button" class="btn ghost" id="spStop">${tt('Stoppen met samen plannen')}</button>`;
       const name = s.$('#spName'), save = s.$('#spSave');
@@ -238,19 +238,23 @@ const Plannen = (() => {
     try { await Omgeving.restore(id); await loadRecipes(); await Menus.remote(); toast(isMenu(id) ? tt('Het menu is terug') : tt('De week is terug')); } catch (e) { toast(oops(e)); }
   }
   /* Een week of menu van jezelf voortaan samen, of andersom. Eerst staat de nieuwe er, dan pas gaat de oude weg. Geeft de nieuwe.
-     edit: wat er meteen aan verandert (record → record) */
-  async function move(id, shared, newId, edit = x => x) {
+     edit: wat er meteen aan verandert (record → record); last: voert de laatste stap uit, bijvoorbeeld in de wachtrij van wijzigingen */
+  async function move(id, shared, newId, edit = x => x, last = fn => fn()) {
     const offline = () => tt('Dit kan alleen met internet. Probeer het straks opnieuw.');
     if (!await Omgeving.fresh()) throw new Error((navigator.onLine !== false && Omgeving.error) || offline());   // eerst alles van de ander binnen: na het omzetten is het bij de server echt weg
     const now = await DB.get(id); if (!now || now.deleted) throw new Error(isMenu(id) || now?.type === 'menu' ? tt('Dit menu is op een ander toestel verwijderd') : tt('Deze week is op een ander toestel verwijderd'));
-    const { om, draft, fromUser, updatedAt, ...rest } = JSON.parse(JSON.stringify(edit(now)));
-    const x = { ...rest, id: newId };
+    const copyOf = r => { const { om, draft, fromUser, updatedAt, ...rest } = JSON.parse(JSON.stringify(edit(r))); return { ...rest, id: newId }; };
+    const x = copyOf(now), was = JSON.stringify(now);
     if (!shared) await Omgeving.own(x);
     await DB.put(x);
     if (shared) {
       await Omgeving.sync();
       if (!(await DB.get(x.id))?.om?.rev) { const why = Omgeving.error; await Omgeving.drop(x.id, { priv: true }); throw new Error(why || offline()); }   // niet aangekomen: dan blijft het van jezelf
-      await DB.remove(id);
+      await last(async () => {   // versturen kan even duren: wat je intussen nog aan de oude veranderde, gaat ook mee
+        const late = await DB.get(id);
+        if (late && !late.deleted && JSON.stringify(late) !== was) await Omgeving.putFrom(copyOf(late), JSON.parse(JSON.stringify(x)));
+        await DB.remove(id);
+      });
     } else { await Omgeving.drop(id, { priv: true }); Omgeving.sync(); }
     return x;
   }

@@ -37,8 +37,9 @@ const Weeks = (() => {
   // Eén wijziging tegelijk, en altijd op de nieuwste versie uit de opslag: wat een ander toestel intussen veranderde, blijft staan.
   // Is alles bewaard, dan komt die nieuwste versie ook op het scherm.
   let queue = Promise.resolve(), pending = 0;
+  const moved = new Map();   // net samen geworden: oud nummer → nieuw nummer, voor wat er nog op het oude scherm gebeurt
   const change = (w, fn) => { pending++; return (queue = queue.then(async () => {
-    const now = await DB.get(w.id);
+    const now = await DB.get(moved.get(w.id) || w.id);
     if (!now || now.deleted) return null;   // op een ander toestel verwijderd: niet terugzetten
     const x = clean(now); fn(x); await DB.put(x); return x;
   }).then(x => { pending--; if (!x) gone(w); else if (!pending) show(x); return x; }, err => { pending--; toast(err.message); })); };
@@ -181,7 +182,8 @@ const Weeks = (() => {
   // Een week van jezelf voortaan samen, of andersom. Geeft het nieuwe nummer.
   async function move(w, shared, start) {
     await queue;
-    const x = await Plannen.move(w.id, shared, shared ? Omgeving.W + Omgeving.newId() : PRE + uid(), now => ({ ...clean(now), start }));
+    const to = shared ? Omgeving.W + Omgeving.newId() : PRE + uid(), x = await Plannen.move(w.id, shared, to, now => ({ ...clean(now), start }),
+      fn => { const p = queue.then(async () => { await fn(); if (shared) moved.set(w.id, to); }); queue = p.catch(() => {}); return p; });
     for (const T of [MenuTicks, MenuSteps]) w.days.forEach(d => T.rename(tickKey(w, d), tickKey(x, d)));   // vinkjes gaan mee
     await all(); return x.id;
   }
@@ -192,9 +194,8 @@ const Weeks = (() => {
   async function shareOwn(ready) {
     await queue;
     const seen = open && onScreen(open.w) ? open.w.id : null, l = await own(); l.sort((a, b) => (a.id === seen) - (b.id === seen));
-    let now = null; for (const w of l) { const id = await move(w, true, w.start); if (w.id === seen) now = id; }
-    const there = seen ? onScreen({ id: seen }) : false; ready();
-    if (there && now) location.hash = hashOf(now); else if (/^#\/menus/.test(location.hash)) route();   // intussen ergens anders heen gegaan: daar blijven
+    for (const w of l) { const id = await move(w, true, w.start); if (onScreen({ id: w.id })) { ready(); location.hash = hashOf(id); } }   // ook als je intussen een andere week opende
+    ready(); if (/^#\/menus/.test(location.hash)) route();   // intussen ergens anders heen gegaan: daar blijven
   }
 
   /* ---------- Vul lege dagen: een voorstel uit je eigen hoofdgerechten; pas na akkoord in de week ---------- */

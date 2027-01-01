@@ -101,7 +101,7 @@ const Connecties = (() => {
     });
   }
 
-  // Op de pagina van een brigadelid (showBook in app.js): de verbroken schakel rechts boven de lijn. Niet bij wie alleen met iedereen deelt, en niet bij testaccounts.
+  // Op de pagina van een brigadelid (showBook in app.js): de verbroken schakel en het huisje, op de regel van het kruimelpad. Niet bij wie alleen met iedereen deelt, en niet bij testaccounts.
   const member = id => (shareStore.get('people')?.people || []).find(p => p.id === id && !p.test);
   let removing = false, removed = false;   // removed: de lijst daarna echt opnieuw ophalen
   async function bindUnlink(btn, id) {

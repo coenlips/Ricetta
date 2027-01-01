@@ -4,7 +4,8 @@ const { test, expect } = require('@playwright/test');
 let S; const open = [];
 test.beforeAll(async () => { S = await (await import('./start.mjs')).start({ port: 8894, origins: ['http://localhost:8123'] }); });
 test.afterAll(async () => { const e = S?.phpErrors() || []; S?.stop(); expect(e).toEqual([]); });
-test.afterEach(async () => { for (const c of open.splice(0)) await c.close(); for (const t of ['recepten_omg', 'recepten_omg_members', 'recepten', 'recepten_samen_lists', 'recepten_samen_members']) S.sql(`DELETE FROM ${t}`); });
+test.afterEach(async () => { for (const c of open.splice(0)) await c.close(); for (const t of ['recepten_omg', 'recepten_omg_members', 'recepten', 'recepten_samen_lists', 'recepten_samen_members', 'recepten_fails']) S.sql(`DELETE FROM ${t}`);   // recepten_fails: de grens van 20 uitnodigingen per dag telt anders door over de tests heen
+});
 const met = t => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 const foto = async (p, naam) => { if (process.env.FOTO) { await p.waitForTimeout(400); await p.screenshot({ path: `${process.env.FOTO}/${naam}.png` }); } };
 
@@ -319,4 +320,20 @@ test('beginnen via het huisje bij Menu\'s: lopende weken gaan mee, oude weken en
 test('dubbel tikken op het huisje terwijl de weken nog geladen worden: één venster', async ({ browser }) => {
   const [a] = await twee(browser); await a.evaluate(() => { const g = DB.all; DB.all = async () => { await new Promise(r => setTimeout(r, 400)); return g(); }; });
   const huis = a.locator('.mm-filter [data-spstart]'); await huis.click(); await a.waitForTimeout(80); await huis.click(); await expect(a.locator('#spWho')).toBeVisible(); await a.waitForTimeout(700); await expect(a.locator('.sheet')).toHaveCount(1);
+});
+
+test('samen plannen: een gerecht dat je toevoegt tijdens het omzetten blijft, ook in een andere week die je intussen opent', async ({ browser }) => {
+  const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne'); await recept(a, 'rs', 'Soep'); await eigenWeek(a, 'nu', dag(0), 'ra'); await eigenWeek(a, 'straks', dag(8), 'ra'); await eigenWeek(a, 'later', dag(16), 'ra');
+  const open = id => a.evaluate(h => { location.hash = h; }, '#/menu/' + id), inWeek = async (p, start) => p.evaluate(async s => { const w = (await Weeks.all()).find(x => x.start === s); return w && [Plannen.isShared(w), w.days.map(d => d.dishes.length).join('')]; }, start);
+  let traag = 250; await a.route('**/api.php*', async r => { await new Promise(k => setTimeout(k, traag)); await r.continue(); });
+  await open('__week-nu'); await a.locator('[data-wkshare]').first().click(); await a.locator('#wsAll').click(); await expect(a.locator('.sp-weeks li')).toHaveCount(3); await a.waitForTimeout(450); await a.locator('#spAll').click();
+  await a.locator('.sheet [data-close]').first().click(); await expect(a.locator('.sheet')).toHaveCount(0);
+  await kies(a, 3, 'Soep');   // op de week die nog open staat
+  await expect.poll(() => a.evaluate(() => location.hash), { timeout: 20000 }).toMatch(/__om-w-/); await expect.poll(() => inWeek(a, dag(0)), { timeout: 20000 }).toEqual([true, '1001000']);
+  expect(await starts(a)).toEqual([`samen ${dag(0)}`, `samen ${dag(8)}`, `samen ${dag(16)}`]);
+  // Nog een keer, met een andere week open dan waar je begon
+  await eigenWeek(a, 'x', dag(24), 'ra'); await eigenWeek(a, 'y', dag(32), 'ra'); await open('__week-y'); await a.locator('[data-wkshare]').first().click(); await a.locator('#wsAll').click(); await expect(a.locator('.sp-weeks li')).toHaveCount(2); await a.waitForTimeout(450); await a.locator('#spAll').click();
+  await open('__week-x'); await expect(a.locator('.wk[data-week="__week-x"]')).toBeVisible(); await expect(a.locator('.wk[data-week^="__om-w-"]')).toBeVisible({ timeout: 20000 }); await kies(a, 5, 'Soep');
+  await expect.poll(() => inWeek(a, dag(24))).toEqual([true, '1000010']); await expect.poll(async () => (await starts(a)).filter(x => /eigen/.test(x)), { timeout: 20000 }).toEqual([]);
+  await expect(a.locator('#toast')).not.toContainText('verwijderd'); await sync(a, b); expect(await inWeek(b, dag(0))).toEqual([true, '1001000']); expect(await inWeek(b, dag(24))).toEqual([true, '1000010']); expect([...a.fouten, ...b.fouten]).toEqual([]);
 });

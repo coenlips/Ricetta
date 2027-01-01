@@ -76,7 +76,7 @@ test('vragen met een e-mailadres: gewone tekst, staat bij Wacht op antwoord, en 
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
   await open(page);
-  await page.click('#conBox [data-invite]');
+  await page.click('#addBtn');
   expect(await calls(page, 'invite_create'), 'pas een code als je erom vraagt').toEqual([]);
   await page.fill('#askMail', 'geen adres');
   await page.click('#askForm button');
@@ -98,7 +98,7 @@ test('link of code: voor één persoon, zichtbaar op de pagina en in één keer 
   await openApp(page, { recipes: 1 });
   await server(page);
   await open(page);
-  await page.click('#conBox [data-invite]');
+  await page.click('#addBtn');
   await page.click('#invMake');
   await expect(page.locator('#invCode')).toHaveText('ABCDE-FGHJK');
   await expect(page.locator('#invBody')).toContainText('voor één persoon');
@@ -160,7 +160,7 @@ test('naam: keukenbrigade in beeld, nergens connectie of verzoek; uitleg in de r
   await server(page, { asks: [ANNA], out: [{ id: 1, email: 'a@voorbeeld.nl', at: Date.now() }], links: 1 });
   await open(page);
   await expect(page.locator('#view')).toContainText('Keukenbrigade');
-  await page.click('#conBox [data-invite]');
+  await page.click('#addBtn');
   await expect(page.locator('.sheet')).toContainText('Nodig uit voor je keukenbrigade');
   expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/connectie|verzoek|vrienden|volgers/i);
   await page.locator('.sheet [data-close]').first().click();
@@ -187,7 +187,7 @@ test('oudere server: geen verzoeken, geen e-mailveld, geen mailkeuze', async ({ 
   await open(page);
   await expect(page.locator('.my-people li')).toHaveCount(1);
   await expect(page.locator('#conTell')).toBeHidden();
-  await page.click('#conBox [data-invite]');
+  await page.click('#addBtn');
   await expect(page.locator('#invMake')).toBeVisible();
   await expect(page.locator('#askForm')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -231,7 +231,7 @@ test('Engels: alles vertaald', async ({ page }) => {
   await page.evaluate(() => { I18N.debug = true; });
   await open(page);
   await expect(page.locator('#conBox')).toContainText('Want to join your brigade');
-  await page.click('#conBox [data-invite]');
+  await page.click('#addBtn');
   await page.fill('#askMail', 'iemand@voorbeeld.nl');
   await page.click('#askForm button');
   await expect(page.locator('.ask-done')).toBeVisible();
@@ -263,7 +263,7 @@ test('dubbel tikken: één venster, één verzoek en één antwoord', async ({ p
   await openApp(page, { recipes: 1 });
   await server(page, { asks: [ANNA] });
   await open(page);
-  await page.locator('#conBox [data-invite]').dblclick();
+  await page.locator('#addBtn').dblclick();
   await expect(page.locator('.sheet-backdrop')).toHaveCount(1);
   await page.fill('#askMail', 'iemand@voorbeeld.nl');
   await page.locator('#askForm button').dblclick();
@@ -325,6 +325,7 @@ test('tabblad Brigade: iedereen staat erop, met en zonder recepten, en wie met i
   await open(page);
   await expect(page.locator('[data-tab=ricette]:visible')).toHaveText('Brigade');
   await expect(page.locator('.page-title')).toHaveText('Keukenbrigade');
+  await expect(page.locator('#addBtn')).toHaveAccessibleName('Nodig uit voor je brigade');
   const mijn = page.locator('.my-people:not(.con-open) > li'), iedereen = page.locator('.con-open > li');
   await expect(mijn).toHaveCount(2);
   await expect(mijn.nth(0)).toContainText('7 recepten · 1 nieuw');
@@ -385,7 +386,8 @@ test('iPad liggend: strook met Mijn brigade en kookboeken; een code invullen wer
   await expect(strook).toHaveCount(3);
   await expect(strook.nth(0)).toHaveClass(/on/);
   await expect(strook.nth(0).locator('[data-connects]')).toHaveText('1');
-  await page.click('[data-invcode]');
+  await page.click('#addBtn');
+  await page.click('.sheet [data-invcode]');
   await page.fill('.inv-input', 'ABCDE-FGHJK');
   await page.click('#invForm button');
   await page.locator('.sheet [data-yes]').click();

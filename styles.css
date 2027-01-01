@@ -1233,9 +1233,7 @@ body.has-requests:not(.sync-problem) .settings-btn::after, body.has-connects:not
 .st-dot[hidden] { display: none; }
 .con-page .opt-head { margin: 24px 0 4px !important; }
 #conBox .con-in { margin-bottom: 4px; }
-.con-page .inv-btns { justify-content: flex-start; margin: 6px 0 0; }
-.con-page .inv-btns .link { padding-left: 0; }
-.con-page .inv-btns .btn { flex: 0 1 auto; width: auto; padding-inline: 14px; }
+.con-page { padding-bottom: 110px !important; }   /* ruimte onder de ronde knop */
 .con-page .people-none { max-width: 60ch; }
 .my-people li.has-book { flex-wrap: wrap; padding-bottom: 14px; }
 .my-people li b a { color: var(--accent); text-decoration: none; }

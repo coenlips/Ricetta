@@ -135,7 +135,7 @@ test('met een oudere server: geen uitnodigingsknoppen, kiezen werkt nog', async 
   await page.locator('.sheet [data-close]').first().click();
   await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
   await expect(page.locator('#conBox .my-people li')).toHaveCount(1);
-  await expect(page.locator('#conBox [data-invite]')).toHaveCount(0);
+  await expect(page.locator('#addBtn')).toBeHidden();
   expect(errors).toEqual([]);
 });
 
@@ -235,7 +235,7 @@ test('uitnodigen: dubbel tikken houdt het venster open, teruggaan sluit het', as
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
   await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
-  await page.locator('#conBox [data-invite]').dblclick();
+  await page.locator('#addBtn').dblclick();
   await expect(page.locator('#invMake')).toBeVisible();
   await page.waitForTimeout(400);
   await page.click('#invMake');

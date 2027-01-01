@@ -5,7 +5,7 @@
    Een oudere api.php kent geen verzoeken: dan blijven die delen weg en werken alleen de link, de code en de lijst. */
 const Connecties = (() => {
   const PAGE = '#/kookboeken';
-  let data = null, known = null, last = 0, uid = null, busy = null, refresh = null;   // refresh: de open pagina bijwerken; known: kent de server verzoeken? null = nog niet gevraagd
+  let data = null, known = null, last = 0, uid = null, busy = null, refresh = null, reload = null;   // refresh: de open pagina bijwerken; reload: helemaal opnieuw laden, ook als hij nog bezig is; known: kent de server verzoeken? null = nog niet gevraagd
   const empty = { in: [], out: [], links: 0, email: true };
   const on = () => loggedIn() && !Sync.status().user?.mustChange;
   const get = () => data || empty;
@@ -104,6 +104,7 @@ const Connecties = (() => {
     const row = (cls, name, sub, act) => `<li class="${cls}">${avatarHtml(name)}<b>${esc(name)}${sub ? `<small>${sub}</small>` : ''}</b>${act}</li>`;
     const draw = () => {
       if (!box.isConnected) return;
+      $('#addBtn').hidden = !people.invites;   // een oudere server kent geen uitnodigingen
       const d = get(), all = people.people, mine = new Set(all.map(p => p.id));
       const book = id => (books || []).find(b => b.id === id);
       // Wie iets met je deelt: naam en foto's openen het kookboek
@@ -112,7 +113,6 @@ const Connecties = (() => {
       box.innerHTML = `${d.in.length ? `<p class="opt-head">${tt('Willen bij je brigade')}</p><ul class="people con-in">${d.in.map(r => row('con-ask', r.name, tt('wil samen met jou koken'),
           `<span class="con-act"><button type="button" class="btn small" data-yes="${r.id}">${tt('Accepteren')}</button><button type="button" class="btn small ghost" data-no="${r.id}">${tt('Weigeren')}</button></span>`)).join('')}</ul>
           <p class="small-note">${tt('Accepteer je, dan is er nog niets gedeeld. Ken je deze persoon niet? Kies dan Weigeren.')}</p>` : ''}
-        ${people.invites ? inviteButtonsHtml() : ''}
         <p class="opt-head">${tt('Mijn brigade')}</p>
         ${all.length ? `<ul class="people my-people">${all.map(p => person(p, book(p.id), p.test ? '' : `<button type="button" class="link danger" data-gone="${p.id}">${tt('Weghalen')}</button>`)).join('')}</ul>`
           : `<p class="people-none">${tt('Je brigade is nog leeg. Met wie kook jij?')} ${tt('Je keukenbrigade is het team met wie jij kookt: jullie sturen elkaar recepten en plannen samen. Je hoort pas bij elkaar als jullie allebei ja zeggen.')}</p>`}
@@ -123,7 +123,6 @@ const Connecties = (() => {
         ${known && !d.email ? `<p class="small-note">${tt('Je hebt nog geen bevestigd e-mailadres. Anderen kunnen je nu alleen met een link of code uitnodigen.')}</p>` : ''}
         ${open.length ? `<p class="opt-head">${tt('Deelt met iedereen in Ricetta')}</p><p class="small-note">${tt('Zij horen niet bij je brigade, maar hun recepten mag iedereen bekijken.')}</p>
           <ul class="people my-people con-open">${open.map(b => person(b, b, '')).join('')}</ul>` : ''}`;
-      if (people.invites) bindInviteButtons(box, () => load());
       const tap = (sel, fn) => box.querySelectorAll(sel).forEach(b => b.onclick = async () => {
         const all = [...box.querySelectorAll('button')]; all.forEach(x => { x.disabled = true; });
         try { await fn(b); } catch (e) { toast(oops(e)); }
@@ -163,6 +162,7 @@ const Connecties = (() => {
       try { const [set] = await Promise.all([fetchAll(fresh), check()]); if (n === round && box.isConnected) set(); } finally { loading--; }
       if (people) draw();
     }
+    reload = () => { if (box.isConnected) load().catch(() => {}); };
     // Elders iets veranderd (nieuw verzoek, link gemaakt, intussen geaccepteerd): de lijst meteen bijwerken
     refresh = async () => {
       if (!box.isConnected) { refresh = null; return; }
@@ -201,6 +201,6 @@ const Connecties = (() => {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check($('#conBox') ? 3000 : 60000); });   // op de pagina zelf meteen: je komt misschien net van de melding
     check(60000);
   }
-  return { PAGE, count, check, changed, bannerHtml, pageHtml, bindPage, ask, canAsk: () => known !== false, oops, start };
+  return { PAGE, count, check, changed, bannerHtml, pageHtml, bindPage, ask, reload: () => reload?.(), canAsk: () => known !== false, oops, start };
 })();
 Connecties.start();

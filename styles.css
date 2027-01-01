@@ -3881,12 +3881,12 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 .wk-sum .stepper button { width: 32px; height: 42px; }
 /* Liggende iPhone: kalender links en de rest rechts, dan is alles te zien zonder te scrollen */
 @media (orientation: landscape) and (max-height: 500px) {
-  .sheet.wk-pick { max-width: 720px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 20px; align-content: start; }
-  .wk-pick > :is(.sheet-grab, .sheet-head) { grid-column: 1 / -1; }
-  .wk-pick .wk-cal-s { height: 132px; }
-  .wk-pick .wk-sum { flex-wrap: wrap; margin-top: 0; }
-  .wk-pick .wk-sl1 { flex-basis: 100%; }
-  .wk-pick .wk-sl2 { flex: none; margin-left: auto; }
+  .sheet.wk-dates { max-width: 720px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 20px; align-content: start; }
+  .wk-dates > :is(.sheet-grab, .sheet-head) { grid-column: 1 / -1; }
+  .wk-dates .wk-cal-s { height: 132px; }
+  .wk-dates .wk-sum { flex-wrap: wrap; margin-top: 0; }
+  .wk-dates .wk-sl1 { flex-basis: 100%; }
+  .wk-dates .wk-sl2 { flex: none; margin-left: auto; }
 }
 .wk-sum i, .wk-top i { font-style: normal; }
 .wk-note { color: var(--accent); }

@@ -140,3 +140,30 @@ for (const [width, height] of [[844, 390], [667, 375]]) test(`liggende iPhone ${
   await expect(page.locator('[data-d="2027-02-01"]')).toBeInViewport({ ratio: 1 });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/land-${width}.png` });
 });
+
+test('geen waarschuwing over Later als er bij een langere periode zonder overlap niets wegvalt', async ({ page }) => {
+  await setup(page);
+  await nieuw(page, '2027-01-04', '2027-01-06'); await vul(page, 3);
+  await bewerk(page, '2027-01-11', '2027-01-17');
+  await expect(page.locator('#wkLess')).toBeHidden();   // de drie gerechten schuiven mee, zie hieronder
+  await page.click('#wkGo'); await expect(page.locator(ROW)).toHaveCount(7);
+  expect((await staat(page)).later).toEqual([]);
+});
+
+test('portret: het venster is schermbreed en titel, Annuleer en de knop staan in beeld', async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => Weeks.openDate()); await page.waitForTimeout(450);
+  expect((await page.locator('.sheet').boundingBox()).width).toBe(page.viewportSize().width);
+  for (const s of ['.sheet-head h3', '.sheet [data-close]', '#wkGo', '.wk-sum .stepper']) await expect(page.locator(s)).toBeInViewport({ ratio: 1 });
+});
+
+test('ongedaan maken nadat de week korter is gemaakt zet geen oude dagen terug', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 }); await setup(page);
+  await nieuw(page, '2027-01-04', '2027-01-07'); await vul(page, 2); await expect(page.locator('.wk-board .wk-card')).toHaveCount(4); await page.waitForTimeout(500);
+  const van = await page.locator('.wk-sl [data-item="x5"]').boundingBox(), naar = await page.locator('.wk-card').nth(1).boundingBox();
+  await page.mouse.move(van.x + 30, van.y + 30); await page.mouse.down(); await page.mouse.move(van.x + 60, van.y, { steps: 4 }); await page.mouse.move(naar.x + 4, naar.y + 120, { steps: 8 }); await page.waitForTimeout(80); await page.mouse.up();
+  await expect(page.locator('#toast button')).toBeVisible();
+  await page.evaluate(async () => { const w = (await DB.all()).find(r => r.type === 'week'); w.len = 3; await DB.put(w); await Weeks.all(); route(); }); await expect(page.locator('.wk-card')).toHaveCount(3);   // een ander toestel maakt hem korter
+  const nu = await staat(page); await page.locator('#toast button').click(); await expect(page.locator('#toast')).toContainText('Dat kan niet meer'); await page.waitForTimeout(200); expect(await staat(page)).toEqual(nu);
+  await page.click('[data-wkedit]'); await expect(page.locator('#toast')).not.toHaveClass(/show/);
+});

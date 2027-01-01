@@ -1854,6 +1854,7 @@ const I18N_EN = {
   "Met een vinkje is een recept privé: dan zie alleen jij het.": "With a tick a recipe is private: only you can see it.",
   "Privérecepten": "Private recipes",
   "Hoogstens 7 dagen": "Up to 7 days",
+  "Dat kan niet meer: de week heeft nu andere dagen.": "That's no longer possible: the week now has different days.",
   "Kies de laatste dag": "Pick the last day",
   "{n} dag": "{n} day",
   "{n} dagen": "{n} days",

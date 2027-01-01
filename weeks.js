@@ -39,10 +39,12 @@ const Weeks = (() => {
     const days = [...x.days, ...spare].slice(0, MAX); while (days.length < MAX) days.push({ id: uid(), persons: x.persons, dishes: [] });
     return { ...x, days, ...(len < MAX || x.len ? { len } : {}) };
   }
-  // Andere dagen kiezen. Blijft het aantal gelijk, dan schuift alles mee. Anders blijft elk gerecht op zijn eigen datum staan; wat buiten de nieuwe dagen valt, gaat naar Later.
+  // Andere dagen kiezen. Blijft het aantal gelijk of raken de nieuwe dagen de oude niet, dan schuift alles mee.
+  // Anders blijft elk gerecht op zijn eigen datum staan. Wat niet meer past, gaat naar Later. by: welke oude dag de nieuwe eerste wordt.
+  const offBy = (x, start, len) => { const off = Math.round((toDate(start) - toDate(x.start)) / 864e5); return len !== x.days.length && off < x.days.length && off + len > 0 ? off : 0; };
   function reshape(x, start, len) {
     if (len !== x.days.length) {
-      const old = x.days, off = Math.round((toDate(start) - toDate(x.start)) / 864e5), by = off < old.length && off + len > 0 ? off : 0, used = new Set();
+      const old = x.days, by = offBy(x, start, len), used = new Set();
       x.days = Array.from({ length: len }, (_, i) => { const d = old[i + by]; if (d) used.add(d); return d || { id: uid(), persons: x.persons, dishes: [] }; });
       old.filter(d => !used.has(d)).forEach(d => d.dishes.forEach(y => { x.later = [...without(x.later, y), y]; }));
     }
@@ -159,7 +161,7 @@ const Weeks = (() => {
       <button type="button" class="btn" id="wkGo">${w ? tt('Bewaar') : tt('Maak weekplanning')}</button>
       ${!w && !copy && weeks.some(x => allEntries(x).length) ? `<button type="button" class="wk-del" id="wkCopy">${tt('Kopieer een eerdere week')}</button>` : ''}
       ${w ? `<button type="button" class="wk-del" id="wkDel">${tt('Week verwijderen')}</button>` : ''}</div>`, name);
-    s.el.firstElementChild.classList.add('wk-pick'); sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
+    s.el.firstElementChild.classList.add('wk-dates'); sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e); $('#toast').classList.remove('show');   // een oudere "Ongedaan maken" hoort niet bij wat je hier kiest
     // Eén doorlopende kalender, een regel per week: van een half jaar terug tot anderhalf jaar vooruit
     const box = s.$('#wkGrid'), monday = d => addDays(d, -((toDate(d).getDay() + 6) % 7)), t = today();
     const from = monday(addDays(start < t ? start : t, -182)), rows = Math.ceil((toDate(start > t ? start : t) - toDate(from)) / 6048e5) + 78;
@@ -183,8 +185,7 @@ const Weeks = (() => {
       s.$('#wkRange').textContent = end ? range({ start, len: n }, true) : tt('Kies de laatste dag');
       if (s.$('#wkPers')) s.$('#wkPers').textContent = persons;
       s.$('#wkNote').hidden = !end || !weeks.some(x => overlaps(x, start, n));
-      // Bij evenveel dagen schuift alles mee; anders blijven gerechten op hun eigen dag en valt weg wat buiten begin en eind ligt (bij kopiëren: de laatste dagen)
-      const gone = copy ? copy.days.slice(n) : w && n !== len0 ? w.days.filter((d, i) => { const x = addDays(w.start, i); return x < start || x > end; }) : [];
+      const by = w && end ? offBy(w, start, n) : 0, gone = (w || copy)?.days.filter((d, i) => i < by || i >= by + n) || [];   // dezelfde som als reshape
       s.$('#wkLess').hidden = !end || !gone.some(d => entries(d).length);
       s.$('#wkGo').disabled = !end;
     };
@@ -390,6 +391,7 @@ const Weeks = (() => {
   /* ---------- Dagen en gerechten verplaatsen ---------- */
   // Alleen déze wijziging terugdraaien: wat er daarna nog is veranderd (porties, een gerecht erbij) blijft staan
   function undo(x, [days0, later0], [days1, later1]) {
+    if (x.days.length !== days0.length) return;   // intussen korter of langer gemaakt: dan kloppen de oude dagen niet meer
     const has = (l, y) => (l || []).some(z => keyOf(z) === keyOf(y)), all = (days, later) => new Map([...days.map(d => [d.id, d.dishes]), ['later', later]]);
     const was0 = all(days0, later0), then1 = all(days1, later1), now2 = all(x.days.map(d => ({ ...d })), x.later || []);
     // Heb je het gerecht intussen zelf verder verplaatst of weggehaald, dan blijft dat zo en komt het niet ook nog terug
@@ -409,6 +411,7 @@ const Weeks = (() => {
     const copy = x => JSON.parse(JSON.stringify([x.days, x.later || []])), before = copy(w);
     fn(w); const after = copy(w), p = change(w, fn); redraw(view, w);
     if (msg) toast(msg, { label: tt('Ongedaan maken'), fn: () => {
+      if (onScreen(w) && open.w.days.length !== before[0].length) return toast(tt('Dat kan niet meer: de week heeft nu andere dagen.'));
       const back = x => undo(x, before, after);
       if (onScreen(w)) { back(open.w); redraw(open.view, open.w); }
       p.then(() => change(w, back));
@@ -825,7 +828,7 @@ const Weeks = (() => {
     view.innerHTML = `<div class="mm-solo"><div class="mm-main wk wk-in"><div class="mm-head"><div class="mm-ht"><div class="wk-ttl"><h1>${esc(title(w))}</h1>${spanHtml(w)}</div><p>${esc(range(w))}${from ? ` · ${esc(tt('van {n}', { n: from }))}` : ''}</p></div></div>
       ${item.data.message ? `<p class="wk-msg">“${esc(item.data.message)}”</p>` : ''}
       <p class="acc-sheet-text">${tt('Je krijgt een eigen kopie. Wat jij verandert, ziet de ander niet.')}${n ? ` ${tn(n, 'Er komt {n} recept bij je eigen recepten, als je het nog niet hebt.', 'Er komen {n} recepten bij je eigen recepten, als je ze nog niet hebt.')}` : ''}</p>
-      ${weeks.some(x => overlaps(x, w.start, w.days.length)) ? `<p class="acc-sheet-text wk-note">${tt('Je hebt al een week in deze periode.')} ${tt('Na het bewaren kun je een andere dagen kiezen met het potlood.')}</p>` : ''}
+      ${weeks.some(x => overlaps(x, w.start, w.days.length)) ? `<p class="acc-sheet-text wk-note">${tt('Je hebt al een week in deze periode.')} ${tt('Na het bewaren kun je andere dagen kiezen met het potlood.')}</p>` : ''}
       <button type="button" class="btn" id="wrSave">${tt('Bewaar in mijn weken')}</button><button type="button" class="wk-del" id="wrDrop">${tt('Weggooien')}</button>
       <div class="wk-rows">${list.map((es, i) => { const d = toDate(addDays(w.start, i)); return `<div class="wk-row"><div class="wk-rb"><span class="wk-d"><i>${esc(short(d))}</i> ${d.getDate()}</span>
         ${es.length ? `<span class="wk-ph${es.length > 1 ? ' two' : ''}">${es.slice(0, 2).map(x => `<img src="${esc(x.img || placeholder(x.title))}" alt="" loading="lazy">`).join('')}</span><span class="wk-t">${es.map(x => `<b>${esc(x.title)}</b>`).join('')}</span><span class="wk-p">${ICONS.people} ${w.days[i].persons}</span>` : `<span class="wk-t"><small>${tt('Nog niets gepland')}</small></span>`}</div></div>`; }).join('')}</div></div></div>`;

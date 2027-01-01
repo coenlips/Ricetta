@@ -116,8 +116,8 @@ test('Mijn connecties: verwijderen vraagt eerst', async ({ page }) => {
   const box = page.locator('#conBox');
   await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
   await expect(box.locator('.my-people li')).toHaveCount(2);
-  page.once('dialog', d => d.dismiss());
-  await box.locator('[data-gone="3"]').click();
+  await Promise.all([page.waitForEvent('dialog').then(d => d.dismiss()), box.locator('[data-gone="3"]').click()]);
+  await expect(box.locator('[data-gone="3"]')).toBeEnabled();
   expect(await calls(page, 'contact_remove')).toEqual([]);
   page.once('dialog', d => d.accept());
   await box.locator('[data-gone="3"]').click();

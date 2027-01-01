@@ -103,3 +103,43 @@ test('mislukt halverwege: melding, niets weg, en opnieuw proberen maakt het af',
   await expect(b.locator('#conBox')).toContainText('Nog niemand.');
   expect(await connectie(b, a)).toBe(false); expect(b.fouten).toEqual([]);
 });
+
+test('lijsten met verschillende makers, mislukt halverwege: opnieuw maakt het af en niemand raakt boodschappen kwijt', async ({ browser }) => {
+  const [a, b] = await personen(browser, 'Anna', 'Bram');
+  S.sql(`UPDATE recepten_users SET is_admin = 1 WHERE id = ${b.u.id}`); await gelijk(a, b);
+  const deel = async (van, naar, naam, item) => {
+    await gelijk(van, naar);
+    await van.evaluate(async n => { location.hash = '#/boodschappen'; await Shopping.createList(n); }, naam);
+    await van.evaluate(() => { location.hash = '#/'; }); await van.evaluate(() => { location.hash = '#/boodschappen'; });
+    await van.fill('#shopAdd [name=item]', item); await van.press('#shopAdd [name=item]', 'Enter'); await expect(van.locator('.shop-name', { hasText: item })).toBeVisible();
+    await van.click('#shopLists'); await van.click('[data-act=samen]'); await van.click('#samenStart');
+    const code = (await van.locator('#invCode').textContent()).replace('-', ''); await van.locator('.sheet [data-close]').first().click(); await expect(van.locator('.sheet')).toHaveCount(0);
+    await naar.evaluate(c => { location.hash = '#/samen/' + c; }, code); await naar.click('[data-yes]'); await expect(naar.locator('#samenInfo')).toBeVisible();
+    await gelijk(van, naar);
+  };
+  await deel(a, b, 'Een', 'appel'); await deel(b, a, 'Twee', 'banaan'); await deel(a, b, 'Drie', 'citroen');
+  // Per lijst: naam, gedeeld of niet, en wat erop staat
+  const lijsten = p => p.evaluate(async () => { await Shopping.load(); const every = await DB.all();
+    return [...every.filter(r => (r.id === '__shopping' || String(r.id).startsWith('__shopping-')) && !r.deleted), ...Samen.from(every)]
+      .filter(l => l.items?.length).map(l => `${l.samen ? 'samen' : 'eigen'} ${l.name}: ${l.items.map(i => i.name.toLowerCase()).join()}`).sort(); });
+  await verwijder(a, b); await expect(a.locator('.con-both li')).toHaveCount(3);
+  let n = 0; await a.route(/action=samen_leave/, r => (++n === 2 ? r.abort() : r.continue()));
+  await a.click('[data-all]');
+  await expect(a.locator('.sheet [data-err]')).toBeVisible();
+  expect(await connectie(a, b)).toBe(true);
+  await a.click('[data-all]'); await expect(a.locator('.sheet')).toHaveCount(0);
+  await gelijk(b, a); await gelijk(b, a);
+  await expect.poll(() => lijsten(a)).toEqual(['eigen Twee: banaan', 'samen Drie: citroen', 'samen Een: appel']);
+  await expect.poll(() => lijsten(b)).toEqual(['eigen Drie: citroen', 'eigen Een: appel', 'samen Twee: banaan']);
+  expect(await connectie(a, b)).toBe(false);
+  expect([...a.fouten, ...b.fouten]).toEqual([]);
+});
+
+test('venster dicht terwijl het bezig is en het mislukt: toch een melding', async ({ browser }) => {
+  const [a, b] = await personen(browser, 'Anna', 'Bram'); await plannen(a, b);
+  await verwijder(b, a); await expect(b.locator('[data-only]')).toBeVisible();
+  await b.evaluate(() => { const c = Sync.call; Sync.call = (x, y) => x === 'contact_remove' ? new Promise((_, nee) => setTimeout(() => nee(new Error('Storing')), 1200)) : c(x, y); });
+  await b.click('[data-only]'); await b.locator('.sheet [data-close]').first().click();
+  await expect(b.locator('#toast')).toHaveText('Storing');
+  expect(await connectie(b, a)).toBe(true);
+});

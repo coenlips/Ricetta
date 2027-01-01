@@ -48,15 +48,18 @@ const Connecties = (() => {
 
   /* ---------- Verwijderen ---------- */
   // Gebruiken jullie nog iets samen, dan kiezen: alleen de connectie, of ook daarmee stoppen. Geeft true als de connectie weg is.
-  async function remove(p) {
+  async function remove(p, btn) {
+    btn.textContent = tt('Bezig…');   // eerst kijken wat jullie nog samen gebruiken; dat kan even duren
     const what = await Shopping.together(p.id), vars = { name: p.name };
+    if (!btn.isConnected) return false;   // intussen weggegaan: dan niets meer vragen
+    btn.textContent = tt('Verwijderen');
     const text = tt('Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld. Links en codes die je eerder stuurde, vervallen.');
     if (!what.plan && !what.lists.length) {
       if (!confirm(`${tt('{name} verwijderen uit je connecties?', vars)} ${text}`)) return false;
       await Sync.call('contact_remove', { id: p.id }); return true;
     }
     const v = { name: esc(p.name) }, canStop = !what.plan?.off;
-    const line = (title, mine) => `<li><b>${esc(title)}</b><small>${mine ? tt('Stop je ook hiermee, dan gaat {name} eruit.', v) : tt('Stop je ook hiermee, dan ga jij eruit en gaan de anderen verder.')}</small></li>`;
+    const line = (title, mine) => `<li><b>${esc(title)}</b><small>${!canStop ? tt('Dit blijft zo.') : mine ? tt('Stop je ook hiermee, dan gaat {name} eruit.', v) : tt('Stop je ook hiermee, dan ga jij eruit en gaan de anderen verder.')}</small></li>`;
     return new Promise(done => {
       let ok = false, busy = false;
       const s = openAccSheet(`<div class="sheet-head"><h3>${tt('Connectie verwijderen')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
@@ -72,7 +75,7 @@ const Connecties = (() => {
         const err = s.$('[data-err]'), btns = [...s.el.querySelectorAll('.sheet .btn')];
         if (busy) return; busy = true; err.hidden = true; btns.forEach(b => { b.disabled = true; });
         try { if (all) await Shopping.stopWith(p.id); await Sync.call('contact_remove', { id: p.id }); ok = true; }
-        catch (e) { err.hidden = false; err.textContent = oops(e); err.scrollIntoView({ block: 'nearest' }); }
+        catch (e) { err.hidden = false; err.textContent = oops(e); err.scrollIntoView({ block: 'nearest' }); if (!s.el.isConnected) toast(oops(e)); }
         busy = false; btns.forEach(b => { b.disabled = false; });
         if (!ok) return;
         toast(tt('{name} is geen connectie meer', vars)); s.close();
@@ -133,7 +136,7 @@ const Connecties = (() => {
       tap('[data-cancel]', async b => { await Sync.call('connect_cancel', b.dataset.cancel === 'links' ? { links: true } : { id: +b.dataset.cancel }); await load(); });
       tap('[data-gone]', async b => {
         const p = people.people.find(x => x.id === +b.dataset.gone);
-        if (p && await remove(p)) await load();
+        if (p && await remove(p, b)) await load();
       });
     };
     async function load() {

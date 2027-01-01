@@ -1845,4 +1845,5 @@ const I18N_EN = {
   "Alleen de connectie verwijderen": "Only remove the connection",
   "Ook stoppen met samen gebruiken": "Also stop using this together",
   "{name} is geen connectie meer": "{name} is no longer a connection",
+  "Dit blijft zo.": "This stays as it is.",
 };

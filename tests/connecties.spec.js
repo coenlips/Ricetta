@@ -611,7 +611,7 @@ test('oudere api.php: het vinkje Ook iedereen in Ricetta staat nooit uit terwijl
 
 /* ---------- Connectie verbreken op de pagina van een brigadelid (v1.95.1) ---------- */
 
-test('verbroken schakel staat rechts naast 'Le ricette di' en haalt diegene uit je brigade', async ({ page }) => {
+test('verbroken schakel staat rechts naast Le ricette di en haalt diegene uit je brigade', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
   await open(page);

@@ -1102,7 +1102,6 @@ function connect_in(array $u): array {
     return array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name'], 'at' => (int) $r['asked_at']], $st->fetchAll());
 }
 
-// Mail over nieuwe verzoeken. Een naam die op een webadres lijkt gaat niet mee: mailprogramma's maken daar een link van.
 // De app vanaf 1.95 (stuurt 'brigade' mee) kent alleen nog je hele brigade of iedereen; per recept kies je privé. Wie in een oudere app
 // met niemand of een paar mensen deelde, gaat over zodra de nieuwe app er is, en krijgt daar het kaartje. Tot die tijd geldt de oude keuze.
 function always_brigade(array $u): array {
@@ -1111,6 +1110,7 @@ function always_brigade(array $u): array {
     return ['book_vis' => 'brigade', 'share_told' => 0] + $u;
 }
 
+// Mail over nieuwe verzoeken. Een naam die op een webadres lijkt gaat niet mee: mailprogramma's maken daar een link van.
 function connect_mail_text(string $name, array $names): array {
     $safe = array_filter($names, fn($n) => !preg_match('~[.:/@\\\\]~', $n));
     $who = count($names) === 1 && $safe ? $names[0] : '';

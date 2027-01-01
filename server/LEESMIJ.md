@@ -55,9 +55,15 @@ Een week gaat alleen naar apps vanaf versie 1.88 (`inbox_list` met `v` 3); in ee
 
 Bij delen zien gebruikers alleen de namen van mensen met wie ze verbonden zijn (tabel `recepten_contacts`, altijd in beide richtingen).
 Iemands naam is daarnaast te zien als diegene met iedereen in Ricetta deelt, en voor wie een deellink of uitnodiging van diegene opent.
-Verbinden gaat met een uitnodiging (tabel `recepten_invites`, alleen de hash van de code, een week geldig, hooguit tien keer).
+Verbinden gaat met een uitnodiging (tabel `recepten_invites`, alleen de hash van de code, een week geldig; voor één persoon, bij een app van vóór versie 1.92 voor hooguit tien).
 Bij de eerste aanroep na het uploaden vult de server de tabel één keer: wie elkaar ooit een recept stuurde of koos bij het delen, is al verbonden.
 Verwijder de regel `contacts_v1` uit `recepten_kv` niet: dan vult de server opnieuw en komen ook mensen terug die iemand heeft weggehaald.
+
+Iemand vragen kan ook met een e-mailadres (tabel `recepten_asks`, 30 dagen geldig). De ander ziet het verzoek in de app en kiest accepteren of
+weigeren. De vrager krijgt altijd hetzelfde antwoord, ook als het adres geen account heeft of de ander weigert. Zoek daarom in `connect_ask` nooit
+iets op over dat adres en verstuur daar niets: anders verraadt het antwoord of de wachttijd wie er een account heeft. De mail en de melding gaan
+via de cronjob (`connect_tell`), na een minuut en hooguit één keer per dag per ontvanger. Ieder kiest zelf: de mail met `connect_mail` in
+`recepten_users`, de melding per toestel. Na weigeren of verwijderen komt een nieuw verzoek 90 dagen niet aan (tabel `recepten_blocks`).
 
 ## Samen boodschappen doen
 

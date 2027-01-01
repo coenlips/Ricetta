@@ -51,7 +51,7 @@ test('een nieuw diner is vanzelf samen, en komt pas na Bewaar bij de ander', asy
   await nieuw(a, 'Oudejaarsdiner'); await expect(a.locator('#msShared')).toBeChecked(); await voegToe(a, 'Hoofdgerecht', 'Lasagne'); await foto(a, 'd1-nieuw');
   await a.waitForTimeout(400); await sync(a, b); expect(await menus(b)).toEqual([]);
   const id = await bewaar(a); expect(id).toMatch(/^__om-m-/); await expect(a.locator('.mm-head .sp-tag')).toContainText('La Famiglia Rossi'); expect((await menus(a)).sort()).toEqual(['__menu-', '__om-m-']);
-  await sync(a, b); await expect(b.locator('.mm-item')).toHaveCount(1); await expect(b.locator('.mm-item')).toContainText('Oudejaarsdiner'); await expect(b.locator('.mm-item .sp-tag')).toHaveCount(1); await foto(b, 'd2-overzicht');
+  await sync(a, b); await expect(b.locator('.mm-item')).toHaveCount(1); await expect(b.locator('.mm-item')).toContainText('Oudejaarsdiner'); await expect(b.locator('.mm-item .sp-mark')).toHaveCount(1); await foto(b, 'd2-overzicht');
   await b.locator('.mm-item').click(); await expect(b.locator('.mm-dish')).toContainText('Lasagne');
   // Bram voegt iets toe terwijl Coen het menu open heeft
   await b.locator('.page-fab').click(); await expect(b.locator('#msShared')).toHaveCount(0); await expect(b.locator('.ms')).toContainText('Dit menu is van jullie samen'); await voegToe(b, 'Voorgerecht', 'Soep'); await bewaar(b); await sync(b, a);
@@ -102,7 +102,7 @@ test('nieuw diner: Annuleer, terugvegen, zonder internet en stoppen', async ({ b
   const [a, b] = await samen(browser); await recept(a, 'ra', 'Lasagne');
   await nieuw(a, 'Weg'); await a.locator('#mkCancel').click(); await expect(a.locator('.mm-one')).toBeVisible(); expect(await menus(a)).toEqual([]);
   await a.context().setOffline(true); await nieuw(a, 'Terug'); await voegToe(a, 'Hoofdgerecht', 'Lasagne'); await a.locator('#msTitle').fill('Pijltje'); await a.goBack();
-  await expect(a.locator('.mm-item .sp-tag')).toHaveCount(1); await a.locator('.mm-item').click(); await expect(a.locator('.mm-head h1')).toHaveText('Pijltje'); await expect(a.locator('.mm-head .sp-tag')).toHaveCount(1); expect(await menus(a)).toEqual(['__om-m-']);
+  await expect(a.locator('.mm-item .sp-mark')).toHaveCount(1); await a.locator('.mm-item').click(); await expect(a.locator('.mm-head h1')).toHaveText('Pijltje'); await expect(a.locator('.mm-head .sp-tag')).toHaveCount(1); expect(await menus(a)).toEqual(['__om-m-']);
   await a.context().setOffline(false); await sync(a, b); await expect(b.locator('.mm-item')).toContainText('Pijltje');
   // Later weer aanpassen en Annuleer: het menu blijft
   await a.locator('.page-fab').click(); await a.locator('#mkCancel').click(); await expect(a.locator('.mm-head h1')).toHaveText('Pijltje');
@@ -110,7 +110,7 @@ test('nieuw diner: Annuleer, terugvegen, zonder internet en stoppen', async ({ b
   await a.locator('.page-fab').click(); await a.locator('[data-additem="Voorgerecht"]').click(); await a.locator('#miName').fill('Kaasplank'); await a.locator('#miSave').click(); await bewaar(a); await sync(a, b);
   await b.locator('.mm-item').click(); await b.locator('.page-fab').click(); await b.locator('[data-edititem]').click(); await b.locator('#miName').fill('Wijn'); await b.locator('#miSave').click(); await bewaar(b); await expect(b.locator('.mm-free')).toContainText('Wijn'); await sync(b, a); await expect(a.locator('.mm-free')).toContainText('Wijn'); await expect(a.locator('.mm-dish')).toHaveCount(2);
   // Stoppen: een eigen kopie
-  await naarMenus(b); await b.locator('[data-spenv]').click(); await b.locator('#spStop').click(); await expect(b.locator('#toast')).toContainText('alle weken en diners'); await expect(b.locator('.mm-item')).toHaveCount(1); await expect(b.locator('.sp-tag')).toHaveCount(0); expect(await menus(b)).toEqual(['__menu-']);
+  await naarMenus(b); await b.locator('[data-spenv]').click(); await b.locator('#spStop').click(); await expect(b.locator('#toast')).toContainText('alle weken en diners'); await expect(b.locator('.mm-item')).toHaveCount(1); await expect(b.locator('.sp-tag, .sp-mark')).toHaveCount(0); expect(await menus(b)).toEqual(['__menu-']);
   await b.locator('.mm-item').click(); await expect(b.locator('.mm-dish')).toHaveCount(2);
   expect(a.fouten).toEqual([]); expect(b.fouten).toEqual([]);
 });

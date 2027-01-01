@@ -59,7 +59,10 @@ test('beginnen, vragen, meedoen en samen een week maken', async ({ browser }) =>
   await recept(a, 'ra', 'Lasagne'); await recept(b, 'rb', 'Soep');
   const w = await nieuweWeek(a, async p => { await expect(p.locator('#wkShared')).toBeChecked(); await foto(p, '6-nieuwe-week'); }); expect(w).toMatch(/^__om-w-/);
   await expect(a.locator('.wk .sp-tag')).toContainText('La Famiglia Rossi'); await kies(a, 0, 'Lasagne'); await a.waitForTimeout(100); await sync(a, b);
-  await expect(b.locator('.mm-week')).toContainText('1 gerecht'); await expect(b.locator('.mm-week .sp-tag')).toContainText('La Famiglia Rossi'); await foto(b, '7-overzicht');
+  await expect(b.locator('.mm-week')).toContainText('1 gerecht'); await expect(b.locator('.mm-week b .sp-mark')).toHaveAccessibleName('La Famiglia Rossi'); await expect(b.locator('.mm-week')).not.toContainText('Rossi'); await foto(b, '7-overzicht');
+  // ook in de ruime weergave alleen het icoon, voor de naam
+  await b.locator('#mmView').click(); await expect(b.locator('.mm-bd b .sp-mark')).toHaveAccessibleName('La Famiglia Rossi'); await expect(b.locator('.mm-bd')).not.toContainText('Rossi'); await foto(b, '7b-ruim');
+  await b.locator('#mmView').click(); await expect(b.locator('.mm-week')).toBeVisible();
   await b.locator('.mm-week').click(); await expect(b.locator('.wk [data-day="0"]')).toContainText('Lasagne'); await kies(b, 1, 'Soep'); await b.waitForTimeout(100); await foto(b, '8-week');
   // Het komt binnen terwijl Coen de week open heeft
   await sync(b, a); await expect(a.locator('.wk [data-day="1"]')).toContainText('Soep');
@@ -116,7 +119,7 @@ test('stoppen, nee zeggen, intrekken en Engels', async ({ browser }) => {
   const [a, b, bram] = await samen(browser); await recept(a, 'ra', 'Lasagne');
   await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);
   await b.locator('[data-spenv]').click(); await b.locator('#spStop').click(); await expect(b.locator('#toast')).toContainText('Je plant niet meer samen');
-  await expect(b.locator('.sp-row, .sp-topbtn')).toHaveCount(0); await expect(b.locator('.mm-week')).toContainText('1 gerecht'); await expect(b.locator('.sp-tag')).toHaveCount(0);
+  await expect(b.locator('.sp-row, .sp-topbtn')).toHaveCount(0); await expect(b.locator('.mm-week')).toContainText('1 gerecht'); await expect(b.locator('.sp-tag, .sp-mark')).toHaveCount(0);
   await naarMenus(a); await sync(a); await expect(a.locator('.sp-topbtn')).toHaveAccessibleName(met('Je bent nog alleen'));
   // Opnieuw vragen, intrekken, vragen, nee
   const vraag = async () => { await a.locator('#spWho .ppl', { hasText: bram.user.name }).click(); await a.locator('#spGo').click(); await expect(a.locator('[data-spback]')).toHaveCount(1); };

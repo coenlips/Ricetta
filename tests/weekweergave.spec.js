@@ -395,9 +395,9 @@ test('dubbel tikken op de ronde boodschappenknop vinkt niets uit', async ({ page
   expect(await page.locator('#shopPick .shop-row[aria-checked=false]').count()).toBe(0);
 });
 
-for (const w of [320, 390, 820, 1180]) test(`titel van de lijst: Menu's en Weekplanning past (${w} breed)`, async ({ page }) => {
+for (const w of [320, 390, 820, 1180]) test(`titel van de lijst: Menu's past (${w} breed)`, async ({ page }) => {
   await setup(page); await page.setViewportSize({ width: w, height: 800 }); await page.evaluate(() => { location.hash = '#/menus'; });
-  const t = page.locator('.mm-title'); await expect(t).toHaveText("Menu's en Weekplanning"); await page.waitForTimeout(300);
+  const t = page.locator('.mm-title'); await expect(t).toHaveText("Menu's"); await page.waitForTimeout(300);
   const m = await t.evaluate(e => ({ over: e.scrollWidth - e.clientWidth, h: e.offsetHeight, fs: parseFloat(getComputedStyle(e).fontSize) }));
   expect(m.over).toBeLessThanOrEqual(0); if (w < 900) expect(m.h).toBeLessThan(m.fs * 1.5); await pic(page, 'titel-' + w);
 });

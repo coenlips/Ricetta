@@ -20,6 +20,8 @@ const Plannen = (() => {
   const mayMove = x => !isShared(x) || !x.om?.rev || x.om.made === me();
   // Klein merkje bij een week of menu van iedereen
   const tag = w => isShared(w) && Omgeving.env ? `<span class="sp-tag">${ICONS.together}<span>${esc(nameOf(Omgeving.env))}</span></span>` : '';
+  // In het overzicht alleen het icoon, voor de naam van de week of het menu
+  const mark = w => isShared(w) && Omgeving.env ? `<span class="sp-mark" role="img" aria-label="${esc(nameOf(Omgeving.env))}">${ICONS.together}</span>` : '';
 
   /* ---------- Bovenaan Menu's ----------
      Naast de filters een knop (agenda met twee mensen) naar het venster; alleen een vraag van iemand staat op de pagina zelf, want daar moet je op antwoorden. */
@@ -265,5 +267,5 @@ const Plannen = (() => {
     toast(by ? tt('{n} heeft je weggehaald bij {t}. Je houdt een eigen kopie van alle weken en diners.', { n: by, t: nameOf(was) }) : tt('Je plant niet meer samen. Je houdt een eigen kopie van alle weken en diners.'));
   };
 
-  return { nameOf, nameById, isShared, borrowed, plan, mayMove, move, tag, slotHtml, topHtml, bind, bindHouse, refresh, bannerHtml, openEnv, openStart, weekRow, openWeeks, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
+  return { nameOf, nameById, isShared, borrowed, plan, mayMove, move, tag, mark, slotHtml, topHtml, bind, bindHouse, refresh, bannerHtml, openEnv, openStart, weekRow, openWeeks, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
 })();

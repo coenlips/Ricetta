@@ -845,7 +845,7 @@ const Importer = (() => {
   function renderBanner() {
     const el = document.getElementById('inboxBanner');
     if (!el) return;
-    const ask = inbox.length ? '' : Plannen.bannerHtml();   // iemand vraagt je om samen te plannen
+    const ask = inbox.length ? '' : Plannen.bannerHtml() || Connecties.bannerHtml();   // iemand vraagt je om samen te plannen, of om een connectie
     el.hidden = !inbox.length && !ask;
     if (ask) { el.innerHTML = ask; Plannen.bind(el); return; }
     if (!inbox.length) return;

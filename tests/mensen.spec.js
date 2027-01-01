@@ -1,4 +1,4 @@
-// Mensen die je kent: uitnodigen, code invullen, de pagina bij een uitnodiging, en 'Mijn mensen' bij Instellingen.
+// Mensen die je kent: uitnodigen, code invullen, de pagina bij een uitnodiging, en de lijst bij Connecties.
 const { test, expect } = require('@playwright/test');
 const { openApp, hash } = require('./helpers');
 
@@ -32,9 +32,10 @@ test('recept delen zonder bekenden: uitleg en uitnodigen, link en code gaan in Ã
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
   await page.evaluate(async () => { Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__shared = d; } }); openShareSheet(await DB.get('x0'), 4, 1); });
-  await expect(page.locator('#sendPicker')).toContainText('Nodig iemand uit om te beginnen');
+  await expect(page.locator('#sendPicker')).toContainText('Je brigade is nog leeg');
   await expect(page.locator('#sendPicker .people-search')).toBeHidden();
   await page.click('#sendPicker [data-invite]');
+  await page.click('#invMake');
   await expect(page.locator('#invCode')).toHaveText('ABCDE-FGHJK');
   await page.click('#invShare');
   const text = await page.evaluate(() => __shared.text);
@@ -109,20 +110,18 @@ test('verlopen uitnodiging: duidelijke melding en een knop verder', async ({ pag
   await expect.poll(() => hash(page)).toBe('#/');
 });
 
-test('Mijn mensen: weghalen vraagt eerst en haalt iemand ook weg bij wie mag kijken', async ({ page }) => {
+test('Mijn connecties: verwijderen vraagt eerst', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   await server(page, { people: [BRAM, { id: 4, name: 'Cees', accept: false }] });
-  const box = page.locator('#myPeople');
-  await page.evaluate(() => { location.hash = '#/settings/delen'; });
+  const box = page.locator('#conBox');
+  await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
   await expect(box.locator('.my-people li')).toHaveCount(2);
-  await expect(page.locator('.mini-chips .chip.on')).toHaveText('Bram');
-  page.once('dialog', d => d.dismiss());
-  await box.locator('[data-gone="3"]').click();
+  await Promise.all([page.waitForEvent('dialog').then(d => d.dismiss()), box.locator('[data-gone="3"]').click()]);
+  await expect(box.locator('[data-gone="3"]')).toBeEnabled();
   expect(await calls(page, 'contact_remove')).toEqual([]);
   page.once('dialog', d => d.accept());
   await box.locator('[data-gone="3"]').click();
   await expect(box.locator('.my-people li')).toHaveCount(1);
-  await expect(page.locator('.mini-chips .chip.on')).toHaveCount(0);
   expect(await calls(page, 'contact_remove')).toEqual([{ id: 3 }]);
   expect(errors).toEqual([]);
 });
@@ -134,10 +133,9 @@ test('met een oudere server: geen uitnodigingsknoppen, kiezen werkt nog', async 
   await expect(page.locator('#sendPicker [data-pid]')).toHaveCount(1);
   await expect(page.locator('[data-invite]')).toHaveCount(0);
   await page.locator('.sheet [data-close]').first().click();
-  await page.evaluate(() => { location.hash = '#/settings/delen'; });
-  await expect(page.locator('#acceptSend')).toBeVisible();
-  await page.waitForTimeout(300);
-  await expect(page.locator('#myPeople')).toBeEmpty();
+  await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
+  await expect(page.locator('#conBox .my-people li')).toHaveCount(1);
+  await expect(page.locator('#conBox [data-invite]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -153,6 +151,7 @@ test('uitnodigen vanuit de rondleiding: het venster staat boven de rondleiding',
   await page.click('.ob-opt[data-v=some]');
   await page.click('.ob-next');
   await page.click('.ob [data-invite]');
+  await page.click('#invMake');
   await expect(page.locator('#invShare')).toBeVisible();
   await page.waitForTimeout(300);
   const boven = await page.evaluate(() => { const b = document.querySelector('#invShare').getBoundingClientRect(); return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('#invShare'); });
@@ -165,6 +164,7 @@ test('het hele uitnodigingsbericht plakken werkt', async ({ page, context }) => 
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
   await page.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__shared = d; } }); openInviteSheet(); });
+  await page.click('#invMake');
   await page.click('#invShare');
   await expect(page.locator('.sheet')).toHaveCount(0);
   await page.evaluate(async () => { await navigator.clipboard.writeText(__shared.text); openInviteCodeSheet(); });
@@ -190,13 +190,13 @@ test('uitnodiging blijft staan na echt inloggen vanaf het welkomstscherm (Sync.o
 });
 
 // Een naam mag 40 tekens zijn, ook zonder spaties: die mag niet over 'Weghalen' of het vinkje heen lopen
-test('een lange naam zonder spaties blijft binnen beeld bij Mijn mensen en de kiezer', async ({ page }) => {
+test('een lange naam zonder spaties blijft binnen beeld bij Mijn connecties en de kiezer', async ({ page }) => {
   await openApp(page, { recipes: 1 });
   await server(page, { people: [{ id: 5, name: 'W'.repeat(40), accept: true }] });
-  await page.evaluate(() => { location.hash = '#/settings/delen'; });
-  await expect(page.locator('#myPeople [data-gone]')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
+  await expect(page.locator('#conBox [data-gone]')).toBeVisible();
   const breder = () => page.evaluate(() => [...document.querySelectorAll('.people li b')].filter(b => b.scrollWidth > b.clientWidth + 1).length);
-  expect(await breder(), 'Mijn mensen').toBe(0);
+  expect(await breder(), 'Mijn connecties').toBe(0);
   await page.evaluate(async () => { openShareSheet(await DB.get('x0'), 4, 1); });
   await expect(page.locator('#sendPicker [data-pid]')).toHaveCount(1);
   expect(await page.evaluate(() => { const n = document.querySelector('#sendPicker .ppl-name'); return n.scrollWidth <= n.clientWidth + 1 && n.closest('.ppl').offsetWidth <= 80; }), 'rij in het deelmenu').toBe(true);
@@ -234,8 +234,11 @@ test('uitnodigingslink zonder internet: opnieuw proberen', async ({ page }) => {
 test('uitnodigen: dubbel tikken houdt het venster open, teruggaan sluit het', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
-  await page.evaluate(() => { location.hash = '#/settings/delen'; });
-  await page.locator('#myPeople [data-invite]').dblclick();
+  await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
+  await page.locator('#conBox [data-invite]').dblclick();
+  await expect(page.locator('#invMake')).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.click('#invMake');
   await expect(page.locator('#invShare')).toBeVisible();
   await page.waitForTimeout(400);
   await expect(page.locator('.sheet')).toHaveCount(1);
@@ -269,7 +272,7 @@ test('geen toegang meer tot een kookboek: ook het bewaarde exemplaar verdwijnt',
 test('testaccounts (alleen bij de beheerder) hebben geen knop Weghalen', async ({ page }) => {
   await openApp(page, { recipes: 1 });
   await server(page, { people: [BRAM, { id: 4, name: 'Giulia', accept: true, test: true }] });
-  await page.evaluate(() => { location.hash = '#/settings/delen'; });
-  await expect(page.locator('#myPeople li')).toHaveCount(2);
-  await expect(page.locator('#myPeople [data-gone]')).toHaveCount(1);
+  await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
+  await expect(page.locator('#conBox .my-people li')).toHaveCount(2);
+  await expect(page.locator('#conBox [data-gone]')).toHaveCount(1);
 });

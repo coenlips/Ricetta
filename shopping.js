@@ -2223,12 +2223,33 @@ const Shopping = (() => {
     draw();
   }
 
-  // Bij het weghalen van iemand: gebruiken jullie nog een lijst samen? (die loopt door)
-  const sharedNote = userId => {
-    const names = lists.filter(l => l.samen && l.id !== Plannen.list() && l.members.some(m => m.id === userId)).map(nameOf);
-    const plan = Omgeving.env?.members.some(m => m.id === userId) ? '\n\n' + tt('Jullie plannen ook samen. Dat blijft zo. Stoppen doe je bij Menu’s, onder Samen plannen.') : '';
-    return plan + (names.length ? '\n\n' + tt('Jullie gebruiken ook een boodschappenlijst samen: {l}. Dat blijft zo. Stoppen doe je bij je boodschappen.', { l: names.join(', ') }) : '');
-  };
+  // Bij het verwijderen van een connectie: wat gebruiken jullie nog samen? De lijst van samen plannen hoort bij het plannen.
+  const planWith = userId => !!Omgeving.env?.members.some(m => m.id === userId && !m.asked);
+  const listsWith = userId => lists.filter(l => l.samen && l.id !== Plannen.list() && l.members.some(m => m.id === userId));
+  async function together(userId) {
+    await Promise.all([Samen.sync(), Omgeving.sync()]).catch(() => {});   // lukt dat niet, dan telt wat dit toestel weet
+    await loadAll();
+    const env = planWith(userId) ? Omgeving.env : null;
+    return { plan: env && { mine: env.owner === meId(), off: Omgeving.off, name: Plannen.nameOf(env) }, lists: listsWith(userId).map(l => ({ name: nameOf(l), mine: l.owner === meId() })) };
+  }
+  // Ook stoppen: ben jij de maker, dan gaat de ander eruit, anders jij. Ieder houdt een eigen kopie. Eerst moet alles verstuurd zijn.
+  // Gaat er iets mis, dan stopt het hier; opnieuw proberen gaat verder met wat er nog over is.
+  async function stopWith(userId) {
+    await loadAll();
+    for (const l of listsWith(userId)) {
+      if (l.owner !== meId()) { await Samen.leave(l, keepOwn); await reload(); continue; }
+      await Samen.sync(); if (Samen.waiting(l.id)) await Samen.sync();
+      if (Samen.waiting(l.id)) throw new Error(tt('Nog niet alles is verstuurd. Probeer het zo opnieuw.'));
+      await Samen.kick(l, userId);
+    }
+    if (planWith(userId)) {
+      if (Omgeving.off) throw new Error(tt('Samen plannen staat even uit. Probeer het later opnieuw.'));
+      if (Omgeving.env.owner !== meId()) await Omgeving.leave();
+      else { if (!await Omgeving.flush()) throw new Error(tt('Nog niet alles is verstuurd. Probeer het zo opnieuw.')); await Omgeving.kick(userId); }
+      await Samen.sync();
+    }
+    await reload();
+  }
 
-  return { joined, sharedNote, load, render, addFromRecipe, applyLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT, listsInfo, pickerHtml, bindPicker, switchTo, createList, renameList, makeDefault, deleteList };
+  return { joined, together, stopWith, load, render, addFromRecipe, applyLinked, updateBadge, parse, isHeading, forms, ID, aisleOrder, ROUTE_DEFAULT, listsInfo, pickerHtml, bindPicker, switchTo, createList, renameList, makeDefault, deleteList };
 })();

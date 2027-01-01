@@ -198,7 +198,7 @@ try {
   await ask(bas, ann); await ask(bas, 'niemand@example.nl');
   ok('eerste minuut nog geen mail', (await tell(false)).length === 0);
   let m = await tell();
-  ok('één mail, naar de juiste persoon, met de naam', m.length === 1 && m[0].to.includes(mail(ann)) && m[0].text.includes('Bas wil een connectie') && m[0].text.includes('Weigeren'), m);
+  ok('één mail, naar de juiste persoon, met de naam', m.length === 1 && m[0].to.includes(mail(ann)) && m[0].text.includes('Bas wil bij je brigade') && m[0].text.includes('Weigeren'), m);
   ok('niet nog een keer', (await tell()).length === 0);
   await call(bas, 'connect_cancel', { id: (await list(bas)).out.find(r => r.email === mail(ann)).id }); await ask(bas, ann); await ask(cas, ann);
   ok('hooguit één mail per dag, ook na intrekken en opnieuw vragen', (await tell()).length === 0);
@@ -217,7 +217,7 @@ try {
   ok('geweigerd: geen mail', (await tell()).length === 0);
   S.sql('DELETE FROM recepten_blocks'); S.sql(`UPDATE recepten_users SET name = 'win.example.com', name_key = 'win.example.com' WHERE id = ${bas.id}`); S.sql(`UPDATE recepten_users SET lang = 'en' WHERE id = ${ann.id}`);
   m = await tell();
-  ok('Engelse mail, en een naam die op een webadres lijkt staat er niet in', m.length === 1 && m[0].text.includes('Someone wants to connect') && !m[0].text.includes('win.example.com'), m);
+  ok('Engelse mail, en een naam die op een webadres lijkt staat er niet in', m.length === 1 && m[0].text.includes('Someone wants to join') && !m[0].text.includes('win.example.com'), m);
   // Melding op het toestel
   const sub = { endpoint: 'https://web.push.apple.com/test-abc', keys: { p256dh: Buffer.alloc(65, 4).toString('base64url'), auth: Buffer.alloc(16, 1).toString('base64url') } };
   ok('melding over verzoeken is per toestel aan te zetten', (await call(ann, 'push_subscribe', { subscription: sub, kinds: ['connect', 'shop'] })).data.kinds?.sort().join() === 'connect,shop');

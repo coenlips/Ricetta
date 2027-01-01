@@ -3312,7 +3312,7 @@ switch ($action) {
     }
 
     // Een week uit de weekplanning naar anderen sturen, met de recepten erbij: zij krijgen een eigen kopie als ze hem bewaren.
-    // week: { start, persons, days: 7 × { persons, dishes: [{ r: nummer in recipes } of { title, photo }] } }
+    // week: { start, persons, len: hoeveel dagen meedoen (1 tot 7, weggelaten is 7), days: 7 × { persons, dishes: [{ r: nummer in recipes } of { title, photo }] } }
     case 'send_week': {
         $u = require_user();
         $b = body();
@@ -3320,6 +3320,7 @@ switch ($action) {
         $start = is_string($w['start'] ?? null) ? $w['start'] : '';
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $start, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) fail(400, L('Geen week ontvangen.'));
         $persons = fn($v) => is_numeric($v) ? max(1, min(99, (int) $v)) : 4;
+        $len = is_int($w['len'] ?? null) && $w['len'] >= 1 && $w['len'] < 7 ? ['len' => $w['len']] : [];
         $src = array_values(array_slice((array) ($b['recipes'] ?? []), 0, 100));
         $recipes = []; $pos = []; $days = []; $n = 0;
         for ($i = 0; $i < 7; $i++) {
@@ -3345,7 +3346,7 @@ switch ($action) {
         if (!$n) fail(400, L('Geen week ontvangen.'));
         $msg = mb_substr(trim(preg_replace('/\s+/u', ' ', is_string($b['message'] ?? null) ? $b['message'] : '') ?? ''), 0, 200);
         $json = json_encode(['kind' => 'week', 'from' => ['id' => (int) $u['id'], 'name' => $u['name']], 'message' => $msg,
-            'week' => ['start' => $start, 'persons' => $persons($w['persons'] ?? null), 'days' => $days], 'recipes' => $recipes], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+            'week' => ['start' => $start, 'persons' => $persons($w['persons'] ?? null), 'days' => $days] + $len, 'recipes' => $recipes], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         if (!is_string($json) || strlen($json) > 6 * 1024 * 1024) fail(413, L('Deze week is te groot om te versturen (te grote foto’s).'));
         $sent = inbox_send($u, $b['to'] ?? [], $json);
         if (!$sent) fail(400, L('De week kon niet worden verstuurd. Misschien ontvangt deze persoon geen recepten.'));

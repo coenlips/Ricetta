@@ -1626,11 +1626,11 @@ body[data-page=book] .topbar { background-color: var(--bg); }
 .ed .switch-row > span:first-child { flex: 1; display: grid; gap: 2px; }
 .ed .switch-row b { font-size: 15px; }
 .ed .switch-row small { color: var(--muted); font-size: 13px; line-height: 1.35; }
-.ed .switch, .sp-sw .switch, .st-row .switch, .ob-check .switch { position: relative; flex: none; width: 46px; height: 28px; border-radius: 999px; background: var(--line); transition: background .15s; }
-.ed .switch::after, .sp-sw .switch::after, .st-row .switch::after, .ob-check .switch::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
-.ed .switch:has(input:checked), .sp-sw .switch:has(input:checked), .st-row .switch:has(input:checked), .ob-check .switch:has(input:checked) { background: var(--accent); }
-.ed .switch:has(input:checked)::after, .sp-sw .switch:has(input:checked)::after, .st-row .switch:has(input:checked)::after, .ob-check .switch:has(input:checked)::after { transform: translateX(18px); }
-.ed .switch input, .sp-sw .switch input, .st-row .switch input, .ob-check .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ed .switch, .sp-sw .switch, .wk-priv .switch, .st-row .switch, .ob-check .switch { position: relative; flex: none; width: 46px; height: 28px; border-radius: 999px; background: var(--line); transition: background .15s; }
+.ed .switch::after, .sp-sw .switch::after, .wk-priv .switch::after, .st-row .switch::after, .ob-check .switch::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.ed .switch:has(input:checked), .sp-sw .switch:has(input:checked), .wk-priv .switch:has(input:checked), .st-row .switch:has(input:checked), .ob-check .switch:has(input:checked) { background: var(--accent); }
+.ed .switch:has(input:checked)::after, .sp-sw .switch:has(input:checked)::after, .wk-priv .switch:has(input:checked)::after, .st-row .switch:has(input:checked)::after, .ob-check .switch:has(input:checked)::after { transform: translateX(18px); }
+.ed .switch input, .sp-sw .switch input, .wk-priv .switch input, .st-row .switch input, .ob-check .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .ed textarea.grow:not(.plain) { display: block; width: 100%; resize: none; overflow: hidden; line-height: 1.55; padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 3px; }
 .ed .plain { display: block; width: 100%; background: var(--surface); border: 1.5px solid var(--line); padding: 11px 14px; border-radius: 3px; }
 .ed textarea.plain { resize: none; overflow: hidden; line-height: 1.5; }
@@ -3854,19 +3854,40 @@ body.tabs-hidden .tabbar { transform: translateY(calc(100% + 40px)); }
 .wk-cal-h { display: flex; align-items: center; justify-content: space-between; }
 .wk-cal-h b { font: 500 18px var(--font-label); text-transform: uppercase; }
 .wk-cal-h .icon-btn { color: var(--accent); }
-.wk-cal-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-content: start; min-height: 292px; }   /* altijd ruimte voor zes regels: het venster verspringt niet */
+.wk-cal-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-content: start; }
+.wk-cal-s { height: 220px; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; touch-action: pan-y; }   /* vijf weken in beeld, scrollen per week */
+.wk-cal-s::-webkit-scrollbar { display: none; }
+.wk-cal-s button { scroll-snap-align: start; }
+.wk-cal-g button.out { color: var(--muted); opacity: .6; }
 .wk-cal-g small { text-align: center; font: 300 13px var(--font-label); color: var(--muted); padding: 4px 0; }
 .wk-cal-g button { height: 44px; padding: 0; font: 500 17px var(--font-label); }
 .wk-cal-g button.now { color: var(--accent); }
-.wk-cal-g button.in { background: var(--accent-soft); color: var(--text); }
-.wk-cal-g button.last { border-radius: 0 22px 22px 0; }
-.wk-cal-g button.first { background: linear-gradient(90deg, transparent 50%, var(--accent-soft) 50%); position: relative; z-index: 0; color: #fff; }
-.wk-cal-g button.first::before { content: ''; position: absolute; z-index: -1; inset: 0; margin: auto; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); }
+.wk-cal-g button.in { background: var(--accent-soft); color: var(--text); opacity: 1; }
+.wk-cal-g button.can { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); opacity: 1; }
+.wk-cal-g button:is(.first, .last) { position: relative; z-index: 0; color: #fff; opacity: 1; }
+.wk-cal-g button.first { background: linear-gradient(90deg, transparent 50%, var(--accent-soft) 50%); }
+.wk-cal-g button.last { background: linear-gradient(90deg, var(--accent-soft) 50%, transparent 50%); }
+.wk-cal-g button.first:is(.last, .can) { background: none; }
+.wk-cal-g button:is(.first, .last)::before { content: ''; position: absolute; z-index: -1; inset: 0; margin: auto; width: min(44px, 100%); aspect-ratio: 1; border-radius: 50%; background: var(--accent); }
 .wk-sum { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.wk-sum .wk-sl1, .wk-sum .wk-sl2 { flex: 1 1 0; min-width: 0; }
+.wk-sum .wk-sl2 { display: flex; justify-content: flex-end; }
+.wk-priv { flex: none; display: grid; justify-items: center; gap: 5px; min-height: 44px; cursor: pointer; }
 .wk-sum small { display: block; font: 500 12px var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--mustard); }
 .wk-sum b { font: 500 19px/1.2 var(--font-label); }
 .wk-sum .stepper, .wk-top .stepper { flex: none; }
-.wk-sum .stepper button, .wk-top .stepper button { width: 44px; height: 42px; }
+@media (max-width: 359px) { .wk-sum small { letter-spacing: .04em; } .wk-sum b { font-size: 17px; } .wk-sum { gap: 8px; } .wk-sum { min-height: 64px; } }
+.wk-top .stepper button { width: 44px; height: 42px; }
+.wk-sum .stepper button { width: 32px; height: 42px; }
+/* Liggende iPhone: kalender links en de rest rechts, dan is alles te zien zonder te scrollen */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet.wk-dates { max-width: 720px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 20px; align-content: start; }
+  .wk-dates > :is(.sheet-grab, .sheet-head) { grid-column: 1 / -1; }
+  .wk-dates .wk-cal-s { height: 132px; }
+  .wk-dates .wk-sum { flex-wrap: wrap; margin-top: 0; }
+  .wk-dates .wk-sl1 { flex-basis: 100%; }
+  .wk-dates .wk-sl2 { flex: none; margin-left: auto; }
+}
 .wk-sum i, .wk-top i { font-style: normal; }
 .wk-note { color: var(--accent); }
 .wk-del { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 16px; color: var(--accent); font: 500 14px var(--font-label); letter-spacing: .1em; text-transform: uppercase; }

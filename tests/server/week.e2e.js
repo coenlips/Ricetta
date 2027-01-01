@@ -68,3 +68,14 @@ test('een week met beschadigde receptgegevens legt de app van de ontvanger niet 
   expect(await b.evaluate(async () => [(await Weeks.all()).length, state.recipes.filter(r => r.title === 'Kapot').map(r => r.steps)])).toEqual([1, ['Zelf aangepast']]); await b.evaluate(() => { location.hash = '#/'; }); await b.reload(); await b.waitForTimeout(2000);
   expect(b.fouten).toEqual([]); await expect(b.locator('#view')).toContainText('Kapot');
 });
+
+test('een week van drie dagen komt ook als drie dagen aan', async ({ browser }) => {
+  const a = await telefoon(browser, 'Anna3'), b = await telefoon(browser, 'Bram3');
+  const code = (await S.call('invite_create', {}, a.u.token)).data.code; await S.call('invite_accept', { code }, b.u.token);
+  await a.evaluate(async () => { await DB.put({ id: '__dish-s', type: 'dish', title: 'Soep', photo: '' }); await DB.put({ id: '__week-k', type: 'week', start: '2027-01-08', persons: 4, len: 3, days: [0, 1, 2, 3, 4, 5, 6].map(i => ({ id: 'd' + i, persons: 4, dishes: i ? [] : [{ dish: '__dish-s', title: 'Soep' }] })), later: [], createdAt: 1 }); await loadRecipes(); location.hash = '#/menu/__week-k'; });
+  await expect(a.locator('.wk [data-day]')).toHaveCount(3);
+  await a.click('[data-wkshare]'); await a.waitForTimeout(450); await a.click('.ppl:has-text("Bram3")'); await a.click('#sendBtn'); await expect(a.locator('#toast')).toContainText('Verstuurd naar Bram3');
+  await b.evaluate(async () => { location.hash = '#/'; await Importer.checkInbox(); }); await expect(b.locator('#inboxBanner')).toContainText('8 t/m 10 januari');
+  await b.click('#inboxBanner a'); await expect(b.locator('.wk-in .wk-row')).toHaveCount(3);
+  await b.click('#wrSave'); await expect(b.locator('.wk [data-day]')).toHaveCount(3); expect(await b.evaluate(async () => (await Weeks.all())[0].days.length)).toBe(3);
+});

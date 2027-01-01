@@ -173,7 +173,7 @@ const Menus = (() => {
     const until = d => { const n = Math.round((new Date(d + 'T12:00') - new Date(t + 'T12:00')) / 864e5);
       return n < 0 ? '' : n === 0 ? tt('vandaag') : n === 1 ? tt('morgen') : tt('nog {n} dagen', { n }); };
     // Een week: van en tot, het weeknummer als titel en of hij bezig is
-    const weekInfo = x => [Weeks.range(x.date), x.date <= t && x.end >= t ? tt('nu bezig') : until(x.date)].filter(Boolean).join(' · ');
+    const weekInfo = x => [Weeks.range(x.week), x.date <= t && x.end >= t ? tt('nu bezig') : until(x.date)].filter(Boolean).join(' · ');
     const weekItem = x => {
       const es = Weeks.allEntries(x.week), n = es.length, a = new Date(x.date + 'T12:00'), b = new Date(x.end + 'T12:00'), title = Weeks.title(x.week);
       const mon = esc(a.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', '')), count = n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten');
@@ -186,7 +186,7 @@ const Menus = (() => {
       }
       const on = x.id === selId;
       return `<a class="mm-item mm-week${on ? ' on' : ''}${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
-        <span class="mm-dt" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}–${b.getDate()}</b><small>${tt('7 dagen')}</small></span><div class="mm-mid"><b>${Plannen.mark(x.week)}${esc(title)}</b><small>${esc(weekInfo(x))}</small>
+        <span class="mm-dt" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}${x.end > x.date ? `–${b.getDate()}` : ''}</b><small>${tn(x.week.days.length, '{n} dag', '{n} dagen')}</small></span><div class="mm-mid"><b>${Plannen.mark(x.week)}${esc(title)}</b><small>${esc(weekInfo(x))}</small>
         <span class="mm-stack">${Weeks.stackHtml(x.week)}</span></div><span class="mm-go" aria-hidden="true">›</span></a>`;
     };
     // Ruim kaartje met een icoon om meteen te delen; de knop staat naast de link (een knop in een link mag niet)
@@ -218,7 +218,7 @@ const Menus = (() => {
     const wk = filter === 'weken';
     const invite = upcoming.length ? '' : `<div class="mm-invite"><span class="mm-inv-ic" aria-hidden="true">${wk ? WEEK_ICON : MENU_ICON}</span>
       <h3>${wk ? tt('Wat eten jullie deze week?') : menus.length ? tt('Wat wordt je volgende menu?') : tt('Maak je eerste menu')}</h3>
-      <p>${wk ? tt('Zet voor zeven dagen klaar wat je gaat eten.') : tt('Kies de gerechten per gang. Ricetta zet de boodschappen voor je klaar.')}</p>
+      <p>${wk ? tt('Zet per dag klaar wat je gaat eten.') : tt('Kies de gerechten per gang. Ricetta zet de boodschappen voor je klaar.')}</p>
       <button type="button" class="btn" data-new="${{ alles: 'kies', diners: 'anders', weken: 'week' }[filter]}">${wk ? tt('Week plannen') : tt('Menu maken')}</button></div>`;
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
       <h2 class="page-title mm-title">${tt("Menu's")}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}${Plannen.slotHtml()}

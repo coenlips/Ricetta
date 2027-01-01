@@ -17,6 +17,11 @@ const close = async page => { await page.locator('.sheet-backdrop [data-close]:v
 const plus = async page => { await page.click('#addBtn'); await page.waitForTimeout(450); };
 const makeWeek = async page => { await plus(page); await page.click('.mn-tile[data-kind=week]'); await page.click('#wkGo'); await expect(page.locator(ROW)).toHaveCount(7); await toSplit(page); await expect(page.locator('.sheet-backdrop')).toHaveCount(0); };
 
+// Volgende maand: begin op dag d, en zes dagen later het eind
+const volgende = async (page, d) => {
+  const was = await page.locator('#wkMonth').textContent(); await page.click('#wkNext'); await expect(page.locator('#wkMonth')).not.toHaveText(was); await page.waitForTimeout(500);
+  const dag = page.locator('#wkGrid button:not(.out)'); await dag.nth(d - 1).click(); await expect(page.locator('#wkGo')).toBeDisabled(); await dag.nth(d + 5).click(); await expect(page.locator('#wkGo')).toBeEnabled();
+};
 const flow = async (page, name) => {
   const errors = await openApp(page, { recipes: 6, menu: true });
   await page.evaluate(async () => { const r = await DB.get('x2'); r.favorite = true; await DB.put(r); await loadRecipes(); });
@@ -33,7 +38,7 @@ const flow = async (page, name) => {
   await expect(page.locator('.wk-cal-g button.in')).not.toHaveCount(0);
   for (let i = 0; i < 2; i++) await page.click('#wkPlus');
   await shot(page, `${name}-datum`);
-  await page.click('#wkNext'); await page.locator('.wk-cal-g button').nth(8).click();   // de 9e van de volgende maand
+  await volgende(page, 9);   // de 9e van de volgende maand en zes dagen erna
   const range = await page.locator('#wkRange').textContent();
   await page.click('#wkGo');
   await expect(page.locator(ROW)).toHaveCount(7); await toSplit(page);
@@ -131,7 +136,7 @@ test('begindatum wijzigen en week verwijderen', async ({ page }) => {
   await openApp(page, { recipes: 2 });
   await go(page, '#/menus'); await makeWeek(page);
   const [w] = await weeks(page);
-  await page.click('[data-wkedit]'); await page.click('#wkNext'); await page.locator('.wk-cal-g button').nth(14).click(); await page.click('#wkGo');
+  await page.click('[data-wkedit]'); await volgende(page, 15); await page.click('#wkGo');
   await expect.poll(async () => (await weeks(page))[0].start.slice(8)).toBe('15');
   expect((await weeks(page))[0].id).toBe(w.id);
   await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
@@ -144,8 +149,8 @@ test('begindatum wijzigen en week verwijderen', async ({ page }) => {
 test('weeknummers en eerstvolgende maandag, ook rond de jaarwisseling en de zomertijd', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-31T12:00:00'));
   await openApp(page, { recipes: 1 });
-  expect(await page.evaluate(() => ['2026-12-28', '2027-01-04', '2027-01-01', '2026-01-05', '2027-03-22', '2024-12-30'].map(Weeks.weekNo))).toEqual([53, 1, 1, 2, 12, 1]);
-  expect(await page.evaluate(() => [Weeks.nextStart([]), Weeks.range('2027-01-04'), Weeks.range('2027-03-29')])).toEqual(['2027-01-04', '4 t/m 10 januari', '29 maart t/m 4 april']);
+  expect(await page.evaluate(() => ['2026-12-28', '2027-01-04', '2027-01-01', '2026-01-05', '2027-03-22', '2024-12-30'].map(s => Weeks.weekNo(s)))).toEqual([53, 1, 1, 2, 12, 1]);
+  expect(await page.evaluate(() => [Weeks.nextStart([]), Weeks.range({ start: '2027-01-04' }), Weeks.range({ start: '2027-03-29' })])).toEqual(['2027-01-04', '4 t/m 10 januari', '29 maart t/m 4 april']);
 });
 
 test('beschadigde week en kwaadaardige tekst: niets loopt vast en er draait geen code', async ({ page }) => {

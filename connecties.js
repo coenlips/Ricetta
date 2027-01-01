@@ -58,7 +58,7 @@ const Connecties = (() => {
   }
   function bindPage() {
     const box = $('#conBox'); if (!box) return;
-    let people = null, loading = 0;
+    let people = null, loading = 0, round = 0;   // round: alleen het antwoord op de laatste vraag telt
     const row = (cls, name, sub, act) => `<li class="${cls}">${avatarHtml(name)}<b>${esc(name)}${sub ? `<small>${sub}</small>` : ''}</b>${act}</li>`;
     const draw = () => {
       if (!box.isConnected) return;
@@ -100,16 +100,17 @@ const Connecties = (() => {
       });
     };
     async function load() {
-      loading++;
-      try { const [, p] = await Promise.all([check(), loadPeople()]); people = p; } finally { loading--; }
-      draw();
+      const n = ++round; loading++;
+      try { const [, p] = await Promise.all([check(), loadPeople()]); if (n === round) people = p; } finally { loading--; }
+      if (people) draw();
     }
     // Elders iets veranderd (nieuw verzoek, link gemaakt, intussen geaccepteerd): de lijst meteen bijwerken
     refresh = async () => {
       if (!box.isConnected) { refresh = null; return; }
       if (loading || !people || !on()) return;
-      try { people = await loadPeople(); } catch { return; }
-      if (!loading) draw();
+      const n = ++round;
+      let p; try { p = await loadPeople(); } catch { return; }
+      if (n === round) { people = p; draw(); }
     };
     const again = () => load().catch(e => {
       if (!box.isConnected) return;

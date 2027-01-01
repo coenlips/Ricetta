@@ -5235,7 +5235,7 @@ async function openInviteSheet(list = null, onCode = null) {
     box.innerHTML = loaderHtml(tt('Uitnodiging maken…'));
     let code, uses;
     try { ({ code, uses } = await Sync.call('invite_create', list ? { list: list.id } : { one: true })); }
-    catch (err) { if (s.el.isConnected) box.innerHTML = `<p class="sync-msg">${esc(Connecties.oops(err))}</p>`; return; }
+    catch (err) { if (s.el.isConnected) box.innerHTML = `<p class="sync-msg" role="alert">${esc(Connecties.oops(err))}</p><button type="button" class="btn ghost" id="invRetry">${tt('Opnieuw proberen')}</button>`; if (s.el.isConnected) s.$('#invRetry').onclick = make; return; }
     if (!list) Connecties.changed();
     if (!s.el.isConnected) return;
     const vars = { name: Sync.status().user?.name || '', url: `${APP_URL()}#/samen/${code}`, code: niceCode(code), l: list?.name || '' };

@@ -120,6 +120,26 @@ test('fout van de server bij vragen blijft in het venster staan', async ({ page 
   await expect(page.locator('#askForm button')).toBeEnabled();
 });
 
+test('link maken lukt niet: opnieuw proberen in hetzelfde venster', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page);
+  await page.evaluate(() => { __fout.invite_create = { text: 'Geen verbinding' }; openInviteSheet(); });
+  await page.click('#invMake');
+  await expect(page.locator('#invBody')).toContainText('Geen verbinding');
+  await page.evaluate(() => { __fout = {}; });
+  await page.click('#invRetry');
+  await expect(page.locator('#invCode')).toHaveText('ABCDE-FGHJK');
+});
+
+test('terug in de app terwijl de pagina open staat: nieuw verzoek staat er meteen', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page);
+  await open(page);
+  await page.waitForTimeout(3100);
+  await page.evaluate(a => { __srv.in = [a]; document.dispatchEvent(new Event('visibilitychange')); }, ANNA);
+  await expect(page.locator('[data-yes]')).toBeVisible();
+});
+
 test('mail uitzetten, en een mislukte keuze springt terug', async ({ page }) => {
   await openApp(page, { recipes: 1 });
   await server(page);
@@ -204,4 +224,55 @@ test('Engels: alles vertaald', async ({ page }) => {
   await page.evaluate(() => { location.hash = '#/settings/privacy'; });
   await page.waitForTimeout(300);
   expect(missing).toEqual([]);
+});
+
+test('postvak gaat voor het kaartje van een verzoek; het bolletje blijft', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { asks: [ANNA] });
+  await page.evaluate(async () => {
+    const call = Sync.call;
+    Sync.call = (a, b) => a === 'inbox_list' ? Promise.resolve([{ id: 7, data: { kind: 'recipe', from: { id: 3, name: 'Bram' }, title: 'Soep', recipe: { title: 'Soep' } } }]) : call(a, b);
+    await Connecties.check();
+    await Importer.checkInbox();
+  });
+  await expect(page.locator('#inboxBanner')).toContainText('Bram stuurde je een recept');
+  await expect(page.locator('#inboxBanner')).not.toContainText('connectie');
+  await expect(page.locator('body')).toHaveClass(/has-connects/);
+});
+
+test('dubbel tikken: één venster, één verzoek en één antwoord', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { asks: [ANNA] });
+  await open(page);
+  await page.locator('#conBox [data-invite]').dblclick();
+  await expect(page.locator('.sheet-backdrop')).toHaveCount(1);
+  await page.fill('#askMail', 'iemand@voorbeeld.nl');
+  await page.locator('#askForm button').dblclick();
+  await expect(page.locator('.ask-done')).toBeVisible();
+  expect(await calls(page, 'connect_ask')).toHaveLength(1);
+  await page.locator('.sheet [data-close]').first().click();
+  await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+  await page.locator('[data-no]').dblclick();
+  await expect(page.locator('.con-in')).toHaveCount(0);
+  expect(await calls(page, 'connect_answer')).toHaveLength(1);
+});
+
+test('antwoorden zonder internet: melding, het verzoek blijft staan en de knoppen werken weer', async ({ page, context }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { asks: [ANNA] });
+  await open(page);
+  await context.setOffline(true);
+  await page.evaluate(() => { __fout.connect_answer = { text: 'Failed to fetch' }; });
+  await page.click('[data-yes]');
+  await expect(page.locator('#toast')).toContainText('Geen internet');
+  await expect(page.locator('.con-in li')).toHaveCount(1);
+  await expect(page.locator('[data-yes]')).toBeEnabled();
+  await expect(page.locator('[data-no]')).toBeEnabled();
+});
+
+test('melding bij een nieuw verzoek: schakelaar ook bij Meldingen', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page);
+  await page.evaluate(() => { location.hash = '#/settings/meldingen'; });
+  await expect(page.locator('.push-toggle[data-kind=connect]')).toHaveCount(1);
 });

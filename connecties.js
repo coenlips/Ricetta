@@ -136,7 +136,7 @@ const Connecties = (() => {
 
   function start() {
     Sync.onChange(() => { check(60000); });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(60000); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check($('#conBox') ? 3000 : 60000); });   // op de pagina zelf meteen: je komt misschien net van de melding
     check(60000);
   }
   return { PAGE, count, check, changed, bannerHtml, pageHtml, bindPage, ask, canAsk: () => known !== false, oops, start };

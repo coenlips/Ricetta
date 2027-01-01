@@ -354,7 +354,7 @@ test('tabblad Brigade: iedereen staat erop, met en zonder recepten, en wie met i
   // een kookboek openen en weer terug
   await iedereen.nth(0).locator('.bk-strip').click();
   await expect.poll(() => hash(page)).toBe('#/kookboek/3');
-  await page.click('.bk-crumb [data-back]');
+  await page.click('.bk-name [data-back]');
   await expect(mijn).toHaveCount(1);
   expect(errors).toEqual([]);
 });
@@ -455,7 +455,7 @@ test('terug uit een kookboek op iPhone: op dezelfde plek in de lijst', async ({ 
   await page.waitForTimeout(200);
   await page.evaluate(() => { location.hash = '#/kookboek/38'; });
   await expect(page.locator('.book-page h1')).toHaveText('Lid 8');
-  await page.click('.bk-crumb [data-back]');
+  await page.click('.bk-name [data-back]');
   await expect(page.locator('.my-people > li')).toHaveCount(15);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(800);
@@ -548,8 +548,26 @@ test('geen knop bij wie met niemand deelt; nieuw recept staat standaard op delen
   await expect(page.locator('.detail-title')).toBeVisible();
   await expect(page.locator('[data-seen]')).toHaveCount(0);
   await page.evaluate(async () => { __srv.vis = 'brigade'; await Connecties.check(); location.hash = '#/new'; });
-  await expect(page.locator('input[name=shared]')).toBeChecked();
-  await expect(page.locator('.share-check')).toContainText('Zichtbaar voor je brigade');
+  await expect(page.locator('input[name=private]')).not.toBeChecked();
+  await expect(page.locator('.share-check')).toContainText('Privé houden');
+  await expect(page.locator('.share-check')).toContainText('Uit: je brigade ziet het ook.');
+});
+
+test('schakelaar Privé houden: aan is privé, uit is delen, en niets aanraken laat het zo', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page, { vis: 'brigade' });
+  await page.evaluate(async () => { await DB.put({ ...(await DB.get('x0')), shared: true }); await loadRecipes(); await Connecties.check(); });
+  const sw = page.locator('input[name=private]'), gedeeld = () => page.evaluate(async () => (await DB.get('x0')).shared);
+  const bewerk = async (was, tik) => {
+    await page.evaluate(() => { location.hash = '#/edit/x0'; });
+    await expect(sw).toBeChecked({ checked: !was });
+    if (tik) await page.locator('.share-check').click();
+    await page.click('#saveBtn');
+    await expect(sw).toHaveCount(0);   // terug naar waar je vandaan kwam
+    expect(await gedeeld()).toBe(tik ? !was : was);
+  };
+  await bewerk(true, false); await bewerk(true, true); await bewerk(false, false); await bewerk(false, true);
+  expect(errors).toEqual([]);
 });
 
 test('rondleiding bij een bestaand account: een recept dat al op privé stond, blijft privé', async ({ page }) => {
@@ -583,10 +601,37 @@ test('Instellingen: geen keuze per brigadelid, wel iedereen in Ricetta en recept
   await page.locator('#visAll').uncheck();
   await expect.poll(() => calls(page, 'share_set')).toEqual([{ visibility: 'all' }, { visibility: 'brigade' }]);
   await page.click('#pickRecipes');
-  await page.locator('#recList li').first().click();
-  const on = await page.locator('#recList li.on').count();
+  await page.click('.acc-sheet [data-close]');
+  // een vinkje is privé, net als de schakelaar bij bewerken
+  await page.evaluate(async () => { const r = await DB.get('x0'); await DB.put({ ...r, shared: true }); await DB.put({ ...r, id: 'x1', title: 'Geheim', shared: false }); await loadRecipes(); });
+  const stand = () => page.evaluate(() => Object.fromEntries(state.recipes.map(r => [r.id, r.shared]))), rij = id => page.locator(`#recList li[data-rid="${id}"]`);
+  await page.click('#pickRecipes');
+  await expect(rij('x1')).toHaveClass('on'); await expect(rij('x0')).not.toHaveClass('on');
+  // intussen komt er van een ander toestel een privérecept binnen: dat blijft privé, ook al heeft het hier geen vinkje
+  await page.evaluate(async () => { await DB.put({ ...(await DB.get('x0')), id: 'x2', title: 'Van de iPad', shared: false }); await loadRecipes(); });
+  await rij('x0').click(); await rij('x1').click();
+  await expect(rij('x0')).toHaveClass('on');
   await page.click('#recSave');
-  await expect.poll(() => page.evaluate(() => state.recipes.filter(r => r.shared).length)).toBe(on);
+  await expect.poll(stand).toMatchObject({ x0: false, x1: true, x2: false });
+  await expect(page.locator('.share-count')).toContainText('op privé');
+  // zoeken en twee keer op de knop: een privérecept dat het zoeken verbergt, blijft privé
+  await page.click('#pickRecipes');
+  await page.fill('#recQ', 'Geheim');
+  await page.click('#allBtn'); await expect(rij('x1')).toHaveClass('on');
+  await page.click('#allBtn'); await expect(rij('x1')).not.toHaveClass('on');
+  await page.click('#recSave');
+  await expect.poll(stand).toMatchObject({ x0: false, x1: true, x2: false });
+  await expect(page.locator('.acc-sheet')).toHaveCount(0);
+  // meer dan één recept van privé naar zichtbaar: eerst vragen; annuleren bewaart niets
+  await page.click('#pickRecipes');
+  await rij('x0').click(); await rij('x2').click();
+  let vraag = ''; page.once('dialog', d => { vraag = d.message(); d.dismiss(); });
+  await page.click('#recSave');
+  await expect.poll(() => vraag).toContain('2 recepten zijn dan niet meer privé: je brigade');
+  expect(await stand()).toMatchObject({ x0: false, x2: false });
+  page.once('dialog', d => d.accept());
+  await page.click('#recSave');
+  await expect.poll(stand).toMatchObject({ x0: true, x1: true, x2: true });
 });
 
 // Nieuwe app, api.php van voor 1.95 (nog niet geupload): die kent 'brigade' niet en laat 'all' staan, maar zegt wel ok.
@@ -611,17 +656,20 @@ test('oudere api.php: het vinkje Ook iedereen in Ricetta staat nooit uit terwijl
 
 /* ---------- Connectie verbreken op de pagina van een brigadelid (v1.95.1) ---------- */
 
-test('verbroken schakel staat rechts op de regel van het kruimelpad en haalt diegene uit je brigade', async ({ page }) => {
+test('verbroken schakel staat rechts naast Le ricette di en haalt diegene uit je brigade', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
   await open(page);
   await page.click('.my-people a');
-  const knop = page.locator('.bk-crumb [data-gone="3"]');
+  const knop = page.locator('.bk-top [data-gone="3"]');
   await expect(knop).toBeVisible();
-  const [k, h] = [await knop.boundingBox(), await page.locator('.bk-crumb .crumb-back').boundingBox()];
+  const [k, h] = [await knop.boundingBox(), await page.locator('.bk-top .mm-kick').boundingBox()];
   expect(k.width).toBeGreaterThanOrEqual(44); expect(k.height).toBeGreaterThanOrEqual(44);
   expect(k.x).toBeGreaterThanOrEqual(h.x + h.width - 1);
   expect(Math.abs(k.y + k.height / 2 - h.y - h.height / 2)).toBeLessThan(4);
+  // ook bij een lange naam is de onderkant van de knop van de knop, niet van de naam
+  expect(await page.evaluate(() => { const h = document.querySelector('.bk-name h1'), was = h.textContent; h.textContent = 'Anna-Maria Wilhelmina van den Heuvel';
+    const r = document.querySelector('.bk-top [data-gone]').getBoundingClientRect(), op = !!document.elementFromPoint(r.x + r.width / 2, r.bottom - 2).closest('[data-gone]'); h.textContent = was; return op; })).toBe(true);
   page.once('dialog', d => d.accept());
   await knop.click();
   await expect.poll(() => hash(page)).toBe(PAGE);

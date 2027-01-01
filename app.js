@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.96.2 · 1 januari 2027';
+const APP_VERSION = '1.96.3 · 1 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -32,7 +32,7 @@ const ICONS = {
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   shared: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.2 14.2a6.2 6.2 0 0 1 4 5.8"/></svg>',
-  brigade: '<svg viewBox="0 0 24 24"><g transform="translate(0 1.65)"><path d="M6.9 9.6V6.9A2.9 2.9 0 1 1 8.1 1.5 4.7 4.7 0 0 1 15.9 1.5 2.9 2.9 0 1 1 17.1 6.9V9.6"/><path d="M6 9.9h12"/><circle cx="9.3" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.7" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><path transform="translate(0 1)" d="M12 15.6c-1.7-1.8-3.6 1.5-6.3.9-1.7-.4-2-2.3-.6-2.9M12 15.6c1.7-1.8 3.6 1.5 6.3.9 1.7-.4 2-2.3.6-2.9"/><path d="M10 20.3c.5.7 1.2 1 2 1s1.5-.3 2-1"/></g></svg>',   /* kok met krulsnor */
+  brigade: '<svg viewBox="0 0 24 24"><g transform="translate(0 3.3)"><path d="M6.9 9.6V6.9A2.9 2.9 0 1 1 8.1 1.5 4.7 4.7 0 0 1 15.9 1.5 2.9 2.9 0 1 1 17.1 6.9V9.6"/><path d="M6 9.9h12"/><circle cx="9.3" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.7" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><path transform="translate(0 1)" d="M12 15.6c-1.7-1.8-3.6 1.5-6.3.9-1.7-.4-2-2.3-.6-2.9M12 15.6c1.7-1.8 3.6 1.5 6.3.9 1.7-.4 2-2.3.6-2.9"/></g></svg>',   /* kok met krulsnor */
   timerPlus: '<svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="7"/><path d="M10 10.5v3.5l2.2 1.6"/><path d="M8 3.5h4M10 3.5V7"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketPlus: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketShare: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 8.5v-6M16.8 5.2l2.7-2.7 2.7 2.7"/></svg>',
@@ -790,7 +790,7 @@ function setHeader({ title = 'Ricetta', back = false, close = false, lead = '', 
 /* ---------- Tabbladen: onderin op de iPhone, in de menubalk op iPad en laptop ---------- */
 const WIDE_MQ = matchMedia('(min-width: 700px)');
 const POT_PLUS = '<svg viewBox="0 0 24 24"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M3 11h18"/><path d="M6 8.5h12"/><path d="M10.5 8.5V7a1.5 1.5 0 0 1 3 0v1.5"/><path d="M3 13.5h2M19 13.5h2"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';
-const PEOPLE_PLUS = '<svg viewBox="0 0 24 24"><g transform="translate(-1 3) scale(.88)"><circle cx="9" cy="8" r="3.4"/><path d="M2.6 20.5a6.4 6.4 0 0 1 12.8 0"/><path d="M16 5.2a3.3 3.3 0 0 1 0 6M18 14.8a6.4 6.4 0 0 1 3.6 5.7"/></g><path d="M20 1.2v6M17 4.2h6"/></svg>';
+const BRIGADE_PLUS = ICONS.brigade.replace('<g ', '<g transform="translate(-2.2 2.6) scale(.88)"><g ').replace('</svg>', '</g><path d="M20 1.2v6M17 4.2h6"/></svg>');   // het kokje van het tabblad, met een plusje
 function updateTabs(page, sub) {
   // Welk tabblad aan staat; een recept uit een menu hoort bij Menu's
   const cur = ({ '': 'recepten', r: state.fromMenu ? 'menus' : 'recepten', edit: 'recepten', new: 'recepten', ontvangen: 'recepten',
@@ -815,13 +815,13 @@ function updateTabs(page, sub) {
   const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? tt('Jouw recepten') : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
   for (const el of [$('#tabbar'), $('#topTabs')]) { el.hidden = !show; if (show) el.innerHTML = html(el.id === 'topTabs'); el.style.setProperty('--tabs', tabs.length); el.style.setProperty('--tb-i', Math.max(0, tabs.findIndex(t => t[0] === cur))); el.classList.toggle('no-cur', !tabs.some(t => t[0] === cur)); }
   document.body.classList.toggle('has-tabbar', show);
-  // de plusknop rechtsonder: pannetje bij je recepten, stolp bij Menu's, poppetjes bij Brigade
+  // de plusknop rechtsonder: pannetje bij je recepten, stolp bij Menu's, kokje bij Brigade
   const fab = (page || '') === '' ? 'recipe' : page === 'menus' || (page === 'menu' && !sub && matchMedia('(min-width: 900px)').matches) ? 'menu' : page === 'kookboeken' && loggedIn() ? 'brigade' : '';
   if (show && !fab) { $('#addBtn').hidden = true; document.body.classList.add('no-fab-btn'); } else document.body.classList.remove('no-fab-btn');
   const btn = $('#addBtn'), mode = fab || 'recipe';
   if (btn.dataset.mode !== mode) {
     btn.dataset.mode = mode;
-    btn.innerHTML = ({ menu: Menus.MENU_PLUS, brigade: PEOPLE_PLUS }[mode] || POT_PLUS) + `<span class="cf-label">${mode === 'brigade' ? tt('Nodig uit') : tt('Voeg toe')}</span>`;
+    btn.innerHTML = ({ menu: Menus.MENU_PLUS, brigade: BRIGADE_PLUS }[mode] || POT_PLUS) + `<span class="cf-label">${mode === 'brigade' ? tt('Nodig uit') : tt('Voeg toe')}</span>`;
     btn.setAttribute('aria-label', mode === 'menu' ? tt('Nieuw menu') : mode === 'brigade' ? tt('Nodig uit voor je brigade') : tt('Nieuw recept'));
   }
   // Net op Recepten, Menu's of Brigade gekomen: eerst een pil met tekst, na 1,5 seconde of bij scrollen een rondje
@@ -2370,8 +2370,8 @@ async function renderEdit(id) {
         </section>
 
         ${loggedIn() ? `<section class="ed-sec"><h3>${tt('Delen')}</h3>
-          <label class="switch-row share-check"><span>${shareCache().visibility === 'all' ? tt('<b>Zichtbaar voor anderen</b>') : tt('<b>Zichtbaar voor je brigade</b>')}<small>${tt('Uit betekent privé: dan zie alleen jij dit recept.')}</small></span>
-            <span class="switch"><input type="checkbox" name="shared" role="switch"${(id ? r.shared : true) ? ' checked' : ''}></span></label>
+          <label class="switch-row share-check"><span>${tt('<b>Privé houden</b>')}<small>${shareCache().visibility === 'all' ? tt('Aan: alleen jij ziet dit recept. Uit: iedereen in Ricetta kan het zien.') : tt('Aan: alleen jij ziet dit recept. Uit: je brigade ziet het ook.')}</small></span>
+            <span class="switch"><input type="checkbox" name="private" role="switch"${id && !r.shared ? ' checked' : ''}></span></label>
         </section>` : ''}
       </div>
 
@@ -2618,7 +2618,7 @@ async function renderEdit(id) {
       category: undefined, // oud veld, vervangen door 'categories'
       servings: Math.max(1, parseInt(d.servings, 10) || 1),
       diet: view.querySelector('input[name=diet]:checked')?.value || '',
-      shared: view.querySelector('input[name=shared]') ? view.querySelector('input[name=shared]').checked : id ? !!r.shared : true,   // nieuw: standaard delen, ook als je pas later een account maakt
+      shared: view.querySelector('input[name=private]') ? !view.querySelector('input[name=private]').checked : id ? !!r.shared : true,   // nieuw: standaard delen, ook als je pas later een account maakt
       prepTime: parseInt(d.prepTime, 10) || '',
       cookTime: parseInt(d.cookTime, 10) || '',
       ingredients: d.ingredients.trim(),
@@ -5772,8 +5772,8 @@ function showBook(ownerId, d, head, filtersOpen) {
         ? `<button class="chip chip-diet${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${dietBadge(l, { tip: false })}</button>`
         : `<button class="chip${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
     </div></div>
-    ${root === view ? `<div class="crumb-row crumb-top bk-crumb">${crumbHtml(tt('Brigade'))}<span class="crumb-acts">${acts}</span></div>` : ''}
-    ${split ? `<div class="mm-head bk-head"><div class="mm-ht"><div class="mm-kick">${tt('Le Ricette di')}</div><h1>${esc(d.owner.name)}</h1>
+    ${split ? `<div class="mm-head bk-head"><div class="mm-ht">${root === view ? `<div class="bk-top"><div class="mm-kick">${tt('Le Ricette di')}</div><span class="crumb-acts">${acts}</span></div>
+      <div class="bk-name"><button type="button" class="icon-btn" data-back aria-label="${tt('Terug')}: ${tt('Brigade')}" title="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>${esc(d.owner.name)}</h1></div>` : `<div class="mm-kick">${tt('Le Ricette di')}</div><h1>${esc(d.owner.name)}</h1>`}
       <p>${tn(nAll, '{n} recept', '{n} recepten')}${nNew ? ` · <span class="bk-new">${tt('{n} nieuw deze week', { n: nNew })}</span>` : ''}</p></div>${root === view ? '' : `<div class="mm-acts">${acts}</div>`}</div>` : ''}
     ${split ? '' : `<div class="book-flag"><div class="acc-flag"><span><small>${tt('Le Ricette di')}</small>${esc(d.owner.name)}</span></div></div>`}
     <ul class="cards book-cards" id="bookCards"></ul>
@@ -5910,12 +5910,12 @@ async function bindShareSettings() {
   try { st = await Sync.call('share_get', { brigade: true }); } catch (err) { box.innerHTML = `<p>${esc(shareErr(err))}</p>`; return; }
   if (!box.isConnected) return;
   setShareCache({ visibility: st.visibility });
-  const sharedCount = () => state.recipes.filter(r => r.shared).length;
+  const privCount = () => state.recipes.filter(r => !r.shared).length;
   const draw = () => {
     box.innerHTML = `
       <p class="opt-head">${tt('Wie ziet mijn recepten?')}</p>
       <p class="small-note">${st.brigade ? tt('Je brigade ziet je recepten, ook je notities. Een recept op privé zie alleen jij.') : tt('Delen werkt pas als de server is bijgewerkt (nieuwe api.php).')}</p>
-      <button class="btn ghost" id="pickRecipes">${tt('Recepten kiezen')}</button><p class="small-note share-count">${tn(sharedCount(), '{n} van je {m} recepten wordt gedeeld.', '{n} van je {m} recepten worden gedeeld.', { m: state.recipes.length })}</p>
+      <button class="btn ghost" id="pickRecipes">${tt('Privérecepten kiezen')}</button><p class="small-note share-count">${tn(privCount(), '{n} van je {m} recepten staat op privé.', '{n} van je {m} recepten staan op privé.', { m: state.recipes.length })}</p>
       <div class="choice-list"><label><input type="checkbox" id="visAll" ${st.visibility === 'all' ? 'checked' : ''}><span>${tt('<strong>Ook iedereen in Ricetta</strong>')}<small>${tt('Iedereen met een account ziet dan je naam en je recepten, ook onbekenden.')}</small></span></label></div>
       <p class="opt-head">${tt('Recepten ontvangen')}</p>
       <div class="choice-list"><label><input type="checkbox" id="acceptSend" ${st.accept ? 'checked' : ''}><span>${tt('<strong>Mijn brigade mag mij recepten sturen</strong>')}<small>${tt('Ze komen eerst in je postvak; jij kiest of je ze bewaart.')}</small></span></label></div>`;
@@ -5930,36 +5930,40 @@ async function bindShareSettings() {
     $('#pickRecipes').onclick = openRecipePicker;
     $('#acceptSend').onchange = e => Sync.call('share_set', { accept: e.target.checked }).catch(err => toast(shareErr(err)));
   };
-  // Welke recepten: per recept aan/uit, met 'Kies allemaal'
+  // Welke recepten privé zijn: per recept aan/uit, met 'Kies allemaal'. Een vinkje is privé, net als de schakelaar bij bewerken
   const openRecipePicker = () => {
-    const chosen = new Set(state.recipes.filter(r => r.shared).map(r => r.id));
+    const was = new Set(state.recipes.filter(r => !r.shared).map(r => r.id)), chosen = new Set(was);
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>${tt('Gedeelde recepten')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
-      <p class="acc-sheet-text">${tt('Zonder vinkje is een recept privé: dan zie alleen jij het.')}</p>
+      <div class="sheet-head"><h3>${tt('Privérecepten')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+      <p class="acc-sheet-text">${tt('Met een vinkje is een recept privé: dan zie alleen jij het.')}</p>
       <div class="pick-tools"><input type="search" id="recQ" placeholder="${tt('Zoek een recept')}" autocomplete="off"><button class="chip" id="allBtn"></button></div>
       <ul class="pick rec-pick" id="recList"></ul>
       <button class="btn" id="recSave">${tt('Opslaan')}</button>`, tt('Welke recepten'));
+    // wat er nu in de lijst staat: 'Kies allemaal' en 'Niets kiezen' gaan alleen daarover, niet over wat het zoeken verbergt
+    const shown = () => { const q = searchKey(s.$('#recQ').value.trim()); return state.recipes.filter(r => !q || searchKey(r.title).includes(q)); };
+    const allOn = () => { const l = shown(); return l.length > 0 && l.every(r => chosen.has(r.id)); };
     const drawList = () => {
-      const q = searchKey(s.$('#recQ').value.trim());
-      const list = state.recipes.filter(r => !q || searchKey(r.title).includes(q));
+      const list = shown();
       s.$('#recList').innerHTML = list.map(r => `<li data-rid="${esc(r.id)}" class="${chosen.has(r.id) ? 'on' : ''}">
         <img src="${esc(r.photo || placeholder(r.id))}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick">${chosen.has(r.id) ? '✓' : ''}</span></li>`).join('');
-      const all = state.recipes.every(r => chosen.has(r.id));
-      s.$('#allBtn').textContent = all ? tt('Niets kiezen') : tt('Kies allemaal');
+      s.$('#allBtn').textContent = allOn() ? tt('Niets kiezen') : tt('Kies allemaal');
       s.$('#recSave').textContent = `${tt('Opslaan')} (${tn(chosen.size, '{n} recept', '{n} recepten')})`;
       s.el.querySelectorAll('#recList li').forEach(li => li.onclick = () => { chosen.has(li.dataset.rid) ? chosen.delete(li.dataset.rid) : chosen.add(li.dataset.rid); drawList(); });
     };
     s.$('#recQ').oninput = drawList;
     s.$('#allBtn').onclick = () => {
-      const all = state.recipes.every(r => chosen.has(r.id));
-      state.recipes.forEach(r => all ? chosen.delete(r.id) : chosen.add(r.id));
+      const all = allOn();
+      shown().forEach(r => all ? chosen.delete(r.id) : chosen.add(r.id));
       drawList();
     };
     s.$('#recSave').onclick = async () => {
-      for (const r of state.recipes.filter(r => !!r.shared !== chosen.has(r.id))) await patchRecipe(r.id, { shared: chosen.has(r.id) });
+      const open = state.recipes.filter(r => was.has(r.id) && !chosen.has(r.id)).length;   // van privé naar zichtbaar: bij meer dan één eerst vragen
+      if (open > 1 && !confirm(st.visibility === 'all' ? tt('{n} recepten zijn dan niet meer privé: iedereen in Ricetta kan ze zien. Doorgaan?', { n: open }) : tt('{n} recepten zijn dan niet meer privé: je brigade kan ze zien. Doorgaan?', { n: open }))) return;
+      // alleen wat je hier zelf omzette: wat intussen van een ander toestel binnenkwam, houdt zijn stand
+      for (const r of state.recipes.filter(r => was.has(r.id) !== chosen.has(r.id))) await patchRecipe(r.id, { shared: !chosen.has(r.id) });
       await loadRecipes();
       s.close();
-      toast(tn(chosen.size, '{n} recept wordt gedeeld', '{n} recepten worden gedeeld'));
+      toast(tn(privCount(), '{n} recept staat op privé', '{n} recepten staan op privé'));
       draw();
       ensureThumbs();
     };

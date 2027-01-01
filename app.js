@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.92.0 · 1 januari 2027';
+const APP_VERSION = '1.93.0 · 1 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -806,7 +806,7 @@ function updateTabs(page, sub) {
   if (cur === 'recepten') state.recipeTabHash = page === 'r' ? location.hash : null;
   const recHref = cur !== 'recepten' && state.recipeTabHash ? state.recipeTabHash : '#/';
   const tabs = [['recepten', recHref, ICONS.pot, tt('Recepten')], ['menus', '#/menus', Menus.MENU_ICON, tt("Menu's")],
-    ['boodschappen', '#/boodschappen', ICONS.basket, tt('Winkel')], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.shared, tt('Gedeeld')]] : [])];
+    ['boodschappen', '#/boodschappen', ICONS.basket, tt('Winkel')], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.shared, tt('Brigade')]] : [])];
   // In de menubalk op iPad en laptop heet het eerste tabblad 'Jouw recepten'; onderin op de iPhone blijft het 'Recepten'
   const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? tt('Jouw recepten') : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
   for (const el of [$('#tabbar'), $('#topTabs')]) { el.hidden = !show; if (show) el.innerHTML = html(el.id === 'topTabs'); el.style.setProperty('--tabs', tabs.length); el.style.setProperty('--tb-i', Math.max(0, tabs.findIndex(t => t[0] === cur))); el.classList.toggle('no-cur', !tabs.some(t => t[0] === cur)); }
@@ -942,6 +942,7 @@ $('#backBtn').addEventListener('click', () => {
   if (page === 'kookboek' && parts[3]) { location.hash = `#/kookboek/${parts[2]}`; return; }
   if (page === 'kookboek') { location.hash = '#/kookboeken'; return; }
   if (page === 'kookboeken' || page === 'ontvangen') { location.hash = '#/'; return; }
+  if (brigadeBack()) { location.hash = brigadeBack(); return; }
     if (page === 'settings' && parts[3]) { location.hash = `#/settings/${parts[2]}`; return; }
   if (page === 'settings' && parts[2] && !matchMedia('(min-width: 700px)').matches) { location.hash = '#/settings'; return; }
   if (page === 'settings') { location.hash = state.settingsFrom || '#/'; return; }   // naar het scherm waar je vandaan kwam
@@ -2769,6 +2770,8 @@ function stNav(active) {
     right: g.k === 'delen' ? `<span class="st-dot" data-connects${g.n ? '' : ' hidden'}>${g.n || ''}</span><span class="st-chev">${ST_ICONS.next}</span>` : g.n ? `<span class="st-dot">${g.n}</span>` : undefined })).join('')}</ul>`;
 }
 const stHead = (icon, t, intro = '') => `<div class="st-h">${icon ? `<span class="st-h-ic">${icon}</span>` : ''}<h2>${t}</h2></div>${intro ? `<p class="st-intro">${intro}</p>` : ''}`;
+// Mijn brigade geopend vanaf het tabblad Brigade: terug gaat dan ook daarheen
+const brigadeBack = () => location.hash === Connecties.PAGE && /^#\/kookboek/.test(state.settingsFrom || '') ? state.settingsFrom : '';
 const stCrumb = (g, t) => `<p class="st-crumb"><a href="#/settings/${g.k}">${g.t}</a> › ${t}</p>`;
 
 // Inhoud per groep (en onderdeel). Geeft html terug; bind() hangt de knoppen eraan.
@@ -2784,7 +2787,7 @@ function stPage(k, sub) {
       `<li><label class="st-row"><span class="st-ic">${ST_ICONS.import}</span><span class="st-tx">${tt('<b>Back-up importeren</b>')}<small>${tt('Recepten uit een back-upbestand terugzetten')}</small></span><span class="st-right"><span class="st-chev">${ST_ICONS.next}</span></span><input type="file" accept="application/json,.json" id="importInput" hidden></label></li>`,
     ], 'Back-up als bestand')}
     <p class="small-note st-note">${tt('Ben je ingelogd, dan worden je recepten ook al automatisch online bewaard.')}</p>`;
-  if (k === 'delen' && sub === 'connecties') return `${stCrumb(g, tt('Mijn brigade'))}${stHead('', tt('Keukenbrigade'))}
+  if (k === 'delen' && sub === 'connecties') return `${brigadeBack() ? `<p class="st-crumb"><a href="${esc(brigadeBack())}">${tt('Brigade')}</a> › ${tt('Mijn brigade')}</p>` : stCrumb(g, tt('Mijn brigade'))}${stHead('', tt('Keukenbrigade'))}
     ${sync.state === 'on' ? Connecties.pageHtml() : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}`;
   if (k === 'delen' && !sub) return `${stHead(ICONS.shared, tt('Toevoegen & delen'))}
     ${stList([stRow({ icon: ICONS.share, t: tt('iPhone-opdracht'), sub: tt('Recepten toevoegen vanuit Safari en Chrome'), href: '#/settings/delen/opdracht' })], tt('Toevoegen'))}
@@ -3442,6 +3445,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.93.0', date: '1 januari 2027', sections: [{ items: [
+    'Het tabblad Gedeeld heet nu <b>Brigade</b>. Je nodigt er ook meteen iemand uit voor je keukenbrigade.',
+  ] }] },
   { v: '1.92.0', date: '1 januari 2027', sections: [{ items: [
     'Nieuw: je <b>keukenbrigade</b>, het team met wie jij kookt. Nodig iemand uit met een link, een code of een e-mailadres. Zegt de ander ja, dan kunnen jullie elkaar recepten sturen en samen plannen. Je vindt het bij Instellingen → Toevoegen & delen.',
     'Wie je al kende in Ricetta, hoort vanzelf bij je brigade. Een link of code werkt voortaan voor één persoon.',
@@ -4072,11 +4078,11 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
         <p class="ob-note">${tt('Een recept toevoegen doe je altijd met de rode +.')}</p>`
       : k === 'share' ? `
         <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? tt('Samen koken') : tt('Nieuw in Ricetta')}</p><h2>${tt('Wil je je recepten delen?')}</h2>
-        <p class="lead">${isNew ? tt('Je keukenbrigade is het team met wie jij kookt: pas als jullie allebei ja zeggen, kun je samen delen en plannen.') : tt('Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.')}</p>
+        <p class="lead">${isNew ? tt('Je keukenbrigade is het team met wie jij kookt: pas als jullie allebei ja zeggen, kun je samen delen en plannen.') : tt('Met wie je deelt, kan jouw recepten bekijken bij Brigade en ze in één tik bewaren.')}</p>
         <div class="ob-opts" role="radiogroup">${opt('share', 'none', tt('Niemand'), tt('Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.'), tt('Standaard'))}
           ${opt('share', 'some', tt('Alleen wie ik kies'), tt('Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.'))}
           ${opt('share', 'all', tt('Iedereen in Ricetta'), tt('Iedereen met een account ziet je naam en gedeelde recepten, ook onbekenden.'))}</div>
-        ${isNew ? `<p class="ob-note">${tt('Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.')}</p>` : ''}
+        ${isNew ? `<p class="ob-note">${tt('Met wie je deelt, kan jouw recepten bekijken bij Brigade en ze in één tik bewaren.')}</p>` : ''}
         <p class="ob-note">${tt('Per recept kun je ook later nog kiezen of het zichtbaar is.')}</p>`
       : k === 'timer' ? `
         <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">${tt('Koken')}</p><h2>${tt('Hoe hoor je je kookwekker?')}</h2>
@@ -5658,24 +5664,28 @@ async function renderBooksSplit(ownerId) {
   const seq = routeSeq;
   document.body.dataset.page = 'books';
   const filtersOpen = (() => { try { return localStorage.getItem('ricetta-filters-open2') === '1'; } catch { return false; } })();
-  const head = title => setHeader({ docTitle: title || tt('Gedeeld'), timer: false, actions: `
+  const head = title => setHeader({ docTitle: title || tt('Brigade'), timer: false, actions: `
     ${ownerId != null ? `${sortBtnHtml('book')}<button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="${tt('Zoeken en filters')}" title="${tt('Zoeken en filters')}">${ICONS.filter}<span class="filter-dot" hidden></span></button>` : ''}
     ${accBtnHtml()}` });
-  head(tt('Gedeeld'));
+  head(tt('Brigade'));
   const one = !BOOK_SPLIT.matches;   // iPhone en iPad staand: alleen de lijst, een kookboek opent als eigen pagina
   const shell = books => {
     const sel = one ? null : ownerId != null ? ownerId : books[0]?.id;
     const strip = `<aside class="mm-side bk-side" aria-label="${tt('Alle kookboeken')}">
-      <h2 class="page-title">${tt('Gedeeld')}</h2>
-      <p class="bk-intro">${tt('Recepten die anderen met jou delen.')}</p>
+      <h2 class="page-title">${tt('Keukenbrigade')}</h2>
+      <p class="bk-intro">${tt('Recepten van je brigade, en van wie met iedereen in Ricetta deelt.')}</p>
+      <div class="bk-team"><button type="button" class="btn ghost" id="bkInvite">${ICONS.people} ${tt('Nodig uit voor je brigade')}</button>
+        <a class="link" href="${Connecties.PAGE}">${tt('Mijn brigade')}<span class="st-dot" data-connects${Connecties.count() ? '' : ' hidden'}>${Connecties.count() || ''}</span></a></div>
       ${books.length ? books.map(b => one ? bookRowHtml(b) : `<a class="mm-item${b.id === sel ? ' on' : ''}" href="#/kookboek/${b.id}"${b.id === sel ? ' aria-current="true"' : ''}>
         <div class="covers">${bookCovers(b)}</div>
         <div><span class="mm-tag">${tt('Le Ricette di')}</span><b>${esc(b.name)}</b>
         <small>${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · <span class="bk-new">${tt('{n} nieuw', { n: b.new })}</span>` : ''}</small></div></a>`).join('')
-        : `<p class="mm-none">${tt('Er deelt nog niemand recepten met je. Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.')}</p>`}
+        : `<p class="mm-none">${tt('Er deelt nog niemand recepten met je. Nodig iemand uit, of deel zelf je recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.')}</p>`}
     </aside>`;
-    if (one) { view.innerHTML = `<div class="mm-one">${strip}</div>`; return null; }
+    const team = () => { view.querySelector('#bkInvite').onclick = () => openInviteSheet(null, () => route()); };   // na een ingevulde code: kijken of er een kookboek bij is
+    if (one) { view.innerHTML = `<div class="mm-one">${strip}</div>`; team(); return null; }
     view.innerHTML = `<div class="mm bk-split">${strip}<div class="mm-main bk-main" id="bkMain">${sel != null ? loaderHtml(tt('Recepten openen…')) : ''}</div></div>`;
+    team();
     const side = view.querySelector('.bk-side');
     side.scrollTop = bookStripScroll;
     side.addEventListener('scroll', () => { bookStripScroll = side.scrollTop; }, { passive: true });
@@ -5687,7 +5697,7 @@ async function renderBooksSplit(ownerId) {
   await cachedLoad(seq, 'books', () => Sync.call('books'), async books => {
     const sel = shell(books);
     if (sel == null) return;
-    if (ownerId == null) { head(tt('Gedeeld')); ownerId = sel; head(tt('Gedeeld')); }
+    if (ownerId == null) { head(tt('Brigade')); ownerId = sel; head(tt('Brigade')); }
     if (shown === sel && bookCache.get(sel)) { showBook(sel, bookCache.get(sel), head, filtersOpen); return; }
     shown = sel;
     const bseq = routeSeq;
@@ -5701,7 +5711,7 @@ async function renderBooks() {
   if (loggedIn()) return renderBooksSplit(null);   // zelfde stijl op alle schermen
   const seq = routeSeq;
   document.body.dataset.page = 'settings';
-  setHeader({ docTitle: tt('Gedeeld'), timer: false, actions: `${accBtnHtml()}` });
+  setHeader({ docTitle: tt('Brigade'), timer: false, actions: `${accBtnHtml()}` });
   if (!loggedIn()) { view.innerHTML = `<section class="settings"><div class="card-box"><p>${tt('Log in om de gedeelde recepten van anderen te bekijken.')}</p></div></section>`; return; }
   view.innerHTML = `<section class="settings">${loaderHtml(tt('Gedeelde recepten ophalen…'))}</section>`;
   await cachedLoad(seq, 'books', () => Sync.call('books'), books => showBooks(books),
@@ -5718,7 +5728,7 @@ function showBooks(books) {
       : `<span class="cover"><img class="fade-in" src="${esc(s)}" alt="" loading="lazy" data-fallback="${free[0]}"></span>`).join('');
   };
   view.innerHTML = `<section class="settings">
-    <div class="page-flag">${flagHtml(tt('Gedeeld'))}</div>
+    <div class="page-flag">${flagHtml(tt('Brigade'))}</div>
     <p class="books-intro">${tt('Recepten die anderen met jou delen. Kijk rond en bewaar wat je lekker lijkt.')}</p>
     ${books.length ? `<ul class="books">${books.map(b => `
       <li><a class="book" href="#/kookboek/${b.id}"><div class="covers">${covers(b)}</div>
@@ -5745,7 +5755,7 @@ async function renderBook(ownerId) {
     ${sortBtnHtml('book')}
     <button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="${tt('Zoeken en filters')}" title="${tt('Zoeken en filters')}">${ICONS.filter}<span class="filter-dot" hidden></span></button>
     ${accBtnHtml()}` });
-  head(tt('Gedeeld'));
+  head(tt('Brigade'));
   view.innerHTML = `<section class="book-page">${loaderHtml(tt('Recepten openen…'))}</section>`;
   await cachedLoad(seq, `book-${ownerId}`, () => Sync.call('book', { owner: ownerId }), d => { bookCache.set(ownerId, d); showBook(ownerId, d, head, filtersOpen); },
     err => { view.innerHTML = `<section class="settings"><div class="card-box"><p>${esc(shareErr(err))}</p></div></section>`; });
@@ -5784,7 +5794,7 @@ function showBook(ownerId, d, head, filtersOpen) {
         ? `<button class="chip chip-diet${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${dietBadge(l, { tip: false })}</button>`
         : `<button class="chip${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
     </div></div>
-    ${root === view ? `<div class="crumb-row crumb-top bk-crumb">${crumbHtml(tt('Gedeeld'))}</div>` : ''}
+    ${root === view ? `<div class="crumb-row crumb-top bk-crumb">${crumbHtml(tt('Brigade'))}</div>` : ''}
     ${split ? `<div class="mm-head bk-head"><div class="mm-ht"><div class="mm-kick">${tt('Le Ricette di')}</div><h1>${esc(d.owner.name)}</h1>
       <p>${tn(nAll, '{n} recept', '{n} recepten')}${nNew ? ` · <span class="bk-new">${tt('{n} nieuw deze week', { n: nNew })}</span>` : ''}</p></div></div>` : ''}
     ${split ? '' : `<div class="book-flag"><div class="acc-flag"><span><small>${tt('Le Ricette di')}</small>${esc(d.owner.name)}</span></div></div>`}
@@ -5818,7 +5828,7 @@ function showBook(ownerId, d, head, filtersOpen) {
           : (mine(r) ? `<span class="keep-done mag-keep card">${tt('✓ Bewaard')}</span>` : `<button class="keep-btn mag-keep card" data-keep="${esc(r.id)}">+ ${tt('Bewaar')}</button>`),
         courses: rCourses, cats: rCats,
         fillers: [
-          { id: 'bkBooks', icon: 'shared', title: tt('Gedeeld'), sub: tt('Recepten van anderen bekijken'), on: () => { location.hash = '#/kookboeken'; } },
+          { id: 'bkBooks', icon: 'shared', title: tt('Brigade'), sub: tt('Recepten van anderen bekijken'), on: () => { location.hash = '#/kookboeken'; } },
           { id: 'bkMine', icon: 'plate', title: tt('Mijn recepten'), sub: tt('Terug naar je eigen recepten'), on: () => { location.hash = '#/'; } },
         ],
         // Uitgelicht recept: de volle foto ophalen (de kleine is te klein voor zo'n grote plaat)

@@ -614,6 +614,24 @@ test('Instellingen: geen keuze per brigadelid, wel iedereen in Ricetta en recept
   await page.click('#recSave');
   await expect.poll(stand).toMatchObject({ x0: false, x1: true, x2: false });
   await expect(page.locator('.share-count')).toContainText('op privé');
+  // zoeken en twee keer op de knop: een privérecept dat het zoeken verbergt, blijft privé
+  await page.click('#pickRecipes');
+  await page.fill('#recQ', 'Geheim');
+  await page.click('#allBtn'); await expect(rij('x1')).toHaveClass('on');
+  await page.click('#allBtn'); await expect(rij('x1')).not.toHaveClass('on');
+  await page.click('#recSave');
+  await expect.poll(stand).toMatchObject({ x0: false, x1: true, x2: false });
+  await expect(page.locator('.acc-sheet')).toHaveCount(0);
+  // meer dan één recept van privé naar zichtbaar: eerst vragen; annuleren bewaart niets
+  await page.click('#pickRecipes');
+  await rij('x0').click(); await rij('x2').click();
+  let vraag = ''; page.once('dialog', d => { vraag = d.message(); d.dismiss(); });
+  await page.click('#recSave');
+  await expect.poll(() => vraag).toContain('2 recepten zijn dan niet meer privé: je brigade');
+  expect(await stand()).toMatchObject({ x0: false, x2: false });
+  page.once('dialog', d => d.accept());
+  await page.click('#recSave');
+  await expect.poll(stand).toMatchObject({ x0: true, x1: true, x2: true });
 });
 
 // Nieuwe app, api.php van voor 1.95 (nog niet geupload): die kent 'brigade' niet en laat 'all' staan, maar zegt wel ok.

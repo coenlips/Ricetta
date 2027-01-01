@@ -1856,6 +1856,8 @@ const I18N_EN = {
   "Iedereen met een account ziet dan je naam en je recepten, ook onbekenden.": "Anyone with an account will see your name and recipes, including strangers.",
   "Met een vinkje is een recept privé: dan zie alleen jij het.": "With a tick a recipe is private: only you can see it.",
   "Privérecepten": "Private recipes",
+  "{n} recepten zijn dan niet meer privé: je brigade kan ze zien. Doorgaan?": "{n} recipes will no longer be private: your brigade can see them. Continue?",
+  "{n} recepten zijn dan niet meer privé: iedereen in Ricetta kan ze zien. Doorgaan?": "{n} recipes will no longer be private: everyone in Ricetta can see them. Continue?",
   "Privérecepten kiezen": "Choose private recipes",
   "Wat je brigade van jou ziet en wat je van anderen ontvangt.": "What your brigade sees of yours and what you receive from others.",
   "Dit is je keukenbrigade": "This is your kitchen brigade",

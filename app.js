@@ -790,7 +790,7 @@ function setHeader({ title = 'Ricetta', back = false, close = false, lead = '', 
 /* ---------- Tabbladen: onderin op de iPhone, in de menubalk op iPad en laptop ---------- */
 const WIDE_MQ = matchMedia('(min-width: 700px)');
 const POT_PLUS = '<svg viewBox="0 0 24 24"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M3 11h18"/><path d="M6 8.5h12"/><path d="M10.5 8.5V7a1.5 1.5 0 0 1 3 0v1.5"/><path d="M3 13.5h2M19 13.5h2"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';
-const PEOPLE_PLUS = '<svg viewBox="0 0 24 24"><g transform="translate(-1 3) scale(.88)"><circle cx="9" cy="8" r="3.4"/><path d="M2.6 20.5a6.4 6.4 0 0 1 12.8 0"/><path d="M16 5.2a3.3 3.3 0 0 1 0 6M18 14.8a6.4 6.4 0 0 1 3.6 5.7"/></g><path d="M20 1.2v6M17 4.2h6"/></svg>';
+const BRIGADE_PLUS = ICONS.brigade.replace('<g ', '<g transform="translate(-2.2 2.6) scale(.88)"><g ').replace('</svg>', '</g><path d="M20 1.2v6M17 4.2h6"/></svg>');   // het kokje van het tabblad, met een plusje
 function updateTabs(page, sub) {
   // Welk tabblad aan staat; een recept uit een menu hoort bij Menu's
   const cur = ({ '': 'recepten', r: state.fromMenu ? 'menus' : 'recepten', edit: 'recepten', new: 'recepten', ontvangen: 'recepten',
@@ -815,13 +815,13 @@ function updateTabs(page, sub) {
   const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? tt('Jouw recepten') : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
   for (const el of [$('#tabbar'), $('#topTabs')]) { el.hidden = !show; if (show) el.innerHTML = html(el.id === 'topTabs'); el.style.setProperty('--tabs', tabs.length); el.style.setProperty('--tb-i', Math.max(0, tabs.findIndex(t => t[0] === cur))); el.classList.toggle('no-cur', !tabs.some(t => t[0] === cur)); }
   document.body.classList.toggle('has-tabbar', show);
-  // de plusknop rechtsonder: pannetje bij je recepten, stolp bij Menu's, poppetjes bij Brigade
+  // de plusknop rechtsonder: pannetje bij je recepten, stolp bij Menu's, kokje bij Brigade
   const fab = (page || '') === '' ? 'recipe' : page === 'menus' || (page === 'menu' && !sub && matchMedia('(min-width: 900px)').matches) ? 'menu' : page === 'kookboeken' && loggedIn() ? 'brigade' : '';
   if (show && !fab) { $('#addBtn').hidden = true; document.body.classList.add('no-fab-btn'); } else document.body.classList.remove('no-fab-btn');
   const btn = $('#addBtn'), mode = fab || 'recipe';
   if (btn.dataset.mode !== mode) {
     btn.dataset.mode = mode;
-    btn.innerHTML = ({ menu: Menus.MENU_PLUS, brigade: PEOPLE_PLUS }[mode] || POT_PLUS) + `<span class="cf-label">${mode === 'brigade' ? tt('Nodig uit') : tt('Voeg toe')}</span>`;
+    btn.innerHTML = ({ menu: Menus.MENU_PLUS, brigade: BRIGADE_PLUS }[mode] || POT_PLUS) + `<span class="cf-label">${mode === 'brigade' ? tt('Nodig uit') : tt('Voeg toe')}</span>`;
     btn.setAttribute('aria-label', mode === 'menu' ? tt('Nieuw menu') : mode === 'brigade' ? tt('Nodig uit voor je brigade') : tt('Nieuw recept'));
   }
   // Net op Recepten, Menu's of Brigade gekomen: eerst een pil met tekst, na 1,5 seconde of bij scrollen een rondje
@@ -5939,28 +5939,31 @@ async function bindShareSettings() {
       <div class="pick-tools"><input type="search" id="recQ" placeholder="${tt('Zoek een recept')}" autocomplete="off"><button class="chip" id="allBtn"></button></div>
       <ul class="pick rec-pick" id="recList"></ul>
       <button class="btn" id="recSave">${tt('Opslaan')}</button>`, tt('Welke recepten'));
+    // wat er nu in de lijst staat: 'Kies allemaal' en 'Niets kiezen' gaan alleen daarover, niet over wat het zoeken verbergt
+    const shown = () => { const q = searchKey(s.$('#recQ').value.trim()); return state.recipes.filter(r => !q || searchKey(r.title).includes(q)); };
+    const allOn = () => { const l = shown(); return l.length > 0 && l.every(r => chosen.has(r.id)); };
     const drawList = () => {
-      const q = searchKey(s.$('#recQ').value.trim());
-      const list = state.recipes.filter(r => !q || searchKey(r.title).includes(q));
+      const list = shown();
       s.$('#recList').innerHTML = list.map(r => `<li data-rid="${esc(r.id)}" class="${chosen.has(r.id) ? 'on' : ''}">
         <img src="${esc(r.photo || placeholder(r.id))}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="tick">${chosen.has(r.id) ? '✓' : ''}</span></li>`).join('');
-      const all = state.recipes.every(r => chosen.has(r.id));
-      s.$('#allBtn').textContent = all ? tt('Niets kiezen') : tt('Kies allemaal');
+      s.$('#allBtn').textContent = allOn() ? tt('Niets kiezen') : tt('Kies allemaal');
       s.$('#recSave').textContent = `${tt('Opslaan')} (${tn(chosen.size, '{n} recept', '{n} recepten')})`;
       s.el.querySelectorAll('#recList li').forEach(li => li.onclick = () => { chosen.has(li.dataset.rid) ? chosen.delete(li.dataset.rid) : chosen.add(li.dataset.rid); drawList(); });
     };
     s.$('#recQ').oninput = drawList;
     s.$('#allBtn').onclick = () => {
-      const all = state.recipes.every(r => chosen.has(r.id));
-      state.recipes.forEach(r => all ? chosen.delete(r.id) : chosen.add(r.id));
+      const all = allOn();
+      shown().forEach(r => all ? chosen.delete(r.id) : chosen.add(r.id));
       drawList();
     };
     s.$('#recSave').onclick = async () => {
+      const open = state.recipes.filter(r => was.has(r.id) && !chosen.has(r.id)).length;   // van privé naar zichtbaar: bij meer dan één eerst vragen
+      if (open > 1 && !confirm(st.visibility === 'all' ? tt('{n} recepten zijn dan niet meer privé: iedereen in Ricetta kan ze zien. Doorgaan?', { n: open }) : tt('{n} recepten zijn dan niet meer privé: je brigade kan ze zien. Doorgaan?', { n: open }))) return;
       // alleen wat je hier zelf omzette: wat intussen van een ander toestel binnenkwam, houdt zijn stand
       for (const r of state.recipes.filter(r => was.has(r.id) !== chosen.has(r.id))) await patchRecipe(r.id, { shared: !chosen.has(r.id) });
       await loadRecipes();
       s.close();
-      toast(tn(chosen.size, '{n} recept staat op privé', '{n} recepten staan op privé'));
+      toast(tn(privCount(), '{n} recept staat op privé', '{n} recepten staan op privé'));
       draw();
       ensureThumbs();
     };

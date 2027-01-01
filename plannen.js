@@ -22,10 +22,10 @@ const Plannen = (() => {
   const tag = w => isShared(w) && Omgeving.env ? `<span class="sp-tag">${ICONS.people}<span>${esc(nameOf(Omgeving.env))}</span></span>` : '';
 
   /* ---------- Bovenaan Menu's ----------
-     Naast de filters een huisje naar het venster (met een plusje zolang je nog niet samen plant); alleen een vraag van iemand staat op de pagina zelf, want daar moet je op antwoorden. */
+     Naast de filters een knop (agenda met twee mensen) naar het venster; alleen een vraag van iemand staat op de pagina zelf, want daar moet je op antwoorden. */
   const slotInner = () => Omgeving.invited.map(x => `<button type="button" class="sp-row ask" data-spask="${esc(x.id)}"><span class="sp-ic" aria-hidden="true">${ICONS.people}</span><span class="sp-t"><b>${tt('{n} vraagt je om samen te plannen', { n: esc(x.by || tt('Iemand')) })}</b><small>${esc(inviteName(x))}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`).join('');
   function topInner() {
-    const env = Omgeving.env, btn = (attr, label, cls = '', dot = '') => `<button type="button" class="sp-topbtn${cls}" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${env ? ICONS.house : ICONS.housePlus}${dot}</button>`;
+    const env = Omgeving.env, btn = (attr, label, cls = '', dot = '') => `<button type="button" class="sp-topbtn${cls}" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${ICONS.together}${dot}</button>`;
     if (!env) return Omgeving.can && !Omgeving.invited.length ? btn('data-spstart', tt('Samen plannen'), ' start') : '';
     const o = others(env), a = asked(env), stuck = !Omgeving.off && Omgeving.error && o.length;
     const sub = Omgeving.off ? tt('Staat even uit') : stuck ? tt('Nog niet alles is verstuurd') : o.length ? tt('Samen met {n}', { n: list(o.map(m => m.name)) }) : a.length ? tt('Wacht op {n}', { n: list(a.map(m => m.name)) }) : tt('Je bent nog alleen');
@@ -43,11 +43,11 @@ const Plannen = (() => {
     document.querySelectorAll('[data-sphouse]').forEach(b => { if (b.onclick) drawHouse(b); });
     Importer.renderBanner();
   }
-  /* Het huisje op de pagina van een brigadelid: met diegene beginnen, of erbij vragen */
+  /* De knop op de pagina van een brigadelid: met diegene beginnen, of erbij vragen */
   function drawHouse(b) {
     const id = +b.dataset.sphouse, env = Omgeving.env, m = env?.members.find(x => x.id === id), label = m ? m.asked ? tt('Samen plannen: nog geen antwoord') : tt('Jullie plannen samen') : tt('Samen plannen');
     b.hidden = Omgeving.off || (!m && !b._accept) || !(env ? m || env.owner === me() && env.members.length < MAX : Omgeving.can && !Omgeving.invited.length);
-    const html = m ? ICONS.house : ICONS.housePlus; if (b._now !== html) b.innerHTML = b._now = html;
+    const html = ICONS.together; if (b._now !== html) b.innerHTML = b._now = html;
     b.setAttribute('aria-label', label); b.title = label;
   }
   function bindHouse(b, p) {
@@ -94,7 +94,7 @@ const Plannen = (() => {
   /* ---------- Al je weken samen, vanuit het deelmenu van een week ---------- */
   const weekRow = () => { const env = plan(), o = env ? others(env) : [], a = env ? asked(env) : [];
     if (Omgeving.off || (!env && (!Omgeving.can || Omgeving.invited.length))) return '';
-    return `<button type="button" class="sp-row sp-all" id="wsAll"><span class="sp-ic" aria-hidden="true">${env ? ICONS.house : ICONS.housePlus}</span><span class="sp-t"><b>${tt('Samen plannen')}</b><small>${o.length ? tt('Met {n}, in dezelfde planning', { n: esc(list(o.map(m => m.name))) }) : a.length ? tt('Wacht op {n}', { n: esc(list(a.map(m => m.name))) }) : tt('Deel al je weken met je huisgenoot')}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`; };
+    return `<button type="button" class="sp-row sp-all" id="wsAll"><span class="sp-ic" aria-hidden="true">${ICONS.together}</span><span class="sp-t"><b>${tt('Samen plannen')}</b><small>${o.length ? tt('Met {n}, in dezelfde planning', { n: esc(list(o.map(m => m.name))) }) : a.length ? tt('Wacht op {n}', { n: esc(list(a.map(m => m.name))) }) : tt('Deel al je weken met je huisgenoot')}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`; };
   const weekList = l => `<ul class="sp-weeks">${l.map(w => `<li><b>${esc(Weeks.title(w))}</b> <span>${esc(Weeks.range(w.start))}</span></li>`).join('')}</ul>`;
   async function openWeeks(e) {
     if (opening) return;

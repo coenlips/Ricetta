@@ -32,7 +32,7 @@ const ICONS = {
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   shared: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.2 14.2a6.2 6.2 0 0 1 4 5.8"/></svg>',
-  brigade: '<svg viewBox="0 0 24 24"><g transform="translate(0 1.65)"><path d="M6.9 9.6V6.9A2.9 2.9 0 1 1 8.1 1.5 4.7 4.7 0 0 1 15.9 1.5 2.9 2.9 0 1 1 17.1 6.9V9.6"/><path d="M6 9.9h12"/><circle cx="9.3" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.7" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><path transform="translate(0 1)" d="M12 15.6c-1.7-1.8-3.6 1.5-6.3.9-1.7-.4-2-2.3-.6-2.9M12 15.6c1.7-1.8 3.6 1.5 6.3.9 1.7-.4 2-2.3.6-2.9"/><path d="M10 20.3c.5.7 1.2 1 2 1s1.5-.3 2-1"/></g></svg>',   /* kok met krulsnor */
+  brigade: '<svg viewBox="0 0 24 24"><g transform="translate(0 3.3)"><path d="M6.9 9.6V6.9A2.9 2.9 0 1 1 8.1 1.5 4.7 4.7 0 0 1 15.9 1.5 2.9 2.9 0 1 1 17.1 6.9V9.6"/><path d="M6 9.9h12"/><circle cx="9.3" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.7" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><path transform="translate(0 1)" d="M12 15.6c-1.7-1.8-3.6 1.5-6.3.9-1.7-.4-2-2.3-.6-2.9M12 15.6c1.7-1.8 3.6 1.5 6.3.9 1.7-.4 2-2.3.6-2.9"/></g></svg>',   /* kok met krulsnor */
   timerPlus: '<svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="7"/><path d="M10 10.5v3.5l2.2 1.6"/><path d="M8 3.5h4M10 3.5V7"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketPlus: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketShare: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 8.5v-6M16.8 5.2l2.7-2.7 2.7 2.7"/></svg>',
@@ -2370,8 +2370,8 @@ async function renderEdit(id) {
         </section>
 
         ${loggedIn() ? `<section class="ed-sec"><h3>${tt('Delen')}</h3>
-          <label class="switch-row share-check"><span>${shareCache().visibility === 'all' ? tt('<b>Zichtbaar voor anderen</b>') : tt('<b>Zichtbaar voor je brigade</b>')}<small>${tt('Uit betekent privé: dan zie alleen jij dit recept.')}</small></span>
-            <span class="switch"><input type="checkbox" name="shared" role="switch"${(id ? r.shared : true) ? ' checked' : ''}></span></label>
+          <label class="switch-row share-check"><span>${tt('<b>Privé houden</b>')}<small>${shareCache().visibility === 'all' ? tt('Aan: alleen jij ziet dit recept. Uit: iedereen in Ricetta kan het zien.') : tt('Aan: alleen jij ziet dit recept. Uit: je brigade ziet het ook.')}</small></span>
+            <span class="switch"><input type="checkbox" name="private" role="switch"${id && !r.shared ? ' checked' : ''}></span></label>
         </section>` : ''}
       </div>
 
@@ -2618,7 +2618,7 @@ async function renderEdit(id) {
       category: undefined, // oud veld, vervangen door 'categories'
       servings: Math.max(1, parseInt(d.servings, 10) || 1),
       diet: view.querySelector('input[name=diet]:checked')?.value || '',
-      shared: view.querySelector('input[name=shared]') ? view.querySelector('input[name=shared]').checked : id ? !!r.shared : true,   // nieuw: standaard delen, ook als je pas later een account maakt
+      shared: view.querySelector('input[name=private]') ? !view.querySelector('input[name=private]').checked : id ? !!r.shared : true,   // nieuw: standaard delen, ook als je pas later een account maakt
       prepTime: parseInt(d.prepTime, 10) || '',
       cookTime: parseInt(d.cookTime, 10) || '',
       ingredients: d.ingredients.trim(),

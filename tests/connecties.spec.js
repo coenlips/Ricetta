@@ -548,8 +548,26 @@ test('geen knop bij wie met niemand deelt; nieuw recept staat standaard op delen
   await expect(page.locator('.detail-title')).toBeVisible();
   await expect(page.locator('[data-seen]')).toHaveCount(0);
   await page.evaluate(async () => { __srv.vis = 'brigade'; await Connecties.check(); location.hash = '#/new'; });
-  await expect(page.locator('input[name=shared]')).toBeChecked();
-  await expect(page.locator('.share-check')).toContainText('Zichtbaar voor je brigade');
+  await expect(page.locator('input[name=private]')).not.toBeChecked();
+  await expect(page.locator('.share-check')).toContainText('Privé houden');
+  await expect(page.locator('.share-check')).toContainText('Uit: je brigade ziet het ook.');
+});
+
+test('schakelaar Privé houden: aan is privé, uit is delen, en niets aanraken laat het zo', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page, { vis: 'brigade' });
+  await page.evaluate(async () => { await DB.put({ ...(await DB.get('x0')), shared: true }); await loadRecipes(); await Connecties.check(); });
+  const sw = page.locator('input[name=private]'), gedeeld = () => page.evaluate(async () => (await DB.get('x0')).shared);
+  const bewerk = async (was, tik) => {
+    await page.evaluate(() => { location.hash = '#/edit/x0'; });
+    await expect(sw).toBeChecked({ checked: !was });
+    if (tik) await page.locator('.share-check').click();
+    await page.click('#saveBtn');
+    await expect(sw).toHaveCount(0);   // terug naar waar je vandaan kwam
+    expect(await gedeeld()).toBe(tik ? !was : was);
+  };
+  await bewerk(true, false); await bewerk(true, true); await bewerk(false, false); await bewerk(false, true);
+  expect(errors).toEqual([]);
 });
 
 test('rondleiding bij een bestaand account: een recept dat al op privé stond, blijft privé', async ({ page }) => {
@@ -622,6 +640,9 @@ test('verbroken schakel staat rechts naast Le ricette di en haalt diegene uit je
   expect(k.width).toBeGreaterThanOrEqual(44); expect(k.height).toBeGreaterThanOrEqual(44);
   expect(k.x).toBeGreaterThanOrEqual(h.x + h.width - 1);
   expect(Math.abs(k.y + k.height / 2 - h.y - h.height / 2)).toBeLessThan(4);
+  // ook bij een lange naam is de onderkant van de knop van de knop, niet van de naam
+  expect(await page.evaluate(() => { const h = document.querySelector('.bk-name h1'), was = h.textContent; h.textContent = 'Anna-Maria Wilhelmina van den Heuvel';
+    const r = document.querySelector('.bk-top [data-gone]').getBoundingClientRect(), op = !!document.elementFromPoint(r.x + r.width / 2, r.bottom - 2).closest('[data-gone]'); h.textContent = was; return op; })).toBe(true);
   page.once('dialog', d => d.accept());
   await knop.click();
   await expect.poll(() => hash(page)).toBe(PAGE);

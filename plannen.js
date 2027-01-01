@@ -19,7 +19,7 @@ const Plannen = (() => {
   // Alleen wie een week of menu maakte, kan het weer voor zichzelf houden
   const mayMove = x => !isShared(x) || !x.om?.rev || x.om.made === me();
   // Klein merkje bij een week of menu van iedereen
-  const tag = w => isShared(w) && Omgeving.env ? `<span class="sp-tag">${ICONS.people}<span>${esc(nameOf(Omgeving.env))}</span></span>` : '';
+  const tag = w => isShared(w) && Omgeving.env ? `<span class="sp-tag">${ICONS.together}<span>${esc(nameOf(Omgeving.env))}</span></span>` : '';
 
   /* ---------- Bovenaan Menu's ----------
      Naast de filters een knop (agenda met twee mensen) naar het venster; alleen een vraag van iemand staat op de pagina zelf, want daar moet je op antwoorden. */

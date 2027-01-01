@@ -311,6 +311,18 @@ test('een tekstlijstje plakken: elke regel een eigen boodschap, zonder opsomming
   noErrors(errors);
 });
 
+test('lijstje aanpassen: emoji voor samen kiezen, en op een liggende iPhone is Bewaar te bereiken', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');
+  for (const e of ['🏠', '👫', '👨‍👩‍👧', '🧑‍🍳', '❤️', '🎉']) {
+    await page.click('#shopLists'); await page.click('.lists-pop [data-act=rename]'); await page.click(`.lf-emos [data-emo="${e}"]`);
+    await page.click('.lists-form .btn'); await expect(page.locator('.lt-emo')).toHaveText(e);
+  }
+  await page.reload(); await page.waitForSelector('#shopAdd'); await expect(page.locator('.lt-emo')).toHaveText('🎉');
+  expect(errors).toEqual([]);
+});
+
 test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij toevoegen, standaard maken', async ({ page }) => {
   const errors = await openApp(page, { recipes: 2 });
   await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');

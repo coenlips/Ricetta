@@ -3489,7 +3489,7 @@ body.cook .page-fab, body:has(.save-bar) .page-fab { display: none; }
 .shop-lists-btn { position: relative; }
 .shop-lists-btn.on { background: var(--accent-soft); border-radius: 50%; }
 .lists-badge { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: #fff; font: 600 10px/16px var(--font-label); text-align: center; }
-.lists-pop { width: 290px; }
+.lists-pop { width: 290px; overflow-y: auto; overscroll-behavior: contain; }
 .lists-pop .t { min-width: 0; overflow-wrap: anywhere; }
 .lists-pop .ic svg { fill: none; }
 .lists-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 6px 4px; border-top: 1px solid var(--line); margin-top: 4px; }

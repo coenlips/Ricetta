@@ -323,6 +323,18 @@ test('lijstje aanpassen: emoji voor samen kiezen, en op een liggende iPhone is B
   expect(errors).toEqual([]);
 });
 
+test('lijstje aanpassen of nieuw lijstje: Annuleer gaat terug naar de lijstjes, niet naar de recepten', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 2 });
+  await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd'); await page.click('#shopLists');
+  for (const knop of ['rename', 'new']) {
+    await page.click(`.lists-pop [data-act=${knop}]`); await page.fill('.lists-form input', 'Anders'); await page.click('.lf-emos [data-emo="🎉"]');
+    await page.locator('.lists-form-acts button', { hasText: 'Annuleer' }).click(); await page.waitForTimeout(200);
+    await expect(page.locator('.lists-pop [data-list]')).toHaveCount(1); await expect(page.locator('.lists-pop .lists-form')).toHaveCount(0);
+    expect(await page.evaluate(() => location.hash)).toBe('#/boodschappen'); await expect(page.locator('#shopName')).toHaveText('Boodschappen'); await expect(page.locator('.lists-pop')).not.toContainText('Anders');
+  }
+  expect(errors).toEqual([]);
+});
+
 test('meerdere lijstjes: aanmaken, wisselen via het menutje en vegen, kiezen bij toevoegen, standaard maken', async ({ page }) => {
   const errors = await openApp(page, { recipes: 2 });
   await page.evaluate(() => { location.hash = '#/boodschappen'; }); await page.waitForSelector('#shopAdd');

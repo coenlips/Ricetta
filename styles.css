@@ -4224,3 +4224,6 @@ body.ms-busy #view { opacity: .6; }
 .inbox-text:has(.tell-act) small { white-space: normal; }
 .tell-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .share-count + .choice-list { margin-top: 16px; }
+.bk-head .mm-acts { align-self: flex-end; }
+.bk-head .mm-acts .icon-btn { width: 44px; height: 44px; margin-right: -10px; }
+.bk-head .mm-acts .busy { opacity: .4; }

@@ -25,6 +25,7 @@ async function server(page, { people = [BRAM], asks = [], out = [], links = 0, e
         case 'connect_answer': { const r = s.in.find(x => x.id === body.id); s.in = s.in.filter(x => x !== r); if (body.yes) s.people.push({ id: 50, name: r.name, accept: true }); return { ok: true, id: 50, name: r.name }; }
         case 'connect_cancel': if (body.links) s.links = 0; else s.out = s.out.filter(x => x.id !== body.id); return { ok: true };
         case 'invite_create': s.links++; return { code: 'ABCDEFGHJK', expires: Date.now() + 1e8, uses: 1 };
+        case 'book': { const p = s.people.find(x => x.id === body.owner); if (!p) throw Object.assign(new Error('Deze Ricette worden niet (meer) met je gedeeld.'), { status: 403 }); return { owner: { id: p.id, name: p.name }, recipes: [] }; }
         case 'contact_remove': s.people = s.people.filter(p => p.id !== body.id); return { ok: true };
       }
       return { ok: true };
@@ -340,13 +341,13 @@ test('tabblad Brigade: iedereen staat erop, met en zonder recepten, en wie met i
   await expect(mijn.nth(0).locator('.bk-strip span')).toHaveCount(5);
   await expect(mijn.nth(1)).toContainText('Deelt nog geen recepten met jou');
   await expect(mijn.nth(1).locator('.bk-strip')).toHaveCount(0);
-  await expect(page.locator('.my-people [data-gone]')).toHaveCount(2);
+  await expect(page.locator('#conBox [data-gone]')).toHaveCount(0);
   await expect(iedereen).toHaveCount(1);
   await expect(iedereen).toContainText('Dora <i>x</i>');   // als tekst, niet als html
-  await expect(iedereen.locator('[data-gone]')).toHaveCount(0);
   expect(await calls(page, 'books')).toHaveLength(1);
   // uit je brigade gehaald, maar deelt met iedereen: dan naar de andere groep
   page.once('dialog', d => d.accept());
+  await page.evaluate(() => { location.hash = '#/kookboek/3'; });
   await page.click('[data-gone="3"]');
   await expect(iedereen).toHaveCount(2);
   await expect(mijn).toHaveCount(1);
@@ -432,6 +433,7 @@ test('weghalen terwijl de kookboeken nog onderweg zijn: niet alsnog bij "Deelt m
   await page.evaluate(h => { location.hash = h; }, PAGE);   // het bewaarde staat er meteen
   await page.waitForFunction(() => __traag);
   page.once('dialog', d => d.accept());
+  await page.evaluate(() => { location.hash = '#/kookboek/3'; });
   await page.click('[data-gone="3"]');
   await expect.poll(() => calls(page, 'contact_remove')).toHaveLength(1);
   await page.waitForTimeout(300);
@@ -605,4 +607,42 @@ test('oudere api.php: het vinkje Ook iedereen in Ricetta staat nooit uit terwijl
   await page.waitForTimeout(500);
   const server_ = await page.evaluate(() => __srv.vis);
   expect(await page.locator('#visAll').isChecked()).toBe(server_ === 'all');
+});
+
+/* ---------- Connectie verbreken op de pagina van een brigadelid (v1.95.1) ---------- */
+
+test('verbroken schakel staat rechts boven de lijn en haalt diegene uit je brigade', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page);
+  await open(page);
+  await page.click('.my-people a');
+  const knop = page.locator('.bk-head [data-gone="3"]');
+  await expect(knop).toBeVisible();
+  const [k, h] = [await knop.boundingBox(), await page.locator('.bk-head').boundingBox()];
+  expect(k.width).toBeGreaterThanOrEqual(44); expect(k.height).toBeGreaterThanOrEqual(44);
+  expect(k.x).toBeGreaterThan(h.x + h.width / 2);
+  expect(k.y + k.height).toBeLessThanOrEqual(h.y + h.height + 1);
+  page.once('dialog', d => d.accept());
+  await knop.click();
+  await expect.poll(() => hash(page)).toBe(PAGE);
+  await expect(page.locator('#conBox')).toContainText('Je brigade is nog leeg');
+  expect(await calls(page, 'contact_remove')).toEqual([{ id: 3 }]);
+  expect(errors).toEqual([]);
+});
+
+test('wie niets deelt heeft ook een pagina met de schakel; wie alleen met iedereen deelt niet', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page);
+  await page.evaluate(() => { const c = Sync.call; Sync.call = async (a, b) => {
+    if (a !== 'book') return c(a, b);
+    if (b.owner === 3) throw Object.assign(new Error('Deze Ricette worden niet (meer) met je gedeeld.'), { status: 403 });
+    return { owner: { id: 9, name: 'Dora' }, recipes: [] };
+  }; location.hash = '#/kookboek/3'; });   // rechtstreeks geopend, zonder bewaarde lijst
+  await page.evaluate(h => { location.hash = h; }, PAGE);
+  await page.click('.my-people a');
+  await expect(page.locator('[data-gone="3"]')).toBeVisible();
+  await expect(page.locator('#bookCards')).toContainText('Deelt nog geen recepten met jou');
+  await page.evaluate(() => { location.hash = '#/kookboek/9'; });
+  await expect(page.locator('.bk-head h1')).toHaveText('Dora');
+  await expect(page.locator('[data-gone]')).toBeHidden();
 });

@@ -19,6 +19,7 @@ async function server(page, { people = [], invites = true, loggedIn = true } = {
       if (action === 'invite_create') return { code: CODE, expires: Date.now() + 1e8 };
       if (action === 'invite_info') { if (body.code !== CODE) throw new Error('Deze uitnodiging klopt niet of is verlopen. Vraag een nieuwe.'); return { name: 'Anna <i>de</i> Wit' }; }
       if (action === 'invite_accept') { __people.push({ id: 7, name: 'Anna <i>de</i> Wit', accept: true }); return { id: 7, name: 'Anna <i>de</i> Wit', known: false }; }
+      if (action === 'book') return { owner: { id: body.owner, name: __people.find(p => p.id === body.owner)?.name || 'Onbekend' }, recipes: [] };
       if (action === 'contact_remove') { __people = __people.filter(p => p.id !== body.id); return { ok: true }; }
       return { ok: true };
     };
@@ -116,11 +117,15 @@ test('Mijn connecties: verwijderen vraagt eerst', async ({ page }) => {
   const box = page.locator('#conBox');
   await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
   await expect(box.locator('.my-people li')).toHaveCount(2);
-  await Promise.all([page.waitForEvent('dialog').then(d => d.dismiss()), box.locator('[data-gone="3"]').click()]);
-  await expect(box.locator('[data-gone="3"]')).toBeEnabled();
+  await expect(box).not.toContainText('Weghalen');
+  await box.locator('.my-people a').first().click();
+  const knop = page.getByRole('button', { name: 'Uit je brigade halen' });
+  await Promise.all([page.waitForEvent('dialog').then(d => d.dismiss()), knop.click()]);
+  await expect(knop).toBeEnabled();
   expect(await calls(page, 'contact_remove')).toEqual([]);
   page.once('dialog', d => d.accept());
-  await box.locator('[data-gone="3"]').click();
+  await knop.click();
+  await expect.poll(() => hash(page)).toBe('#/kookboeken');
   await expect(box.locator('.my-people li')).toHaveCount(1);
   expect(await calls(page, 'contact_remove')).toEqual([{ id: 3 }]);
   expect(errors).toEqual([]);
@@ -175,7 +180,7 @@ test('een lange naam zonder spaties blijft binnen beeld bij Mijn connecties en d
   await openApp(page, { recipes: 1 });
   await server(page, { people: [{ id: 5, name: 'W'.repeat(40), accept: true }] });
   await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
-  await expect(page.locator('#conBox [data-gone]')).toBeVisible();
+  await expect(page.locator('#conBox .my-people li')).toBeVisible();
   const breder = () => page.evaluate(() => [...document.querySelectorAll('.people li b')].filter(b => b.scrollWidth > b.clientWidth + 1).length);
   expect(await breder(), 'Mijn connecties').toBe(0);
   await page.evaluate(async () => { openShareSheet(await DB.get('x0'), 4, 1); });
@@ -255,5 +260,9 @@ test('testaccounts (alleen bij de beheerder) hebben geen knop Weghalen', async (
   await server(page, { people: [BRAM, { id: 4, name: 'Giulia', accept: true, test: true }] });
   await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
   await expect(page.locator('#conBox .my-people li')).toHaveCount(2);
-  await expect(page.locator('#conBox [data-gone]')).toHaveCount(1);
+  await page.evaluate(() => { location.hash = '#/kookboek/3'; });
+  await expect(page.locator('[data-gone="3"]')).toBeVisible();
+  await page.evaluate(() => { const c = Sync.call; Sync.call = async (a, b) => a === 'book' ? { owner: { id: 4, name: 'Giulia' }, recipes: [] } : c(a, b); location.hash = '#/kookboek/4'; });
+  await expect(page.locator('.bk-head h1')).toHaveText('Giulia');
+  await expect(page.locator('[data-gone]')).toBeHidden();
 });

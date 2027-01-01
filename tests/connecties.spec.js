@@ -450,3 +450,37 @@ test('terug uit een kookboek op iPhone: op dezelfde plek in de lijst', async ({ 
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(800);
 });
+
+test('ronde knop: alleen op het tabblad zelf, niet in een open kookboek, en na Recepten weer die van de brigade', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page);
+  await metBoeken(page, BOOKS);
+  await open(page);
+  const knop = page.locator('#addBtn');
+  await expect(knop).toHaveAttribute('data-mode', 'brigade');
+  await page.evaluate(() => { location.hash = '#/kookboek/3'; });
+  await expect(knop).toBeHidden();
+  await page.evaluate(() => { location.hash = '#/'; });
+  await expect(knop).toHaveAccessibleName('Nieuw recept');
+  await open(page);
+  await expect(knop).toHaveAccessibleName('Nodig uit voor je brigade');
+  await knop.click();
+  await expect(page.locator('.sheet')).toContainText('Nodig uit voor je keukenbrigade');
+  await expect(page.locator('.sheet [data-invcode]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('ronde knop: een tweede tik kort daarna maakt geen code', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page);
+  await open(page);
+  const b = await page.locator('#addBtn').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(250);
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(400);
+  expect(await calls(page, 'invite_create')).toEqual([]);
+  await expect(page.locator('.sheet #invMake')).toBeVisible();
+  await page.click('#invMake');   // daarna werkt het venster gewoon
+  await expect(page.locator('#invCode')).toBeVisible();
+});

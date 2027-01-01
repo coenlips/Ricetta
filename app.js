@@ -951,7 +951,7 @@ $('#backBtn').addEventListener('click', () => {
 $('#addBtn').addEventListener('click', e => {
   const mode = e.currentTarget.dataset.mode;
   if (mode === 'menu') Menus.openNew(e);
-  else if (mode === 'brigade') openInviteSheet(null, Connecties.reload);   // uitnodigen, of zelf een code invullen
+  else if (mode === 'brigade') openInviteSheet(null, Connecties.reload, e);   // uitnodigen, of zelf een code invullen
   else Importer.openSheet();
 });
 
@@ -5221,8 +5221,9 @@ function bindInviteButtons(box, onDone) {
 
 // Een connectie toevoegen: met een e-mailadres, of met een link of code. De code wordt pas gemaakt als je erom vraagt.
 // list: { id, name } van een gedeelde boodschappenlijst; dan alleen een link, en de ander doet meteen mee met die lijst
-// onCode: hier ook een ontvangen code kunnen invullen (deelmenu; elders staat die knop er al naast)
-async function openInviteSheet(list = null, onCode = null) {
+// onCode: hier ook een ontvangen code kunnen invullen (deelmenu en tabblad Brigade; elders staat die knop er al naast)
+// e: de tik op de ronde knop; een tweede snelle tik mag niets in het venster aanraken
+async function openInviteSheet(list = null, onCode = null, e = null) {
   const title = list ? tt('Iemand uitnodigen') : tt('Nodig uit voor je keukenbrigade');
   const s = openAccSheet(`
     <div class="sheet-head"><h3>${title}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
@@ -5233,6 +5234,7 @@ async function openInviteSheet(list = null, onCode = null) {
     <div id="invBody">${list ? loaderHtml(tt('Uitnodiging maken…')) : `<p class="people-head">${tt('Met een link')}</p><button type="button" class="btn ghost" id="invMake">${ICONS.share} ${tt('Link of code maken')}</button>
       <p class="small-note">${tt('Voor WhatsApp of een bericht. Werkt ook als diegene nog geen Ricetta heeft.')}</p>`}</div>
     ${onCode ? `<p class="inv-code-ask">${tt('Heb je zelf een code gekregen?')} <button type="button" class="link" data-invcode>${tt('Code invullen')}</button></p>` : ''}`, title);
+  if (e) Weeks.ignoreDouble(s, e);
   if (onCode) s.$('[data-invcode]').onclick = () => { s.close(); openInviteCodeSheet(onCode); };
   addEventListener('hashchange', s.close, { once: true });   // terug: het venster gaat mee dicht
   const form = s.$('#askForm');

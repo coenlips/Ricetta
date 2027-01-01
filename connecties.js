@@ -52,7 +52,7 @@ const Connecties = (() => {
     btn.textContent = tt('Bezig…');   // eerst kijken wat jullie nog samen gebruiken; dat kan even duren
     const what = await Shopping.together(p.id), vars = { name: p.name };
     if (!btn.isConnected) return false;   // intussen weggegaan: dan niets meer vragen
-    btn.textContent = tt('Verwijderen');
+    btn.textContent = tt('Weghalen');
     const text = tt('Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld. Links en codes die je eerder stuurde, vervallen.');
     if (!what.plan && !what.lists.length) {
       if (!confirm(`${tt('{name} uit je brigade halen?', vars)} ${text}`)) return false;
@@ -109,7 +109,7 @@ const Connecties = (() => {
           `<span class="con-act"><button type="button" class="btn small" data-yes="${r.id}">${tt('Accepteren')}</button><button type="button" class="btn small ghost" data-no="${r.id}">${tt('Weigeren')}</button></span>`)).join('')}</ul>
           <p class="small-note">${tt('Accepteer je, dan is er nog niets gedeeld. Ken je deze persoon niet? Kies dan Weigeren.')}</p>` : ''}
         <p class="opt-head">${tt('Mijn brigade')}</p>
-        ${people.people.length ? `<ul class="people my-people">${people.people.map(p => row('', p.name, '', p.test ? '' : `<button type="button" class="link danger" data-gone="${p.id}">${tt('Verwijderen')}</button>`)).join('')}</ul>` : `<p class="people-none">${tt('Je brigade is nog leeg. Met wie kook jij?')}</p>`}
+        ${people.people.length ? `<ul class="people my-people">${people.people.map(p => row('', p.name, '', p.test ? '' : `<button type="button" class="link danger" data-gone="${p.id}">${tt('Weghalen')}</button>`)).join('')}</ul>` : `<p class="people-none">${tt('Je brigade is nog leeg. Met wie kook jij?')}</p>`}
         ${people.invites ? inviteButtonsHtml() : ''}
         ${d.out.length || d.links ? `<p class="opt-head">${tt('Wacht op antwoord')}</p><ul class="people con-out">
           ${d.out.map(r => `<li><b>${esc(r.email)}<small>${tt('Gevraagd op {d}', { d: I18N.date(new Date(r.at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })) })}</small></b><button type="button" class="link" data-cancel="${r.id}">${tt('Intrekken')}</button></li>`).join('')}

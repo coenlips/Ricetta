@@ -295,3 +295,13 @@ test('melding bij een nieuw verzoek: schakelaar ook bij Meldingen', async ({ pag
   await page.evaluate(() => { location.hash = '#/settings/meldingen'; });
   await expect(page.locator('.push-toggle[data-kind=connect]')).toHaveCount(1);
 });
+
+// Naamregel uit CLAUDE.md: in zichtbare teksten (ook op de pdf) nooit "connecties", "vrienden" of "volgers"
+test('geen connecties, vrienden of volgers in de teksten van de app', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => typeof I18N_EN !== 'undefined');
+  const fout = await page.evaluate(() => Object.entries(I18N_EN)
+    .filter(([nl, en]) => /connecties?\b|vriend(en)?\b|volgers?\b/i.test(nl) || /\bconnections\b|connect with|\bfriends?\b|\bfollowers?\b/i.test(en))
+    .map(([nl]) => nl.slice(-90)));
+  expect(fout).toEqual([]);
+});

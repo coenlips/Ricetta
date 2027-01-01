@@ -134,7 +134,7 @@ const RecipePdf = (() => {
     ctx.fillStyle = C.mustard; ctx.font = `500 ${pt(8)}px Oswald`; spaced(ctx, tt('SCAN EN KOOK MEE'), tx, y + mm(7), pt(8) * .2);
     ctx.fillStyle = C.ink; ctx.font = `400 ${pt(13.5)}px "Bebas Neue"`; spaced(ctx, txt.head || tt('ZET DIT RECEPT MET ÉÉN TIK IN JE EIGEN RICETTA'), tx, y + mm(12.6), pt(13.5) * .04);
     ctx.fillStyle = C.muted; ctx.font = `400 ${pt(7.6)}px ${SANS}`;
-    wrap(ctx, txt.body || tt('Scan de code met je telefoon. Heb je Ricetta nog niet? Dan maak je meteen kennis met de app: al je recepten bij elkaar, een kookstand met timers, een slimme boodschappenlijst en recepten delen met vrienden.'), tw)
+    wrap(ctx, txt.body || tt('Scan de code met je telefoon. Heb je Ricetta nog niet? Dan maak je meteen kennis met de app: al je recepten bij elkaar, een kookstand met timers, een slimme boodschappenlijst en recepten delen met je keukenbrigade.'), tw)
       .slice(0, 3).forEach((t, i) => ctx.fillText(t, tx, y + mm(17) + i * pt(7.6) * 1.35));
     ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = mm(.3); ctx.setLineDash([mm(1), mm(.8)]); ctx.beginPath(); ctx.moveTo(x + w - mm(44), y + mm(5)); ctx.lineTo(x + w - mm(44), y + h - mm(5)); ctx.stroke(); ctx.restore();
     wordmark(ctx, x + w - mm(5), y + mm(14.5), pt(26), 'right');

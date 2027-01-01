@@ -4034,7 +4034,7 @@ async function maybeOnboard() {
    van de rondleiding in de app) · 2. welkom (je kookboek, eventueel het startkookboek) · 3. delen (+ mensen kiezen)
    · 4. kookwekker (+ melding, of de Klok-app instellen). Bestaande gebruikers: alleen delen. */
 function openOnboarding(u, isNew, starter = null, sharing = null) {
-  // Kies je 'Alleen bepaalde mensen', dan komt direct daarna een stap om die mensen te kiezen
+  // Kies je 'Alleen wie ik kies', dan komt direct daarna een stap om die mensen te kiezen
   const inBrowser = !isStandalone() && !isDesktop;
   const stepsOf = () => [...(isNew && inBrowser ? ['home'] : []), ...(isNew ? ['welcome'] : []), 'share', ...(pick.share === 'some' ? ['people'] : []),
     ...(isNew ? ['timer'] : []), ...(isNew && isIOS && pick.timer === 'klok' ? ['klok'] : []), ...(isNew ? ['nutri'] : [])];
@@ -4073,7 +4073,7 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
         <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? tt('Samen koken') : tt('Nieuw in Ricetta')}</p><h2>${tt('Wil je je recepten delen?')}</h2>
         <p class="lead">${isNew ? tt('Je keukenbrigade is het team met wie jij kookt: pas als jullie allebei ja zeggen, kun je samen delen en plannen.') : tt('Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.')}</p>
         <div class="ob-opts" role="radiogroup">${opt('share', 'none', tt('Niemand'), tt('Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.'), tt('Standaard'))}
-          ${opt('share', 'some', tt('Alleen bepaalde mensen'), tt('Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.'))}
+          ${opt('share', 'some', tt('Alleen wie ik kies'), tt('Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.'))}
           ${opt('share', 'all', tt('Iedereen in Ricetta'), tt('Iedereen met een account ziet je naam en gedeelde recepten, ook onbekenden.'))}</div>
         ${isNew ? `<p class="ob-note">${tt('Met wie je deelt, kan jouw recepten bekijken bij Gedeeld en ze in één tik bewaren.')}</p>` : ''}
         <p class="ob-note">${tt('Per recept kun je ook later nog kiezen of het zichtbaar is.')}</p>`
@@ -5927,7 +5927,7 @@ async function bindShareSettings() {
       <div class="choice-list">
         <label><input type="radio" name="vis" value="none" ${st.visibility === 'none' ? 'checked' : ''}><span>${tt('<strong>Niemand</strong>')}<small>${tt('Je recepten zijn alleen van jou.')}</small></span></label>
         <label><input type="radio" name="vis" value="some" ${st.visibility === 'some' ? 'checked' : ''}><span>${tt('<strong>Alleen deze brigadeleden</strong>')}</span></label>
-        ${st.visibility === 'some' ? `<div class="mini-chips">${st.people.map(p => `<span class="chip on">${esc(p.name)}</span>`).join('')}<button class="chip link-add" id="pickViewers">${st.people.length ? tt('Wijzig') : tt('+ Kies mensen')}</button></div>` : ''}
+        ${st.visibility === 'some' ? `<div class="mini-chips">${st.people.map(p => `<span class="chip on">${esc(p.name)}</span>`).join('')}<button class="chip link-add" id="pickViewers">${st.people.length ? tt('Wijzig') : tt('+ Kies brigadeleden')}</button></div>` : ''}
         <label><input type="radio" name="vis" value="all" ${st.visibility === 'all' ? 'checked' : ''}><span>${tt('<strong>Iedereen in Ricetta</strong>')}</span></label>
       </div>
       ${st.visibility !== 'none' ? `<button class="btn ghost" id="pickRecipes">${tt('Recepten kiezen')}</button><p class="small-note share-count">${tn(sharedCount(), '{n} van je {m} recepten wordt gedeeld.', '{n} van je {m} recepten worden gedeeld.', { m: state.recipes.length })}</p>` : ''}

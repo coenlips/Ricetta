@@ -173,7 +173,11 @@ test('kookstand per dag, en bovenaan Menu\'s wat we vandaag eten', async ({ page
   await page.evaluate(() => { location.hash = '#/menus'; });
   await expect(page.locator('.wk-today')).toContainText('Recept 00 + Recept 01 + Pizza'); await expect(page.locator('.wk-today')).toContainText('Morgen: Pizza');
   if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: process.env.SHOTS + '/s2-vandaag.png' }); }
-  await page.click('[data-tcook]'); await expect(page.locator('body')).toHaveClass(/\bcook\b/);
+  // Inklappen tot één regel, ook na opnieuw openen; het koksmutsje begint meteen
+  await page.click('[data-tfold]'); await expect(page.locator('.wk-today')).toHaveText(/^\s*Vandaag:\s*Recept 00 \+ Recept 01 \+ Pizza\s*$/); await expect(page.locator('.wk-today img')).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/vandaag-dicht.png' });
+  await page.reload(); await expect(page.locator('.wk-today.shut')).toBeVisible(); await page.click('[data-tfold]'); await expect(page.locator('.wk-today')).toContainText('Morgen: Pizza'); await page.waitForTimeout(450); await page.click('[data-tfold]');
+  await page.waitForTimeout(450); await page.click('.shut [data-tcook]'); await expect(page.locator('body')).toHaveClass(/\bcook\b/);
   // gewoon een recept openen begint niet in de kookstand
   await page.evaluate(() => { location.hash = '#/r/x5'; }); await page.evaluate(() => { location.hash = '#/'; }); await page.waitForTimeout(200); await page.evaluate(() => { location.hash = '#/r/x5'; });
   await expect(page.locator('.detail-title')).toHaveText('Recept 05'); await expect(page.locator('body')).not.toHaveClass(/\bcook\b/);

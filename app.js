@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.95.1 · 1 januari 2027';
+const APP_VERSION = '1.96.0 · 1 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -58,6 +58,8 @@ const ICONS = {
   unchain: '<svg viewBox="0 0 24 24"><path d="M15 13.5l4.4-2.5a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M9 10.5l-4.4 2.5a4.5 4.5 0 0 0 6.4 6.4l1-1"/><path d="M8 3v2M3 8h2M16 21v-2M21 16h-2"/></svg>',
   book: '<svg viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5v13c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg>',
   user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>',
+  house: '<svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8M5.5 10v10h13V10M10 20v-5h4v5"/></svg>',
+  housePlus: '<svg viewBox="0 0 24 24"><path d="M2.5 13L10 6.2l7.5 6.8M4.7 11.2V20.5h10.6v-9.3M8.3 20.5V16h3.4v4.5M19 2.5v6M16 5.5h6"/></svg>',
   people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a6 6 0 0 1 3 6"/></svg>',
   search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4 6.5h16"/><path d="M9.5 6.5V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v1.5"/><path d="M6 6.5l.9 12.6a2 2 0 0 0 2 1.9h6.2a2 2 0 0 0 2-1.9L18 6.5"/><path d="M10 10.5v6M14 10.5v6"/></svg>',
@@ -3474,6 +3476,11 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.96.0', date: '1 januari 2027', sections: [{ items: [
+    'Je deelt nu ook al je weken met je huisgenoot: open een week, tik op delen en kies <b>Samen plannen</b>.',
+    'Samen plannen begin je nu met het huisje: naast de knoppen Alles, Diners en Weken, en bij iemand uit je brigade.',
+    'Het gerecht van vandaag bij Menu\'s kun je inklappen tot één regel, met het koksmutsje om meteen te beginnen.',
+  ] }] },
   { v: '1.95.0', date: '1 januari 2027', sections: [{ items: [
     'Jij en je <b>keukenbrigade</b> zien nu elkaars recepten, ook van wie er later bij komt. Notities bij een recept gaan mee.',
     'Een recept liever voor jezelf? Tik bij het recept op <b>Brigade</b>, dan staat het op <b>Privé</b>. Kiezen per brigadelid kan niet meer.',
@@ -5756,6 +5763,8 @@ function showBook(ownerId, d, head, filtersOpen) {
   const split = true;   // overal dezelfde titel: Le Ricette di, naam groot in rood, aantal recepten
   const bk = (shareStore.get('books') || []).find(b => b.id === d.owner.id);
   const nNew = bk?.new || 0, nAll = d.recipes.length;
+  // Verbroken schakel en het huisje om samen te plannen; zichtbaar zodra bekend is dat diegene bij je brigade hoort
+  const acts = `<button type="button" class="icon-btn" data-gone="${+d.owner.id}" aria-label="${tt('Uit je brigade halen')}" title="${tt('Uit je brigade halen')}" hidden>${ICONS.unchain}</button><button type="button" class="icon-btn" data-sphouse="${+d.owner.id}" hidden></button>`;
   root.innerHTML = `<section class="book-page">
     <div class="list-head book-head${filtersOpen ? '' : ' closed'}" id="bookHead"><div class="lh-inner">
       <div class="list-tools"><div class="search book-search">${ICONS.search}<input type="search" id="bookQ" placeholder="${tt('Zoek in deze recepten')}" value="${esc(f.q)}" autocomplete="off"></div>${getSort('book').mode === 'random' ? shuffleBtnHtml('bookShuffle') : ''}</div>
@@ -5764,9 +5773,9 @@ function showBook(ownerId, d, head, filtersOpen) {
         ? `<button class="chip chip-diet${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${dietBadge(l, { tip: false })}</button>`
         : `<button class="chip${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
     </div></div>
-    ${root === view ? `<div class="crumb-row crumb-top bk-crumb">${crumbHtml(tt('Brigade'))}</div>` : ''}
+    ${root === view ? `<div class="crumb-row crumb-top bk-crumb">${crumbHtml(tt('Brigade'))}<span class="crumb-acts">${acts}</span></div>` : ''}
     ${split ? `<div class="mm-head bk-head"><div class="mm-ht"><div class="mm-kick">${tt('Le Ricette di')}</div><h1>${esc(d.owner.name)}</h1>
-      <p>${tn(nAll, '{n} recept', '{n} recepten')}${nNew ? ` · <span class="bk-new">${tt('{n} nieuw deze week', { n: nNew })}</span>` : ''}</p></div><div class="mm-acts"><button type="button" class="icon-btn" data-gone="${+d.owner.id}" aria-label="${tt('Uit je brigade halen')}" title="${tt('Uit je brigade halen')}" hidden>${ICONS.unchain}</button></div></div>` : ''}
+      <p>${tn(nAll, '{n} recept', '{n} recepten')}${nNew ? ` · <span class="bk-new">${tt('{n} nieuw deze week', { n: nNew })}</span>` : ''}</p></div>${root === view ? '' : `<div class="mm-acts">${acts}</div>`}</div>` : ''}
     ${split ? '' : `<div class="book-flag"><div class="acc-flag"><span><small>${tt('Le Ricette di')}</small>${esc(d.owner.name)}</span></div></div>`}
     <ul class="cards book-cards" id="bookCards"></ul>
   </section>`;

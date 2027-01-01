@@ -22,10 +22,10 @@ const Plannen = (() => {
   const tag = w => isShared(w) && Omgeving.env ? `<span class="sp-tag">${ICONS.people}<span>${esc(nameOf(Omgeving.env))}</span></span>` : '';
 
   /* ---------- Bovenaan Menu's ----------
-     In de bovenbalk een ronde knop naar het venster; alleen een vraag van iemand staat op de pagina zelf, want daar moet je op antwoorden. */
+     Naast de filters een huisje naar het venster (met een plusje zolang je nog niet samen plant); alleen een vraag van iemand staat op de pagina zelf, want daar moet je op antwoorden. */
   const slotInner = () => Omgeving.invited.map(x => `<button type="button" class="sp-row ask" data-spask="${esc(x.id)}"><span class="sp-ic" aria-hidden="true">${ICONS.people}</span><span class="sp-t"><b>${tt('{n} vraagt je om samen te plannen', { n: esc(x.by || tt('Iemand')) })}</b><small>${esc(inviteName(x))}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`).join('');
   function topInner() {
-    const env = Omgeving.env, btn = (attr, label, cls = '', dot = '') => `<button type="button" class="sp-topbtn${cls}" ${attr} aria-label="${esc(label)}" title="${esc(label)}"><span class="sp-ic" aria-hidden="true">${ICONS.people}</span>${dot}</button>`;
+    const env = Omgeving.env, btn = (attr, label, cls = '', dot = '') => `<button type="button" class="sp-topbtn${cls}" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${env ? ICONS.house : ICONS.housePlus}${dot}</button>`;
     if (!env) return Omgeving.can && !Omgeving.invited.length ? btn('data-spstart', tt('Samen plannen'), ' start') : '';
     const o = others(env), a = asked(env), stuck = !Omgeving.off && Omgeving.error && o.length;
     const sub = Omgeving.off ? tt('Staat even uit') : stuck ? tt('Nog niet alles is verstuurd') : o.length ? tt('Samen met {n}', { n: list(o.map(m => m.name)) }) : a.length ? tt('Wacht op {n}', { n: list(a.map(m => m.name)) }) : tt('Je bent nog alleen');
@@ -34,13 +34,27 @@ const Plannen = (() => {
   const slotHtml = () => `<div class="sp-slot">${slotInner()}</div>`;
   const topHtml = () => `<span class="sp-top">${topInner()}</span>`;
   function bind(root = document) {
-    root.querySelectorAll('[data-spstart]').forEach(b => b.onclick = openStart);
-    root.querySelectorAll('[data-spenv]').forEach(b => b.onclick = openEnv);
+    root.querySelectorAll('[data-spstart]').forEach(b => b.onclick = e => openStart(e));
+    root.querySelectorAll('[data-spenv]').forEach(b => b.onclick = e => openEnv(e));
     root.querySelectorAll('[data-spask]').forEach(b => b.onclick = () => openAnswer(b.dataset.spask));
   }
   function refresh() {
     for (const [sel, now] of [['.sp-slot', slotInner()], ['.sp-top', topInner()]]) document.querySelectorAll(sel).forEach(el => { if (el._now === now) return; el.innerHTML = el._now = now; bind(el); });
+    document.querySelectorAll('[data-sphouse]').forEach(b => { if (b.onclick) drawHouse(b); });
     Importer.renderBanner();
+  }
+  /* Het huisje op de pagina van een brigadelid: met diegene beginnen, of erbij vragen */
+  function drawHouse(b) {
+    const id = +b.dataset.sphouse, env = Omgeving.env, m = env?.members.find(x => x.id === id), label = m ? m.asked ? tt('Samen plannen: nog geen antwoord') : tt('Jullie plannen samen') : tt('Samen plannen');
+    b.hidden = Omgeving.off || (!m && !b._accept) || !(env ? m || env.owner === me() && env.members.length < MAX : Omgeving.can && !Omgeving.invited.length);
+    const html = m ? ICONS.house : ICONS.housePlus; if (b._now !== html) b.innerHTML = b._now = html;
+    b.setAttribute('aria-label', label); b.title = label;
+  }
+  function bindHouse(b, p) {
+    if (!b) return;
+    b._accept = p.accept;
+    b.onclick = e => { const id = +b.dataset.sphouse, env = Omgeving.env; if (!env) return openStart(e, id); openEnv(e, env.members.some(m => m.id === id) ? 0 : id); };
+    drawHouse(b);
   }
   // Melding op het beginscherm, op de plek van een ontvangen recept
   function bannerHtml() {
@@ -66,28 +80,57 @@ const Plannen = (() => {
   }; };
   const nameField = value => `<label class="sp-l" for="spName">${tt('Naam')}</label><input class="msg-in sp-name" id="spName" maxlength="40" placeholder="${EXAMPLE}" value="${esc(value)}" autocomplete="off" enterkeyhint="done">`;
   async function picker(s, onChange, init = []) {
-    const box = s.$('#spWho'), sel = new Set(init);
+    const box = s.$('#spWho'), sel = new Set(init), why = p => { const m = (Omgeving.env?.members || []).find(x => x.id === p.id); return m ? m.asked ? tt('al gevraagd') : tt('doet al mee') : p.accept ? '' : tt('ontvangt geen recepten'); };
     try {
       const d = await loadPeople(); if (!box.isConnected) return sel;
-      peopleRow(box, { people: d.people, top: d.top, selected: sel, single: true, title: tt('Wie vraag je?'), disabled: p => { const m = (Omgeving.env?.members || []).find(x => x.id === p.id); return m ? m.asked ? tt('al gevraagd') : tt('doet al mee') : p.accept ? '' : tt('ontvangt geen recepten'); }, onChange, invites: d.invites });
+      for (const id of [...sel]) { const p = d.people.find(x => x.id === id); if (!p || why(p)) sel.delete(id); }
+      peopleRow(box, { people: d.people, top: d.top, selected: sel, single: true, title: tt('Wie vraag je?'), disabled: why, onChange, invites: d.invites });
+      box.querySelector('.ppl.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     } catch (e) { box.innerHTML = `<p class="people-none">${esc(shareErr(e))}</p>`; }
     return sel;
   }
-  const HOW = () => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Wie meedoet, kan alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${tt('Weken en diners die je al had, blijven van jou alleen.')}</li><li>${tt('Wie meedoet, kan de recepten daarin openen, zonder jouw notities. Wat je bij de kookplanning van een diner invult, is wel te zien.')}</li></ul>`;
+  const HOW = (own = tt('Weken en diners die je al had, blijven van jou alleen.')) => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Wie meedoet, kan alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${own}</li><li>${tt('Wie meedoet, kan de recepten daarin openen, ook als ze op Privé staan, maar zonder jouw notities. Wat je bij de kookplanning van een diner invult, is wel te zien.')}</li></ul>`;
 
-  async function openStart() {
-    const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning en je diners samen met iemand uit je brigade.')}</p>${HOW()}
-      ${nameField('')}<p class="small-note">${tt('Mag leeg blijven. De naam kun je later nog veranderen.')}</p>
+  /* ---------- Al je weken samen, vanuit het deelmenu van een week ---------- */
+  const weekRow = () => { const env = plan(), o = env ? others(env) : [], a = env ? asked(env) : [];
+    if (Omgeving.off || (!env && (!Omgeving.can || Omgeving.invited.length))) return '';
+    return `<button type="button" class="sp-row sp-all" id="wsAll"><span class="sp-ic" aria-hidden="true">${env ? ICONS.house : ICONS.housePlus}</span><span class="sp-t"><b>${tt('Samen plannen')}</b><small>${o.length ? tt('Met {n}, in dezelfde planning', { n: esc(list(o.map(m => m.name))) }) : a.length ? tt('Wacht op {n}', { n: esc(list(a.map(m => m.name))) }) : tt('Deel al je weken met je huisgenoot')}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`; };
+  const weekList = l => `<ul class="sp-weeks">${l.map(w => `<li><b>${esc(Weeks.title(w))}</b> <span>${esc(Weeks.range(w.start))}</span></li>`).join('')}</ul>`;
+  async function openWeeks(e) {
+    if (opening) return;
+    opening = true; let l; try { l = await Weeks.own(); } finally { opening = false; }
+    const env = plan();
+    if (!env || !(others(env).length || asked(env).length)) return openStart(e);   // ook als er (nog) niemand meedoet
+    if (!l.length) { openEnv(); return toast(tt('Je lopende en komende weken zijn al van jullie samen')); }
+    const o = others(env), n = esc(list((o.length ? o : asked(env)).map(m => m.name)));
+    const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${o.length ? tt('Deze weken worden van jullie samen. {n} kan ze zien en veranderen.', { n }) : tt('Deze weken worden van jullie samen zodra {n} ja zegt.', { n })}</p><div id="spList">${weekList(l)}</div>
+      <p class="small-note">${tt('De recepten in deze weken gaan mee, ook als ze op Privé staan. Oude weken blijven van jou alleen.')}</p><button type="button" class="btn" id="spAll">${tt('Deel deze weken')}</button>`);
+    Weeks.ignoreDouble(s, e);
+    act(s, s.$('#spAll'), async () => { s.$('#spAll').textContent = tt('Bezig…'); try { await Weeks.shareOwn(s.close); } catch (err) { if (!s.el.isConnected) toast(oops(err)); s.$('#spAll').textContent = tt('Deel deze weken'); s.$('#spList').innerHTML = weekList(await Weeks.own()); throw err; } toast(tt('Je weken zijn nu van jullie samen')); });
+  }
+
+  // Je lopende en komende weken gaan meteen mee, waar je ook begint
+  // who: iemand die vast gekozen is
+  let opening = false;   // de weken lezen duurt even bij veel recepten: een tweede tik opent dan geen tweede venster
+  async function openStart(e, who = 0) {
+    if (opening) return;
+    opening = true; let weeks; try { weeks = await Weeks.own(); } finally { opening = false; }
+    const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning en je diners samen met iemand uit je brigade.')}</p>${weeks.length ? `<p class="acc-sheet-text">${tt('Deze weken gaan meteen mee:')}</p>${weekList(weeks)}${HOW(tt('Oude weken en diners die je al had, blijven van jou alleen.'))}` : HOW()}
+      ${nameField(Omgeving.env?.name || '')}<p class="small-note">${tt('Mag leeg blijven. De naam kun je later nog veranderen.')}</p>
       <div id="spWho"><p class="people-none">${tt('Laden…')}</p></div>
       <button type="button" class="btn" id="spGo" disabled>${tt('Vraag om mee te doen')}</button><p class="small-note">${tt('Dit is een proef. Gaat er iets mis, laat het dan weten.')}</p>`);
-    const go = s.$('#spGo'); let sel = new Set();
+    const go = s.$('#spGo'); let sel = new Set(); if (e) Weeks.ignoreDouble(s, e);
     act(s, go, async () => {
       if (!sel.size) return;
-      if (!Omgeving.env) await Omgeving.create(s.$('#spName').value.trim());
+      const name = s.$('#spName').value.trim();
+      if (!Omgeving.env) await Omgeving.create(name); else if (name !== String(Omgeving.env.name || '')) await Omgeving.rename(name);
       if (!Omgeving.env) throw new Error(Omgeving.error || tt('Geen verbinding met de server.'));
-      await ask(sel); s.close();
+      await ask(sel);
+      if (!weeks.length) return s.close();
+      go.textContent = tt('Bezig…');
+      try { await Weeks.shareOwn(s.close); } catch (err) { if (s.el.isConnected) { s.close(); await openWeeks(); } toast(oops(err)); }   // de vraag is al weg: alleen de weken nog een keer proberen
     });
-    sel = await picker(s, () => { go.disabled = !sel.size; });
+    sel = await picker(s, () => { go.disabled = !sel.size; }, who ? [who] : []); go.disabled = !sel.size;
   }
   async function ask(sel) {
     const r = await Omgeving.invite([...sel]);
@@ -109,10 +152,12 @@ const Plannen = (() => {
     act(s, s.$('#spNo'), async () => { await Omgeving.answer(id, false); refresh(); s.close(); });
   }
 
-  function openEnv() {
+  // who: iemand om erbij te vragen, vast gekozen
+  function openEnv(e, who = 0) {
     if (!Omgeving.env) return;
     const s = sheet(tt('Samen plannen'), '<div id="spBox"></div>'), box = s.$('#spBox');
-    let sel = new Set(), before = '', more = false, bin = 0;   // more: 'Nog iemand vragen' is open; bin: hoeveel er onlangs verwijderd zijn
+    if (e) Weeks.ignoreDouble(s, e);
+    let sel = new Set(who ? [who] : []), before = '', more = !!who, bin = 0;   // more: 'Nog iemand vragen' is open; bin: hoeveel er onlangs verwijderd zijn
     const draw = () => {
       const env = Omgeving.env; if (!env || !s.el.isConnected) return;
       const key = JSON.stringify([env.name, env.members, env.owner, Omgeving.error, Omgeving.off, more, bin]); if (key === before) return;
@@ -125,7 +170,7 @@ const Plannen = (() => {
         ${!owner && first ? `<p class="small-note">${tt('{n} kan iemand erbij vragen of weghalen.', { n: esc(first.name) })}</p>` : owner && full ? `<p class="small-note">${tt('Je kunt met hooguit 6 mensen samen plannen.')}</p>` : ''}
         ${owner && !full && !pick ? `<button type="button" class="btn ghost" id="spMore">${ICONS.plus} ${tt('Nog iemand vragen')}</button>` : ''}
         ${pick ? `<div id="spWho"><p class="people-none">${tt('Laden…')}</p></div><button type="button" class="btn" id="spGo" disabled>${tt('Vraag om mee te doen')}</button>` : ''}
-        ${Omgeving.off ? `<p class="acc-sheet-text warn">${tt('Staat even uit')}</p>` : ''}${Omgeving.error ? `<p class="acc-sheet-text warn">${tt('Nog niet alles is verstuurd')}: ${esc(Omgeving.error)}</p>` : ''}${HOW()}
+        ${Omgeving.off ? `<p class="acc-sheet-text warn">${tt('Staat even uit')}</p>` : ''}${Omgeving.error ? `<p class="acc-sheet-text warn">${tt('Nog niet alles is verstuurd')}: ${esc(Omgeving.error)}</p>` : ''}${HOW(tt('Lopende en komende weken die nog alleen van jou zijn, deel je via het deelmenu van een week.'))}
         ${bin ? `<button type="button" class="sp-bin" id="spBin"><span>${tt('Onlangs verwijderd')}</span><b>${bin}</b><span class="mm-go" aria-hidden="true">›</span></button>` : ''}
         <button type="button" class="btn ghost" id="spStop">${tt('Stoppen met samen plannen')}</button>`;
       const name = s.$('#spName'), save = s.$('#spSave');
@@ -193,19 +238,23 @@ const Plannen = (() => {
     try { await Omgeving.restore(id); await loadRecipes(); await Menus.remote(); toast(isMenu(id) ? tt('Het menu is terug') : tt('De week is terug')); } catch (e) { toast(oops(e)); }
   }
   /* Een week of menu van jezelf voortaan samen, of andersom. Eerst staat de nieuwe er, dan pas gaat de oude weg. Geeft de nieuwe.
-     edit: wat er meteen aan verandert (record → record) */
-  async function move(id, shared, newId, edit = x => x) {
+     edit: wat er meteen aan verandert (record → record); last: voert de laatste stap uit, bijvoorbeeld in de wachtrij van wijzigingen */
+  async function move(id, shared, newId, edit = x => x, last = fn => fn()) {
     const offline = () => tt('Dit kan alleen met internet. Probeer het straks opnieuw.');
     if (!await Omgeving.fresh()) throw new Error((navigator.onLine !== false && Omgeving.error) || offline());   // eerst alles van de ander binnen: na het omzetten is het bij de server echt weg
     const now = await DB.get(id); if (!now || now.deleted) throw new Error(isMenu(id) || now?.type === 'menu' ? tt('Dit menu is op een ander toestel verwijderd') : tt('Deze week is op een ander toestel verwijderd'));
-    const { om, draft, fromUser, updatedAt, ...rest } = JSON.parse(JSON.stringify(edit(now)));
-    const x = { ...rest, id: newId };
+    const copyOf = r => { const { om, draft, fromUser, updatedAt, ...rest } = JSON.parse(JSON.stringify(edit(r))); return { ...rest, id: newId }; };
+    const x = copyOf(now), was = JSON.stringify(now);
     if (!shared) await Omgeving.own(x);
     await DB.put(x);
     if (shared) {
       await Omgeving.sync();
       if (!(await DB.get(x.id))?.om?.rev) { const why = Omgeving.error; await Omgeving.drop(x.id, { priv: true }); throw new Error(why || offline()); }   // niet aangekomen: dan blijft het van jezelf
-      await DB.remove(id);
+      await last(async () => {   // versturen kan even duren: wat je intussen nog aan de oude veranderde, gaat ook mee
+        const late = await DB.get(id);
+        if (late && !late.deleted && JSON.stringify(late) !== was) await Omgeving.putFrom(copyOf(late), JSON.parse(JSON.stringify(x)));
+        await DB.remove(id);
+      });
     } else { await Omgeving.drop(id, { priv: true }); Omgeving.sync(); }
     return x;
   }
@@ -216,5 +265,5 @@ const Plannen = (() => {
     toast(by ? tt('{n} heeft je weggehaald bij {t}. Je houdt een eigen kopie van alle weken en diners.', { n: by, t: nameOf(was) }) : tt('Je plant niet meer samen. Je houdt een eigen kopie van alle weken en diners.'));
   };
 
-  return { nameOf, nameById, isShared, borrowed, plan, mayMove, move, tag, slotHtml, topHtml, bind, refresh, bannerHtml, openEnv, openStart, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
+  return { nameOf, nameById, isShared, borrowed, plan, mayMove, move, tag, slotHtml, topHtml, bind, bindHouse, refresh, bannerHtml, openEnv, openStart, weekRow, openWeeks, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
 })();

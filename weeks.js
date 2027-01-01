@@ -37,8 +37,9 @@ const Weeks = (() => {
   // Eén wijziging tegelijk, en altijd op de nieuwste versie uit de opslag: wat een ander toestel intussen veranderde, blijft staan.
   // Is alles bewaard, dan komt die nieuwste versie ook op het scherm.
   let queue = Promise.resolve(), pending = 0;
+  const moved = new Map();   // net samen geworden: oud nummer → nieuw nummer, voor wat er nog op het oude scherm gebeurt
   const change = (w, fn) => { pending++; return (queue = queue.then(async () => {
-    const now = await DB.get(w.id);
+    const now = await DB.get(moved.get(w.id) || w.id);
     if (!now || now.deleted) return null;   // op een ander toestel verwijderd: niet terugzetten
     const x = clean(now); fn(x); await DB.put(x); return x;
   }).then(x => { pending--; if (!x) gone(w); else if (!pending) show(x); return x; }, err => { pending--; toast(err.message); })); };
@@ -181,9 +182,20 @@ const Weeks = (() => {
   // Een week van jezelf voortaan samen, of andersom. Geeft het nieuwe nummer.
   async function move(w, shared, start) {
     await queue;
-    const x = await Plannen.move(w.id, shared, shared ? Omgeving.W + Omgeving.newId() : PRE + uid(), now => ({ ...clean(now), start }));
+    const to = shared ? Omgeving.W + Omgeving.newId() : PRE + uid(), x = await Plannen.move(w.id, shared, to, now => ({ ...clean(now), start }),
+      fn => { const p = queue.then(async () => { await fn(); if (shared) moved.set(w.id, to); }); queue = p.catch(() => {}); return p; });
     for (const T of [MenuTicks, MenuSteps]) w.days.forEach(d => T.rename(tickKey(w, d), tickKey(x, d)));   // vinkjes gaan mee
     await all(); return x.id;
+  }
+
+  // Je eigen weken die nog niet voorbij zijn, ook de lopende
+  const own = async () => (await all()).filter(w => !Plannen.isShared(w) && endOf(w) >= today()).sort((a, b) => a.start.localeCompare(b.start));
+  // Die allemaal voortaan samen. De week op het scherm komt als laatste: dan blijft die tot het eind staan. ready: net voor het naar de nieuwe week gaan.
+  async function shareOwn(ready) {
+    await queue;
+    const seen = open && onScreen(open.w) ? open.w.id : null, l = await own(); l.sort((a, b) => (a.id === seen) - (b.id === seen));
+    for (const w of l) { const id = await move(w, true, w.start); if (onScreen({ id: w.id })) { ready(); location.hash = hashOf(id); } }   // ook als je intussen een andere week opende
+    ready(); if (/^#\/menus/.test(location.hash)) route();   // intussen ergens anders heen gegaan: daar blijven
   }
 
   /* ---------- Vul lege dagen: een voorstel uit je eigen hoofdgerechten; pas na akkoord in de week ---------- */
@@ -668,13 +680,23 @@ const Weeks = (() => {
     const on = date => { for (const w of weeks) { const i = w.days.findIndex((d, k) => addDays(w.start, k) === date); if (i >= 0 && entries(w.days[i]).length) return { w, i, es: entries(w.days[i]) }; } return null; };
     return { now: on(today()), next: on(addDays(today(), 1)) };
   }
+  // Vandaag ingeklapt tot één regel; per toestel onthouden
+  const TODAY_SHUT = 'ricetta-vandaag-dicht', todayShut = () => { try { return localStorage.getItem(TODAY_SHUT) === '1'; } catch { return false; } };
   function todayHtml(weeks) {
     const { now, next } = todayOf(weeks); if (!now) return '';
+    const t = now.es.map(e => esc(e.title)).join(' + '), cook = now.es.some(e => e.r), fold = `<button type="button" class="wk-tfold" data-tfold aria-expanded="${!todayShut()}" aria-label="${todayShut() ? tt('Uitklappen') : tt('Inklappen')}">`;
+    if (todayShut()) return `<section class="wk-today shut" aria-label="${tt('Vandaag eten we')}">${fold.replace(/ aria-label="[^"]*"/, '')}<span><small>${tt('Vandaag:')}</small> <b>${t}</b></span>${ICONS.chevron}</button>${cook ? `<button type="button" class="icon-btn wk-hat" data-tcook aria-label="${tt('Start koken')}" title="${tt('Start koken')}">${ICONS.cook}</button>` : ''}</section>`;
     return `<section class="wk-today" aria-label="${tt('Vandaag eten we')}"><a href="${hashOf(now.w.id)}" class="wk-tl"><span class="wk-tph">${now.es.slice(0, 3).map(e => `<img src="${esc(e.img)}" alt="">`).join('')}</span>
-      <span class="wk-tk"><small>${tt('Vandaag eten we')}</small><span>${ICONS.people} ${now.w.days[now.i].persons}</span></span><b>${now.es.map(e => esc(e.title)).join(' + ')}</b></a>
-      <div class="wk-tf">${next ? `<span>${tt('Morgen: {t}', { t: esc(next.es.map(e => e.title).join(' + ')) })}</span>` : '<span></span>'}${now.es.some(e => e.r) ? `<button type="button" class="btn" data-tcook>${ICONS.cook} ${tt('Start koken')}</button>` : ''}</div></section>`;
+      <span class="wk-tk"><small>${tt('Vandaag eten we')}</small><span>${ICONS.people} ${now.w.days[now.i].persons}</span></span><b>${t}</b></a>${fold}${ICONS.chevron}</button>
+      <div class="wk-tf">${next ? `<span>${tt('Morgen: {t}', { t: esc(next.es.map(e => e.title).join(' + ')) })}</span>` : '<span></span>'}${cook ? `<button type="button" class="btn" data-tcook>${ICONS.cook} ${tt('Start koken')}</button>` : ''}</div></section>`;
   }
-  function bindToday(view, weeks) { const b = view.querySelector('[data-tcook]'), { now } = todayOf(weeks); if (b && now) b.onclick = () => startCook(now.w, now.i); }
+  function bindToday(view, weeks) {
+    const b = view.querySelector('[data-tcook]'), f = view.querySelector('[data-tfold]'), { now } = todayOf(weeks); if (b && now) b.onclick = () => startCook(now.w, now.i);
+    if (f) f.onclick = e => {
+      try { if (todayShut()) localStorage.removeItem(TODAY_SHUT); else localStorage.setItem(TODAY_SHUT, '1'); } catch { return; }
+      guard(e); f.closest('.wk-today').outerHTML = todayHtml(weeks); bindToday(view, weeks); view.querySelector('[data-tfold]')?.focus({ preventScroll: true });
+    };
+  }
 
   /* ---------- Week delen: als tekst, foto of pdf ---------- */
   const asText = w => { const l = w.days.map((d, i) => { const es = entries(d); return es.length ? `${dayName(w, i)} (${tn(d.persons, '{n} persoon', '{n} personen')}): ${es.map(e => e.title).join(' + ')}` : ''; }).filter(Boolean);
@@ -691,6 +713,8 @@ const Weeks = (() => {
         ${opt('wsCopy', ICONS.copy, tt('Kopieer tekst'))}
         ${navigator.share ? opt('wsMore', ICONS.share, tt('Meer')) : ''}</div></div>`, tt('{t} delen', { t: name }));
     s.el.querySelector('.sheet').classList.add('share-menu'); sheetDrag(s); closeOnLeave(s); ignoreDouble(s, e);
+    const row = loggedIn() && Plannen.weekRow();
+    if (row) { s.$('.share-other').insertAdjacentHTML('beforebegin', row); s.$('#wsAll').onclick = x => { s.close(); Plannen.openWeeks(x); }; }
     if (loggedIn()) bindSendBox(s, async (to, message) => Sync.call('send_week', { to, message, ...await packWeek(w) }));
     const y = toDate(endOf(w)).getFullYear(), body = s.$('#pdfBody'), from = Sync.status().user?.name || '';
     const data = () => ({ title: name, sub: `${range(w.start)} ${y}`, days: w.days.map((d, i) => { const t = toDate(addDays(w.start, i));
@@ -810,5 +834,5 @@ const Weeks = (() => {
     location.hash = `#/r/${encodeURIComponent(id)}`;
   }
 
-  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, openShare, remote, closeOnLeave, ignoreDouble, isOpen: id => onScreen({ id }), holding: () => hold };
+  return { all, isWeek, asItem, allEntries, title, range, weekNo, nextStart, usualPersons, openDate, mainHtml, viewMode, hashOf, stackHtml, bind, renderReceived, receivedTitle, todayHtml, bindToday, openShare, own, shareOwn, remote, closeOnLeave, ignoreDouble, isOpen: id => onScreen({ id }), holding: () => hold };
 })();

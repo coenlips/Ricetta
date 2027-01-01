@@ -354,7 +354,7 @@ test('tabblad Brigade: iedereen staat erop, met en zonder recepten, en wie met i
   // een kookboek openen en weer terug
   await iedereen.nth(0).locator('.bk-strip').click();
   await expect.poll(() => hash(page)).toBe('#/kookboek/3');
-  await page.click('.bk-crumb [data-back]');
+  await page.click('.bk-name [data-back]');
   await expect(mijn).toHaveCount(1);
   expect(errors).toEqual([]);
 });
@@ -455,7 +455,7 @@ test('terug uit een kookboek op iPhone: op dezelfde plek in de lijst', async ({ 
   await page.waitForTimeout(200);
   await page.evaluate(() => { location.hash = '#/kookboek/38'; });
   await expect(page.locator('.book-page h1')).toHaveText('Lid 8');
-  await page.click('.bk-crumb [data-back]');
+  await page.click('.bk-name [data-back]');
   await expect(page.locator('.my-people > li')).toHaveCount(15);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(800);
@@ -611,14 +611,14 @@ test('oudere api.php: het vinkje Ook iedereen in Ricetta staat nooit uit terwijl
 
 /* ---------- Connectie verbreken op de pagina van een brigadelid (v1.95.1) ---------- */
 
-test('verbroken schakel staat rechts op de regel van het kruimelpad en haalt diegene uit je brigade', async ({ page }) => {
+test('verbroken schakel staat rechts naast 'Le ricette di' en haalt diegene uit je brigade', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
   await open(page);
   await page.click('.my-people a');
-  const knop = page.locator('.bk-crumb [data-gone="3"]');
+  const knop = page.locator('.bk-top [data-gone="3"]');
   await expect(knop).toBeVisible();
-  const [k, h] = [await knop.boundingBox(), await page.locator('.bk-crumb .crumb-back').boundingBox()];
+  const [k, h] = [await knop.boundingBox(), await page.locator('.bk-top .mm-kick').boundingBox()];
   expect(k.width).toBeGreaterThanOrEqual(44); expect(k.height).toBeGreaterThanOrEqual(44);
   expect(k.x).toBeGreaterThanOrEqual(h.x + h.width - 1);
   expect(Math.abs(k.y + k.height / 2 - h.y - h.height / 2)).toBeLessThan(4);

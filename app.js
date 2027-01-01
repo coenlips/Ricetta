@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.96.2 · 1 januari 2027';
+const APP_VERSION = '1.96.3 · 1 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -5772,8 +5772,8 @@ function showBook(ownerId, d, head, filtersOpen) {
         ? `<button class="chip chip-diet${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${dietBadge(l, { tip: false })}</button>`
         : `<button class="chip${f.filter === k ? ' on' : ''}" data-bfilter="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
     </div></div>
-    ${root === view ? `<div class="crumb-row crumb-top bk-crumb">${crumbHtml(tt('Brigade'))}<span class="crumb-acts">${acts}</span></div>` : ''}
-    ${split ? `<div class="mm-head bk-head"><div class="mm-ht"><div class="mm-kick">${tt('Le Ricette di')}</div><h1>${esc(d.owner.name)}</h1>
+    ${split ? `<div class="mm-head bk-head"><div class="mm-ht">${root === view ? `<div class="bk-top"><div class="mm-kick">${tt('Le Ricette di')}</div><span class="crumb-acts">${acts}</span></div>
+      <div class="bk-name"><button type="button" class="icon-btn" data-back aria-label="${tt('Terug')}: ${tt('Brigade')}" title="${tt('Terug')}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>${esc(d.owner.name)}</h1></div>` : `<div class="mm-kick">${tt('Le Ricette di')}</div><h1>${esc(d.owner.name)}</h1>`}
       <p>${tn(nAll, '{n} recept', '{n} recepten')}${nNew ? ` · <span class="bk-new">${tt('{n} nieuw deze week', { n: nNew })}</span>` : ''}</p></div>${root === view ? '' : `<div class="mm-acts">${acts}</div>`}</div>` : ''}
     ${split ? '' : `<div class="book-flag"><div class="acc-flag"><span><small>${tt('Le Ricette di')}</small>${esc(d.owner.name)}</span></div></div>`}
     <ul class="cards book-cards" id="bookCards"></ul>

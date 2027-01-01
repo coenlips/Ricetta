@@ -298,9 +298,9 @@ test('al je weken samen: na een nee blijft de rij staan en vraag je iemand ander
 test('huisje bij een brigadelid: beginnen met diegene, daarna is het huisje zonder plusje', async ({ browser }) => {
   const [a, b, bram] = await twee(browser); await recept(b, 'rb', 'Soep');
   await expect(a.locator('.mm-filter [data-spstart]')).toBeVisible(); await foto(a, 'huis-menus');
-  await a.evaluate(id => { location.hash = '#/kookboek/' + id; }, bram.id); const huis = a.locator('.bk-crumb [data-sphouse]'); await expect(huis).toBeVisible(); await foto(a, 'huis-1');
-  const [k, h] = [await a.locator('.bk-crumb [data-gone]').boundingBox(), await huis.boundingBox()]; expect(h.x).toBeGreaterThanOrEqual(k.x + k.width - 1); expect(Math.abs(h.y - k.y)).toBeLessThan(2);
-  const lijn = b => b.locator('svg').evaluate(s => [s.getBoundingClientRect().width, getComputedStyle(s).strokeWidth]); expect(await lijn(huis)).toEqual(await lijn(a.locator('.bk-crumb [data-gone]')));   // even groot en even dik
+  await a.evaluate(id => { location.hash = '#/kookboek/' + id; }, bram.id); const huis = a.locator('.bk-top [data-sphouse]'); await expect(huis).toBeVisible(); await foto(a, 'huis-1');
+  const [k, h] = [await a.locator('.bk-top [data-gone]').boundingBox(), await huis.boundingBox()]; expect(h.x).toBeGreaterThanOrEqual(k.x + k.width - 1); expect(Math.abs(h.y - k.y)).toBeLessThan(2);
+  const lijn = b => b.locator('svg').evaluate(s => [s.getBoundingClientRect().width, getComputedStyle(s).strokeWidth]); expect(await lijn(huis)).toEqual(await lijn(a.locator('.bk-top [data-gone]')));   // even groot en even dik
   await huis.click(); await expect(a.locator('#spWho .ppl.on')).toHaveText(met(bram.user.name)); await expect(a.locator('#spGo')).toBeEnabled(); await a.waitForTimeout(450); await foto(a, 'huis-2'); await a.locator('#spGo').click(); await expect(a.locator('.sheet')).toHaveCount(0);
   await expect(huis).toHaveAccessibleName('Samen plannen: nog geen antwoord'); await sync(b); await b.evaluate(() => Omgeving.answer(Omgeving.invited[0].id, true)); await sync(a); await expect(huis).toHaveAccessibleName('Jullie plannen samen');
   await huis.click(); await expect(a.locator('#spStop')).toBeVisible();

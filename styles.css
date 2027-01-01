@@ -2711,9 +2711,6 @@ a.bk-strip:active { opacity: .85; }
   .bk-main .list-head.closed { padding-bottom: 14px !important; }
 }
 /* iPhone en iPad staand: kruimelpad '‹ Gedeeld' boven Le Ricette di */
-.bk-crumb { margin: 4px 0 0; }
-.bk-crumb + .bk-head { padding-top: 6px; }
-@media (min-width: 700px) and (max-width: 899.98px) { body[data-page=book] .bk-crumb { margin-left: var(--gutter-l); margin-right: var(--gutter-r); padding-top: 14px; } body[data-page=book] .bk-crumb + .bk-head { padding-top: 6px; } }
 /* Gedeeld naast de strook: de foto van het uitgelichte recept vult de gouden lijst helemaal (ook als de tekst ernaast hoger is) */
 @media (min-width: 1000px) {
 .bk-main .mag-hero { container-type: inline-size; }
@@ -4231,10 +4228,17 @@ body.ms-busy #view { opacity: .6; }
 .sp-topbtn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin: -3px -8px 0 0; color: var(--accent); }
 .sp-topbtn > svg { width: 27px; height: 27px; stroke-width: 1.7; }
 :is(.crumb-acts, .bk-head .mm-acts) :is([data-gone], [data-sphouse]) svg { width: 25px; height: 25px; stroke-width: 1.8; }   /* even groot en even dik */
-.bk-crumb .icon-btn, .bk-head .mm-acts .icon-btn { width: 44px; height: 44px; color: var(--accent); }
-.bk-crumb .crumb-acts { margin-right: -10px; }
+.bk-top .icon-btn, .bk-head .mm-acts .icon-btn { width: 44px; height: 44px; color: var(--accent); }
 .bk-head .mm-acts { align-self: flex-end; }
-.bk-head .busy, .bk-crumb .busy { opacity: .4; }
+.bk-head .busy { opacity: .4; }
+/* Eigen pagina (iPhone, iPad staand): de knoppen naast 'Le ricette di', het pijltje terug voor de naam */
+.bk-head:has(> .mm-ht > .bk-top) { padding-top: 6px; }
+.bk-top { display: flex; align-items: center; justify-content: space-between; margin: -8px 0 -6px; min-height: 30px; }
+.bk-top .crumb-acts { margin-right: -10px; }
+.bk-name { display: flex; align-items: flex-start; }
+.bk-name h1 { flex: 1; min-width: 0; }
+.bk-name .icon-btn { flex: none; width: 44px; height: 44px; margin: 2px -4px 0 -15px; }
+@media (min-width: 700px) { .bk-name .icon-btn { margin-top: 10px; } }
 
 /* Vandaag inklappen tot één regel */
 .wk-today { position: relative; }

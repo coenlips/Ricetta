@@ -5697,7 +5697,7 @@ async function renderBooksSplit(ownerId) {
   head(tt('Brigade'));
   bookInfoOpen = false;
   const title = () => `<div class="bk-title"><h2 class="page-title">${tt('Keukenbrigade')}</h2>
-      <button type="button" class="bk-info" aria-expanded="${bookInfoOpen}" aria-controls="bkIntro" aria-label="${tt('Uitleg over je keukenbrigade')}"><i aria-hidden="true">i</i></button></div>
+      <button type="button" class="bk-info" aria-expanded="${bookInfoOpen}" aria-controls="bkIntro" aria-label="${tt('Uitleg over je keukenbrigade')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.8"/><path d="M12 10.75v6.5"/><circle class="dot" cx="12" cy="7" r="1.25"/></svg></button></div>
     <p class="bk-intro" id="bkIntro"${bookInfoOpen ? '' : ' hidden'}>${tt('Met wie jij kookt, en welke recepten er met je gedeeld zijn.')}</p>`;
   // iPhone en iPad staand: alles onder elkaar, een kookboek opent als eigen pagina
   if (!BOOK_SPLIT.matches) {

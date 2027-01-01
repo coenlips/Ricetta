@@ -1847,4 +1847,5 @@ const I18N_EN = {
   "Nodig uit voor je brigade": "Invite to your brigade",
   "Je keukenbrigade is het team met wie jij kookt: pas als jullie allebei ja zeggen, kun je samen delen en plannen.": "Your kitchen brigade is the team you cook with: only once you've both said yes can you share and plan together.",
   "Deze uitnodiging is er niet meer.": "This invitation is no longer there.",
+  "Haal je iemand uit je brigade met wie je nog samen plant of een boodschappenlijst deelt, dan kies je of je daar ook mee stopt.": "If you take someone out of your brigade while you still plan together or share a shopping list, you choose whether to stop that too.",
 };

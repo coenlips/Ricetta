@@ -3446,6 +3446,7 @@ const CHANGELOG = [
     'Nieuw: je <b>keukenbrigade</b>, het team met wie jij kookt. Nodig iemand uit met een link, een code of een e-mailadres. Zegt de ander ja, dan kunnen jullie elkaar recepten sturen en samen plannen. Je vindt het bij Instellingen → Toevoegen & delen.',
     'Wie je al kende in Ricetta, hoort vanzelf bij je brigade. Een link of code werkt voortaan voor één persoon.',
     'Je kiest zelf of je bij een nieuwe uitnodiging een mail krijgt, een melding op je toestel, allebei of niets.',
+    'Haal je iemand uit je brigade met wie je nog samen plant of een boodschappenlijst deelt, dan kies je of je daar ook mee stopt.',
   ] }] },
   { v: '1.91.0', date: '31 december 2026', sections: [{ items: [
     'Samen plannen (proef): plan met meer mensen samen (hooguit 6), haal een verwijderde week of verwijderd diner tot 30 dagen later terug, en kies ook recepten van anderen die in jullie weken of diners staan.',

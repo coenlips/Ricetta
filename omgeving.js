@@ -426,6 +426,7 @@ const Omgeving = (() => {
   const waiting = async () => { let n = 0; for (const r of docs(await everything())) if (r.om.wait || await dirty(r)) n++; return n; };
   async function leave() {
     await sync();
+    if (!env) return;   // intussen al gestopt of weggehaald: de eigen kopie is er al
     if (error || await waiting()) throw new Error(error || tt('Nog niet alles is verstuurd. Probeer het zo opnieuw.'));
     if (!await Sync.syncFresh()) throw new Error(tt('Geen verbinding met de server.'));
     await call('omg_leave', { id: env.id });

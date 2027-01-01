@@ -51,7 +51,7 @@ const Connecties = (() => {
   async function remove(p, btn) {
     btn.textContent = tt('Bezig…');   // eerst kijken wat jullie nog samen gebruiken; dat kan even duren
     const what = await Shopping.together(p.id), vars = { name: p.name };
-    if (!btn.isConnected) return false;   // intussen weggegaan: dan niets meer vragen
+    if (!$('#conBox')) return false;   // intussen weggegaan: dan niets meer vragen
     btn.textContent = tt('Weghalen');
     const text = tt('Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld. Links en codes die je eerder stuurde, vervallen.');
     if (!what.plan && !what.lists.length) {

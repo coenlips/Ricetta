@@ -181,12 +181,12 @@ const Menus = (() => {
         const imgs = es.slice(0, 3).map(e => e.img);
         for (let i = 0; imgs.length < 3; i++) imgs.push(`images/placeholders/p${(hashStr(x.id) + i) % 8 + 1}.svg`);
         return withShare(x, n, title, `<a class="mm-big${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}"><div class="mm-mos">${imgs.map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
-          <span class="mm-cal" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}</b></span></div><div class="mm-bd"><span class="mm-tag">${tt('Weekplanning')}</span><b>${esc(title)}</b>${Plannen.tag(x.week)}</div>
+          <span class="mm-cal" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}</b></span></div><div class="mm-bd"><span class="mm-tag">${tt('Weekplanning')}</span><b>${Plannen.mark(x.week)}${esc(title)}</b></div>
           <div class="mm-ft"><span>${esc(weekInfo(x))}</span><span class="mm-ftn">${count}</span></div></a>`);
       }
       const on = x.id === selId;
       return `<a class="mm-item mm-week${on ? ' on' : ''}${isPast(x) ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
-        <span class="mm-dt" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}–${b.getDate()}</b><small>${tt('7 dagen')}</small></span><div class="mm-mid"><b>${esc(title)}</b><small>${esc(weekInfo(x))}</small>${Plannen.tag(x.week)}
+        <span class="mm-dt" aria-hidden="true"><i>${mon}</i><b>${a.getDate()}–${b.getDate()}</b><small>${tt('7 dagen')}</small></span><div class="mm-mid"><b>${Plannen.mark(x.week)}${esc(title)}</b><small>${esc(weekInfo(x))}</small>
         <span class="mm-stack">${Weeks.stackHtml(x.week)}</span></div><span class="mm-go" aria-hidden="true">›</span></a>`;
     };
     // Ruim kaartje met een icoon om meteen te delen; de knop staat naast de link (een knop in een link mag niet)
@@ -204,7 +204,7 @@ const Menus = (() => {
       return withShare(x, n, x.title || tt('Menu'), `<a class="mm-big${d ? '' : ' nodate'}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}" data-mid="${esc(x.id)}">
         <div class="mm-mos">${coverImgs(x, 3).map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
         ${d ? `<span class="mm-cal" aria-hidden="true"><i>${esc(d.toLocaleDateString(I18N.locale, { month: 'short' }).replace('.', ''))}</i><b>${d.getDate()}</b></span>` : ''}</div>
-        <div class="mm-bd"><span class="mm-tag">${esc(tag)}</span><b>${esc(x.title || tt('Menu'))}</b>${Plannen.tag(x)}</div>
+        <div class="mm-bd"><span class="mm-tag">${esc(tag)}</span><b>${Plannen.mark(x)}${esc(x.title || tt('Menu'))}</b></div>
         <div class="mm-ft"><span>${ICONS.people} ${esc(x.persons || 0)}</span><span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span>${cd ? `<span class="mm-cd">${esc(cd)}</span>` : ''}</div></a>`); };
     const item = x => { if (x.week) return weekItem(x); if (big) return bigItem(x);
       const ds = entriesOf(x), n = ds.length, on = x.id === selId;
@@ -212,7 +212,7 @@ const Menus = (() => {
       const info = [x.date ? kind : (kind ? `${KINDS[x.kind]?.label}` : ''), x.date ? '' : tt('Nog geen datum'), tn(x.persons, '{n} persoon', '{n} personen'), x.date ? until(x.date) : ''].filter(Boolean).join(' · ');
       const dots = ds.slice(0, 5).map(d => `<img src="${esc(d.r.photo || placeholder(d.r.id))}" alt="" loading="lazy">`).join('');
       return `<a class="mm-item${on ? ' on' : ''}${x.date && x.date < t ? ' past' : ''}" href="#/menu/${encodeURIComponent(x.id)}"${on ? ' aria-current="true"' : ''} data-mid="${esc(x.id)}">
-        ${dateBox(x)}<div class="mm-mid"><b>${esc(x.title || tt('Menu'))}</b><small>${esc(info)}</small>${Plannen.tag(x)}
+        ${dateBox(x)}<div class="mm-mid"><b>${Plannen.mark(x)}${esc(x.title || tt('Menu'))}</b><small>${esc(info)}</small>
         <span class="mm-stack">${dots}<span>${n ? tn(n, '{n} gerecht', '{n} gerechten') : tt('Nog geen gerechten')}</span></span></div><span class="mm-go" aria-hidden="true">›</span></a>`; };
     // Geen komend menu: aanmoediging om er een te maken; de knop doet hetzelfde als de plusknop
     const wk = filter === 'weken';
@@ -221,7 +221,7 @@ const Menus = (() => {
       <p>${wk ? tt('Zet voor zeven dagen klaar wat je gaat eten.') : tt('Kies de gerechten per gang. Ricetta zet de boodschappen voor je klaar.')}</p>
       <button type="button" class="btn" data-new="${{ alles: 'kies', diners: 'anders', weken: 'week' }[filter]}">${wk ? tt('Week plannen') : tt('Menu maken')}</button></div>`;
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
-      <h2 class="page-title mm-title">${tt('Menu\'s en Weekplanning')}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}${Plannen.slotHtml()}
+      <h2 class="page-title mm-title">${tt("Menu's")}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}${Plannen.slotHtml()}
       <div class="mm-filter"><div class="mm-new" role="group" aria-label="${tt('Filter')}">${[['alles', tt('Alles')], ['diners', tt('Diners')], ['weken', tt('Weken')]].map(([k, l]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>${Plannen.topHtml()}</div>
       ${invite}${upcoming.length ? `<div class="mm-h">${tt('Binnenkort')}</div>${upcoming.map(item).join('')}` : ''}
         ${past.length ? `<details class="mm-past"${pastOpen ? ' open' : ''}><summary class="mm-h">${tt('Geweest')}<span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>${past.map(item).join('')}</details>` : ''}

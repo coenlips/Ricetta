@@ -198,7 +198,6 @@ const I18N_EN = {
 "De pushdienst gaf een fout ({s}).": "The push service returned an error ({s}).",
 "Recepten": "Recipes",
 "Menu's": "Menus",
-"Menu's en Weekplanning": "Menus and week plan",
 "Boodschappen": "Shopping",
 "Jouw recepten": "Your recipes",
 "Nieuw menu": "New menu",

@@ -4185,6 +4185,8 @@ body:has(.wk-proposing) > .page-fab { display: none; }   /* de knoppen Ander en 
 .sp-tag { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 4px; font: 500 13px/1.2 var(--font-label); letter-spacing: .04em; color: var(--accent); vertical-align: top; }
 .sp-tag svg { flex: none; width: 20px; height: 20px; }
 .sp-tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-mark { display: inline-block; margin-right: .28em; color: var(--accent); line-height: 0; vertical-align: -.1em; }
+.sp-mark svg { display: block; width: .95em; height: .95em; stroke-width: 1.9; }
 .wk-bar .sp-tag { margin: 0 10px 0 0; flex: 0 1 auto; min-width: 0; }
 .sp-l { display: block; margin-top: 16px; font: 500 12px var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--mustard); }
 .sp-name { margin-top: 6px; }

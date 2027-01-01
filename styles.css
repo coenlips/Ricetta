@@ -1231,11 +1231,18 @@ body.has-requests:not(.sync-problem) .settings-btn::after, body.has-connects:not
 .inv-btns .link { padding: 10px 4px; }
 .my-people li { cursor: default; }
 .st-dot[hidden] { display: none; }
-.bk-team { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin: 0 0 18px; }
-.bk-team .btn { width: auto; margin: 0; padding-inline: 11px; }
-.mm-side .bk-team .btn { white-space: nowrap; padding-inline: 8px; font-size: 14px; letter-spacing: .02em; }
-.bk-team .link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
-.con-card .opt-head:first-child { margin-top: 0; }
+.con-page .opt-head { margin: 24px 0 4px !important; }
+#conBox .con-in { margin-bottom: 4px; }
+.con-page { padding-bottom: 110px !important; }   /* ruimte onder de ronde knop */
+.con-page .people-none { max-width: 60ch; }
+.my-people li.has-book { flex-wrap: wrap; padding-bottom: 14px; }
+.my-people li b a { color: var(--accent); text-decoration: none; }
+.my-people .bk-strip { flex: 1 0 100%; box-sizing: border-box; margin-top: 0; padding-right: max(0px, 100% - 560px); -webkit-tap-highlight-color: transparent; }
+.bk-main.con-page { max-width: 720px; padding-top: 28px !important; }
+.bk-all { width: 54px; height: 54px; flex: none; border-radius: 3px; background: var(--accent-soft); display: grid; place-items: center; color: var(--accent); }
+.bk-all svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.bk-side .mm-item .st-dot { margin-left: 8px; }
+#conBox > .opt-head:first-child { margin-top: 8px !important; }
 .con-in li, .con-out li { cursor: default; }
 .con-in li { flex-wrap: wrap; }
 .con-act { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
@@ -1311,7 +1318,6 @@ body.cook .from-strip, body.cook .save-bar { display: none; }
 /* Ingang en overzicht van kookboeken */
 .chip-books { display: inline-flex; align-items: center; gap: 6px; border-style: dashed; color: var(--accent); }
 .chip-books svg { width: 16px; height: 16px; }
-.books-intro { color: var(--muted); margin: 4px 0 10px; }
 .books { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 14px; }
 .book { display: flex; align-items: center; gap: 14px; padding: 12px; background: var(--surface); outline: 3px double var(--teal); outline-offset: -6px; color: var(--text); }
 .book .covers { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; width: 84px; height: 84px; flex: none; }
@@ -2527,7 +2533,6 @@ body.has-requests:not(.sync-problem) .acc-btn::after, body.has-connects:not(.syn
 .mm-past > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 6px 2px 0; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
 .mm-past > summary::-webkit-details-marker { display: none; }
 .mm-past[open] > summary .fold-chevron { transform: rotate(180deg); }
-.mm-none { color: var(--muted); font-size: 14px; }
 .mm-invite { margin: 16px 0 10px; padding: 20px 16px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .mm-inv-ic svg { width: 44px; height: 44px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .mm-invite h3 { font: 400 27px/1.05 var(--font-title); letter-spacing: .02em; margin: 4px 0 6px; }
@@ -2648,7 +2653,7 @@ body.has-requests:not(.sync-problem) .acc-btn::after, body.has-connects:not(.syn
   .bk-main .list-head.closed { box-shadow: none; padding-top: 0 !important; }
   .bk-main .book-flag { margin: 28px 0 18px; }
   .bk-main .book-cards { margin: 0; }
-  .bk-main > .loader, .bk-side > .loader { margin-top: 40px; }
+  .bk-main > .loader { margin-top: 40px; }
 }
 @media (min-width: 900px) {
   .bk-main .bk-head { padding-top: 28px; margin-bottom: 0; }
@@ -2664,6 +2669,16 @@ body.has-requests:not(.sync-problem) .acc-btn::after, body.has-connects:not(.syn
 @media (min-width: 1380px) { .bk-main .cards.mag { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* Menu's en Gedeeld op de iPhone en iPad staand: dezelfde stijl als op de laptop, elk als eigen pagina */
 .bk-intro { color: var(--muted); font-size: 14px; margin: -4px 0 10px; }
+.bk-title { display: flex; align-items: center; gap: 2px; margin: 2px 0 12px; }
+.mm-side .bk-title .page-title { margin: 0; }
+@media (min-width: 700px) and (max-width: 899.98px) { .bk-title { margin-top: 16px; } }
+.bk-info { flex: none; width: 44px; height: 44px; margin: -8px 0; padding: 0 0 4px; display: grid; place-items: center; background: none; border: 0; color: var(--accent); cursor: pointer; }
+.bk-info svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }   /* getekend, dus op elk toestel precies in het midden */
+.bk-info path { stroke-width: 2; }
+.bk-info .dot { fill: currentColor; stroke: none; }
+.bk-info[aria-expanded=true] circle:first-child { fill: currentColor; }
+.bk-info[aria-expanded=true] path { stroke: var(--bg); }
+.bk-info[aria-expanded=true] .dot { fill: var(--bg); }
 .bk-new { color: var(--accent); font-weight: 600; }
 @media (max-width: 899.98px) {
   .mm-one .page-title { margin: 14px 0 12px; }
@@ -2683,17 +2698,11 @@ body.has-requests:not(.sync-problem) .acc-btn::after, body.has-connects:not(.syn
 @media (max-width: 699.98px) { .mm-one .page-title { margin-top: 2px; } }
 @media (min-width: 700px) and (max-width: 899.98px) { .mm-one .page-title { margin-top: 16px; } }
 /* Gedeeld op iPhone en iPad staand: per kookboek een strook met vier gerechten */
-.bk-row { display: block; padding: 12px 0 14px; color: var(--text); text-decoration: none; border-bottom: 1px dashed var(--line); -webkit-tap-highlight-color: transparent; }
-.bk-row:last-child { border-bottom: 0; }
-.bk-row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.bk-row-head b { font: 500 21px/1.15 var(--font-label); text-transform: uppercase; letter-spacing: .02em; min-width: 0; overflow-wrap: anywhere; }
-.bk-row-head small { flex: none; font-size: 13px; color: var(--muted); }
 .bk-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
 .bk-strip span { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: #ecdfca; }
 .bk-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .bk-strip span.more::after { content: attr(data-more); position: absolute; inset: 0; display: grid; place-items: center; background: rgb(30 15 8 / .55); color: #fff; font: 400 22px var(--font-title); letter-spacing: .04em; }
-.bk-row:active .bk-strip { opacity: .85; }
-.bk-row-head b { color: var(--accent); }
+a.bk-strip:active { opacity: .85; }
 .bk-side .mm-item b { color: var(--accent); }
 /* Namen van de menu's ook rood (strook op laptop en lijst op iPhone) */
 .mm-item b { color: var(--accent); }

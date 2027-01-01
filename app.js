@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.93.0 · 1 januari 2027';
+const APP_VERSION = '1.94.0 · 1 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -787,6 +787,7 @@ function setHeader({ title = 'Ricetta', back = false, close = false, lead = '', 
 /* ---------- Tabbladen: onderin op de iPhone, in de menubalk op iPad en laptop ---------- */
 const WIDE_MQ = matchMedia('(min-width: 700px)');
 const POT_PLUS = '<svg viewBox="0 0 24 24"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M3 11h18"/><path d="M6 8.5h12"/><path d="M10.5 8.5V7a1.5 1.5 0 0 1 3 0v1.5"/><path d="M3 13.5h2M19 13.5h2"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';
+const PEOPLE_PLUS = '<svg viewBox="0 0 24 24"><g transform="translate(-1 3) scale(.88)"><circle cx="9" cy="8" r="3.4"/><path d="M2.6 20.5a6.4 6.4 0 0 1 12.8 0"/><path d="M16 5.2a3.3 3.3 0 0 1 0 6M18 14.8a6.4 6.4 0 0 1 3.6 5.7"/></g><path d="M20 1.2v6M17 4.2h6"/></svg>';
 function updateTabs(page, sub) {
   // Welk tabblad aan staat; een recept uit een menu hoort bij Menu's
   const cur = ({ '': 'recepten', r: state.fromMenu ? 'menus' : 'recepten', edit: 'recepten', new: 'recepten', ontvangen: 'recepten',
@@ -811,17 +812,16 @@ function updateTabs(page, sub) {
   const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? tt('Jouw recepten') : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
   for (const el of [$('#tabbar'), $('#topTabs')]) { el.hidden = !show; if (show) el.innerHTML = html(el.id === 'topTabs'); el.style.setProperty('--tabs', tabs.length); el.style.setProperty('--tb-i', Math.max(0, tabs.findIndex(t => t[0] === cur))); el.classList.toggle('no-cur', !tabs.some(t => t[0] === cur)); }
   document.body.classList.toggle('has-tabbar', show);
-  // de plusknop alleen bij je recepten
-  // de plusknop rechtsonder: pannetje bij je recepten, stolp bij Menu's
-  const fab = (page || '') === '' ? 'recipe' : page === 'menus' || (page === 'menu' && !sub && matchMedia('(min-width: 900px)').matches) ? 'menu' : '';
+  // de plusknop rechtsonder: pannetje bij je recepten, stolp bij Menu's, poppetjes bij Brigade
+  const fab = (page || '') === '' ? 'recipe' : page === 'menus' || (page === 'menu' && !sub && matchMedia('(min-width: 900px)').matches) ? 'menu' : page === 'kookboeken' && loggedIn() ? 'brigade' : '';
   if (show && !fab) { $('#addBtn').hidden = true; document.body.classList.add('no-fab-btn'); } else document.body.classList.remove('no-fab-btn');
   const btn = $('#addBtn'), mode = fab || 'recipe';
   if (btn.dataset.mode !== mode) {
     btn.dataset.mode = mode;
-    btn.innerHTML = (mode === 'menu' ? Menus.MENU_PLUS : POT_PLUS) + `<span class="cf-label">${tt('Voeg toe')}</span>`;
-    btn.setAttribute('aria-label', mode === 'menu' ? tt('Nieuw menu') : tt('Nieuw recept'));
+    btn.innerHTML = ({ menu: Menus.MENU_PLUS, brigade: PEOPLE_PLUS }[mode] || POT_PLUS) + `<span class="cf-label">${mode === 'brigade' ? tt('Nodig uit') : tt('Voeg toe')}</span>`;
+    btn.setAttribute('aria-label', mode === 'menu' ? tt('Nieuw menu') : mode === 'brigade' ? tt('Nodig uit voor je brigade') : tt('Nieuw recept'));
   }
-  // Net op Recepten of Menu's gekomen: eerst een pil met 'Voeg toe', na 1,5 seconde of bij scrollen een rondje
+  // Net op Recepten, Menu's of Brigade gekomen: eerst een pil met tekst, na 1,5 seconde of bij scrollen een rondje
   const fabKey = show && fab ? fab : '';
   if (fabKey !== addFabKey) {
     addFabKey = fabKey;
@@ -942,14 +942,18 @@ $('#backBtn').addEventListener('click', () => {
   if (page === 'kookboek' && parts[3]) { location.hash = `#/kookboek/${parts[2]}`; return; }
   if (page === 'kookboek') { location.hash = '#/kookboeken'; return; }
   if (page === 'kookboeken' || page === 'ontvangen') { location.hash = '#/'; return; }
-  if (brigadeBack()) { location.hash = brigadeBack(); return; }
     if (page === 'settings' && parts[3]) { location.hash = `#/settings/${parts[2]}`; return; }
   if (page === 'settings' && parts[2] && !matchMedia('(min-width: 700px)').matches) { location.hash = '#/settings'; return; }
   if (page === 'settings') { location.hash = state.settingsFrom || '#/'; return; }   // naar het scherm waar je vandaan kwam
   if (page === 'r' || !state.navigated) location.hash = '#/';
   else history.back();
 });
-$('#addBtn').addEventListener('click', e => e.currentTarget.dataset.mode === 'menu' ? Menus.openNew(e) : Importer.openSheet());
+$('#addBtn').addEventListener('click', e => {
+  const mode = e.currentTarget.dataset.mode;
+  if (mode === 'menu') Menus.openNew(e);
+  else if (mode === 'brigade') openInviteSheet(null, Connecties.reload, e);   // uitnodigen, of zelf een code invullen
+  else Importer.openSheet();
+});
 
 /* ---------- Lijst ---------- */
 
@@ -2770,8 +2774,6 @@ function stNav(active) {
     right: g.k === 'delen' ? `<span class="st-dot" data-connects${g.n ? '' : ' hidden'}>${g.n || ''}</span><span class="st-chev">${ST_ICONS.next}</span>` : g.n ? `<span class="st-dot">${g.n}</span>` : undefined })).join('')}</ul>`;
 }
 const stHead = (icon, t, intro = '') => `<div class="st-h">${icon ? `<span class="st-h-ic">${icon}</span>` : ''}<h2>${t}</h2></div>${intro ? `<p class="st-intro">${intro}</p>` : ''}`;
-// Mijn brigade geopend vanaf het tabblad Brigade: terug gaat dan ook daarheen
-const brigadeBack = () => location.hash === Connecties.PAGE && /^#\/kookboek/.test(state.settingsFrom || '') ? state.settingsFrom : '';
 const stCrumb = (g, t) => `<p class="st-crumb"><a href="#/settings/${g.k}">${g.t}</a> › ${t}</p>`;
 
 // Inhoud per groep (en onderdeel). Geeft html terug; bind() hangt de knoppen eraan.
@@ -2787,8 +2789,6 @@ function stPage(k, sub) {
       `<li><label class="st-row"><span class="st-ic">${ST_ICONS.import}</span><span class="st-tx">${tt('<b>Back-up importeren</b>')}<small>${tt('Recepten uit een back-upbestand terugzetten')}</small></span><span class="st-right"><span class="st-chev">${ST_ICONS.next}</span></span><input type="file" accept="application/json,.json" id="importInput" hidden></label></li>`,
     ], 'Back-up als bestand')}
     <p class="small-note st-note">${tt('Ben je ingelogd, dan worden je recepten ook al automatisch online bewaard.')}</p>`;
-  if (k === 'delen' && sub === 'connecties') return `${brigadeBack() ? `<p class="st-crumb"><a href="${esc(brigadeBack())}">${tt('Brigade')}</a> › ${tt('Mijn brigade')}</p>` : stCrumb(g, tt('Mijn brigade'))}${stHead('', tt('Keukenbrigade'))}
-    ${sync.state === 'on' ? Connecties.pageHtml() : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}`;
   if (k === 'delen' && !sub) return `${stHead(ICONS.shared, tt('Toevoegen & delen'))}
     ${stList([stRow({ icon: ICONS.share, t: tt('iPhone-opdracht'), sub: tt('Recepten toevoegen vanuit Safari en Chrome'), href: '#/settings/delen/opdracht' })], tt('Toevoegen'))}
     <h3 class="st-sec">${tt('Delen')}</h3>
@@ -2905,8 +2905,22 @@ function stPage(k, sub) {
   return '';
 }
 
+// Schakelaars voor meldingen op dit toestel (Instellingen en het tabblad Brigade)
+function bindPushToggles() {
+  view.querySelectorAll('.push-toggle').forEach(t => t.onchange = async () => {
+    const on = t.checked; t.disabled = true;
+    try {
+      await Push.set(t.dataset.kind, on);
+      if (on && t.dataset.kind === 'timer') Timers.resync();
+      if (on && t.dataset.kind === 'shop') { await AppBadge.enable(true); const b = $('#badgeToggle'); if (b) b.checked = AppBadge.on(); }
+      toast(on ? tt('Meldingen staan aan op dit toestel') : tt('Meldingen staan uit op dit toestel'));
+    } catch (e) { t.checked = !on; toast(/Onbekende actie/.test(e.message) ? tt('De server moet nog worden bijgewerkt (nieuwe api.php).') : e.message); }
+    t.disabled = false;
+  });
+}
 function renderSettings(k = '', sub = '') {
   const groups = stGroups();
+  if (k === 'delen' && sub === 'connecties') { location.replace(Connecties.PAGE); return; }   // oud adres, ook van meldingen: nu het tabblad Brigade
   if (k === 'import') { location.replace(`#/settings/delen${sub ? '/' + sub : ''}`); return; }   // oude adressen
   if (k && k !== 'nieuw' && !groups.some(g => g.k === k)) { location.replace('#/settings'); return; }
   const wide = matchMedia('(min-width: 700px)').matches;
@@ -2942,7 +2956,6 @@ function renderSettings(k = '', sub = '') {
   if ($('#fbAdmin')) drawFeedbackAdmin();
   if ($('#usersHost')) renderUsers($('#usersHost'));
   if ($('#shareSettings')) bindShareSettings();
-  if ($('#conBox')) Connecties.bindPage();
   if ($('#delenCode')) $('#delenCode').onclick = () => openInviteCodeSheet(() => { location.hash = Connecties.PAGE; });
   if ($('#exportBtn')) $('#exportBtn').onclick = exportBackup;
   if ($('#importInput')) $('#importInput').onchange = e => importBackup(e.target.files[0]);
@@ -2956,16 +2969,7 @@ function renderSettings(k = '', sub = '') {
     Timers.setMode(b.dataset.tmode);
     view.querySelectorAll('[data-tmode]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
   });
-  view.querySelectorAll('.push-toggle').forEach(t => t.onchange = async () => {
-    const on = t.checked; t.disabled = true;
-    try {
-      await Push.set(t.dataset.kind, on);
-      if (on && t.dataset.kind === 'timer') Timers.resync();
-      if (on && t.dataset.kind === 'shop') { await AppBadge.enable(true); const b = $('#badgeToggle'); if (b) b.checked = AppBadge.on(); }
-      toast(on ? tt('Meldingen staan aan op dit toestel') : tt('Meldingen staan uit op dit toestel'));
-    } catch (e) { t.checked = !on; toast(/Onbekende actie/.test(e.message) ? tt('De server moet nog worden bijgewerkt (nieuwe api.php).') : e.message); }
-    t.disabled = false;
-  });
+  bindPushToggles();
   if ($('#pushTest')) $('#pushTest').onclick = async () => { try { await Push.test(); toast(tt('Testmelding verstuurd')); } catch (e) { toast(e.message); } };
   if ($('#animToggle')) $('#animToggle').onchange = e => { Anim.set(e.target.checked); toast(e.target.checked ? tt('Animaties staan aan') : tt('Animaties staan uit')); };
   if ($('#nutriToggle')) $('#nutriToggle').onchange = async e => {
@@ -3445,6 +3449,9 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.94.0', date: '1 januari 2027', sections: [{ items: [
+    'Alles van je keukenbrigade staat nu op het tabblad <b>Brigade</b>: wie erbij hoort, wat ze met je delen, uitnodigen en weghalen.',
+  ] }] },
   { v: '1.93.0', date: '1 januari 2027', sections: [{ items: [
     'Het tabblad Gedeeld heet nu <b>Brigade</b>. Je nodigt er ook meteen iemand uit voor je keukenbrigade.',
   ] }] },
@@ -5214,8 +5221,9 @@ function bindInviteButtons(box, onDone) {
 
 // Een connectie toevoegen: met een e-mailadres, of met een link of code. De code wordt pas gemaakt als je erom vraagt.
 // list: { id, name } van een gedeelde boodschappenlijst; dan alleen een link, en de ander doet meteen mee met die lijst
-// onCode: hier ook een ontvangen code kunnen invullen (deelmenu; elders staat die knop er al naast)
-async function openInviteSheet(list = null, onCode = null) {
+// onCode: hier ook een ontvangen code kunnen invullen (deelmenu en tabblad Brigade; elders staat die knop er al naast)
+// e: de tik op de ronde knop; een tweede snelle tik mag niets in het venster aanraken
+async function openInviteSheet(list = null, onCode = null, e = null) {
   const title = list ? tt('Iemand uitnodigen') : tt('Nodig uit voor je keukenbrigade');
   const s = openAccSheet(`
     <div class="sheet-head"><h3>${title}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
@@ -5226,6 +5234,7 @@ async function openInviteSheet(list = null, onCode = null) {
     <div id="invBody">${list ? loaderHtml(tt('Uitnodiging maken…')) : `<p class="people-head">${tt('Met een link')}</p><button type="button" class="btn ghost" id="invMake">${ICONS.share} ${tt('Link of code maken')}</button>
       <p class="small-note">${tt('Voor WhatsApp of een bericht. Werkt ook als diegene nog geen Ricetta heeft.')}</p>`}</div>
     ${onCode ? `<p class="inv-code-ask">${tt('Heb je zelf een code gekregen?')} <button type="button" class="link" data-invcode>${tt('Code invullen')}</button></p>` : ''}`, title);
+  if (e) Weeks.ignoreDouble(s, e);
   if (onCode) s.$('[data-invcode]').onclick = () => { s.close(); openInviteCodeSheet(onCode); };
   addEventListener('hashchange', s.close, { once: true });   // terug: het venster gaat mee dicht
   const form = s.$('#askForm');
@@ -5639,10 +5648,17 @@ async function cachedLoad(seq, key, fetcher, show, fail) {
   if (!old || JSON.stringify(old) !== JSON.stringify(fresh)) show(fresh);
 }
 
-/* Gedeeld op iPad liggend en laptop: links een strook met alle kookboeken, rechts het gekozen kookboek als magazine */
+/* Brigade op iPad liggend en laptop: links een strook met Mijn brigade en alle kookboeken, rechts je brigade of het gekozen kookboek als magazine */
 const BOOK_SPLIT = matchMedia('(min-width: 900px)');
 BOOK_SPLIT.addEventListener('change', () => { if (/^#\/kookboek(en|\/\d+)$/.test(location.hash)) route(); });
 let bookStripScroll = 0;
+// Uitleg achter het i-knopje naast de titel Keukenbrigade; open blijft open als de strook opnieuw wordt getekend
+let bookInfoOpen = false;
+document.addEventListener('click', e => {
+  const b = e.target.closest('.bk-info'); if (!b) return;
+  bookInfoOpen = !bookInfoOpen;
+  b.setAttribute('aria-expanded', bookInfoOpen); $('#bkIntro').hidden = !bookInfoOpen;
+});
 function bookCoverList(b, n = 4) {
   const t = (b.thumbs || []).slice(0, n);
   const free = Array.from({ length: PLACEHOLDERS }, (_, i) => `images/placeholders/p${i + 1}.svg`);
@@ -5651,14 +5667,25 @@ function bookCoverList(b, n = 4) {
   return t.map(s => s.ph ? `<img src="${s.ph}" alt="">` : `<img src="${esc(s)}" alt="" loading="lazy" data-fallback="${free[0]}">`);
 }
 const bookCovers = b => bookCoverList(b).join('');
-// iPhone en iPad staand: per kookboek de naam en een strook met vijf vierkante gerechten (op de laatste: hoeveel er nog meer zijn)
-function bookRowHtml(b) {
+// Strook met vijf vierkante gerechten uit een kookboek (op de laatste: hoeveel er nog meer zijn)
+function bookStripHtml(b) {
   const more = b.count > 5 ? b.count - 4 : 0;
-  return `<a class="bk-row" href="#/kookboek/${b.id}">
-    <span class="mm-tag">${tt('Le Ricette di')}</span>
-    <div class="bk-row-head"><b>${esc(b.name)}</b><small>${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · <span class="bk-new">${tt('{n} nieuw', { n: b.new })}</span>` : ''}</small></div>
-    <div class="bk-strip">${bookCoverList(b, 5).slice(0, Math.max(1, Math.min(5, b.count))).map((img, k) => `<span${k === 4 && more ? ` class="more" data-more="+${more}"` : ''}>${img}</span>`).join('')}</div>
-  </a>`;
+  return `<a class="bk-strip" href="#/kookboek/${+b.id}" aria-label="${esc(tt('Recepten van {name}', { name: b.name }))}">${bookCoverList(b, 5).slice(0, Math.max(1, Math.min(5, b.count))).map((img, k) => `<span${k === 4 && more ? ` class="more" data-more="+${more}"` : ''}>${img}</span>`).join('')}</a>`;
+}
+const bookCountHtml = b => `${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · <span class="bk-new">${tt('{n} nieuw', { n: b.new })}</span>` : ''}`;
+// De kookboeken ophalen en bewaren. De strook en Mijn brigade vragen er tegelijk om: dan maar één keer naar de server.
+// fresh: er is net iets veranderd (iemand weggehaald of erbij), dus niet meeliften met een vraag van daarvoor
+let booksBusy = null;
+function loadBooks(fresh = false) {
+  const key = shareStore.key('books');
+  if (!fresh && booksBusy?.key === key && Date.now() - booksBusy.at < 10000) return booksBusy.p;
+  const mine = { key, at: Date.now() };
+  booksBusy = mine;
+  return mine.p = Sync.call('books').then(b => {
+    const list = Array.isArray(b) ? b : [];
+    if (booksBusy === mine && shareStore.key('books') === key) shareStore.set('books', list);   // alleen het nieuwste antwoord, en niet na uitloggen
+    return list;
+  }).finally(() => { if (booksBusy === mine) booksBusy = null; });
 }
 async function renderBooksSplit(ownerId) {
   const seq = routeSeq;
@@ -5668,73 +5695,42 @@ async function renderBooksSplit(ownerId) {
     ${ownerId != null ? `${sortBtnHtml('book')}<button class="icon-btn filter-toggle${filtersOpen ? ' on' : ''}" id="filterToggle" aria-controls="bookHead" aria-expanded="${filtersOpen}" aria-label="${tt('Zoeken en filters')}" title="${tt('Zoeken en filters')}">${ICONS.filter}<span class="filter-dot" hidden></span></button>` : ''}
     ${accBtnHtml()}` });
   head(tt('Brigade'));
-  const one = !BOOK_SPLIT.matches;   // iPhone en iPad staand: alleen de lijst, een kookboek opent als eigen pagina
-  const shell = books => {
-    const sel = one ? null : ownerId != null ? ownerId : books[0]?.id;
-    const strip = `<aside class="mm-side bk-side" aria-label="${tt('Alle kookboeken')}">
-      <h2 class="page-title">${tt('Keukenbrigade')}</h2>
-      <p class="bk-intro">${tt('Recepten van je brigade, en van wie met iedereen in Ricetta deelt.')}</p>
-      <div class="bk-team"><button type="button" class="btn ghost" id="bkInvite">${ICONS.people} ${tt('Nodig uit voor je brigade')}</button>
-        <a class="link" href="${Connecties.PAGE}">${tt('Mijn brigade')}<span class="st-dot" data-connects${Connecties.count() ? '' : ' hidden'}>${Connecties.count() || ''}</span></a></div>
-      ${books.length ? books.map(b => one ? bookRowHtml(b) : `<a class="mm-item${b.id === sel ? ' on' : ''}" href="#/kookboek/${b.id}"${b.id === sel ? ' aria-current="true"' : ''}>
-        <div class="covers">${bookCovers(b)}</div>
-        <div><span class="mm-tag">${tt('Le Ricette di')}</span><b>${esc(b.name)}</b>
-        <small>${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · <span class="bk-new">${tt('{n} nieuw', { n: b.new })}</span>` : ''}</small></div></a>`).join('')
-        : `<p class="mm-none">${tt('Er deelt nog niemand recepten met je. Nodig iemand uit, of deel zelf je recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.')}</p>`}
-    </aside>`;
-    const team = () => { view.querySelector('#bkInvite').onclick = () => openInviteSheet(null, () => route()); };   // na een ingevulde code: kijken of er een kookboek bij is
-    if (one) { view.innerHTML = `<div class="mm-one">${strip}</div>`; team(); return null; }
-    view.innerHTML = `<div class="mm bk-split">${strip}<div class="mm-main bk-main" id="bkMain">${sel != null ? loaderHtml(tt('Recepten openen…')) : ''}</div></div>`;
-    team();
-    const side = view.querySelector('.bk-side');
+  bookInfoOpen = false;
+  const title = () => `<div class="bk-title"><h2 class="page-title">${tt('Keukenbrigade')}</h2>
+      <button type="button" class="bk-info" aria-expanded="${bookInfoOpen}" aria-controls="bkIntro" aria-label="${tt('Uitleg over je keukenbrigade')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.8"/><path d="M12 10.75v6.5"/><circle class="dot" cx="12" cy="7" r="1.25"/></svg></button></div>
+    <p class="bk-intro" id="bkIntro"${bookInfoOpen ? '' : ' hidden'}>${tt('Met wie jij kookt, en welke recepten er met je gedeeld zijn.')}</p>`;
+  // iPhone en iPad staand: alles onder elkaar, een kookboek opent als eigen pagina
+  if (!BOOK_SPLIT.matches) {
+    view.innerHTML = `<div class="mm-one"><section class="mm-side bk-side con-page">${title()}${Connecties.pageHtml()}</section></div>`;
+    Connecties.bindPage();
+    return;
+  }
+  const item = (on, href, body) => `<a class="mm-item${on ? ' on' : ''}" href="${href}"${on ? ' aria-current="true"' : ''}>${body}</a>`;
+  const strip = books => {
+    const side = view.querySelector('.bk-side'); if (!side) return;
+    side.innerHTML = title()
+      + item(ownerId == null, Connecties.PAGE, `<span class="bk-all">${ICONS.people}</span><div><b>${tt('Mijn brigade')}<span class="st-dot" data-connects${Connecties.count() ? '' : ' hidden'}>${Connecties.count() || ''}</span></b><small>${tt('Bekijken en uitnodigen')}</small></div>`)
+      + books.map(b => item(b.id === ownerId, `#/kookboek/${+b.id}`, `<div class="covers">${bookCovers(b)}</div>
+        <div><span class="mm-tag">${tt('Le Ricette di')}</span><b>${esc(b.name)}</b><small>${bookCountHtml(b)}</small></div>`)).join('');
     side.scrollTop = bookStripScroll;
-    side.addEventListener('scroll', () => { bookStripScroll = side.scrollTop; }, { passive: true });
-    view.querySelectorAll('.bk-side .mm-item').forEach(a => a.addEventListener('click', e => { e.preventDefault(); location.replace(a.getAttribute('href')); }));
-    return sel;
+    side.querySelectorAll('.mm-item').forEach(a => a.addEventListener('click', e => { e.preventDefault(); location.replace(a.getAttribute('href')); }));
   };
-  view.innerHTML = one ? `<div class="mm-one">${loaderHtml(tt('Gedeelde recepten ophalen…'))}</div>` : `<div class="mm bk-split"><aside class="mm-side bk-side">${loaderHtml(tt('Gedeelde recepten ophalen…'))}</aside><div class="mm-main bk-main" id="bkMain"></div></div>`;
-  let shown = null;
-  await cachedLoad(seq, 'books', () => Sync.call('books'), async books => {
-    const sel = shell(books);
-    if (sel == null) return;
-    if (ownerId == null) { head(tt('Brigade')); ownerId = sel; head(tt('Brigade')); }
-    if (shown === sel && bookCache.get(sel)) { showBook(sel, bookCache.get(sel), head, filtersOpen); return; }
-    shown = sel;
-    const bseq = routeSeq;
-    await cachedLoad(bseq, `book-${sel}`, () => Sync.call('book', { owner: sel }), d => { if (!view.querySelector('#bkMain')) return; bookCache.set(sel, d); showBook(sel, d, head, filtersOpen); },
-      err => { const m = view.querySelector('#bkMain'); if (m) m.innerHTML = `<div class="card-box"><p>${esc(shareErr(err))}</p></div>`; });
-  }, err => { view.innerHTML = `<section class="settings"><div class="card-box"><p>${esc(shareErr(err))}</p></div></section>`; });
+  view.innerHTML = `<div class="mm bk-split"><aside class="mm-side bk-side" aria-label="${tt('Alle kookboeken')}"></aside>
+    <div class="mm-main bk-main${ownerId == null ? ' con-page' : ''}" id="bkMain">${ownerId == null ? Connecties.pageHtml() : loaderHtml(tt('Recepten openen…'))}</div></div>`;
+  strip(shareStore.get('books') || []);
+  view.querySelector('.bk-side').addEventListener('scroll', e => { bookStripScroll = e.currentTarget.scrollTop; }, { passive: true });
+  if (ownerId == null) { Connecties.bindPage(strip); return; }
+  loadBooks().then(books => { if (!isStale(seq)) strip(books); }).catch(() => { /* de bewaarde strook blijft staan */ });
+  await cachedLoad(seq, `book-${ownerId}`, () => Sync.call('book', { owner: ownerId }), d => { bookCache.set(ownerId, d); showBook(ownerId, d, head, filtersOpen); },
+    err => { const m = view.querySelector('#bkMain'); if (m) m.innerHTML = `<div class="card-box"><p>${esc(shareErr(err))}</p></div>`; });
 }
 
-/* Ricette van anderen: '#/kookboeken' */
-async function renderBooks() {
+/* Je brigade en de recepten van anderen: '#/kookboeken' */
+function renderBooks() {
   if (loggedIn()) return renderBooksSplit(null);   // zelfde stijl op alle schermen
-  const seq = routeSeq;
   document.body.dataset.page = 'settings';
   setHeader({ docTitle: tt('Brigade'), timer: false, actions: `${accBtnHtml()}` });
-  if (!loggedIn()) { view.innerHTML = `<section class="settings"><div class="card-box"><p>${tt('Log in om de gedeelde recepten van anderen te bekijken.')}</p></div></section>`; return; }
-  view.innerHTML = `<section class="settings">${loaderHtml(tt('Gedeelde recepten ophalen…'))}</section>`;
-  await cachedLoad(seq, 'books', () => Sync.call('books'), books => showBooks(books),
-    err => { view.innerHTML = `<section class="settings"><div class="card-box"><p>${esc(shareErr(err))}</p></div></section>`; });
-}
-function showBooks(books) {
-  const covers = b => {
-    const t = b.thumbs.slice(0, 4);
-    // Minder dan 4 foto's: aanvullen met getekende borden (verschillend, vast per persoon)
-    const free = Array.from({ length: PLACEHOLDERS }, (_, i) => `images/placeholders/p${i + 1}.svg`);
-    let k = hashStr(b.id);
-    while (t.length < 4) t.push({ ph: free.splice(k++ % free.length, 1)[0] });
-    return t.map(s => s.ph ? `<span class="cover"><img class="in" src="${s.ph}" alt=""></span>`
-      : `<span class="cover"><img class="fade-in" src="${esc(s)}" alt="" loading="lazy" data-fallback="${free[0]}"></span>`).join('');
-  };
-  view.innerHTML = `<section class="settings">
-    <div class="page-flag">${flagHtml(tt('Brigade'))}</div>
-    <p class="books-intro">${tt('Recepten die anderen met jou delen. Kijk rond en bewaar wat je lekker lijkt.')}</p>
-    ${books.length ? `<ul class="books">${books.map(b => `
-      <li><a class="book" href="#/kookboek/${b.id}"><div class="covers">${covers(b)}</div>
-        <div><b>Le Ricette di ${esc(b.name)}</b><small>${tn(b.count, '{n} recept', '{n} recepten')}${b.new ? ` · ${tt('{n} nieuw deze week', { n: b.new })}` : ''}</small></div></a></li>`).join('')}</ul>`
-      : `<div class="card-box"><p>${tt('Er deelt nog niemand recepten met je.')}</p><p>${tt('Deel je eigen recepten bij <a href="#/settings/delen" class="link">Instellingen → Toevoegen &amp; delen</a>.')}</p></div>`}
-  </section>`;
+  view.innerHTML = `<section class="settings"><div class="card-box"><p>${tt('Log in om de gedeelde recepten van anderen te bekijken.')}</p></div></section>`;
 }
 
 /* Iemands Ricette: '#/kookboek/<id>' en een recept daaruit: '#/kookboek/<id>/<recept-id>' */
@@ -6038,7 +6034,7 @@ async function route() {
   // Scrollplek per scherm onthouden; terug uit een recept (terugknop, omlaag trekken, tabblad): weer op die plek
   state.scrollPos = state.scrollPos || {};
   if (prevHash) state.scrollPos[prevHash] = scrollY;
-  const backY = prevHash && prevHash.startsWith('#/r/') && page !== 'r' ? state.scrollPos[hash] || 0 : 0;
+  const backY = prevHash && (prevHash.startsWith('#/r/') && page !== 'r' || /^#\/kookboek\/\d+$/.test(prevHash) && page === 'kookboeken') ? state.scrollPos[hash] || 0 : 0;
   // Bij een schermwissel via een link pas naar boven als het nieuwe scherm er staat (zie hashchange);
   // anders zie je het oude scherm (bijv. het overzicht) eerst even naar boven schieten.
   if (state.viaHash) { state.viaHash = false; state.pendingTop = { hash, y: scrollY, old: view.firstElementChild }; } else window.scrollTo(0, 0);

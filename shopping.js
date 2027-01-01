@@ -1960,12 +1960,13 @@ const Shopping = (() => {
       pop.innerHTML = `<h4>${title}</h4><form class="lists-form"><input type="text" maxlength="60" value="${esc(l ? nameOf(l) : '')}" placeholder="${tt('Bijv. Weekend, Feestje, Drogist')}" enterkeyhint="done">
         <p class="lf-lab">${tt('Emoji')}</p><div class="lf-emos">${EMOJIS.map(e => `<button type="button" data-emo="${e}" class="${e === emoji ? 'on' : ''}" aria-pressed="${e === emoji}">${e}</button>`).join('')}</div>
         <p class="lf-lab">${tt('Kleur')}</p><div class="lf-cols">${Object.entries(COLORS).map(([k, c]) => `<button type="button" data-col="${k}" style="--c:${c}" class="${k === color ? 'on' : ''}" aria-pressed="${k === color}" aria-label="${tt(COLOR_NAMES[k])}" title="${tt(COLOR_NAMES[k])}"></button>`).join('')}</div>
-        <div class="lists-form-acts"><button type="button" class="link" data-back>${tt('Annuleer')}</button><button class="btn small">${okText}</button></div></form>`;
+        <div class="lists-form-acts"><button type="button" class="link" data-lfback>${tt('Annuleer')}</button><button class="btn small">${okText}</button></div></form>`;
       const inp = pop.querySelector('input'); if (!l) inp.focus();
       const pickIn = (sel, attr, set) => pop.querySelectorAll(sel).forEach(b => b.onclick = () => { set(b.dataset[attr]); pop.querySelectorAll(sel).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
       pickIn('[data-emo]', 'emo', v => { emoji = v; });
       pickIn('[data-col]', 'col', v => { color = v; });
-      pop.querySelector('[data-back]').onclick = draw;
+      pop.querySelector('[data-lfback]').onclick = draw;   // niet data-back: dat is de terugknop van de hele app
+      pop.scrollTop = 0;   // had je naar Aanpassen gescrold, dan begint het formulier toch bovenaan
       pop.querySelector('form').onsubmit = async e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; } await done(v, { emoji, color }); close(); after(); };
     };
     function draw() {

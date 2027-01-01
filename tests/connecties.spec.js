@@ -6,9 +6,9 @@ const PAGE = '#/kookboeken';
 const ANNA = { id: 11, name: 'Anna <i>de</i> Wit', at: Date.UTC(2026, 11, 30) };
 const BRAM = { id: 3, name: 'Bram', accept: true };
 // Nepserver in de pagina; __srv is de stand op de server, __calls wat de app stuurde, __fout[actie] een fout die de server geeft
-async function server(page, { people = [BRAM], asks = [], out = [], links = 0, email = true, old = false } = {}) {
-  await page.evaluate(({ people, asks, out, links, email, old }) => {
-    window.__calls = []; window.__fout = {}; window.__srv = { people, in: asks, out, links, email, mail: true };
+async function server(page, { people = [BRAM], asks = [], out = [], links = 0, email = true, old = false, vis, tellShare } = {}) {   // vis: wie mijn recepten ziet; weggelaten is een api.php van vóór 1.95
+  await page.evaluate(({ people, asks, out, links, email, old, vis, tellShare }) => {
+    window.__calls = []; window.__fout = {}; window.__srv = { people, in: asks, out, links, email, mail: true, vis, tellShare };
     Sync.status = () => ({ state: 'on', user: { id: 1, name: 'Test', onboarded: true }, me: { recipes: 3 } });
     const answer = async (action, body = {}) => {
       __calls.push({ action, body });
@@ -18,9 +18,9 @@ async function server(page, { people = [BRAM], asks = [], out = [], links = 0, e
       switch (action) {
         case 'people': return { people: s.people.map(p => ({ ...p })), top: [], invites: true, ...(old ? {} : { connect: true }) };
         case 'inbox_list': return [];
-        case 'share_get': return { visibility: 'some', accept: true, people: [], ...(old ? {} : { connectMail: s.mail }) };
-        case 'share_set': if ('connectMail' in body) s.mail = body.connectMail; return { ok: true };
-        case 'connect_list': return JSON.parse(JSON.stringify({ in: s.in, out: s.out, links: s.links, email: s.email }));
+        case 'share_get': return { visibility: s.vis || 'some', ...(s.vis ? { brigade: true } : {}), accept: true, people: [], ...(old ? {} : { connectMail: s.mail }) };
+        case 'share_set': if (body.visibility) s.vis = body.visibility; if (body.visibility || body.told) s.tellShare = false; if ('connectMail' in body) s.mail = body.connectMail; return { ok: true };
+        case 'connect_list': return JSON.parse(JSON.stringify({ in: s.in, out: s.out, links: s.links, email: s.email, vis: s.vis, tellShare: s.tellShare }));
         case 'connect_ask': s.out.push({ id: 90 + s.out.length, email: body.email, at: Date.now(), until: Date.now() + 1e9 }); return { ok: true };
         case 'connect_answer': { const r = s.in.find(x => x.id === body.id); s.in = s.in.filter(x => x !== r); if (body.yes) s.people.push({ id: 50, name: r.name, accept: true }); return { ok: true, id: 50, name: r.name }; }
         case 'connect_cancel': if (body.links) s.links = 0; else s.out = s.out.filter(x => x.id !== body.id); return { ok: true };
@@ -30,7 +30,7 @@ async function server(page, { people = [BRAM], asks = [], out = [], links = 0, e
       return { ok: true };
     };
     Sync.call = answer; Sync.publicCall = answer;
-  }, { people, asks, out, links, email, old });
+  }, { people, asks, out, links, email, old, vis, tellShare });
 }
 const calls = (page, action) => page.evaluate(a => __calls.filter(c => c.action === a).map(c => c.body), action);
 const open = async page => { await page.evaluate(h => { location.hash = h; }, PAGE); await expect(page.locator('#conBox .opt-head').first()).toBeVisible(); };
@@ -143,7 +143,7 @@ test('terug in de app terwijl de pagina open staat: nieuw verzoek staat er metee
 test('mail uitzetten, en een mislukte keuze springt terug', async ({ page }) => {
   await openApp(page, { recipes: 1 });
   await server(page);
-  await open(page);
+  await page.evaluate(() => { location.hash = '#/settings/meldingen'; });
   await expect(page.locator('#conMail')).toBeChecked();
   await page.locator('label', { has: page.locator('#conMail') }).click();
   await expect.poll(() => calls(page, 'share_set')).toEqual([{ connectMail: false }]);
@@ -168,7 +168,7 @@ test('naam: keukenbrigade in beeld, nergens connectie of verzoek; uitleg in de r
     Sync.status = () => ({ state: 'on', user: { id: 1, name: 'Test', onboarded: false }, me: { recipes: 0 } }); state.recipes = [];
     await maybeOnboard();
   });
-  while (!(await page.locator('.ob-opt[data-g=share]').count())) await page.click('.ob-next');
+  while (!(await page.locator('#obMail').count())) await page.click('.ob-next');
   await expect(page.locator('.ob')).toContainText('Je keukenbrigade is het team met wie jij kookt');
   if (process.env.FOTO) await page.screenshot({ path: process.env.FOTO + '/rondleiding.png' });
 });
@@ -186,7 +186,6 @@ test('oudere server: geen verzoeken, geen e-mailveld, geen mailkeuze', async ({ 
   await server(page, { old: true });
   await open(page);
   await expect(page.locator('.my-people li')).toHaveCount(1);
-  await expect(page.locator('#conTell')).toBeHidden();
   await page.click('#addBtn');
   await expect(page.locator('#invMake')).toBeVisible();
   await expect(page.locator('#askForm')).toHaveCount(0);
@@ -294,6 +293,9 @@ test('melding bij een nieuw verzoek: schakelaar ook bij Meldingen', async ({ pag
   await server(page);
   await page.evaluate(() => { location.hash = '#/settings/meldingen'; });
   await expect(page.locator('.push-toggle[data-kind=connect]')).toHaveCount(1);
+  await expect(page.locator('#conMail')).toBeChecked();
+  await open(page);
+  await expect(page.locator('#conMail, .push-toggle')).toHaveCount(0);   // niet meer op het tabblad zelf
 });
 
 // Naamregel uit CLAUDE.md: in zichtbare teksten (ook op de pdf) nooit "connecties", "vrienden" of "volgers"
@@ -489,4 +491,118 @@ test('ronde knop: een tweede tik kort daarna maakt geen code', async ({ page }) 
   await expect(page.locator('.sheet #invMake')).toBeVisible();
   await page.click('#invMake');   // daarna werkt het venster gewoon
   await expect(page.locator('#invCode')).toBeVisible();
+});
+
+/* ---------- Standaard delen met je brigade (v1.95) ---------- */
+
+test('kaartje over standaard delen: één keer', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page, { vis: 'brigade', tellShare: true });
+  await page.evaluate(() => Connecties.check());
+  await expect(page.locator('#inboxBanner')).toContainText('Je brigade ziet nu je recepten');
+  await page.click('#inboxBanner [data-told]');
+  expect(await calls(page, 'share_set')).toEqual([{ told: true }]);
+  await page.evaluate(() => Connecties.check());
+  await expect(page.locator('#inboxBanner')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('uitnodiging gaat voor op het kaartje over delen; Oké haalt het kaartje weg', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { asks: [ANNA], vis: 'brigade', tellShare: true });
+  await page.evaluate(() => Connecties.check());
+  await expect(page.locator('#inboxBanner')).toContainText('wil bij je brigade');
+  await page.evaluate(() => { __srv.in = []; return Connecties.check(); });
+  await page.click('#inboxBanner button[data-told]');
+  await expect(page.locator('#inboxBanner')).toBeHidden();
+});
+
+test('knop Brigade of Privé bij een recept: bewaart meteen en laat de rest van het recept staan', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page, { vis: 'brigade' });
+  await page.evaluate(async () => { await DB.put({ ...(await DB.get('x0')), shared: true }); await loadRecipes(); await Connecties.check(); location.hash = '#/r/x0'; });
+  const knop = page.locator('[data-seen]');
+  await expect(knop).toHaveText('Brigade');
+  const box = await knop.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  // intussen op een ander toestel gewijzigd: dat mag niet verloren gaan
+  await page.evaluate(async () => DB.put({ ...(await DB.get('x0')), notes: 'Van de iPad' }));
+  await knop.click();
+  await expect(knop).toHaveText('Privé');
+  await knop.click();   // tweede tik van een dubbele tik telt niet
+  await expect(knop).toHaveText('Privé');
+  await page.waitForTimeout(600);
+  await expect.poll(() => page.evaluate(async () => { const r = await DB.get('x0'); return [r.shared, r.notes]; })).toEqual([false, 'Van de iPad']);
+  await knop.click();
+  await expect(knop).toHaveText('Brigade');
+  await expect.poll(() => page.evaluate(async () => (await DB.get('x0')).shared)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('geen knop bij wie met niemand deelt; nieuw recept staat standaard op delen', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { vis: 'none' });
+  await page.evaluate(async () => { await Connecties.check(); location.hash = '#/r/x0'; });
+  await expect(page.locator('.detail-title')).toBeVisible();
+  await expect(page.locator('[data-seen]')).toHaveCount(0);
+  await page.evaluate(async () => { __srv.vis = 'brigade'; await Connecties.check(); location.hash = '#/new'; });
+  await expect(page.locator('input[name=shared]')).toBeChecked();
+  await expect(page.locator('.share-check')).toContainText('Zichtbaar voor je brigade');
+});
+
+test('rondleiding bij een bestaand account: een recept dat al op privé stond, blijft privé', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { vis: 'brigade' });
+  await page.evaluate(async () => {
+    Sync.status = () => ({ state: 'on', user: { id: 1, name: 'Test', onboarded: false }, me: { recipes: 2 } });
+    await DB.putMany((await DB.all()).filter(r => !r.type).map(r => ({ ...r, shared: false })));
+    await loadRecipes();
+    maybeOnboard();
+  });
+  await expect(page.locator('.ob')).toContainText('Jullie zien elkaars recepten');
+  await page.locator('.ob-check', { has: page.locator('#obMail') }).click();
+  await page.click('.ob-next');
+  await expect(page.locator('.ob')).toHaveCount(0);
+  expect(await page.evaluate(() => state.recipes.filter(r => r.shared).map(r => r.title))).toEqual([]);
+  expect(await calls(page, 'share_set')).toEqual([{ told: true, connectMail: false }]);
+});
+
+test('Instellingen: geen keuze per brigadelid, wel iedereen in Ricetta en recepten kiezen', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { asks: [ANNA], vis: 'brigade' });
+  await open(page);
+  await expect(page.locator('#conBox')).toContainText('Jullie zien dan ook elkaars recepten, behalve wat op privé staat.');
+  await page.evaluate(() => { location.hash = '#/settings/delen'; });
+  await expect(page.locator('#visAll')).not.toBeChecked();
+  await expect(page.locator('#shareSettings')).not.toContainText(/Niemand|Alleen deze/);
+  await page.locator('#visAll').check();
+  await expect(page.locator('#visAll')).toBeEnabled();
+  await expect(page.locator('#visAll')).toBeChecked();
+  await page.locator('#visAll').uncheck();
+  await expect.poll(() => calls(page, 'share_set')).toEqual([{ visibility: 'all' }, { visibility: 'brigade' }]);
+  await page.click('#pickRecipes');
+  await page.locator('#recList li').first().click();
+  const on = await page.locator('#recList li.on').count();
+  await page.click('#recSave');
+  await expect.poll(() => page.evaluate(() => state.recipes.filter(r => r.shared).length)).toBe(on);
+});
+
+// Nieuwe app, api.php van voor 1.95 (nog niet geupload): die kent 'brigade' niet en laat 'all' staan, maar zegt wel ok.
+test('oudere api.php: het vinkje Ook iedereen in Ricetta staat nooit uit terwijl de server nog deelt met iedereen', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { vis: 'all' });
+  await page.evaluate(() => {
+    const answer = Sync.call;
+    Sync.call = Sync.publicCall = async (action, body = {}) => {
+      if (action === 'share_get') return { visibility: __srv.vis, accept: true, connectMail: true, people: [] };
+      if (action === 'share_set') { if (['none', 'some', 'all'].includes(body.visibility)) __srv.vis = body.visibility; return { ok: true }; }
+      return answer(action, body);
+    };
+    location.hash = '#/settings/delen';
+  });
+  await expect(page.locator('#visAll')).toBeChecked();
+  await page.locator('#visAll').click();
+  await page.waitForTimeout(500);
+  const server_ = await page.evaluate(() => __srv.vis);
+  expect(await page.locator('#visAll').isChecked()).toBe(server_ === 'all');
 });

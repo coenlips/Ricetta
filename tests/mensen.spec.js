@@ -139,25 +139,6 @@ test('met een oudere server: geen uitnodigingsknoppen, kiezen werkt nog', async 
   expect(errors).toEqual([]);
 });
 
-test('uitnodigen vanuit de rondleiding: het venster staat boven de rondleiding', async ({ page }) => {
-  await openApp(page, { recipes: 0 });
-  await server(page);
-  await page.evaluate(async () => {
-    state.recipes = [];
-    Sync.status = () => ({ state: 'on', user: { id: 1, name: 'Test', onboarded: false }, me: { recipes: 0 } });
-    await maybeOnboard();
-  });
-  while (!(await page.locator('.ob-opt[data-g=share]').count())) await page.click('.ob-next');
-  await page.click('.ob-opt[data-v=some]');
-  await page.click('.ob-next');
-  await page.click('.ob [data-invite]');
-  await page.click('#invMake');
-  await expect(page.locator('#invShare')).toBeVisible();
-  await page.waitForTimeout(300);
-  const boven = await page.evaluate(() => { const b = document.querySelector('#invShare').getBoundingClientRect(); return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('#invShare'); });
-  expect(boven).toBe(true);
-});
-
 // WhatsApp kopieert het hele bericht: precies het bericht dat de app zelf verstuurt, moet in het codeveld werken
 test('het hele uitnodigingsbericht plakken werkt', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);

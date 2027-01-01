@@ -32,7 +32,7 @@ test('recept delen zonder bekenden: uitleg en uitnodigen, link en code gaan in Ã
   const errors = await openApp(page, { recipes: 1 });
   await server(page);
   await page.evaluate(async () => { Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__shared = d; } }); openShareSheet(await DB.get('x0'), 4, 1); });
-  await expect(page.locator('#sendPicker')).toContainText('Voeg iemand toe om te beginnen');
+  await expect(page.locator('#sendPicker')).toContainText('Je brigade is nog leeg');
   await expect(page.locator('#sendPicker .people-search')).toBeHidden();
   await page.click('#sendPicker [data-invite]');
   await page.click('#invMake');

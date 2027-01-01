@@ -43,8 +43,8 @@ const connectie = (p, ander) => S.call('people', {}, p.u.token).then(r => r.data
 test('niets samen: gewone vraag', async ({ browser }) => {
   const [a, b] = await personen(browser, 'Anna', 'Bram');
   await verwijder(a, b);
-  await expect(a.locator('#conBox')).toContainText('Nog niemand.');
-  expect(a.vraag).toContain('verwijderen uit je connecties?');
+  await expect(a.locator('#conBox')).toContainText('Je brigade is nog leeg');
+  expect(a.vraag).toContain('uit je brigade halen?');
   expect(await connectie(b, a)).toBe(false);
 });
 
@@ -57,7 +57,7 @@ test('annuleren en alleen de connectie: het samen gebruiken gaat door', async ({
   await a.click('[data-cancel]:not([data-cancel=links])'); await expect(a.locator('.sheet')).toHaveCount(0);
   expect(await connectie(a, b)).toBe(true);
   await verwijder(a, b); await a.click('[data-only]');
-  await expect(a.locator('#conBox')).toContainText('Nog niemand.');
+  await expect(a.locator('#conBox')).toContainText('Je brigade is nog leeg');
   await gelijk(a, b);
   expect([await leden(a), await leden(b), await connectie(a, b)]).toEqual([2, 2, false]);
   expect([...a.fouten, ...b.fouten]).toEqual([]);
@@ -100,7 +100,7 @@ test('mislukt halverwege: melding, niets weg, en opnieuw proberen maakt het af',
   await expect(b.locator('.sheet [data-err]')).toHaveText('Storing');
   expect(await leden(b)).toBe(0); expect(await connectie(b, a)).toBe(true);
   await b.evaluate(() => { window.__stuk = false; }); await b.click('[data-all]');
-  await expect(b.locator('#conBox')).toContainText('Nog niemand.');
+  await expect(b.locator('#conBox')).toContainText('Je brigade is nog leeg');
   expect(await connectie(b, a)).toBe(false); expect(b.fouten).toEqual([]);
 });
 

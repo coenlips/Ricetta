@@ -1094,10 +1094,10 @@ function connect_mail_text(string $name, array $names): array {
     $safe = array_filter($names, fn($n) => !preg_match('~[.:/@\\\\]~', $n));
     $who = count($names) === 1 && $safe ? $names[0] : '';
     $n = count($names);
-    $line = $n > 1 ? L('{n} mensen willen een connectie met je maken in Ricetta.', ['{n}' => $n])
-        : ($who !== '' ? L('{who} wil een connectie met je maken in Ricetta.', ['{who}' => $who]) : L('Iemand wil een connectie met je maken in Ricetta.'));
-    return [L('Nieuw verzoek in Ricetta'), L("Hoi {name},\n\n{line} Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Er wordt dan nog niets gedeeld.\n\n"
-        . "Open Ricetta en ga naar Instellingen → Toevoegen & delen → Connecties. Daar kies je Accepteren of Weigeren.\n{url}\n\n"
+    $line = $n > 1 ? L('{n} mensen willen bij je brigade in Ricetta.', ['{n}' => $n])
+        : ($who !== '' ? L('{who} wil bij je brigade in Ricetta.', ['{who}' => $who]) : L('Iemand wil bij je brigade in Ricetta.'));
+    return [L('Nieuwe uitnodiging in Ricetta'), L("Hoi {name},\n\n{line} Je keukenbrigade is het team met wie jij kookt. Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Er wordt dan nog niets gedeeld.\n\n"
+        . "Open Ricetta en ga naar Instellingen → Toevoegen & delen → Mijn brigade. Daar kies je Accepteren of Weigeren.\n{url}\n\n"
         . "Ken je deze persoon niet? Kies dan Weigeren. Wil je hier geen mail meer over? Dat zet je op dezelfde plek uit.\n\nTeam Ricetta\n",
         ['{name}' => $name, '{line}' => $line, '{url}' => app_url('')])];
 }
@@ -1126,8 +1126,8 @@ function connect_tell(): bool {
     if (!$in) return true;
     in_lang((string) ($u['lang'] ?? 'nl'), function () use ($u, $in) {
         $names = array_column($in, 'name');
-        $text = count($names) > 1 ? L('{n} mensen willen een connectie met je maken.', ['{n}' => count($names)]) : L('{who} wil een connectie met je maken.', ['{who}' => $names[0]]);
-        push_notify([(int) $u['id']], 'connect', ['title' => L('Nieuw verzoek'), 'body' => $text, 'tag' => 'connect', 'url' => '#/settings/delen/connecties']);
+        $text = count($names) > 1 ? L('{n} mensen willen bij je brigade.', ['{n}' => count($names)]) : L('{who} wil bij je brigade.', ['{who}' => $names[0]]);
+        push_notify([(int) $u['id']], 'connect', ['title' => L('Nieuwe uitnodiging'), 'body' => $text, 'tag' => 'connect', 'url' => '#/settings/delen/connecties']);
         if ($u['connect_mail'] && !send_mail($u['email'], ...connect_mail_text($u['name'], $names))) error_log('Mail over een verzoek: ' . ($GLOBALS['mail_error'] ?? ''));
     });
     return true;
@@ -2764,10 +2764,10 @@ switch ($action) {
         $u = require_user();
         $email = clean_email(is_string(body()['email'] ?? null) ? body()['email'] : '');
         if ($email === strtolower((string) ($u['email'] ?? ''))) fail(400, L('Dit is je eigen e-mailadres.'));
-        day_limit('ask', $u, ASKS_PER_DAY, 'Je hebt vandaag al veel mensen gevraagd. Probeer het morgen nog eens.');
+        day_limit('ask', $u, ASKS_PER_DAY, 'Je hebt vandaag al veel mensen uitgenodigd. Probeer het morgen nog eens.');
         $st = db()->prepare('SELECT COUNT(*) FROM recepten_asks WHERE from_id = ? AND email <> ? AND until_at > ?');
         $st->execute([$u['id'], $email, now_ms()]);
-        if ((int) $st->fetchColumn() >= ASKS_OPEN) fail(400, L('Je hebt al 20 verzoeken openstaan. Trek er eerst een paar in.'));
+        if ((int) $st->fetchColumn() >= ASKS_OPEN) fail(400, L('Je hebt al 20 uitnodigingen openstaan. Trek er eerst een paar in.'));
         // Staat het verzoek er al, dan verandert er niets; alleen een verlopen verzoek begint opnieuw (until_at als laatste: de rest kijkt ernaar)
         db()->prepare('INSERT INTO recepten_asks (from_id, email, asked_at, until_at) VALUES (?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE told = IF(until_at > VALUES(asked_at), told, 0), asked_at = IF(until_at > VALUES(asked_at), asked_at, VALUES(asked_at)), until_at = IF(until_at > VALUES(asked_at), until_at, VALUES(until_at))')
@@ -2789,7 +2789,7 @@ switch ($action) {
     case 'connect_answer': {
         $u = require_user(); $pdo = db(); $id = (int) (is_scalar(body()['id'] ?? null) ? body()['id'] : 0); $yes = body()['yes'] ?? null;
         if (!is_bool($yes)) fail(400, 'Ongeldige gegevens.');
-        $gone = L('Dit verzoek is er niet meer.');
+        $gone = L('Deze uitnodiging is er niet meer.');
         $find = fn() => array_values(array_filter(connect_in($u), fn($r) => $r['id'] === $id))[0] ?? null;
         $st = $pdo->prepare('SELECT from_id FROM recepten_asks WHERE id = ?');
         $st->execute([$id]);
@@ -3030,7 +3030,7 @@ switch ($action) {
     case 'omg_invite': {
         $u = require_user(); $pdo = db();
         $ids = array_values(array_intersect(array_unique(array_map('intval', array_filter(is_array(body()['users'] ?? null) ? body()['users'] : [], 'is_scalar'))), contact_ids($u)));
-        if (!$ids) fail(400, L('Kies iemand die je kent in Ricetta.'));
+        if (!$ids) fail(400, L('Kies iemand uit je brigade.'));
         day_limit('omg', $u, 20, 'Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens.');
         $e = omg_begin($pdo, $u);
         if ((int) $e['owner_id'] !== (int) $u['id']) omg_abort($pdo, 403, 'Alleen wie met samen plannen is begonnen, kan iemand vragen.');
@@ -3836,18 +3836,17 @@ function en_texts(): array {
         "Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens." => "You've already made a lot of invitations today. Try again tomorrow.",
         "Je hebt vandaag al veel recepten verstuurd. Probeer het morgen nog eens." => "You've already sent a lot of recipes today. Try again tomorrow.",
         "Dit is je eigen e-mailadres." => "This is your own email address.",
-        "Je hebt vandaag al veel mensen gevraagd. Probeer het morgen nog eens." => "You've already asked a lot of people today. Try again tomorrow.",
-        "Je hebt al 20 verzoeken openstaan. Trek er eerst een paar in." => "You already have 20 open requests. Withdraw a few first.",
-        "Dit verzoek is er niet meer." => "This request is no longer there.",
-        "Nieuw verzoek" => "New request",
-        "Nieuw verzoek in Ricetta" => "New request in Ricetta",
-        "{who} wil een connectie met je maken." => "{who} wants to connect with you.",
-        "{n} mensen willen een connectie met je maken." => "{n} people want to connect with you.",
-        "{who} wil een connectie met je maken in Ricetta." => "{who} wants to connect with you in Ricetta.",
-        "Iemand wil een connectie met je maken in Ricetta." => "Someone wants to connect with you in Ricetta.",
-        "{n} mensen willen een connectie met je maken in Ricetta." => "{n} people want to connect with you in Ricetta.",
-        "Hoi {name},\n\n{line} Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Er wordt dan nog niets gedeeld.\n\nOpen Ricetta en ga naar Instellingen → Toevoegen & delen → Connecties. Daar kies je Accepteren of Weigeren.\n{url}\n\nKen je deze persoon niet? Kies dan Weigeren. Wil je hier geen mail meer over? Dat zet je op dezelfde plek uit.\n\nTeam Ricetta\n"
-            => "Hi {name},\n\n{line} If you accept, you can send each other recipes and plan together. Nothing is shared yet.\n\nOpen Ricetta and go to Settings → Add & share → Connections. There you choose Accept or Decline.\n{url}\n\nDon't know this person? Then choose Decline. Don't want emails about this? You can switch them off in the same place.\n\nTeam Ricetta\n",
+        "Je hebt vandaag al veel mensen uitgenodigd. Probeer het morgen nog eens." => "You've already invited a lot of people today. Try again tomorrow.",
+        "Je hebt al 20 uitnodigingen openstaan. Trek er eerst een paar in." => "You already have 20 open invitations. Withdraw a few first.",
+        "Nieuwe uitnodiging" => "New invitation",
+        "Nieuwe uitnodiging in Ricetta" => "New invitation in Ricetta",
+        "{who} wil bij je brigade." => "{who} wants to join your brigade.",
+        "{n} mensen willen bij je brigade." => "{n} people want to join your brigade.",
+        "{who} wil bij je brigade in Ricetta." => "{who} wants to join your brigade in Ricetta.",
+        "Iemand wil bij je brigade in Ricetta." => "Someone wants to join your brigade in Ricetta.",
+        "{n} mensen willen bij je brigade in Ricetta." => "{n} people want to join your brigade in Ricetta.",
+        "Hoi {name},\n\n{line} Je keukenbrigade is het team met wie jij kookt. Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Er wordt dan nog niets gedeeld.\n\nOpen Ricetta en ga naar Instellingen → Toevoegen & delen → Mijn brigade. Daar kies je Accepteren of Weigeren.\n{url}\n\nKen je deze persoon niet? Kies dan Weigeren. Wil je hier geen mail meer over? Dat zet je op dezelfde plek uit.\n\nTeam Ricetta\n"
+            => "Hi {name},\n\n{line} Your kitchen brigade is the team you cook with. If you accept, you can send each other recipes and plan together. Nothing is shared yet.\n\nOpen Ricetta and go to Settings → Add & share → My brigade. There you choose Accept or Decline.\n{url}\n\nDon't know this person? Then choose Decline. Don't want emails about this? You can switch them off in the same place.\n\nTeam Ricetta\n",
         "Geen week ontvangen." => "No week received.",
         "Deze week is te groot om te versturen (te grote foto’s)." => "This week is too large to send (photos too big).",
         "De week kon niet worden verstuurd. Misschien ontvangt deze persoon geen recepten." => "The week couldn't be sent. Maybe this person doesn't receive recipes.",
@@ -3856,7 +3855,7 @@ function en_texts(): array {
         "Je doet niet mee met samen plannen." => "You aren't planning together.",
         "Samen plannen is nog in de proeffase." => "Planning together is still being tested.",
         "Je plant al samen met iemand. Stop daar eerst mee." => "You are already planning together with someone. Stop that first.",
-        "Kies iemand die je kent in Ricetta." => "Choose someone you know in Ricetta.",
+        "Kies iemand uit je brigade." => "Choose someone from your brigade.",
         "Alleen wie met samen plannen is begonnen, kan iemand vragen." => "Only the person who started planning together can ask someone.",
         "Alleen wie met samen plannen is begonnen, kan iemand weghalen." => "Only the person who started planning together can remove someone.",
         "Je kunt met hooguit 6 mensen samen plannen." => "You can plan together with at most 6 people.",

@@ -12,7 +12,7 @@ Receptenapp (PWA) voor iPhone en iPad: recepten bewaren en omrekenen, kookstand,
 - `sync.js`, `config.js` – online back-up (app-kant) en het adres van de server
 - `samen.js` – gedeelde boodschappenlijst (per boodschap heen en weer, niet via de back-up)
 - `omgeving.js` – samen plannen (proef): gedeelde weken en diners halen, brengen en samenvoegen, niet via de back-up; `plannen.js` – de schermen daarvan
-- `connecties.js` – connecties: verzoeken, de pagina bij Instellingen, bolletje; uitnodigen met link of code zit in `app.js`
+- `connecties.js` – de keukenbrigade: uitnodigingen, de pagina bij Instellingen, bolletje; het uitnodigvenster zit in `app.js`
 - `shopping.js` – boodschappenlijst; `timer.js` – kookwekker; `menus.js` – menu's (diners); `weeks.js` – weekplanning
 - `importer.js`, `scanner.js`, `adapt.js` – recepten toevoegen (website, tekst plakken, foto, handmatig)
 - `caption.js` – recept uit de tekst onder een video of uit een rommelige geplakte tekst
@@ -53,6 +53,15 @@ Receptenapp (PWA) voor iPhone en iPad: recepten bewaren en omrekenen, kookstand,
 - Databasevragen altijd met `prepare()`; ieder ziet alleen de eigen recepten.
 - Teksten en foto-adressen van gebruikers altijd escapen voordat ze in de html komen.
 - Altijd "Ricetta" in de kopbalk (behalve in de kookstand en bij een geopende deellink).
+
+## Naam en toon: de keukenbrigade
+- Connecties tussen gebruikers heten in de app de "keukenbrigade", kortweg "brigade": het team met wie je kookt.
+- "Keukenbrigade" als mensen de term voor het eerst zien (schermtitel, uitleg, uitnodiging); daarna "brigade", zeker op knoppen, in menu's en in meldingen.
+- Eén persoon is een "brigadelid", meer zijn "brigadeleden". Engels: "kitchen brigade", "brigade", "brigade member".
+- In zichtbare teksten (ook mail, melding en foutmelding) nooit "connecties", "vrienden" of "volgers". Iemand vragen heet "uitnodigen". In de code mogen technische namen blijven, zoals `connect_ask` en `connecties.js`.
+- Toon: warm, kort, in de je-vorm, met een knipoog naar de keuken. Duidelijkheid gaat voor: bij elke knop is meteen helder wat er gebeurt.
+- Voorbeelden: "Mijn brigade", "Nodig uit voor je brigade", "Anna wil bij je brigade", "Je brigade is nog leeg. Met wie kook jij?"
+- Keuzes over hoe het werkt (wie ziet welke recepten, is een verbinding wederzijds) eerst aan Coen voorleggen.
 
 ## Werkwijze
 - Werk op een eigen branch en open een pull request. Nooit rechtstreeks naar main: main gaat vanzelf live.

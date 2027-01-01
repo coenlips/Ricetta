@@ -40,7 +40,7 @@ test('verzoek: bolletje, kaartje en accepteren', async ({ page }) => {
   await server(page, { asks: [ANNA] });
   await page.evaluate(() => Connecties.check());
   await expect(page.locator('body')).toHaveClass(/has-connects/);
-  await expect(page.locator('#inboxBanner')).toContainText('Anna <i>de</i> Wit wil een connectie met je maken');   // als tekst, niet als html
+  await expect(page.locator('#inboxBanner')).toContainText('Anna <i>de</i> Wit wil bij je brigade');   // als tekst, niet als html
   await page.click('#inboxBanner a');
   await expect.poll(() => hash(page)).toBe(PAGE);
   await expect(page.locator('.con-in li b')).toContainText('Anna <i>de</i> Wit');
@@ -66,10 +66,10 @@ test('op een ander toestel al geaccepteerd: de lijst klopt, zonder foutmelding',
   await openApp(page, { recipes: 1 });
   await server(page, { asks: [ANNA] });
   await open(page);
-  await page.evaluate(() => { __fout.connect_answer = { status: 410, text: 'Dit verzoek is er niet meer.' }; __srv.in = []; __srv.people.push({ id: 50, name: 'Anna <i>de</i> Wit', accept: true }); });
+  await page.evaluate(() => { __fout.connect_answer = { status: 410, text: 'Deze uitnodiging is er niet meer.' }; __srv.in = []; __srv.people.push({ id: 50, name: 'Anna <i>de</i> Wit', accept: true }); });
   await page.click('[data-yes]');
   await expect(page.locator('.my-people li')).toHaveCount(2);
-  await expect(page.locator('#toast')).toContainText('is nu je connectie');
+  await expect(page.locator('#toast')).toContainText('hoort nu bij je brigade');
 });
 
 test('vragen met een e-mailadres: gewone tekst, staat bij Wacht op antwoord, en intrekken', async ({ page }) => {
@@ -113,10 +113,10 @@ test('link of code: voor één persoon, zichtbaar op de pagina en in één keer 
 test('fout van de server bij vragen blijft in het venster staan', async ({ page }) => {
   await openApp(page, { recipes: 1 });
   await server(page);
-  await page.evaluate(() => { __fout.connect_ask = { status: 429, text: 'Je hebt vandaag al veel verzoeken gestuurd.' }; openInviteSheet(); });
+  await page.evaluate(() => { __fout.connect_ask = { status: 429, text: 'Je hebt vandaag al veel mensen uitgenodigd.' }; openInviteSheet(); });
   await page.fill('#askMail', 'iemand@voorbeeld.nl');
   await page.click('#askForm button');
-  await expect(page.locator('#askErr')).toHaveText('Je hebt vandaag al veel verzoeken gestuurd.');
+  await expect(page.locator('#askErr')).toHaveText('Je hebt vandaag al veel mensen uitgenodigd.');
   await expect(page.locator('#askForm button')).toBeEnabled();
 });
 
@@ -154,12 +154,31 @@ test('mail uitzetten, en een mislukte keuze springt terug', async ({ page }) => 
   await expect(page.locator('#conMail')).not.toBeChecked();
 });
 
+// De regels voor de naam staan in CLAUDE.md
+test('naam: keukenbrigade in beeld, nergens connectie of verzoek; uitleg in de rondleiding', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { asks: [ANNA], out: [{ id: 1, email: 'a@voorbeeld.nl', at: Date.now() }], links: 1 });
+  await open(page);
+  await expect(page.locator('#view')).toContainText('Keukenbrigade');
+  await page.click('#conBox [data-invite]');
+  await expect(page.locator('.sheet')).toContainText('Nodig uit voor je keukenbrigade');
+  expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/connectie|verzoek|vrienden|volgers/i);
+  await page.locator('.sheet [data-close]').first().click();
+  await page.evaluate(async () => {
+    Sync.status = () => ({ state: 'on', user: { id: 1, name: 'Test', onboarded: false }, me: { recipes: 0 } }); state.recipes = [];
+    await maybeOnboard();
+  });
+  while (!(await page.locator('.ob-opt[data-g=share]').count())) await page.click('.ob-next');
+  await expect(page.locator('.ob')).toContainText('Je keukenbrigade is het team met wie jij kookt');
+  if (process.env.FOTO) await page.screenshot({ path: process.env.FOTO + '/rondleiding.png' });
+});
+
 test('geen bevestigd e-mailadres: uitleg dat vragen alleen met een link of code kan', async ({ page }) => {
   await openApp(page, { recipes: 1 });
   await server(page, { people: [], email: false });
   await open(page);
   await expect(page.locator('#conBox')).toContainText('nog geen bevestigd e-mailadres');
-  await expect(page.locator('#conBox')).toContainText('Nog niemand.');
+  await expect(page.locator('#conBox')).toContainText('Je brigade is nog leeg');
 });
 
 test('oudere server: geen verzoeken, geen e-mailveld, geen mailkeuze', async ({ page }) => {
@@ -211,7 +230,7 @@ test('Engels: alles vertaald', async ({ page }) => {
   await server(page, { asks: [ANNA], out: [{ id: 1, email: 'a@voorbeeld.nl', at: Date.now() }], links: 2, email: false });
   await page.evaluate(() => { I18N.debug = true; });
   await open(page);
-  await expect(page.locator('#conBox')).toContainText('Requests for you');
+  await expect(page.locator('#conBox')).toContainText('Want to join your brigade');
   await page.click('#conBox [data-invite]');
   await page.fill('#askMail', 'iemand@voorbeeld.nl');
   await page.click('#askForm button');
@@ -236,7 +255,7 @@ test('postvak gaat voor het kaartje van een verzoek; het bolletje blijft', async
     await Importer.checkInbox();
   });
   await expect(page.locator('#inboxBanner')).toContainText('Bram stuurde je een recept');
-  await expect(page.locator('#inboxBanner')).not.toContainText('connectie');
+  await expect(page.locator('#inboxBanner')).not.toContainText('brigade');
   await expect(page.locator('body')).toHaveClass(/has-connects/);
 });
 

@@ -34,7 +34,7 @@ const LINK = 'https://ricetta-app.nl/#/deel/nieuw12345';
 
 test('personen: vaak gedeeld vooraan, meer mensen kiezen, dan pas berichtje en versturen', async ({ page }) => {
   const errors = await open(page);
-  await expect(page.locator('.ppl .ppl-name')).toHaveText(['Carla', 'Anna', 'Bram', 'Dirk', 'Els', 'Fleur', 'Toevoegen']);
+  await expect(page.locator('.ppl .ppl-name')).toHaveText(['Carla', 'Anna', 'Bram', 'Dirk', 'Els', 'Fleur', 'Uitnodigen']);
   await expect(page.locator('#sendBox')).toBeHidden();
   await expect(page.locator('.ppl', { hasText: 'Dirk' })).toBeDisabled();
   await page.click('.ppl:has-text("Carla")');

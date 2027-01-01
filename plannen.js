@@ -76,7 +76,7 @@ const Plannen = (() => {
   const HOW = () => `<ul class="sp-how"><li>${tt('Nieuwe weken en diners zijn vanzelf van jullie samen. Wie meedoet, kan alles veranderen.')}</li><li>${tt('Jullie krijgen een gezamenlijke boodschappenlijst.')}</li><li>${tt('Weken en diners die je al had, blijven van jou alleen.')}</li><li>${tt('Wie meedoet, kan de recepten daarin openen, zonder jouw notities. Wat je bij de kookplanning van een diner invult, is wel te zien.')}</li></ul>`;
 
   async function openStart() {
-    const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning en je diners samen met een huisgenoot.')}</p>${HOW()}
+    const s = sheet(tt('Samen plannen'), `<p class="acc-sheet-text">${tt('Maak je weekplanning en je diners samen met iemand uit je brigade.')}</p>${HOW()}
       ${nameField('')}<p class="small-note">${tt('Mag leeg blijven. De naam kun je later nog veranderen.')}</p>
       <div id="spWho"><p class="people-none">${tt('Laden…')}</p></div>
       <button type="button" class="btn" id="spGo" disabled>${tt('Vraag om mee te doen')}</button><p class="small-note">${tt('Dit is een proef. Gaat er iets mis, laat het dan weten.')}</p>`);

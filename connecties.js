@@ -1,10 +1,10 @@
 'use strict';
 
 /* Connecties: pas na een ja van de ander kun je iemand iets sturen of samen plannen. Hier: verzoeken ophalen en beantwoorden,
-   de pagina bij Instellingen, het bolletje en het kaartje op het beginscherm. Uitnodigen met een link of code zit in app.js.
+   het tabblad Brigade (iedereen zien en beheren, met hun kookboeken), het bolletje en het kaartje op het beginscherm. Uitnodigen met een link of code zit in app.js.
    Een oudere api.php kent geen verzoeken: dan blijven die delen weg en werken alleen de link, de code en de lijst. */
 const Connecties = (() => {
-  const PAGE = '#/settings/delen/connecties';
+  const PAGE = '#/kookboeken';
   let data = null, known = null, last = 0, uid = null, busy = null, refresh = null;   // refresh: de open pagina bijwerken; known: kent de server verzoeken? null = nog niet gevraagd
   const empty = { in: [], out: [], links: 0, email: true };
   const on = () => loggedIn() && !Sync.status().user?.mustChange;
@@ -88,34 +88,41 @@ const Connecties = (() => {
     });
   }
 
-  /* ---------- De pagina bij Instellingen ---------- */
+  /* ---------- Het tabblad Brigade (renderBooksSplit in app.js) ---------- */
   function pageHtml() {
     const sw = (attrs, checked) => `<span class="switch"><input type="checkbox" role="switch" ${attrs}${checked ? ' checked' : ''}></span>`;
-    return `<p class="st-intro">${tt('Je keukenbrigade is het team met wie jij kookt: jullie sturen elkaar recepten en plannen samen. Je hoort pas bij elkaar als jullie allebei ja zeggen.')}</p>
-      <div class="card-box st-card con-card"><div id="conBox">${loaderHtml(tt('Laden…'))}</div></div>
+    return `<div id="conBox">${loaderHtml(tt('Laden…'))}</div>
       <div id="conTell" hidden>${stList([
         stRow({ icon: ST_ICONS.mail, t: tt('Mail bij een nieuwe uitnodiging'), sub: tt('Hooguit één mail per dag'), tag: 'label', right: sw('id="conMail" disabled') }),
         ...(Push.supported() ? [stRow({ icon: ST_ICONS.bell, t: tt('Melding bij een nieuwe uitnodiging'), sub: tt('Alleen op dit toestel'), tag: 'label', right: sw('class="push-toggle" data-kind="connect"', Push.on('connect')) })] : []),
       ], tt('Laat het me weten'))}${Push.supported() ? '' : `<p class="small-note st-note">${tt('Een melding op je toestel kan alleen als je Ricetta vanaf je beginscherm opent.')}</p>`}</div>`;
   }
-  function bindPage() {
+  // onBooks: de strook met kookboeken ernaast (iPad liggend en laptop) bijwerken
+  function bindPage(onBooks = () => {}) {
     const box = $('#conBox'); if (!box) return;
-    let people = null, loading = 0, round = 0;   // round: alleen het antwoord op de laatste vraag telt
+    let people = shareStore.get('people'), books = shareStore.get('books') || [], loading = 0, round = 0;   // round: alleen het antwoord op de laatste vraag telt
     const row = (cls, name, sub, act) => `<li class="${cls}">${avatarHtml(name)}<b>${esc(name)}${sub ? `<small>${sub}</small>` : ''}</b>${act}</li>`;
     const draw = () => {
       if (!box.isConnected) return;
-      const d = get();
+      const d = get(), all = people.people, mine = new Set(all.map(p => p.id));
+      const book = id => books.find(b => b.id === id);
+      // Wie iets met je deelt: naam en foto's openen het kookboek
+      const person = (p, b, act) => `<li${b ? ' class="has-book"' : ''}>${avatarHtml(p.name)}<b>${b ? `<a href="#/kookboek/${+b.id}">${esc(p.name)}</a>` : esc(p.name)}<small>${b ? bookCountHtml(b) : tt('Deelt nog geen recepten met jou')}</small></b>${act}${b ? bookStripHtml(b) : ''}</li>`;
+      const open = books.filter(b => !mine.has(b.id));   // niet in je brigade, maar deelt met iedereen
       box.innerHTML = `${d.in.length ? `<p class="opt-head">${tt('Willen bij je brigade')}</p><ul class="people con-in">${d.in.map(r => row('con-ask', r.name, tt('wil samen met jou koken'),
           `<span class="con-act"><button type="button" class="btn small" data-yes="${r.id}">${tt('Accepteren')}</button><button type="button" class="btn small ghost" data-no="${r.id}">${tt('Weigeren')}</button></span>`)).join('')}</ul>
           <p class="small-note">${tt('Accepteer je, dan is er nog niets gedeeld. Ken je deze persoon niet? Kies dan Weigeren.')}</p>` : ''}
-        <p class="opt-head">${tt('Mijn brigade')}</p>
-        ${people.people.length ? `<ul class="people my-people">${people.people.map(p => row('', p.name, '', p.test ? '' : `<button type="button" class="link danger" data-gone="${p.id}">${tt('Weghalen')}</button>`)).join('')}</ul>` : `<p class="people-none">${tt('Je brigade is nog leeg. Met wie kook jij?')}</p>`}
         ${people.invites ? inviteButtonsHtml() : ''}
+        <p class="opt-head">${tt('Mijn brigade')}</p>
+        ${all.length ? `<ul class="people my-people">${all.map(p => person(p, book(p.id), p.test ? '' : `<button type="button" class="link danger" data-gone="${p.id}">${tt('Weghalen')}</button>`)).join('')}</ul>`
+          : `<p class="people-none">${tt('Je brigade is nog leeg. Met wie kook jij?')} ${tt('Je keukenbrigade is het team met wie jij kookt: jullie sturen elkaar recepten en plannen samen. Je hoort pas bij elkaar als jullie allebei ja zeggen.')}</p>`}
         ${d.out.length || d.links ? `<p class="opt-head">${tt('Wacht op antwoord')}</p><ul class="people con-out">
           ${d.out.map(r => `<li><b>${esc(r.email)}<small>${tt('Gevraagd op {d}', { d: I18N.date(new Date(r.at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })) })}</small></b><button type="button" class="link" data-cancel="${r.id}">${tt('Intrekken')}</button></li>`).join('')}
           ${d.links ? `<li><b>${tn(d.links, '{n} link of code die nog werkt', '{n} links of codes die nog werken')}<small>${tt('Een week geldig')}</small></b><button type="button" class="link" data-cancel="links">${tt('Intrekken')}</button></li>` : ''}</ul>
           ${d.out.length ? `<p class="small-note">${tt('Een uitnodiging blijft 30 dagen staan. Geen antwoord? Stuur dan een link, bijvoorbeeld via WhatsApp.')}</p>` : ''}` : ''}
-        ${known && !d.email ? `<p class="small-note">${tt('Je hebt nog geen bevestigd e-mailadres. Anderen kunnen je nu alleen met een link of code uitnodigen.')}</p>` : ''}`;
+        ${known && !d.email ? `<p class="small-note">${tt('Je hebt nog geen bevestigd e-mailadres. Anderen kunnen je nu alleen met een link of code uitnodigen.')}</p>` : ''}
+        ${open.length ? `<p class="opt-head">${tt('Deelt met iedereen in Ricetta')}</p><p class="small-note">${tt('Zij horen niet bij je brigade, maar hun recepten mag iedereen bekijken.')}</p>
+          <ul class="people my-people con-open">${open.map(b => person(b, b, '')).join('')}</ul>` : ''}`;
       if (people.invites) bindInviteButtons(box, () => load());
       const tap = (sel, fn) => box.querySelectorAll(sel).forEach(b => b.onclick = async () => {
         const all = [...box.querySelectorAll('button')]; all.forEach(x => { x.disabled = true; });
@@ -139,9 +146,14 @@ const Connecties = (() => {
         if (p && await remove(p, b)) await load();
       });
     };
+    // Lukt een deel niet (geen internet), dan blijft staan wat op dit toestel bewaard is
+    const fetchAll = async () => {
+      const [p, b] = await Promise.all([loadPeople().then(x => { shareStore.set('people', x); return x; }), loadBooks().catch(() => books)]);
+      return () => { people = p; books = b; onBooks(b); };
+    };
     async function load() {
       const n = ++round; loading++;
-      try { const [, p] = await Promise.all([check(), loadPeople()]); if (n === round) people = p; } finally { loading--; }
+      try { const [set] = await Promise.all([fetchAll(), check()]); if (n === round && box.isConnected) set(); } finally { loading--; }
       if (people) draw();
     }
     // Elders iets veranderd (nieuw verzoek, link gemaakt, intussen geaccepteerd): de lijst meteen bijwerken
@@ -149,15 +161,17 @@ const Connecties = (() => {
       if (!box.isConnected) { refresh = null; return; }
       if (loading || !people || !on()) return;
       const n = ++round;
-      let p; try { p = await loadPeople(); } catch { return; }
-      if (n === round) { people = p; draw(); }
+      let set; try { set = await fetchAll(); } catch { return; }
+      if (n === round && box.isConnected) { set(); draw(); }
     };
     const again = () => load().catch(e => {
-      if (!box.isConnected) return;
+      if (!box.isConnected || people) return;   // het bewaarde staat er al
       box.innerHTML = `<p class="people-none">${esc(oops(e))}</p><button type="button" class="btn ghost" data-again>${tt('Opnieuw proberen')}</button>`;
       box.querySelector('[data-again]').onclick = () => { box.innerHTML = loaderHtml(tt('Laden…')); again(); };
     });
+    if (people) draw();
     again();
+    bindPushToggles();
     // Mail: een keuze van je account, dus op al je toestellen gelijk
     const mail = $('#conMail');
     Sync.call('share_get').then(s => {

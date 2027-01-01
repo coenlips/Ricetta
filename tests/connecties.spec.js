@@ -2,7 +2,7 @@
 const { test, expect } = require('@playwright/test');
 const { openApp, hash } = require('./helpers');
 
-const PAGE = '#/settings/delen/connecties';
+const PAGE = '#/kookboeken';
 const ANNA = { id: 11, name: 'Anna <i>de</i> Wit', at: Date.UTC(2026, 11, 30) };
 const BRAM = { id: 3, name: 'Bram', accept: true };
 // Nepserver in de pagina; __srv is de stand op de server, __calls wat de app stuurde, __fout[actie] een fout die de server geeft
@@ -306,77 +306,97 @@ test('geen connecties, vrienden of volgers in de teksten van de app', async ({ p
   expect(fout).toEqual([]);
 });
 
-test('tabblad Brigade: uitnodigen vanaf daar, en een bolletje bij een nieuwe uitnodiging', async ({ page }) => {
+const BOOKS = [{ id: 3, name: 'Bram', count: 7, new: 1, thumbs: [] }, { id: 8, name: 'Dora <i>x</i>', count: 2, new: 0, thumbs: [] }];
+// Nepserver die ook kookboeken kent; __books is wat er met je gedeeld is
+const metBoeken = (page, books) => page.evaluate(b => {
+  const c = Sync.call; window.__books = b;
+  Sync.call = async (action, body) => action === 'books' ? (__calls.push({ action }), JSON.parse(JSON.stringify(__books)))
+    : action === 'book' ? { owner: { id: body.owner, name: __books.find(x => x.id === body.owner).name }, recipes: [] }
+    : action === 'invite_info' ? { name: 'Carla' }
+    : action === 'invite_accept' ? (__books.push({ id: 21, name: 'Carla', count: 1, thumbs: [] }), __srv.people.push({ id: 21, name: 'Carla', accept: true }), { id: 21, name: 'Carla' })
+    : c(action, body);
+  Sync.publicCall = Sync.call;
+}, books);
+
+test('tabblad Brigade: iedereen staat erop, met en zonder recepten, en wie met iedereen deelt apart', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
-  await server(page, { asks: [ANNA] });
-  await page.evaluate(() => { const c = Sync.call; window.__books = []; Sync.call = (a, b) => a === 'books' ? Promise.resolve(__books) : c(a, b); return Connecties.check(); });
-  await page.evaluate(() => { location.hash = '#/kookboeken'; });
+  await server(page, { people: [BRAM, { id: 4, name: 'Cees', accept: true }] });
+  await metBoeken(page, BOOKS);
+  await open(page);
   await expect(page.locator('[data-tab=ricette]:visible')).toHaveText('Brigade');
-  await expect(page.locator('.bk-side .page-title')).toHaveText('Keukenbrigade');
-  await expect(page.locator('.bk-side')).toContainText('Er deelt nog niemand recepten met je.');
-  await expect(page.locator('.bk-team [data-connects]')).toHaveText('1');
-  await page.click('#bkInvite');
-  await page.fill('#askMail', 'iemand@voorbeeld.nl');
-  await page.click('#askForm button');
-  await expect(page.locator('.ask-done')).toBeVisible();
-  expect(await calls(page, 'connect_ask')).toEqual([{ email: 'iemand@voorbeeld.nl' }]);
-  await page.locator('.sheet [data-close]').first().click();
-  // met kookboeken erbij staat de knop er ook
-  await page.evaluate(() => { __books = [{ id: 3, name: 'Bram', count: 2, thumbs: [] }]; location.hash = '#/'; });
-  await page.waitForTimeout(200);
-  await page.evaluate(() => { location.hash = '#/kookboeken'; });
-  await expect(page.locator('.bk-side')).toContainText('Bram');
-  await expect(page.locator('#bkInvite')).toBeVisible();
-  await page.click('.bk-team .link');
-  await expect.poll(() => hash(page)).toBe(PAGE);
-  // terug: via het pad bovenaan en via de terugknop meteen weer op het tabblad
-  await expect(page.locator('.st-crumb a')).toHaveText('Brigade');
-  await page.click('.st-crumb a');
-  await expect(page.locator('#bkInvite')).toBeVisible();
-  await page.click('.bk-team .link');
-  await expect.poll(() => hash(page)).toBe(PAGE);
-  await page.evaluate(() => document.querySelector('#backBtn').click());
-  await expect(page.locator('#bkInvite')).toBeVisible();
+  await expect(page.locator('.page-title')).toHaveText('Keukenbrigade');
+  const mijn = page.locator('.my-people:not(.con-open) > li'), iedereen = page.locator('.con-open > li');
+  await expect(mijn).toHaveCount(2);
+  await expect(mijn.nth(0)).toContainText('7 recepten · 1 nieuw');
+  await expect(mijn.nth(0).locator('.bk-strip span')).toHaveCount(5);
+  await expect(mijn.nth(1)).toContainText('Deelt nog geen recepten met jou');
+  await expect(mijn.nth(1).locator('.bk-strip')).toHaveCount(0);
+  await expect(page.locator('.my-people [data-gone]')).toHaveCount(2);
+  await expect(iedereen).toHaveCount(1);
+  await expect(iedereen).toContainText('Dora <i>x</i>');   // als tekst, niet als html
+  await expect(iedereen.locator('[data-gone]')).toHaveCount(0);
+  expect(await calls(page, 'books')).toHaveLength(1);
+  // uit je brigade gehaald, maar deelt met iedereen: dan naar de andere groep
+  page.once('dialog', d => d.accept());
+  await page.click('[data-gone="3"]');
+  await expect(iedereen).toHaveCount(2);
+  await expect(mijn).toHaveCount(1);
+  // een kookboek openen en weer terug
+  await iedereen.nth(0).locator('.bk-strip').click();
+  await expect.poll(() => hash(page)).toBe('#/kookboek/3');
+  await page.click('.bk-crumb [data-back]');
+  await expect(mijn).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
-test('tabblad Brigade: code invullen vanuit het venster toont het nieuwe kookboek, en de strook past', async ({ page }) => {
-  const errors = await openApp(page, { recipes: 1 });
+test('oud adres en Instellingen: naar het tabblad Brigade', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
   await server(page);
-  await page.evaluate(() => {
-    const c = Sync.call; window.__books = [];
-    Sync.call = async (action, body) => {
-      if (action === 'books') return JSON.parse(JSON.stringify(__books));
-      if (action === 'book') return { owner: { id: 21, name: 'Carla' }, recipes: [] };
-      if (action === 'inbox_list') return [];
-      if (action === 'invite_info') return { name: 'Carla' };
-      if (action === 'invite_accept') { __books.push({ id: 21, name: 'Carla', count: 1, thumbs: [] }); return { id: 21, name: 'Carla' }; }
-      return c(action, body);
-    };
-    Sync.publicCall = Sync.call;
-  });
-  // knop en link blijven binnen de strook: smalle iPhone en de smalste indeling met twee kolommen
-  const past = () => page.evaluate(() => {
-    const side = document.querySelector('.bk-side').getBoundingClientRect();
-    return [...document.querySelectorAll('#bkInvite, .bk-team .link')].every(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= side.left - 1 && r.right <= side.right + 1 && r.height >= 44; })
-      && document.documentElement.scrollWidth <= innerWidth;
-  });
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.evaluate(() => { location.hash = '#/kookboeken'; });
-  await expect(page.locator('#bkInvite')).toBeVisible();
-  expect(await past()).toBe(true);
-  await page.click('#bkInvite');
+  await page.evaluate(() => { location.hash = '#/settings/delen/connecties'; });
+  await expect.poll(() => hash(page)).toBe(PAGE);
+  await expect(page.locator('.my-people li')).toHaveCount(1);
+  await page.evaluate(() => { location.hash = '#/settings/delen'; });
+  await page.locator('.st-row', { hasText: 'Mijn brigade' }).click();
+  await expect.poll(() => hash(page)).toBe(PAGE);
+});
+
+test('zonder internet: je brigade en kookboeken van de vorige keer staan er nog', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page);
+  await metBoeken(page, BOOKS);
+  await open(page);
+  await expect(page.locator('.con-open li')).toHaveCount(1);
+  await page.evaluate(() => { location.hash = '#/'; Sync.call = async () => { throw new Error('Failed to fetch'); }; });
+  await page.waitForTimeout(200);
+  await page.evaluate(h => { location.hash = h; }, PAGE);
+  await expect(page.locator('.my-people:not(.con-open) li')).toContainText('Bram');
+  await expect(page.locator('.con-open li')).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-again]')).toHaveCount(0);
+});
+
+test('iPad liggend: strook met Mijn brigade en kookboeken; een code invullen werkt beide bij', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const errors = await openApp(page, { recipes: 1 });
+  await server(page, { asks: [ANNA] });
+  await metBoeken(page, BOOKS);
+  await open(page);
+  const strook = page.locator('.bk-side .mm-item');
+  await expect(strook).toHaveCount(3);
+  await expect(strook.nth(0)).toHaveClass(/on/);
+  await expect(strook.nth(0).locator('[data-connects]')).toHaveText('1');
   await page.click('[data-invcode]');
   await page.fill('.inv-input', 'ABCDE-FGHJK');
   await page.click('#invForm button');
-  await page.click('[data-yes]');
-  await expect(page.locator('.bk-row')).toContainText('Carla');
-  await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
-  expect(await hash(page)).toBe('#/kookboeken');
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(page.locator('.bk-split #bkInvite')).toBeVisible();
-  expect(await past()).toBe(true);
-  await page.click('#bkInvite');   // ook na het opnieuw opbouwen van de strook doet de knop het
-  await expect(page.locator('.sheet #askForm')).toBeVisible();
+  await page.locator('.sheet [data-yes]').click();
+  await expect(strook).toHaveCount(4);
+  await expect(page.locator('.my-people:not(.con-open) li')).toHaveCount(2);
+  await strook.nth(1).click();
+  await expect.poll(() => hash(page)).toBe('#/kookboek/3');
+  await expect(page.locator('#bkMain h1')).toHaveText('Bram');
+  await expect(strook.nth(1)).toHaveClass(/on/);
+  await strook.nth(0).click();
+  await expect(page.locator('#bkMain #conBox .con-in')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -143,7 +143,7 @@ test('terug in de app terwijl de pagina open staat: nieuw verzoek staat er metee
 test('mail uitzetten, en een mislukte keuze springt terug', async ({ page }) => {
   await openApp(page, { recipes: 1 });
   await server(page);
-  await open(page);
+  await page.evaluate(() => { location.hash = '#/settings/meldingen'; });
   await expect(page.locator('#conMail')).toBeChecked();
   await page.locator('label', { has: page.locator('#conMail') }).click();
   await expect.poll(() => calls(page, 'share_set')).toEqual([{ connectMail: false }]);
@@ -168,7 +168,7 @@ test('naam: keukenbrigade in beeld, nergens connectie of verzoek; uitleg in de r
     Sync.status = () => ({ state: 'on', user: { id: 1, name: 'Test', onboarded: false }, me: { recipes: 0 } }); state.recipes = [];
     await maybeOnboard();
   });
-  while (!(await page.locator('.ob-opt[data-g=share]').count())) await page.click('.ob-next');
+  while (!(await page.locator('#obMail').count())) await page.click('.ob-next');
   await expect(page.locator('.ob')).toContainText('Je keukenbrigade is het team met wie jij kookt');
   if (process.env.FOTO) await page.screenshot({ path: process.env.FOTO + '/rondleiding.png' });
 });
@@ -186,7 +186,6 @@ test('oudere server: geen verzoeken, geen e-mailveld, geen mailkeuze', async ({ 
   await server(page, { old: true });
   await open(page);
   await expect(page.locator('.my-people li')).toHaveCount(1);
-  await expect(page.locator('#conTell')).toBeHidden();
   await page.click('#addBtn');
   await expect(page.locator('#invMake')).toBeVisible();
   await expect(page.locator('#askForm')).toHaveCount(0);
@@ -294,6 +293,9 @@ test('melding bij een nieuw verzoek: schakelaar ook bij Meldingen', async ({ pag
   await server(page);
   await page.evaluate(() => { location.hash = '#/settings/meldingen'; });
   await expect(page.locator('.push-toggle[data-kind=connect]')).toHaveCount(1);
+  await expect(page.locator('#conMail')).toBeChecked();
+  await open(page);
+  await expect(page.locator('#conMail, .push-toggle')).toHaveCount(0);   // niet meer op het tabblad zelf
 });
 
 // Naamregel uit CLAUDE.md: in zichtbare teksten (ook op de pdf) nooit "connecties", "vrienden" of "volgers"
@@ -493,16 +495,13 @@ test('ronde knop: een tweede tik kort daarna maakt geen code', async ({ page }) 
 
 /* ---------- Standaard delen met je brigade (v1.95) ---------- */
 
-test('kaartje over standaard delen: één keer, en Instellingen brengt je naar de keuze', async ({ page }) => {
+test('kaartje over standaard delen: één keer', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   await server(page, { vis: 'brigade', tellShare: true });
   await page.evaluate(() => Connecties.check());
   await expect(page.locator('#inboxBanner')).toContainText('Je brigade ziet nu je recepten');
-  await page.click('#inboxBanner a[data-told]');
-  await expect.poll(() => hash(page)).toBe('#/settings/delen');
-  await expect(page.locator('[name=vis][value=brigade]')).toBeChecked();
+  await page.click('#inboxBanner [data-told]');
   expect(await calls(page, 'share_set')).toEqual([{ told: true }]);
-  await page.evaluate(() => { location.hash = '#/'; });
   await page.evaluate(() => Connecties.check());
   await expect(page.locator('#inboxBanner')).toBeHidden();
   expect(errors).toEqual([]);
@@ -530,6 +529,9 @@ test('knop Brigade of Privé bij een recept: bewaart meteen en laat de rest van 
   await page.evaluate(async () => DB.put({ ...(await DB.get('x0')), notes: 'Van de iPad' }));
   await knop.click();
   await expect(knop).toHaveText('Privé');
+  await knop.click();   // tweede tik van een dubbele tik telt niet
+  await expect(knop).toHaveText('Privé');
+  await page.waitForTimeout(600);
   await expect.poll(() => page.evaluate(async () => { const r = await DB.get('x0'); return [r.shared, r.notes]; })).toEqual([false, 'Van de iPad']);
   await knop.click();
   await expect(knop).toHaveText('Brigade');
@@ -548,16 +550,39 @@ test('geen knop bij wie met niemand deelt; nieuw recept staat standaard op delen
   await expect(page.locator('.share-check')).toContainText('Zichtbaar voor je brigade');
 });
 
-test('Instellingen: Mijn hele brigade staat er alleen als de server het kent; accepteren zegt wat de ander ziet', async ({ page }) => {
+test('rondleiding bij een bestaand account: een recept dat al op privé stond, blijft privé', async ({ page }) => {
   await openApp(page, { recipes: 1 });
-  await server(page, { asks: [ANNA] });
-  await page.evaluate(() => { location.hash = '#/settings/delen'; });
-  await expect(page.locator('[name=vis]')).toHaveCount(3);
-  await page.evaluate(() => { __srv.vis = 'brigade'; location.hash = '#/'; });
+  await server(page, { vis: 'brigade' });
+  await page.evaluate(async () => {
+    Sync.status = () => ({ state: 'on', user: { id: 1, name: 'Test', onboarded: false }, me: { recipes: 2 } });
+    await DB.putMany((await DB.all()).filter(r => !r.type).map(r => ({ ...r, shared: false })));
+    await loadRecipes();
+    maybeOnboard();
+  });
+  await expect(page.locator('.ob')).toContainText('Jullie zien elkaars recepten');
+  await page.locator('.ob-check', { has: page.locator('#obMail') }).click();
+  await page.click('.ob-next');
+  await expect(page.locator('.ob')).toHaveCount(0);
+  expect(await page.evaluate(() => state.recipes.filter(r => r.shared).map(r => r.title))).toEqual([]);
+  expect(await calls(page, 'share_set')).toEqual([{ told: true, connectMail: false }]);
+});
+
+test('Instellingen: geen keuze per brigadelid, wel iedereen in Ricetta en recepten kiezen', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await server(page, { asks: [ANNA], vis: 'brigade' });
   await open(page);
-  await expect(page.locator('#conBox')).toContainText('Diegene ziet dan ook jouw recepten, behalve wat op privé staat.');
+  await expect(page.locator('#conBox')).toContainText('Jullie zien dan ook elkaars recepten, behalve wat op privé staat.');
   await page.evaluate(() => { location.hash = '#/settings/delen'; });
-  await expect(page.locator('[name=vis]')).toHaveCount(4);
-  await page.locator('[name=vis][value=none]').check();
-  expect(await calls(page, 'share_set')).toEqual([{ visibility: 'none' }]);
+  await expect(page.locator('#visAll')).not.toBeChecked();
+  await expect(page.locator('#shareSettings')).not.toContainText(/Niemand|Alleen deze/);
+  await page.locator('#visAll').check();
+  await expect(page.locator('#visAll')).toBeEnabled();
+  await expect(page.locator('#visAll')).toBeChecked();
+  await page.locator('#visAll').uncheck();
+  await expect.poll(() => calls(page, 'share_set')).toEqual([{ visibility: 'all' }, { visibility: 'brigade' }]);
+  await page.click('#pickRecipes');
+  await page.locator('#recList li').first().click();
+  const on = await page.locator('#recList li.on').count();
+  await page.click('#recSave');
+  await expect.poll(() => page.evaluate(() => state.recipes.filter(r => r.shared).length)).toBe(on);
 });

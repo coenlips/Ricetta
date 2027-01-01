@@ -1,4 +1,4 @@
-// Klaar voor nieuwe mensen: delen staat uit, deellinks hebben een voorbeeld, en we tellen via welk kanaal iemand komt.
+// Klaar voor nieuwe mensen: uitleg over de brigade, deellinks hebben een voorbeeld, en we tellen via welk kanaal iemand komt.
 const { test, expect } = require('@playwright/test');
 const { openApp } = require('./helpers');
 
@@ -7,97 +7,49 @@ const via = page => page.evaluate(() => localStorage.getItem('ricetta-via'));
 // Ook zonder openApp nooit de echte server aanspreken
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('recepten-sync-config-override', JSON.stringify({ api: '' }))));
 
-/* ---------- Delen staat standaard uit ---------- */
+/* ---------- Rondleiding: de brigade ---------- */
 
-// Opent de rondleiding als ingelogde gebruiker, tikt door tot de vraag over delen en geeft terug wat er naar de server gaat
-// brigade: de server kent delen met je hele brigade (v1.95); zonder is het een oudere api.php
-async function toShare(page, { recipes = 0, visibility, people = [], brigade } = {}) {
-  await openApp(page, { recipes });
-  await page.evaluate(async ({ visibility, people, brigade }) => {
-    window.__calls = [];
-    Sync.status = () => ({ state: 'on', user: { id: 5, name: 'Nieuw', onboarded: false }, me: { recipes: state.recipes.length } });
-    Sync.call = async (action, body) => { __calls.push({ action, body }); return action === 'starter' ? { owner: null, recipes: [] } : action === 'share_get' ? { visibility: visibility || (brigade ? 'brigade' : 'none'), people, brigade }
-      : action === 'people' ? { people: [{ id: 8, name: 'Anna', accept: true }, { id: 9, name: 'Bram', accept: true }], top: [] } : { ok: true }; };
-    if (!visibility) { state.recipes = []; Sync.status = () => ({ state: 'on', user: { id: 5, name: 'Nieuw', onboarded: false }, me: { recipes: 0 } }); }
+// Opent de rondleiding als ingelogde gebruiker en tikt door tot de uitleg over de brigade
+async function toBrigade(page) {
+  await openApp(page, { recipes: 0 });
+  await page.evaluate(async () => {
+    window.__calls = []; state.recipes = [];
+    Sync.status = () => ({ state: 'on', user: { id: 5, name: 'Nieuw', onboarded: false }, me: { recipes: 0 } });
+    Sync.call = async (action, body) => { __calls.push({ action, body }); return action === 'starter' ? { owner: null, recipes: [] } : action === 'share_get' ? { visibility: 'brigade', brigade: true, connectMail: true, people: [] } : { ok: true }; };
     await maybeOnboard();
-  }, { visibility, people, brigade });
-  while (!(await page.locator('.ob-opt[data-g=share]').count())) await page.click('.ob-next');
+  });
+  while (!(await page.locator('#obMail').count())) await page.click('.ob-next');
 }
-const chosen = page => page.locator('.ob-opt[data-g=share].on').getAttribute('data-v');
+const sent = page => page.evaluate(() => __calls.filter(c => c.action === 'share_set').map(c => c.body));
 
-test('nieuw account bij een oudere server: delen staat op Niemand, en zo gaat het ook naar de server', async ({ page }) => {
-  await toShare(page);
-  expect(await chosen(page)).toBe('none');
-  await expect(page.locator('.ob-opt[data-g=share]')).toHaveCount(3);
-  await expect(page.locator('.ob-opt[data-v=none] .ob-tag')).toHaveText('Standaard');
+test('nieuw account: uitleg over de brigade, geen keuze met wie je deelt, wel mail aan of uit', async ({ page }) => {
+  await toBrigade(page);
+  await expect(page.locator('.ob')).toContainText('zet een recept op privé');
+  await expect(page.locator('.ob-opt')).toHaveCount(0);
+  await expect(page.locator('#obMail')).toBeChecked();
   await page.click('.ob-next');
-  await expect.poll(() => page.evaluate(() => __calls.find(c => c.action === 'share_set')?.body)).toEqual({ visibility: 'none' });
+  await expect.poll(() => sent(page)).toEqual([{ told: true, connectMail: true }]);
+  await page.click('.ob-back');
+  await page.locator('.ob-check', { has: page.locator('#obMail') }).click();
+  await page.click('.ob-next');
+  await expect.poll(async () => (await sent(page)).at(-1)).toEqual({ told: true, connectMail: false });
 });
 
-test('wie al recepten heeft, ziet de keuze die nu geldt; is die niet op te halen, dan komt de vraag een volgende keer', async ({ page }) => {
-  await toShare(page, { recipes: 3, visibility: 'all' });
-  expect(await chosen(page)).toBe('all');
+test('Overslaan bij de brigade verandert niets', async ({ page }) => {
+  await toBrigade(page);
+  await page.click('.ob-skip');
+  await page.waitForTimeout(300);
+  expect(await sent(page)).toEqual([]);
+});
+
+test('geen internet: de rondleiding komt een volgende keer', async ({ page }) => {
+  await openApp(page, { recipes: 3 });
   await page.evaluate(async () => {
-    document.querySelector('.ob').remove(); onbBusy = false;
+    Sync.status = () => ({ state: 'on', user: { id: 5, name: 'Nieuw', onboarded: false }, me: { recipes: 3 } });
     Sync.call = async () => { throw new Error('offline'); };
     await maybeOnboard();
   });
   await expect(page.locator('.ob')).toHaveCount(0);
-  await page.evaluate(async () => { Sync.call = async () => ({ visibility: 'some', people: [] }); await maybeOnboard(); });
-  expect(await chosen(page)).toBe('some');
-});
-
-test('nieuw account: delen staat op Mijn hele brigade', async ({ page }) => {
-  await toShare(page, { brigade: true });
-  expect(await chosen(page)).toBe('brigade');
-  await expect(page.locator('.ob-opt[data-g=share]')).toHaveCount(4);
-  await expect(page.locator('.ob-opt[data-v=brigade] .ob-tag')).toHaveText('Standaard');
-  await expect(page.locator('.ob-opt[data-v=none] .ob-tag')).toHaveCount(0);
-  await page.click('.ob-next');
-  await expect.poll(() => page.evaluate(() => __calls.find(c => c.action === 'share_set')?.body)).toEqual({ visibility: 'brigade' });
-});
-
-test('nieuw account dat Overslaan kiest, houdt wat de server heeft: de brigade', async ({ page }) => {
-  await toShare(page, { brigade: true });
-  await page.click('.ob-skip');
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => __calls.filter(c => c.action === 'share_set'))).toEqual([]);
-  expect(await page.evaluate(() => shareCache().visibility)).toBe('brigade');
-});
-
-test('nieuw account dat Overslaan kiest bij een oudere server, deelt echt met niemand', async ({ page }) => {
-  await toShare(page);
-  await page.click('.ob-skip');
-  await expect.poll(() => page.evaluate(() => __calls.filter(c => c.action === 'share_set').map(c => c.body))).toEqual([{ visibility: 'none' }]);
-  expect(await page.evaluate(() => shareCache().visibility)).toBe('none');
-});
-
-test('Overslaan bij een bestaand account verandert niets aan het delen', async ({ page }) => {
-  await toShare(page, { recipes: 3, visibility: 'some', people: [{ id: 9, name: 'Bram' }] });
-  await page.click('.ob-skip');
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => __calls.filter(c => c.action === 'share_set'))).toEqual([]);
-});
-
-test('Overslaan bij delen en dan Terug: nog steeds Niemand, niet ineens Iedereen', async ({ page }) => {
-  await toShare(page);
-  await page.click('.ob-skip');
-  await page.click('.ob-back');
-  expect(await chosen(page)).toBe('none');
-  await page.click('.ob-next');
-  await expect.poll(() => page.evaluate(() => __calls.find(c => c.action === 'share_set')?.body)).toEqual({ visibility: 'none' });
-});
-
-test('wie al met bepaalde mensen deelt, houdt die mensen als hij gewoon doortikt', async ({ page }) => {
-  await toShare(page, { recipes: 3, visibility: 'some', people: [{ id: 9, name: 'Bram' }] });
-  expect(await chosen(page)).toBe('some');
-  await page.click('.ob-skip');
-  await page.click('.ob-back');
-  expect(await chosen(page), 'na Overslaan en Terug').toBe('some');
-  await page.click('.ob-next');
-  await expect(page.locator('#obPeople')).toContainText('Bram');
-  await page.click('.ob-next');
-  await expect.poll(() => page.evaluate(() => __calls.filter(c => c.action === 'share_set').at(-1)?.body)).toEqual({ people: [9] });
 });
 
 /* ---------- Deellink met voorbeeld ---------- */

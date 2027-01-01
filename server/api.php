@@ -1103,15 +1103,23 @@ function connect_in(array $u): array {
 }
 
 // Mail over nieuwe verzoeken. Een naam die op een webadres lijkt gaat niet mee: mailprogramma's maken daar een link van.
+// De app vanaf 1.95 (stuurt 'brigade' mee) kent alleen nog je hele brigade of iedereen; per recept kies je privé. Wie in een oudere app
+// met niemand of een paar mensen deelde, gaat over zodra de nieuwe app er is, en krijgt daar het kaartje. Tot die tijd geldt de oude keuze.
+function always_brigade(array $u): array {
+    if (empty(body()['brigade']) || !in_array($u['book_vis'], ['none', 'some'], true) || !empty($u['is_test'])) return $u;
+    db()->prepare("UPDATE recepten_users SET book_vis_was = book_vis, book_vis = 'brigade', share_told = 0 WHERE id = ? AND book_vis IN ('none', 'some')")->execute([$u['id']]);
+    return ['book_vis' => 'brigade', 'share_told' => 0] + $u;
+}
+
 function connect_mail_text(string $name, array $names): array {
     $safe = array_filter($names, fn($n) => !preg_match('~[.:/@\\\\]~', $n));
     $who = count($names) === 1 && $safe ? $names[0] : '';
     $n = count($names);
     $line = $n > 1 ? L('{n} mensen willen bij je brigade in Ricetta.', ['{n}' => $n])
         : ($who !== '' ? L('{who} wil bij je brigade in Ricetta.', ['{who}' => $who]) : L('Iemand wil bij je brigade in Ricetta.'));
-    return [L('Nieuwe uitnodiging in Ricetta'), L("Hoi {name},\n\n{line} Je keukenbrigade is het team met wie jij kookt. Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Deel je met je brigade, dan ziet diegene ook je recepten, behalve wat op privé staat.\n\n"
-        . "Open Ricetta en ga naar Instellingen → Toevoegen & delen → Mijn brigade. Daar kies je Accepteren of Weigeren.\n{url}\n\n"
-        . "Ken je deze persoon niet? Kies dan Weigeren. Wil je hier geen mail meer over? Dat zet je op dezelfde plek uit.\n\nTeam Ricetta\n",
+    return [L('Nieuwe uitnodiging in Ricetta'), L("Hoi {name},\n\n{line} Je keukenbrigade is het team met wie jij kookt. Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Jullie zien dan ook elkaars recepten, behalve wat op privé staat.\n\n"
+        . "Open Ricetta en ga naar het tabblad Brigade. Daar kies je Accepteren of Weigeren.\n{url}\n\n"
+        . "Ken je deze persoon niet? Kies dan Weigeren. Wil je hier geen mail meer over? Dat zet je uit bij Instellingen → Meldingen.\n\nTeam Ricetta\n",
         ['{name}' => $name, '{line}' => $line, '{url}' => app_url('')])];
 }
 
@@ -2725,7 +2733,7 @@ switch ($action) {
     /* ---------- Delen met andere gebruikers ---------- */
 
     case 'share_get': {
-        $u = require_user();
+        $u = always_brigade(require_user());
         $st = db()->prepare('SELECT u.id, u.name FROM recepten_book_access a JOIN recepten_users u ON u.id = a.viewer_id WHERE a.owner_id = ? ORDER BY u.name');
         $st->execute([$u['id']]);
         $people = $st->fetchAll(); $vis = $u['book_vis'];
@@ -2801,7 +2809,7 @@ switch ($action) {
     // in: verzoeken aan mij. out: wat ik zelf vroeg, alleen het adres dat ik typte. links: hoeveel links of codes van mij nog werken.
     // email: heb ik een bevestigd e-mailadres? Zonder kunnen anderen mij alleen met een link of code vragen.
     case 'connect_list': {
-        $u = require_user();
+        $u = always_brigade(require_user());
         $st = db()->prepare('SELECT id, email, asked_at, until_at FROM recepten_asks WHERE from_id = ? AND until_at > ? ORDER BY asked_at DESC, id DESC');
         $st->execute([$u['id'], now_ms()]);
         $out = array_map(fn($r) => ['id' => (int) $r['id'], 'email' => $r['email'], 'at' => (int) $r['asked_at'], 'until' => (int) $r['until_at']], $st->fetchAll());
@@ -3878,8 +3886,8 @@ function en_texts(): array {
         "{who} wil bij je brigade in Ricetta." => "{who} wants to join your brigade in Ricetta.",
         "Iemand wil bij je brigade in Ricetta." => "Someone wants to join your brigade in Ricetta.",
         "{n} mensen willen bij je brigade in Ricetta." => "{n} people want to join your brigade in Ricetta.",
-        "Hoi {name},\n\n{line} Je keukenbrigade is het team met wie jij kookt. Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Deel je met je brigade, dan ziet diegene ook je recepten, behalve wat op privé staat.\n\nOpen Ricetta en ga naar Instellingen → Toevoegen & delen → Mijn brigade. Daar kies je Accepteren of Weigeren.\n{url}\n\nKen je deze persoon niet? Kies dan Weigeren. Wil je hier geen mail meer over? Dat zet je op dezelfde plek uit.\n\nTeam Ricetta\n"
-            => "Hi {name},\n\n{line} Your kitchen brigade is the team you cook with. If you accept, you can send each other recipes and plan together. If you share with your brigade, they can also see your recipes, except the private ones.\n\nOpen Ricetta and go to Settings → Add & share → My brigade. There you choose Accept or Decline.\n{url}\n\nDon't know this person? Then choose Decline. Don't want emails about this? You can switch them off in the same place.\n\nTeam Ricetta\n",
+        "Hoi {name},\n\n{line} Je keukenbrigade is het team met wie jij kookt. Accepteer je dat, dan kunnen jullie elkaar recepten sturen en samen plannen. Jullie zien dan ook elkaars recepten, behalve wat op privé staat.\n\nOpen Ricetta en ga naar het tabblad Brigade. Daar kies je Accepteren of Weigeren.\n{url}\n\nKen je deze persoon niet? Kies dan Weigeren. Wil je hier geen mail meer over? Dat zet je uit bij Instellingen → Meldingen.\n\nTeam Ricetta\n"
+            => "Hi {name},\n\n{line} Your kitchen brigade is the team you cook with. If you accept, you can send each other recipes and plan together. You will also see each other's recipes, except the private ones.\n\nOpen Ricetta and go to the Brigade tab. There you choose Accept or Decline.\n{url}\n\nDon't know this person? Then choose Decline. Don't want emails about this? You can switch them off in Settings → Notifications.\n\nTeam Ricetta\n",
         "Geen week ontvangen." => "No week received.",
         "Deze week is te groot om te versturen (te grote foto’s)." => "This week is too large to send (photos too big).",
         "De week kon niet worden verstuurd. Misschien ontvangt deze persoon geen recepten." => "The week couldn't be sent. Maybe this person doesn't receive recipes.",

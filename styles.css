@@ -1344,7 +1344,6 @@ img.fade { opacity: 0; transition: opacity .35s ease; }
 .choice-list label { display: flex; gap: 10px; align-items: flex-start; }
 .choice-list input { width: 20px; height: 20px; accent-color: var(--accent); margin-top: 2px; flex: none; }
 .choice-list small { display: block; color: var(--muted); }
-.mini-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 4px 30px; }
 #pickRecipes { margin-top: 14px; }
 .pick-tools { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .pick-tools input { flex: 1; }
@@ -3283,14 +3282,6 @@ body.timer-ringing::after { content: ''; position: fixed; inset: 0; z-index: 89;
 .sort-badge i { font: 600 8px/1 var(--font-label); font-style: normal; letter-spacing: -.02em; }
 
 /* Rondleiding: mensen kiezen om mee te delen */
-.ob-people { text-align: left; margin-top: 4px; }
-.ob-people input {
-  font: 17px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: var(--text); background: var(--surface);
-  border: 1px solid var(--line); border-radius: 3px; padding: 11px 12px; width: 100%; box-sizing: border-box; outline: none;
-}
-.ob-people input:focus { border-color: var(--accent); }
-.ob-people .people { max-height: 42vh; overflow-y: auto; }
-.ob-people .people-none { text-align: center; color: var(--muted); font-size: 14px; }
 
 /* Rondleiding kookwekker: melding hoort bij de keuze 'In Ricetta' en staat in dezelfde kaart */
 .ob-opt-wrap { background: var(--surface); border: 1.5px solid var(--line); border-radius: 8px; }
@@ -4236,3 +4227,4 @@ body.ms-busy #view { opacity: .6; }
 .seen-btn svg { width: 14px; height: 14px; }
 .inbox-text:has(.tell-act) small { white-space: normal; }
 .tell-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.share-count + .choice-list { margin-top: 16px; }

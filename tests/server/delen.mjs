@@ -79,6 +79,14 @@ try {
   await call(dia, 'share_get');
   ok('halverwege afgebroken: gaat verder en laat latere keuzes staan', vis(bas) === 'none' && vis(ann) === 'brigade');
 
+  // Oudere app koos niemand; zodra de nieuwe app er is, geldt weer de hele brigade, met kaartje
+  await call(ann, 'share_set', { visibility: 'none' }); await call(ann, 'connect_list');
+  ok('oudere app: niemand blijft niemand', vis(ann) === 'none');
+  const nu = (await call(ann, 'connect_list', { brigade: true })).data;
+  ok('nieuwe app: hele brigade, met kaartje', vis(ann) === 'brigade' && nu.vis === 'brigade' && nu.tellShare === true, nu);
+  await call(cas, 'connect_list', { brigade: true });
+  ok('iedereen in Ricetta blijft staan', vis(cas) === 'all');
+
   ok('geen meldingen van PHP', S.phpErrors().length === 0, S.phpErrors());
 } finally { S.stop(); }
 console.log(bad ? `${bad} FOUT` : 'Alles goed');

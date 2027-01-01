@@ -32,6 +32,7 @@ const ICONS = {
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   shared: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.2 14.2a6.2 6.2 0 0 1 4 5.8"/></svg>',
+  brigade: '<svg viewBox="0 0 24 24"><g transform="translate(0 1.8)"><path d="M7.6 9.6V6.9a2.9 2.9 0 1 1 .9-5 4.2 4.2 0 0 1 7 0 2.9 2.9 0 1 1 .9 5v2.7"/><path d="M6.8 9.9q5.2-1 10.4 0"/><path d="M12 14.1c-2-2.1-4.2 1.9-7.4 1.2-1.9-.4-2.3-2.7-.6-3.2M12 14.1c2-2.1 4.2 1.9 7.4 1.2 1.9-.4 2.3-2.7.6-3.2"/><path d="M8.6 17.6c.9 1.3 2 1.9 3.4 1.9s2.5-.6 3.4-1.9"/></g></svg>',   /* kok met krulsnor */
   timerPlus: '<svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="7"/><path d="M10 10.5v3.5l2.2 1.6"/><path d="M8 3.5h4M10 3.5V7"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketPlus: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketShare: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 8.5v-6M16.8 5.2l2.7-2.7 2.7 2.7"/></svg>',
@@ -808,7 +809,7 @@ function updateTabs(page, sub) {
   if (cur === 'recepten') state.recipeTabHash = page === 'r' ? location.hash : null;
   const recHref = cur !== 'recepten' && state.recipeTabHash ? state.recipeTabHash : '#/';
   const tabs = [['recepten', recHref, ICONS.pot, tt('Recepten')], ['menus', '#/menus', Menus.MENU_ICON, tt("Menu's")],
-    ['boodschappen', '#/boodschappen', ICONS.basket, tt('Winkel')], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.shared, tt('Brigade')]] : [])];
+    ['boodschappen', '#/boodschappen', ICONS.basket, tt('Winkel')], ...(loggedIn() ? [['ricette', '#/kookboeken', ICONS.brigade, tt('Brigade')]] : [])];
   // In de menubalk op iPad en laptop heet het eerste tabblad 'Jouw recepten'; onderin op de iPhone blijft het 'Recepten'
   const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? tt('Jouw recepten') : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
   for (const el of [$('#tabbar'), $('#topTabs')]) { el.hidden = !show; if (show) el.innerHTML = html(el.id === 'topTabs'); el.style.setProperty('--tabs', tabs.length); el.style.setProperty('--tb-i', Math.max(0, tabs.findIndex(t => t[0] === cur))); el.classList.toggle('no-cur', !tabs.some(t => t[0] === cur)); }
@@ -1879,17 +1880,21 @@ async function renderDetail(id, opts = {}) {
   const seenBtn = () => {
     const vis = loggedIn() && !foreign && !lent ? shareCache().visibility || 'none' : 'none';
     if (vis === 'none') return '';
-    const name = !r.shared ? tt('Privé') : vis === 'all' ? tt('Iedereen') : vis === 'some' ? tt('Gedeeld') : tt('Brigade');
+    const name = !r.shared ? tt('Privé') : vis === 'all' ? tt('Iedereen') : tt('Brigade');
     return `<button type="button" class="seen-btn${r.shared ? ' on' : ''}" data-seen aria-label="${r.shared ? tt('Gedeeld. Tik om dit recept op privé te zetten.') : tt('Privé. Tik om dit recept te delen.')}"><span class="pill">${r.shared ? ICONS.shared : ICONS.lock} ${name}</span></button>`;
   };
+  let seenAt = 0;
   const toggleSeen = async () => {
+    if (Date.now() - seenAt < 500) return;   // tweede tik van een dubbele tik: anders staat hij meteen weer terug
+    seenAt = Date.now();
     const next = await patchRecipe(r.id, { shared: !r.shared });
     if (!next) return;
     r.shared = next.shared;
     await loadRecipes();
     const b = view.querySelector('[data-seen]'); if (b) { b.outerHTML = seenBtn(); const n = view.querySelector('[data-seen]'); if (n) { n.onclick = toggleSeen; n.focus({ preventScroll: true }); } }
-    const vis = shareCache().visibility;
-    toast(!r.shared ? tt('Dit recept is nu privé: alleen jij ziet het') : vis === 'all' ? tt('Iedereen in Ricetta kan dit recept nu zien') : vis === 'some' ? tt('Wie jij koos, kan dit recept nu zien') : tt('Je brigade kan dit recept nu zien'));
+    const off = navigator.onLine === false;
+    toast(!r.shared ? (off ? tt('Dit recept wordt privé zodra je weer internet hebt') : tt('Dit recept is nu privé: alleen jij ziet het'))
+      : shareCache().visibility === 'all' ? tt('Iedereen in Ricetta kan dit recept nu zien') : tt('Je brigade kan dit recept nu zien'));
     if (r.shared) ensureThumbs();
   };
   const moreItems = () => [
@@ -2364,9 +2369,7 @@ async function renderEdit(id) {
         </section>
 
         ${loggedIn() ? `<section class="ed-sec"><h3>${tt('Delen')}</h3>
-          <label class="switch-row share-check"><span>${shareCache().visibility === 'brigade' ? tt('<b>Zichtbaar voor je brigade</b>') : tt('<b>Zichtbaar voor anderen</b>')}<small>${({
-            none: tt('Je recepten zijn nu privé; dit telt zodra je ze deelt (Instellingen).'), brigade: tt('Uit betekent privé: dan zie alleen jij dit recept.'), all: tt('Iedereen in Ricetta kan dit recept dan zien.'),
-          })[shareCache().visibility || 'none'] || tt('Mensen met wie je je Ricette deelt, zien dit recept.')}</small></span>
+          <label class="switch-row share-check"><span>${shareCache().visibility === 'all' ? tt('<b>Zichtbaar voor anderen</b>') : tt('<b>Zichtbaar voor je brigade</b>')}<small>${tt('Uit betekent privé: dan zie alleen jij dit recept.')}</small></span>
             <span class="switch"><input type="checkbox" name="shared" role="switch"${(id ? r.shared : true) ? ' checked' : ''}></span></label>
         </section>` : ''}
       </div>
@@ -2814,8 +2817,8 @@ function stPage(k, sub) {
   if (k === 'delen' && !sub) return `${stHead(ICONS.shared, tt('Toevoegen & delen'))}
     ${stList([stRow({ icon: ICONS.share, t: tt('iPhone-opdracht'), sub: tt('Recepten toevoegen vanuit Safari en Chrome'), href: '#/settings/delen/opdracht' })], tt('Toevoegen'))}
     <h3 class="st-sec">${tt('Delen')}</h3>
-    <p class="st-intro">${tt('Bepaal wie jouw recepten mag zien en wat je van anderen ontvangt.')}</p>
-    ${sync.state === 'on' ? `${stList([stRow({ icon: ST_ICONS.people, t: tt('Mijn brigade'), sub: tt('Met wie je kookt en deelt'), href: Connecties.PAGE,
+    <p class="st-intro">${tt('Wat je brigade van jou ziet en wat je van anderen ontvangt.')}</p>
+    ${sync.state === 'on' ? `${stList([stRow({ icon: ICONS.brigade, t: tt('Mijn brigade'), sub: tt('Met wie je kookt en deelt'), href: Connecties.PAGE,
       right: `<span class="st-dot" data-connects${Connecties.count() ? '' : ' hidden'}>${Connecties.count() || ''}</span><span class="st-chev">${ST_ICONS.next}</span>` })])}
       <p class="con-code"><button type="button" class="link" id="delenCode">${tt('Code invullen')}</button></p>
       <div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}
@@ -2915,7 +2918,7 @@ function stPage(k, sub) {
         ...(push ? [stRow({ icon: ICONS.basket, t: tt('Nieuwe boodschappen'), sub: tt('Als er boodschappen bijkomen op een ander toestel'), tag: 'label', right: sw('shop') })] : []),
       ], tt('Boodschappen')) : ''}
       ${push ? stList([stRow({ icon: ICONS.timer, t: tt('Als de wekker afgaat'), sub: tt('Ook als de app dicht is of je scherm op slot staat (bij kookwekker ‘In de app’)'), tag: 'label', right: sw('timer') })], tt('Koken')) : ''}
-      ${push ? stList([stRow({ icon: ST_ICONS.people, t: tt('Nieuwe uitnodiging'), sub: tt('Als iemand bij je brigade wil'), tag: 'label', right: sw('connect') })], tt('Mijn brigade')) : ''}
+      ${loggedIn() ? stList([...(push ? [stRow({ icon: ST_ICONS.people, t: tt('Nieuwe uitnodiging'), sub: tt('Als iemand bij je brigade wil'), tag: 'label', right: sw('connect') })] : []), Connecties.mailRow()], tt('Mijn brigade')) : ''}
       ${push && Sync.status().user?.admin ? stList([stRow({ icon: ST_ICONS.shield, t: tt('Meldingen voor de beheerder'), sub: tt('Bij een nieuw account, een foutmelding of een idee'), tag: 'label', right: sw('admin') })], tt('Beheer')) : ''}
       ${push ? stList([stRow({ icon: ST_ICONS.bell, t: tt('Testmelding sturen'), sub: tt('Naar dit toestel'), tag: 'button', id: 'pushTest' })]) : ''}`;
   }
@@ -2991,7 +2994,7 @@ function renderSettings(k = '', sub = '') {
     Timers.setMode(b.dataset.tmode);
     view.querySelectorAll('[data-tmode]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
   });
-  bindPushToggles();
+  bindPushToggles(); Connecties.bindMail();
   if ($('#pushTest')) $('#pushTest').onclick = async () => { try { await Push.test(); toast(tt('Testmelding verstuurd')); } catch (e) { toast(e.message); } };
   if ($('#animToggle')) $('#animToggle').onchange = e => { Anim.set(e.target.checked); toast(e.target.checked ? tt('Animaties staan aan') : tt('Animaties staan uit')); };
   if ($('#nutriToggle')) $('#nutriToggle').onchange = async e => {
@@ -3472,8 +3475,9 @@ function renderSetPassword() {
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
   { v: '1.95.0', date: '1 januari 2027', sections: [{ items: [
-    'Je recepten deel je nu standaard met je hele <b>keukenbrigade</b>, ook met wie er later bij komt. Notities bij een recept gaan mee.',
-    'Een recept liever voor jezelf? Tik bij het recept op <b>Brigade</b>, dan staat het op <b>Privé</b>. Helemaal niet delen kan bij Instellingen → Toevoegen & delen.',
+    'Jij en je <b>keukenbrigade</b> zien nu elkaars recepten, ook van wie er later bij komt. Notities bij een recept gaan mee.',
+    'Een recept liever voor jezelf? Tik bij het recept op <b>Brigade</b>, dan staat het op <b>Privé</b>. Kiezen per brigadelid kan niet meer.',
+    'Mail en melding bij een nieuwe uitnodiging staan nu bij Instellingen → Meldingen. Het tabblad Brigade heeft een eigen icoon: een kok met een krulsnor.',
   ] }] },
   { v: '1.94.0', date: '1 januari 2027', sections: [{ items: [
     'Alles van je keukenbrigade staat nu op het tabblad <b>Brigade</b>: wie erbij hoort, wat ze met je delen, uitnodigen en weghalen.',
@@ -3933,7 +3937,7 @@ function privacyHtml() {
     <ul>
       <li>${tt('<b>Account</b>: je naam, je e-mailadres, je wachtwoord en je taal. Het wachtwoord wordt alleen versleuteld (gehasht) bewaard; niemand kan het teruglezen. Per ingelogd toestel bewaren we een inlogcode, ook alleen versleuteld. We onthouden ook wanneer je de app voor het laatst gebruikte. Je e-mailadres gebruiken we om mee in te loggen, om het te bevestigen met een code en om je een link te sturen als je je wachtwoord kwijt bent. Ook mailen we je als iemand bij je brigade wil; dat staat aan en zet je uit bij Instellingen → Toevoegen &amp; delen → Mijn brigade. Bevestigingscodes en wachtwoordlinks worden versleuteld bewaard en zijn hooguit 24 uur geldig. Een nieuw account dat na 7 dagen nog niet is bevestigd, wordt helemaal verwijderd.')}</li>
       <li>${tt('<b>Wat je in de app zet</b>: recepten met foto\'s en notities, favorieten, menu\'s, je boodschappenlijst, klantkaarten (winkelnaam en kaartnummer) en je instellingen. Ben je ingelogd, dan wordt dit als back-up op onze server bewaard, zodat je het op al je toestellen hebt.')}</li>
-      <li>${tt('<b>Delen</b>: je recepten zijn standaard zichtbaar voor je brigade: de mensen die jij uitnodigde of accepteerde. Je notities bij een recept gaan mee. Bij Instellingen kies je iets anders, en elk recept kun je op privé zetten. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept en je naam bekijken; we tellen hoe vaak de link is geopend. Apps zoals WhatsApp en Facebook halen de naam en de foto van het gerecht op voor het voorbeeld onder de link, en kunnen die zelf bewaren. Stuur je iemand een recept, dan onthouden we naar wie, zodat die mensen bovenaan je lijst staan.')}</li>
+      <li>${tt('<b>Delen</b>: je recepten zijn standaard zichtbaar voor je brigade: de mensen die jij uitnodigde of accepteerde. Je notities bij een recept gaan mee. Elk recept kun je op privé zetten. Bij Instellingen kun je je recepten ook met iedereen in Ricetta delen. Deel je een recept met een link of QR-code, dan kan iedereen met die link dat recept en je naam bekijken; we tellen hoe vaak de link is geopend. Apps zoals WhatsApp en Facebook halen de naam en de foto van het gerecht op voor het voorbeeld onder de link, en kunnen die zelf bewaren. Stuur je iemand een recept, dan onthouden we naar wie, zodat die mensen bovenaan je lijst staan.')}</li>
       <li>${tt('<b>Keukenbrigade</b>: horen jij en iemand anders bij elkaars brigade, dan bewaren we dat, tot een van jullie de ander eruit haalt. Nodig je iemand uit met een e-mailadres, dan bewaren we dat adres hooguit 30 dagen, ook als er geen account bij hoort. Heeft iemand met dat adres een account, dan ziet diegene je naam in de app, in een mail (tenzij diegene die heeft uitgezet) en in een melding als diegene die heeft aangezet. Jij krijgt niet te zien of het adres een account heeft. Weiger je iemand of haal je iemand uit je brigade, dan onthouden we dat 90 dagen; de ander krijgt dat niet te horen. Wie je link of code gebruikt, ziet je naam. Een link of code werkt een week, voor één persoon, en wordt daarna gewist. Vult iemand een verkeerde code in, dan bewaren we het IP-adres 24 uur, onherkenbaar gemaakt, om raden tegen te gaan.')}</li>
       <li>${tt('<b>Gedeelde boodschappenlijst</b> (proef): gebruik je een lijst samen, dan zien de anderen op die lijst je naam, de boodschappen en voor welk gerecht ze zijn. We bewaren welk account een boodschap toevoegde. Stop je, dan gebruiken de anderen de lijst verder. Stopt de laatste, dan wordt de lijst gewist.')}</li>
       <li>${tt('<b>Samen plannen</b> (proef): plan je samen met iemand, dan zien de anderen je naam, jullie gezamenlijke weken, diners (met wat je bij de kookplanning invult) en boodschappenlijst, en de recepten die je daarin zet, zonder je notities. We bewaren wie een week of diner maakte en als laatste veranderde. Stop je, dan houdt ieder een eigen kopie; van jouw recepten houden de anderen de naam en de foto, of het hele recept als ze dat zelf hebben bewaard. Stopt de laatste, dan wordt alles van het samen plannen gewist.')}</li>
@@ -4065,7 +4069,7 @@ async function maybeOnboard() {
     const d = await loadStarter().catch(() => null);
     if (d?.owner && d.recipes?.length && d.owner.id !== u.id && !state.recipes.length) starter = d;
   }
-  // Je ziet de keuze die nu geldt (nieuw: je brigade); is die niet op te halen, dan vragen we het een volgende keer.
+  // Is niet op te halen hoe het nu staat (geen internet), dan komt de rondleiding een volgende keer.
   const sharing = await Sync.call('share_get', { brigade: true }).catch(() => null);
   if (!sharing) { onbBusy = false; return; }
   openOnboarding(u, isNew, starter, sharing);
@@ -4074,16 +4078,14 @@ async function maybeOnboard() {
    van de rondleiding in de app) · 2. welkom (je kookboek, eventueel het startkookboek) · 3. delen (+ mensen kiezen)
    · 4. kookwekker (+ melding, of de Klok-app instellen). Bestaande gebruikers: alleen delen. */
 function openOnboarding(u, isNew, starter = null, sharing = null) {
-  // Kies je 'Alleen wie ik kies', dan komt direct daarna een stap om die mensen te kiezen
   const inBrowser = !isStandalone() && !isDesktop;
-  const stepsOf = () => [...(isNew && inBrowser ? ['home'] : []), ...(isNew ? ['welcome'] : []), 'share', ...(pick.share === 'some' ? ['people'] : []),
+  const stepsOf = () => [...(isNew && inBrowser ? ['home'] : []), ...(isNew ? ['welcome'] : []), 'share',
     ...(isNew ? ['timer'] : []), ...(isNew && isIOS && pick.timer === 'klok' ? ['klok'] : []), ...(isNew ? ['nutri'] : [])];
   let steps;
   const canPush = isNew && isStandalone() && typeof Push !== 'undefined' && Push.supported() && !Push.on('timer');
-  const brigade = !!sharing?.brigade;   // een oudere api.php kent delen met je hele brigade niet: daar staat delen voor nieuwe mensen uit
-  const share0 = isNew && !brigade ? 'none' : sharing?.visibility || 'none';
-  const pick = { start: starter ? 'yes' : 'no', share: share0, timer: Timers.getMode() || 'app', push: canPush, people: new Set((sharing?.people || []).map(p => p.id)), nutri: Nutri.on() ? 'yes' : 'no' };
-  let peopleData = null;
+  // Uitnodigingen: mail (keuze van je account) en melding (op dit toestel)
+  const canTell = typeof Push !== 'undefined' && Push.supported(), canMail = typeof sharing?.connectMail === 'boolean';
+  const pick = { start: starter ? 'yes' : 'no', timer: Timers.getMode() || 'app', push: canPush, mail: sharing?.connectMail !== false, tell: canTell && Push.on('connect'), nutri: Nutri.on() ? 'yes' : 'no' };
   const ov = document.createElement('div');
   ov.className = 'ob'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', tt('Welkom bij Ricetta'));
   document.body.append(ov); document.body.classList.add('ob-open');
@@ -4094,12 +4096,7 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
   const draw = () => {
     steps = stepsOf();
     const k = steps[i], last = i === steps.length - 1;
-    const body = k === 'people' ? `
-        <div class="ob-ic">${ICONS.people}</div><p class="ob-kick">${tt('Delen')}</p><h2>${tt('Met wie deel je?')}</h2>
-        <p class="lead">${tt('Kies wie uit je brigade jouw recepten mag bekijken. Staat iemand er niet bij? Stuur dan eerst een uitnodiging: na accepteren kun je diegene kiezen.')}</p>
-        <div class="ob-people" id="obPeople"><p class="people-none">${tt('Laden…')}</p></div>
-        <p class="ob-note" id="obPeopleNote">${pick.people.size ? `${pick.people.size} gekozen` : tt('Nog niemand gekozen')}</p>`
-      : k === 'welcome' ? `
+    const body = k === 'welcome' ? `
         <div class="ob-ic">${ICONS.book}</div><p class="ob-kick">Welkom, ${esc(u.name)}</p><h2>${tt('Dit is je kookboek')}</h2>
         <p class="lead">${tt('Bewaar al je recepten op één plek, stel menu\'s samen en zet de boodschappen met één tik op je lijst.')}</p>
         ${starter ? `<div class="ob-opts" role="radiogroup">${opt('start', 'yes', tn(n, 'Begin met {n} recept', 'Begin met {n} recepten'), tt('Uit het startkookboek van Ricetta. Aanpassen of weggooien kan altijd.'), tt('Aanbevolen'))}
@@ -4111,14 +4108,16 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
         </ul>
         <p class="ob-note">${tt('Een recept toevoegen doe je altijd met de rode +.')}</p>`
       : k === 'share' ? `
-        <div class="ob-ic">${ICONS.shared}</div><p class="ob-kick">${isNew ? tt('Samen koken') : tt('Nieuw in Ricetta')}</p><h2>${tt('Wil je je recepten delen?')}</h2>
-        <p class="lead">${isNew ? tt('Je keukenbrigade is het team met wie jij kookt: pas als jullie allebei ja zeggen, kun je samen delen en plannen.') : tt('Met wie je deelt, kan jouw recepten bekijken bij Brigade en ze in één tik bewaren.')}</p>
-        <div class="ob-opts" role="radiogroup">${brigade ? opt('share', 'brigade', tt('Mijn hele brigade'), tt('Ook wie er later bij komt. Een recept op privé ziet niemand.'), tt('Standaard')) : ''}
-          ${opt('share', 'none', tt('Niemand'), tt('Je kookboek blijft helemaal van jou. Je kunt later altijd nog delen.'), brigade ? '' : tt('Standaard'))}
-          ${opt('share', 'some', tt('Alleen wie ik kies'), tt('Deel alleen met wie jij kiest, bijvoorbeeld je familie of je kookclub.'))}
-          ${opt('share', 'all', tt('Iedereen in Ricetta'), tt('Iedereen met een account ziet je naam en gedeelde recepten, ook onbekenden.'))}</div>
-        ${isNew ? `<p class="ob-note">${tt('Met wie je deelt, kan jouw recepten bekijken bij Brigade en ze in één tik bewaren.')}</p>` : ''}
-        <p class="ob-note">${tt('Per recept kun je ook later nog kiezen of het zichtbaar is.')}</p>`
+        <div class="ob-ic">${ICONS.brigade}</div><p class="ob-kick">${isNew ? tt('Samen koken') : tt('Nieuw in Ricetta')}</p><h2>${tt('Dit is je keukenbrigade')}</h2>
+        <p class="lead">${tt('Je keukenbrigade is het team met wie jij kookt. Je hoort pas bij elkaar als jullie allebei ja zeggen.')}</p>
+        <ul class="ob-ways">
+          <li><span class="k">${ICONS.book}</span><span>${tt('<b>Jullie zien elkaars recepten</b> · ook de notities')}</span></li>
+          <li><span class="k">${ICONS.lock}</span><span>${tt('<b>Liever voor jezelf?</b> · zet een recept op privé')}</span></li>
+        </ul>
+        ${canMail || canTell ? `<p class="ob-note">${tt('Wil iemand bij je brigade? Dan hoor je dat zo:')}</p>` : ''}
+        ${canMail ? `<label class="ob-check"><span class="switch"><input type="checkbox" id="obMail" role="switch"${pick.mail ? ' checked' : ''}></span><span>${tt('<b>Een mail</b>')}<small>${tt('Hooguit één mail per dag')}</small></span></label>` : ''}
+        ${canTell ? `<label class="ob-check"><span class="switch"><input type="checkbox" id="obTell" role="switch"${pick.tell ? ' checked' : ''}></span><span>${tt('<b>Een melding</b>')}<small>${tt('Alleen op dit toestel')}</small></span></label>` : ''}
+        <p class="ob-note">${tt('Dit pas je later aan bij Instellingen → Meldingen.')}</p>`
       : k === 'timer' ? `
         <div class="ob-ic">${ICONS.timer}</div><p class="ob-kick">${tt('Koken')}</p><h2>${tt('Hoe hoor je je kookwekker?')}</h2>
         <p class="lead">${tt('Bij een recept zet je met één tik een wekker, bijvoorbeeld "pasta 9 minuten".')}</p>
@@ -4157,38 +4156,18 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
     ov.querySelectorAll('.ob-opt').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.v; draw(); });
     const pushBox = ov.querySelector('#obPush');
     if (pushBox) pushBox.onchange = () => { pick.push = pushBox.checked; };
+    for (const [sel, key] of [['#obMail', 'mail'], ['#obTell', 'tell']]) { const t = ov.querySelector(sel); if (t) t.onchange = () => { pick[key] = t.checked; }; }
     // Terug: vorige stap; je eerdere keuze staat er nog en kun je aanpassen
     ov.querySelector('.ob-back').onclick = () => {
       if (!i) return;
-      i--;
-      if (stepsOf()[i] === 'share' && pick.share === 'skip') pick.share = share0;
-      draw();
+      i--; draw();
     };
     const testBtn = ov.querySelector('#obTestClock');
     if (testBtn) testBtn.onclick = () => Timers.startClock(1);
     ov.querySelector('.ob-next').onclick = async () => { await apply(k); if (last) finish(); else { i++; draw(); } };
     // Overslaan: deze stap niet toepassen en door naar de volgende stap (op de laatste stap: klaar)
-    ov.querySelector('.ob-skip').onclick = () => {
-      if (k === 'share') {
-        // Overslaan laat staan wat de server heeft. Alleen bij een oudere server: nieuw account deelt dan echt met niemand
-        if (isNew && brigade) setShareCache({ visibility: share0 });
-        else if (isNew) { Sync.call('share_set', { visibility: 'none' }).catch(() => {}); setShareCache({ visibility: 'none' }); }
-        pick.share = 'skip';   // dan ook geen stap om mensen te kiezen
-      }
-      if (last) finish(); else { i++; draw(); }
-    };
-    if (k === 'people') showPeople();
-    else ov.querySelector('.ob-next').focus({ preventScroll: true });
-  };
-  const showPeople = async () => {
-    const box = ov.querySelector('#obPeople');
-    try { peopleData = peopleData || await loadPeople(); }
-    catch (err) { if (box.isConnected) box.innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; return; }
-    if (!box.isConnected) return;
-    if (!peopleData.people.length && !peopleData.invites) { box.innerHTML = tt('<p class="people-none">Er zijn nog geen andere mensen in Ricetta. Kies later bij Instellingen → Toevoegen &amp; delen.</p>'); return; }
-    peoplePicker(box, { people: peopleData.people, top: peopleData.top, selected: pick.people, invites: peopleData.invites, onChange: () => {
-      const n = ov.querySelector('#obPeopleNote'); if (n) n.textContent = pick.people.size ? `${pick.people.size} gekozen` : tt('Nog niemand gekozen');
-    } });
+    ov.querySelector('.ob-skip').onclick = () => { if (last) finish(); else { i++; draw(); } };
+    ov.querySelector('.ob-next').focus({ preventScroll: true });
   };
   let after = null, starterDone = false;
   const apply = async k => {
@@ -4197,16 +4176,10 @@ function openOnboarding(u, isNew, starter = null, sharing = null) {
       copyStarter(starter, starter.recipes, true).catch(() => {});   // op de achtergrond; de rondleiding gaat door
     }
     if (k === 'share') {
-      await Sync.call('share_set', { visibility: pick.share }).catch(() => {});
-      setShareCache({ visibility: pick.share });
-      const own = state.recipes.filter(r => !r.fromStarter);
-      if (pick.share !== 'none' && own.length && !own.some(r => r.shared)) {
-        // al je eigen recepten zichtbaar maken (per recept later nog aan te passen)
-        for (const r of own) await DB.put({ ...r, shared: true, updatedAt: Date.now() });
-        await loadRecipes(); ensureThumbs(); Sync.syncNow && Sync.syncNow();
-      }
+      // told: het kaartje over delen met je brigade hoeft dan niet meer
+      await Sync.call('share_set', { told: true, ...(canMail ? { connectMail: pick.mail } : {}) }).catch(() => {});
+      if (canTell && pick.tell !== Push.on('connect')) { try { await Push.set('connect', pick.tell); } catch { /* geen toestemming: kan later bij Meldingen */ } }
     }
-    if (k === 'people') await Sync.call('share_set', { people: [...pick.people] }).catch(() => {});
     if (k === 'nutri' && (pick.nutri === 'yes') !== Nutri.on()) {
       await Nutri.set(pick.nutri === 'yes');
       if (pick.nutri === 'yes') Nutri.load();   // tabel alvast ophalen, dan werkt het ook offline
@@ -4787,10 +4760,10 @@ async function maybeAskEmail() {
 const SHARE_KEY = 'ricetta-share';   // laatst bekende eigen instellingen (voor nieuwe recepten)
 const shareCache = () => { try { return JSON.parse(localStorage.getItem(SHARE_KEY)) || {}; } catch { return {}; } };
 const setShareCache = v => { try { localStorage.setItem(SHARE_KEY, JSON.stringify({ ...shareCache(), ...v })); } catch { /* */ } };
-// Korte naam van de keuze wie je recepten ziet; 'brigade' kent alleen een nieuwere api.php
-const visName = v => tt(({ none: 'privé', brigade: 'je brigade', some: 'gedeeld', all: 'iedereen' })[v || 'none']);
+// Je brigade ziet je recepten altijd, behalve wat op privé staat; 'all': iedereen in Ricetta ook. (none en some bestaan alleen nog bij een oudere api.php.)
+const visName = v => tt(({ none: 'privé', all: 'iedereen' })[v || 'none'] || 'je brigade');
 // Wat een ja op een uitnodiging betekent voor je recepten
-const shareLine = () => shareCache().visibility === 'brigade' ? tt('Diegene ziet dan ook jouw recepten, behalve wat op privé staat.') : tt('Deel je je recepten met je brigade, dan ziet diegene ze ook, behalve wat op privé staat.');
+const shareLine = () => tt('Jullie zien dan ook elkaars recepten, behalve wat op privé staat.');
 // Een recept bijwerken vanaf de nieuwste stand op dit toestel: een open scherm kan ouder zijn dan wat intussen is opgeslagen of binnengekomen
 async function patchRecipe(id, patch) {
   const now = await DB.get(id);
@@ -5154,51 +5127,7 @@ async function saveCopy(src, fromName) {
   return copy;
 }
 
-/* Personenkiezer: zoeken, bovenaan de 3 met wie je het meest deelt, daaronder iedereen */
-let peopleCache = null;
-async function loadPeople() {
-  peopleCache = await Sync.call('people');
-  return peopleCache;
-}
-// people is steeds dezelfde lijst als bij de aanroeper: wie je via een uitnodiging toevoegt, komt er meteen bij.
-// invites: de server kent uitnodigingen (een oudere api.php niet; dan blijven die knoppen weg).
-function peoplePicker(box, { people, top, selected, single = false, disabled = () => '', onChange = () => {}, invites = false }) {
-  box.innerHTML = `<input type="search" class="people-search" placeholder="${tt('Zoek een naam')}" autocomplete="off"><div class="people-lists"></div>${invites ? inviteButtonsHtml() : ''}`;
-  const search = box.querySelector('.people-search'), lists = box.querySelector('.people-lists');
-  if (invites) bindInviteButtons(box, p => {
-    if (!people.some(x => x.id === p.id)) { people.push({ id: p.id, name: p.name, accept: true }); people.sort((a, b) => a.name.localeCompare(b.name)); }
-    if (box.isConnected) draw();
-  });
-  const row = p => {
-    const why = disabled(p);
-    return `<li class="${selected.has(p.id) ? 'on' : ''}${why ? ' off' : ''}" data-pid="${p.id}" role="${single ? 'radio' : 'checkbox'}" aria-checked="${selected.has(p.id)}" tabindex="${why ? -1 : 0}">
-      ${avatarHtml(p.name)}<b>${esc(p.name)}${why ? `<small>${esc(why)}</small>` : ''}</b><span class="tick" aria-hidden="true">${selected.has(p.id) ? '✓' : ''}</span></li>`;
-  };
-  const draw = () => {
-    search.hidden = !people.length;
-    const q = people.length ? search.value.trim().toLowerCase() : '';
-    const topPeople = top.map(id => people.find(p => p.id === id)).filter(Boolean);
-    if (q) {
-      const hits = people.filter(p => p.name.toLowerCase().includes(q));
-      lists.innerHTML = hits.length ? `<ul class="people">${hits.map(row).join('')}</ul>` : `<p class="people-none">${tt('Niemand gevonden.')}</p>`;
-    } else {
-      const rest = people.filter(p => !top.includes(p.id));
-      lists.innerHTML = (topPeople.length ? `<p class="people-head">${tt('Vaak gedeeld')}</p><ul class="people">${topPeople.map(row).join('')}</ul>` : '')
-        + (rest.length ? `<p class="people-head">${topPeople.length ? tt('Andere brigadeleden') : ''}</p><ul class="people">${rest.map(row).join('')}</ul>` : '')
-        + (!people.length ? `<p class="people-none">${invites ? tt('Je brigade is nog leeg. Met wie kook jij?') : tt('Er zijn nog geen andere gebruikers.')}</p>` : '');
-    }
-    lists.querySelectorAll('li[data-pid]').forEach(li => li.onclick = () => {
-      const p = people.find(x => x.id === +li.dataset.pid);
-      if (disabled(p)) return;
-      if (single) { selected.clear(); selected.add(p.id); }
-      else selected.has(p.id) ? selected.delete(p.id) : selected.add(p.id);
-      draw(); onChange();
-    });
-  };
-  search.oninput = draw;
-  draw();
-  return { focus: () => { if (!search.hidden) search.focus({ preventScroll: true }); } };
-}
+async function loadPeople() { return Sync.call('people'); }
 
 // Rij met personen in het deelmenu: wie je vaak iets stuurt vooraan, uitnodigen achteraan. Zoeken kan vanaf vijf mensen.
 function peopleRow(box, { people, top, selected, single = false, title = tt('Naar iemand in Ricetta'), disabled = () => '', onChange = () => {}, invites = false }) {
@@ -5256,12 +5185,6 @@ function peopleRow(box, { people, top, selected, single = false, title = tt('Naa
 const INVITE_KEY = 'ricetta-uitnodiging';   // code die wacht tot iemand is ingelogd (hooguit een dag)
 const niceCode = c => `${c.slice(0, 5)}-${c.slice(5)}`;
 const codeOf = v => { const s = String(v || ''); return (s.match(/#\/samen\/([A-Za-z0-9-]+)/)?.[1] || s.match(/\b[A-Za-z0-9]{5}-[A-Za-z0-9]{5}\b/)?.[0] || s).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
-const inviteButtonsHtml = () => `<div class="inv-btns"><button type="button" class="btn ghost" data-invite>${ICONS.people} ${tt('Nodig uit voor je brigade')}</button>
-  <button type="button" class="link" data-invcode>${tt('Code invullen')}</button></div>`;
-function bindInviteButtons(box, onDone) {
-  box.querySelector('[data-invite]').onclick = () => openInviteSheet();
-  box.querySelector('[data-invcode]').onclick = () => openInviteCodeSheet(onDone);
-}
 
 // Een connectie toevoegen: met een e-mailadres, of met een link of code. De code wordt pas gemaakt als je erom vraagt.
 // list: { id, name } van een gedeelde boodschappenlijst; dan alleen een link, en de ander doet meteen mee met die lijst
@@ -5970,63 +5893,32 @@ async function bindShareSettings() {
   try { st = await Sync.call('share_get', { brigade: true }); } catch (err) { box.innerHTML = `<p>${esc(shareErr(err))}</p>`; return; }
   if (!box.isConnected) return;
   setShareCache({ visibility: st.visibility });
-  let people = st.people.map(p => p.id);
   const sharedCount = () => state.recipes.filter(r => r.shared).length;
   const draw = () => {
     box.innerHTML = `
-      <p class="opt-head">${tt('Wie mag mijn recepten bekijken?')}</p>
-      <div class="choice-list">
-        ${st.brigade ? `<label><input type="radio" name="vis" value="brigade" ${st.visibility === 'brigade' ? 'checked' : ''}><span>${tt('<strong>Mijn hele brigade</strong>')}<small>${tt('Ook wie er later bij komt. Een recept op privé ziet niemand.')}</small></span></label>` : ''}
-        <label><input type="radio" name="vis" value="none" ${st.visibility === 'none' ? 'checked' : ''}><span>${tt('<strong>Niemand</strong>')}<small>${tt('Je recepten zijn alleen van jou.')}</small></span></label>
-        <label><input type="radio" name="vis" value="some" ${st.visibility === 'some' ? 'checked' : ''}><span>${tt('<strong>Alleen deze brigadeleden</strong>')}</span></label>
-        ${st.visibility === 'some' ? `<div class="mini-chips">${st.people.map(p => `<span class="chip on">${esc(p.name)}</span>`).join('')}<button class="chip link-add" id="pickViewers">${st.people.length ? tt('Wijzig') : tt('+ Kies brigadeleden')}</button></div>` : ''}
-        <label><input type="radio" name="vis" value="all" ${st.visibility === 'all' ? 'checked' : ''}><span>${tt('<strong>Iedereen in Ricetta</strong>')}</span></label>
-      </div>
-      ${st.visibility !== 'none' ? `<button class="btn ghost" id="pickRecipes">${tt('Recepten kiezen')}</button><p class="small-note share-count">${tn(sharedCount(), '{n} van je {m} recepten wordt gedeeld.', '{n} van je {m} recepten worden gedeeld.', { m: state.recipes.length })}</p>` : ''}
+      <p class="opt-head">${tt('Wie ziet mijn recepten?')}</p>
+      <p class="small-note">${tt('Je brigade ziet je recepten, ook je notities. Een recept op privé zie alleen jij.')}</p>
+      <button class="btn ghost" id="pickRecipes">${tt('Recepten kiezen')}</button><p class="small-note share-count">${tn(sharedCount(), '{n} van je {m} recepten wordt gedeeld.', '{n} van je {m} recepten worden gedeeld.', { m: state.recipes.length })}</p>
+      <div class="choice-list"><label><input type="checkbox" id="visAll" ${st.visibility === 'all' ? 'checked' : ''}><span>${tt('<strong>Ook iedereen in Ricetta</strong>')}<small>${tt('Iedereen met een account ziet dan je naam en je recepten, ook onbekenden.')}</small></span></label></div>
       <p class="opt-head">${tt('Recepten ontvangen')}</p>
       <div class="choice-list"><label><input type="checkbox" id="acceptSend" ${st.accept ? 'checked' : ''}><span>${tt('<strong>Mijn brigade mag mij recepten sturen</strong>')}<small>${tt('Ze komen eerst in je postvak; jij kiest of je ze bewaart.')}</small></span></label></div>`;
     const badge = $('#badge-sharing');
     if (badge) badge.innerHTML = `<span class="badge-muted">${visName(st.visibility)}</span>`;
-    box.querySelectorAll('[name=vis]').forEach(rb => rb.onchange = async () => {
-      const first = st.visibility === 'none' && !state.recipes.some(r => r.shared);
-      st.visibility = rb.value;
-      await Sync.call('share_set', { visibility: st.visibility }).catch(err => toast(shareErr(err)));
-      setShareCache({ visibility: st.visibility });
-      draw();
-      if (st.visibility === 'some' && !st.people.length) openViewerPicker();
-      else if (st.visibility !== 'none' && first) openRecipePicker(true);
-    });
-    const pv = $('#pickViewers'); if (pv) pv.onclick = () => openViewerPicker();
-    const pr = $('#pickRecipes'); if (pr) pr.onclick = () => openRecipePicker(false);
+    $('#visAll').onchange = async e => {
+      const v = e.target.checked ? 'all' : 'brigade';
+      e.target.disabled = true;
+      try { await Sync.call('share_set', { visibility: v }); st.visibility = v; setShareCache({ visibility: v }); } catch (err) { toast(shareErr(err)); }
+      if (box.isConnected) draw();
+    };
+    $('#pickRecipes').onclick = openRecipePicker;
     $('#acceptSend').onchange = e => Sync.call('share_set', { accept: e.target.checked }).catch(err => toast(shareErr(err)));
   };
-  // Met wie: zoeken + de 3 met wie je het meest deelt bovenaan
-  const openViewerPicker = async () => {
-    const s = openAccSheet(`
-      <div class="sheet-head"><h3>${tt('Wie mag kijken?')}</h3><button class="text-btn" data-close>${tt('Klaar')}</button></div>
-      <div id="viewPicker"><p class="people-none">${tt('Laden…')}</p></div>`, tt('Wie mag kijken'));
-    const selected = new Set(people);
-    let d;
-    try { d = await loadPeople(); } catch (err) { s.$('#viewPicker').innerHTML = `<p class="people-none">${esc(shareErr(err))}</p>`; return; }
-    const picker = peoplePicker(s.$('#viewPicker'), { people: d.people, top: d.top, selected, invites: d.invites, onChange: async () => {
-      people = [...selected];
-      st.people = d.people.filter(p => selected.has(p.id));
-      await Sync.call('share_set', { people }).catch(err => toast(shareErr(err)));
-    } });
-    picker.focus();
-    s.el.addEventListener('click', e => {
-      if (e.target === s.el || e.target.closest('[data-close]')) setTimeout(() => {
-        draw();
-        if (!state.recipes.some(r => r.shared) && st.people.length) openRecipePicker(true);
-      }, 220);
-    });
-  };
   // Welke recepten: per recept aan/uit, met 'Kies allemaal'
-  const openRecipePicker = first => {
+  const openRecipePicker = () => {
     const chosen = new Set(state.recipes.filter(r => r.shared).map(r => r.id));
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>${first ? tt('Welke recepten wil je delen?') : tt('Gedeelde recepten')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
-      ${first ? tt('<p class="acc-sheet-text">Kies welke recepten anderen mogen zien. Je kunt dit later per recept aanpassen.</p>') : ''}
+      <div class="sheet-head"><h3>${tt('Gedeelde recepten')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+      <p class="acc-sheet-text">${tt('Zonder vinkje is een recept privé: dan zie alleen jij het.')}</p>
       <div class="pick-tools"><input type="search" id="recQ" placeholder="${tt('Zoek een recept')}" autocomplete="off"><button class="chip" id="allBtn"></button></div>
       <ul class="pick rec-pick" id="recList"></ul>
       <button class="btn" id="recSave">${tt('Opslaan')}</button>`, tt('Welke recepten'));
@@ -6047,8 +5939,7 @@ async function bindShareSettings() {
       drawList();
     };
     s.$('#recSave').onclick = async () => {
-      const changed = state.recipes.filter(r => !!r.shared !== chosen.has(r.id)).map(r => ({ ...r, shared: chosen.has(r.id) }));
-      if (changed.length) await DB.putMany(changed);
+      for (const r of state.recipes.filter(r => !!r.shared !== chosen.has(r.id))) await patchRecipe(r.id, { shared: chosen.has(r.id) });
       await loadRecipes();
       s.close();
       toast(tn(chosen.size, '{n} recept wordt gedeeld', '{n} recepten worden gedeeld'));

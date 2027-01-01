@@ -61,14 +61,15 @@ const Connecties = (() => {
   /* ---------- Verwijderen ---------- */
   // Gebruiken jullie nog iets samen, dan kiezen: alleen de connectie, of ook daarmee stoppen. Geeft true als de connectie weg is.
   async function remove(p, btn) {
-    btn.textContent = tt('Bezig…');   // eerst kijken wat jullie nog samen gebruiken; dat kan even duren
-    const what = await Shopping.together(p.id), vars = { name: p.name };
-    if (!$('#conBox')) return false;   // intussen weggegaan: dan niets meer vragen
-    btn.textContent = tt('Weghalen');
+    const from = location.hash;
+    btn.classList.add('busy');   // eerst kijken wat jullie nog samen gebruiken; dat kan even duren
+    let what; try { what = await Shopping.together(p.id); } finally { btn.classList.remove('busy'); }
+    const vars = { name: p.name };
+    if (location.hash !== from) return false;   // intussen weggegaan: dan niets meer vragen
     const text = tt('Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld. Links en codes die je eerder stuurde, vervallen.');
     if (!what.plan && !what.lists.length) {
       if (!confirm(`${tt('{name} uit je brigade halen?', vars)} ${text}`)) return false;
-      await Sync.call('contact_remove', { id: p.id }); return true;
+      await Sync.call('contact_remove', { id: p.id }); toast(tt('{name} hoort niet meer bij je brigade', vars)); return true;
     }
     const v = { name: esc(p.name) }, canStop = !what.plan?.off;
     const line = (title, mine) => `<li><b>${esc(title)}</b><small>${!canStop ? tt('Dit blijft zo.') : mine ? tt('Stop je ook hiermee, dan gaat {name} eruit.', v) : tt('Stop je ook hiermee, dan ga jij eruit en gaan de anderen verder.')}</small></li>`;
@@ -100,6 +101,33 @@ const Connecties = (() => {
     });
   }
 
+  // Op de pagina van een brigadelid (showBook in app.js): de verbroken schakel rechts boven de lijn. Niet bij wie alleen met iedereen deelt, en niet bij testaccounts.
+  const member = id => (shareStore.get('people')?.people || []).find(p => p.id === id && !p.test);
+  let removing = false, removed = false;   // removed: de lijst daarna echt opnieuw ophalen
+  async function bindUnlink(btn, id) {
+    if (!btn || !on()) return;
+    if (!shareStore.get('people')) {   // rechtstreeks geopend: nog niet bekend wie bij je brigade hoort
+      const key = shareStore.key('people');
+      try { const d = await loadPeople(); if (shareStore.key('people') === key) shareStore.set('people', d); } catch { return; }
+    }
+    const p = member(id); if (!p) return;
+    btn.hidden = false;
+    btn.onclick = async () => {
+      if (removing) return;
+      removing = true; btn.disabled = true;
+      const from = location.hash;
+      try {
+        if (!await remove(p, btn)) return;
+        // Meteen uit de bewaarde lijsten; deelt diegene met iedereen, dan komt het kookboek bij het ophalen terug
+        const people = shareStore.get('people'), books = shareStore.get('books');
+        if (people) shareStore.set('people', { ...people, people: people.people.filter(x => x.id !== id) });
+        if (books) shareStore.set('books', books.filter(x => x.id !== id));
+        shareStore.del(`book-${id}`); removed = true;
+        if (location.hash === from) location.replace(PAGE);
+      } catch (e) { toast(oops(e)); } finally { removing = false; btn.disabled = false; }
+    };
+  }
+
   /* ---------- Het tabblad Brigade (renderBooksSplit in app.js) ---------- */
   function pageHtml() {
     return `<div id="conBox">${loaderHtml(tt('Laden…'))}</div>`;
@@ -114,14 +142,14 @@ const Connecties = (() => {
       $('#addBtn').hidden = !people.invites;   // een oudere server kent geen uitnodigingen
       const d = get(), all = people.people, mine = new Set(all.map(p => p.id));
       const book = id => (books || []).find(b => b.id === id);
-      // Wie iets met je deelt: naam en foto's openen het kookboek
-      const person = (p, b, act) => `<li${b ? ' class="has-book"' : ''}>${avatarHtml(p.name)}<b>${b ? `<a href="#/kookboek/${+b.id}">${esc(p.name)}</a>` : esc(p.name)}<small>${b ? bookCountHtml(b) : books ? tt('Deelt nog geen recepten met jou') : ''}</small></b>${act}${b ? bookStripHtml(b) : ''}</li>`;
+      // De naam opent de pagina van diegene: de recepten, en daar kun je ook de connectie verbreken. Testaccounts zonder recepten hebben geen pagina.
+      const person = (p, b) => `<li${b ? ' class="has-book"' : ''}>${avatarHtml(p.name)}<b>${b || !p.test ? `<a href="#/kookboek/${+p.id}">${esc(p.name)}</a>` : esc(p.name)}<small>${b ? bookCountHtml(b) : books ? tt('Deelt nog geen recepten met jou') : ''}</small></b>${b ? bookStripHtml(b) : ''}</li>`;
       const open = (books || []).filter(b => !mine.has(b.id));   // niet in je brigade, maar deelt met iedereen
       box.innerHTML = `${d.in.length ? `<p class="opt-head">${tt('Willen bij je brigade')}</p><ul class="people con-in">${d.in.map(r => row('con-ask', r.name, tt('wil samen met jou koken'),
           `<span class="con-act"><button type="button" class="btn small" data-yes="${r.id}">${tt('Accepteren')}</button><button type="button" class="btn small ghost" data-no="${r.id}">${tt('Weigeren')}</button></span>`)).join('')}</ul>
           <p class="small-note">${shareLine()} ${tt('Ken je deze persoon niet? Kies dan Weigeren.')}</p>` : ''}
         <p class="opt-head">${tt('Mijn brigade')}</p>
-        ${all.length ? `<ul class="people my-people">${all.map(p => person(p, book(p.id), p.test ? '' : `<button type="button" class="link danger" data-gone="${p.id}">${tt('Weghalen')}</button>`)).join('')}</ul>`
+        ${all.length ? `<ul class="people my-people">${all.map(p => person(p, book(p.id))).join('')}</ul>`
           : `<p class="people-none">${tt('Je brigade is nog leeg. Met wie kook jij?')} ${tt('Je keukenbrigade is het team met wie jij kookt: jullie sturen elkaar recepten en plannen samen. Je hoort pas bij elkaar als jullie allebei ja zeggen.')}</p>`}
         ${d.out.length || d.links ? `<p class="opt-head">${tt('Wacht op antwoord')}</p><ul class="people con-out">
           ${d.out.map(r => `<li><b>${esc(r.email)}<small>${tt('Gevraagd op {d}', { d: I18N.date(new Date(r.at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })) })}</small></b><button type="button" class="link" data-cancel="${r.id}">${tt('Intrekken')}</button></li>`).join('')}
@@ -129,7 +157,7 @@ const Connecties = (() => {
           ${d.out.length ? `<p class="small-note">${tt('Een uitnodiging blijft 30 dagen staan. Geen antwoord? Stuur dan een link, bijvoorbeeld via WhatsApp.')}</p>` : ''}` : ''}
         ${known && !d.email ? `<p class="small-note">${tt('Je hebt nog geen bevestigd e-mailadres. Anderen kunnen je nu alleen met een link of code uitnodigen.')}</p>` : ''}
         ${open.length ? `<p class="opt-head">${tt('Deelt met iedereen in Ricetta')}</p><p class="small-note">${tt('Zij horen niet bij je brigade, maar hun recepten mag iedereen bekijken.')}</p>
-          <ul class="people my-people con-open">${open.map(b => person(b, b, '')).join('')}</ul>` : ''}`;
+          <ul class="people my-people con-open">${open.map(b => person(b, b)).join('')}</ul>` : ''}`;
       const tap = (sel, fn) => box.querySelectorAll(sel).forEach(b => b.onclick = async () => {
         const all = [...box.querySelectorAll('button')]; all.forEach(x => { x.disabled = true; });
         try { await fn(b); } catch (e) { toast(oops(e)); }
@@ -147,15 +175,6 @@ const Connecties = (() => {
       tap('[data-yes]', b => answer(b, true));
       tap('[data-no]', b => answer(b, false));
       tap('[data-cancel]', async b => { await Sync.call('connect_cancel', b.dataset.cancel === 'links' ? { links: true } : { id: +b.dataset.cancel }); await load(); });
-      tap('[data-gone]', async b => {
-        const p = people.people.find(x => x.id === +b.dataset.gone);
-        if (!p || !await remove(p, b)) return;
-        // Meteen uit de bewaarde lijsten; deelt diegene met iedereen, dan komt het kookboek bij het ophalen terug
-        people = { ...people, people: people.people.filter(x => x.id !== p.id) }; shareStore.set('people', people);
-        if (books) { books = books.filter(x => x.id !== p.id); shareStore.set('books', books); onBooks(books); }
-        draw();
-        await load();
-      });
     };
     // Lukt een deel niet (geen internet), dan blijft staan wat op dit toestel bewaard is
     const fetchAll = async fresh => {
@@ -178,13 +197,13 @@ const Connecties = (() => {
       let set; try { set = await fetchAll(true); } catch { return; }
       if (n === round && box.isConnected) { set(); draw(); }
     };
-    const again = () => load(false).catch(e => {
+    const again = () => load(removed).catch(e => {
       if (!box.isConnected || people) return;   // het bewaarde staat er al
       box.innerHTML = `<p class="people-none">${esc(oops(e))}</p><button type="button" class="btn ghost" data-again>${tt('Opnieuw proberen')}</button>`;
       box.querySelector('[data-again]').onclick = () => { box.innerHTML = loaderHtml(tt('Laden…')); again(); };
     });
     if (people) draw();
-    again();
+    again(); removed = false;
   }
 
   /* ---------- Mail bij een uitnodiging (Instellingen → Meldingen) ---------- */
@@ -212,6 +231,6 @@ const Connecties = (() => {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check($('#conBox') ? 3000 : 60000); });   // op de pagina zelf meteen: je komt misschien net van de melding
     check(60000);
   }
-  return { PAGE, count, check, changed, bannerHtml, bindBanner, mailRow, bindMail, pageHtml, bindPage, ask, reload: () => reload?.(), canAsk: () => known !== false, oops, start };
+  return { PAGE, count, check, changed, bannerHtml, bindBanner, mailRow, bindMail, member, bindUnlink, pageHtml, bindPage, ask, reload: () => reload?.(), canAsk: () => known !== false, oops, start };
 })();
 Connecties.start();

@@ -34,7 +34,7 @@ async function lijst(a, b) {
   await b.evaluate(c => { location.hash = '#/samen/' + c; }, code); await b.click('[data-yes]'); await expect(b.locator('#samenInfo')).toBeVisible();
   await gelijk(a, b);
 }
-const verwijder = async (p, ander) => { await p.evaluate(() => { location.hash = '#/settings/delen/connecties'; }); await p.locator(`[data-gone="${ander.u.id}"]`).click(); };
+const verwijder = async (p, ander) => { await p.evaluate(() => { location.hash = '#/boodschappen'; }); await p.evaluate(id => { location.hash = '#/kookboek/' + id; }, ander.u.id); await p.locator(`[data-gone="${ander.u.id}"]`).click(); };
 const leden = p => p.evaluate(() => Omgeving.env?.members.length ?? 0);
 const gedeeld = p => p.evaluate(async () => (await DB.all()).filter(r => r.type === 'samen').length);
 const melk = p => p.evaluate(async () => (await DB.all()).some(r => r.type !== 'samen' && Array.isArray(r.items) && r.items.some(i => JSON.stringify(i).includes('melk'))));

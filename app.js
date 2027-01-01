@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.95.0 · 1 januari 2027';
+const APP_VERSION = '1.95.1 · 1 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -5690,7 +5690,7 @@ async function renderBooksSplit(ownerId) {
   if (ownerId == null) { Connecties.bindPage(strip); return; }
   loadBooks().then(books => { if (!isStale(seq)) strip(books); }).catch(() => { /* de bewaarde strook blijft staan */ });
   await cachedLoad(seq, `book-${ownerId}`, () => Sync.call('book', { owner: ownerId }), d => { bookCache.set(ownerId, d); showBook(ownerId, d, head, filtersOpen); },
-    err => { const m = view.querySelector('#bkMain'); if (m) m.innerHTML = `<div class="card-box"><p>${esc(shareErr(err))}</p></div>`; });
+    err => { if (emptyBook(err, ownerId, head, filtersOpen)) return; const m = view.querySelector('#bkMain'); if (m) m.innerHTML = `<div class="card-box"><p>${esc(shareErr(err))}</p></div>`; });
 }
 
 /* Je brigade en de recepten van anderen: '#/kookboeken' */
@@ -5722,7 +5722,13 @@ async function renderBook(ownerId) {
   head(tt('Brigade'));
   view.innerHTML = `<section class="book-page">${loaderHtml(tt('Recepten openen…'))}</section>`;
   await cachedLoad(seq, `book-${ownerId}`, () => Sync.call('book', { owner: ownerId }), d => { bookCache.set(ownerId, d); showBook(ownerId, d, head, filtersOpen); },
-    err => { view.innerHTML = `<section class="settings"><div class="card-box"><p>${esc(shareErr(err))}</p></div></section>`; });
+    err => { if (emptyBook(err, ownerId, head, filtersOpen)) return; view.innerHTML = `<section class="settings"><div class="card-box"><p>${esc(shareErr(err))}</p></div></section>`; });
+}
+// Hoort iemand bij je brigade maar deelt diegene (nog) niets, dan toch de pagina: daar kun je de connectie verbreken
+function emptyBook(err, ownerId, head, filtersOpen) {
+  const p = err.status === 403 && Connecties.member(ownerId);
+  if (p) showBook(ownerId, { owner: { id: p.id, name: p.name }, recipes: [] }, head, filtersOpen);
+  return !!p;
 }
 function showBook(ownerId, d, head, filtersOpen) {
   const root = view.querySelector('#bkMain') || view;
@@ -5760,10 +5766,12 @@ function showBook(ownerId, d, head, filtersOpen) {
     </div></div>
     ${root === view ? `<div class="crumb-row crumb-top bk-crumb">${crumbHtml(tt('Brigade'))}</div>` : ''}
     ${split ? `<div class="mm-head bk-head"><div class="mm-ht"><div class="mm-kick">${tt('Le Ricette di')}</div><h1>${esc(d.owner.name)}</h1>
-      <p>${tn(nAll, '{n} recept', '{n} recepten')}${nNew ? ` · <span class="bk-new">${tt('{n} nieuw deze week', { n: nNew })}</span>` : ''}</p></div></div>` : ''}
+      <p>${tn(nAll, '{n} recept', '{n} recepten')}${nNew ? ` · <span class="bk-new">${tt('{n} nieuw deze week', { n: nNew })}</span>` : ''}</p></div><div class="mm-acts"><button type="button" class="icon-btn" data-gone="${+d.owner.id}" aria-label="${tt('Uit je brigade halen')}" title="${tt('Uit je brigade halen')}" hidden>${ICONS.unchain}</button></div></div>` : ''}
     ${split ? '' : `<div class="book-flag"><div class="acc-flag"><span><small>${tt('Le Ricette di')}</small>${esc(d.owner.name)}</span></div></div>`}
     <ul class="cards book-cards" id="bookCards"></ul>
   </section>`;
+  Connecties.bindUnlink(root.querySelector('[data-gone]'), d.owner.id);
+  const none = all.length ? tt('Geen recepten gevonden.') : tt('Deelt nog geen recepten met jou');
   const draw = () => {
     const q = searchKey(f.q.trim());
     const dot = $('#filterToggle .filter-dot');
@@ -5780,7 +5788,7 @@ function showBook(ownerId, d, head, filtersOpen) {
     el.classList.toggle('mag', isWide());
     // iPad en laptop: als magazine, net als je eigen overzicht
     if (isWide()) {
-      if (!list.length) { el.innerHTML = `<li class="none">${tt('Geen recepten gevonden.')}</li>`; return; }
+      if (!list.length) { el.innerHTML = `<li class="none">${none}</li>`; return; }
       const withPhoto = r => ({ ...r, photo: r.thumb || '' });
       setTimeout(bindKeep);
       return Mag.render(el, list.map(withPhoto), {
@@ -5809,7 +5817,7 @@ function showBook(ownerId, d, head, filtersOpen) {
           <div class="card-meta">${dietBadge(dietOf(r), { text: false })}${[rCourses(r).map(c => tt(c)).join(', '), rCats(r).map(c => tt(c)).join(', '), time].filter(Boolean).map(t => t === time ? `<span class="nowrap">${esc(t)}</span>` : esc(t)).join(' · ')}</div></div>
         ${mine(r) ? `<span class="keep-done">${tt('✓ bewaard')}</span>` : `<button class="keep-btn" data-keep="${esc(r.id)}">+ bewaar</button>`}
       </a></li>`;
-    }).join('') : `<li class="none">${tt('Geen recepten gevonden.')}</li>`;
+    }).join('') : `<li class="none">${none}</li>`;
     bindKeep();
   };
   const bindKeep = () => {

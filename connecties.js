@@ -155,8 +155,8 @@ const Connecties = (() => {
     const fetchAll = async fresh => {
       const key = shareStore.key('people');
       const [p, b] = await Promise.all([loadPeople(), loadBooks(fresh).catch(() => null)]);
-      if (shareStore.key('people') === key) shareStore.set('people', p);   // niet na uitloggen
-      return () => { people = p; if (b) { books = b; onBooks(b); } };
+      return () => { people = p; if (shareStore.key('people') === key) shareStore.set('people', p);   // alleen het nieuwste antwoord, en niet na uitloggen
+        if (b) { books = b; onBooks(b); } };
     };
     async function load(fresh = true) {
       const n = ++round; loading++;

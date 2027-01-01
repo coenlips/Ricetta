@@ -428,6 +428,8 @@ test('weghalen terwijl de kookboeken nog onderweg zijn: niet alsnog bij "Deelt m
   await page.evaluate(() => __traag());
   await expect(page.locator('#conBox')).toContainText('Je brigade is nog leeg');
   await expect(page.locator('.con-open li')).toHaveCount(0);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => shareStore.get('people').people), 'ook niet meer bewaard op het toestel').toEqual([]);
 });
 
 test('terug uit een kookboek op iPhone: op dezelfde plek in de lijst', async ({ page }) => {

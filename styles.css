@@ -1237,6 +1237,10 @@ body.has-requests:not(.sync-problem) .settings-btn::after, body.has-connects:not
 .con-act { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
 .con-act .btn, .card-box .con-act .btn + .btn { margin: 0; width: 100%; min-height: 44px; }
 .con-out .link, .my-people .link { flex: none; padding: 10px 2px; }
+.con-both { list-style: none; margin: 6px 0 12px; padding: 0; }
+.con-both li { padding: 10px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
+.con-both b, .con-both small { display: block; }
+.con-both small { color: var(--muted); font-size: 14px; margin-top: 2px; }
 .con-code { text-align: center; margin: 2px 0 10px; }
 .con-code .link { padding: 10px 4px; }
 #askForm .people-head { display: block; }

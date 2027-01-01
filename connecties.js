@@ -46,6 +46,45 @@ const Connecties = (() => {
       <small>${tt('Accepteren of weigeren')}</small></div><a class="btn small" href="${PAGE}">${tt('Bekijken')}</a>`;
   }
 
+  /* ---------- Verwijderen ---------- */
+  // Gebruiken jullie nog iets samen, dan kiezen: alleen de connectie, of ook daarmee stoppen. Geeft true als de connectie weg is.
+  async function remove(p) {
+    const what = await Shopping.together(p.id), vars = { name: p.name };
+    const text = tt('Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld. Links en codes die je eerder stuurde, vervallen.');
+    if (!what.plan && !what.lists.length) {
+      if (!confirm(`${tt('{name} verwijderen uit je connecties?', vars)} ${text}`)) return false;
+      await Sync.call('contact_remove', { id: p.id }); return true;
+    }
+    const v = { name: esc(p.name) }, canStop = !what.plan?.off;
+    const line = (title, mine) => `<li><b>${esc(title)}</b><small>${mine ? tt('Stop je ook hiermee, dan gaat {name} eruit.', v) : tt('Stop je ook hiermee, dan ga jij eruit en gaan de anderen verder.')}</small></li>`;
+    return new Promise(done => {
+      let ok = false, busy = false;
+      const s = openAccSheet(`<div class="sheet-head"><h3>${tt('Connectie verwijderen')}</h3><button class="text-btn" data-close>${tt('Sluit')}</button></div>
+        <p class="acc-sheet-text">${tt('{name} verwijderen uit je connecties?', { name: `<b>${v.name}</b>` })} ${text}</p>
+        <p class="people-head">${tt('Dit gebruiken jullie nog samen')}</p>
+        <ul class="con-both">${what.plan ? line(what.plan.name === tt('Samen plannen') ? what.plan.name : `${tt('Samen plannen')}: ${what.plan.name}`, what.plan.mine) : ''}${what.lists.map(l => line(`${tt('Boodschappenlijst')}: ${l.name}`, l.mine)).join('')}</ul>
+        <p class="acc-sheet-text">${canStop ? tt('Als je stopt, houdt ieder een eigen kopie.') : tt('Samen plannen staat even uit. Daarmee stoppen kan nu niet.')}</p>
+        <p class="sync-msg" data-err role="alert" hidden></p>
+        <button type="button" class="btn" data-only>${tt('Alleen de connectie verwijderen')}</button>
+        ${canStop ? `<button type="button" class="btn ghost" data-all>${tt('Ook stoppen met samen gebruiken')}</button>` : ''}
+        <button type="button" class="btn ghost" data-cancel>${tt('Annuleren')}</button>`, tt('Connectie verwijderen'));
+      const go = all => async () => {
+        const err = s.$('[data-err]'), btns = [...s.el.querySelectorAll('.sheet .btn')];
+        if (busy) return; busy = true; err.hidden = true; btns.forEach(b => { b.disabled = true; });
+        try { if (all) await Shopping.stopWith(p.id); await Sync.call('contact_remove', { id: p.id }); ok = true; }
+        catch (e) { err.hidden = false; err.textContent = oops(e); err.scrollIntoView({ block: 'nearest' }); }
+        busy = false; btns.forEach(b => { b.disabled = false; });
+        if (!ok) return;
+        toast(tt('{name} is geen connectie meer', vars)); s.close();
+      };
+      s.$('[data-only]').onclick = go(false); if (canStop) s.$('[data-all]').onclick = go(true);
+      s.$('[data-cancel]').onclick = s.close;
+      addEventListener('hashchange', s.close, { once: true });
+      // Hoe het venster ook dichtgaat (knop, ernaast tikken, terug): de pagina gaat verder
+      const wait = setInterval(() => { if (!s.el.isConnected && !busy) { clearInterval(wait); done(ok); } }, 100);
+    });
+  }
+
   /* ---------- De pagina bij Instellingen ---------- */
   function pageHtml() {
     const sw = (attrs, checked) => `<span class="switch"><input type="checkbox" role="switch" ${attrs}${checked ? ' checked' : ''}></span>`;
@@ -94,9 +133,7 @@ const Connecties = (() => {
       tap('[data-cancel]', async b => { await Sync.call('connect_cancel', b.dataset.cancel === 'links' ? { links: true } : { id: +b.dataset.cancel }); await load(); });
       tap('[data-gone]', async b => {
         const p = people.people.find(x => x.id === +b.dataset.gone);
-        if (!p || !confirm(tt('{name} verwijderen uit je connecties? Jullie kunnen elkaar dan geen recepten meer sturen en niet meer in elkaars kookboek kijken, behalve als dat met iedereen is gedeeld. Links en codes die je eerder stuurde, vervallen.', { name: p.name }) + Shopping.sharedNote(p.id))) return;
-        await Sync.call('contact_remove', { id: p.id });
-        await load();
+        if (p && await remove(p)) await load();
       });
     };
     async function load() {

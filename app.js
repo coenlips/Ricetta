@@ -5910,12 +5910,12 @@ async function bindShareSettings() {
   try { st = await Sync.call('share_get', { brigade: true }); } catch (err) { box.innerHTML = `<p>${esc(shareErr(err))}</p>`; return; }
   if (!box.isConnected) return;
   setShareCache({ visibility: st.visibility });
-  const sharedCount = () => state.recipes.filter(r => r.shared).length;
+  const privCount = () => state.recipes.filter(r => !r.shared).length;
   const draw = () => {
     box.innerHTML = `
       <p class="opt-head">${tt('Wie ziet mijn recepten?')}</p>
       <p class="small-note">${st.brigade ? tt('Je brigade ziet je recepten, ook je notities. Een recept op privé zie alleen jij.') : tt('Delen werkt pas als de server is bijgewerkt (nieuwe api.php).')}</p>
-      <button class="btn ghost" id="pickRecipes">${tt('Recepten kiezen')}</button><p class="small-note share-count">${tn(sharedCount(), '{n} van je {m} recepten wordt gedeeld.', '{n} van je {m} recepten worden gedeeld.', { m: state.recipes.length })}</p>
+      <button class="btn ghost" id="pickRecipes">${tt('Privérecepten kiezen')}</button><p class="small-note share-count">${tn(privCount(), '{n} van je {m} recepten staat op privé.', '{n} van je {m} recepten staan op privé.', { m: state.recipes.length })}</p>
       <div class="choice-list"><label><input type="checkbox" id="visAll" ${st.visibility === 'all' ? 'checked' : ''}><span>${tt('<strong>Ook iedereen in Ricetta</strong>')}<small>${tt('Iedereen met een account ziet dan je naam en je recepten, ook onbekenden.')}</small></span></label></div>
       <p class="opt-head">${tt('Recepten ontvangen')}</p>
       <div class="choice-list"><label><input type="checkbox" id="acceptSend" ${st.accept ? 'checked' : ''}><span>${tt('<strong>Mijn brigade mag mij recepten sturen</strong>')}<small>${tt('Ze komen eerst in je postvak; jij kiest of je ze bewaart.')}</small></span></label></div>`;
@@ -5930,12 +5930,12 @@ async function bindShareSettings() {
     $('#pickRecipes').onclick = openRecipePicker;
     $('#acceptSend').onchange = e => Sync.call('share_set', { accept: e.target.checked }).catch(err => toast(shareErr(err)));
   };
-  // Welke recepten: per recept aan/uit, met 'Kies allemaal'
+  // Welke recepten privé zijn: per recept aan/uit, met 'Kies allemaal'. Een vinkje is privé, net als de schakelaar bij bewerken
   const openRecipePicker = () => {
-    const chosen = new Set(state.recipes.filter(r => r.shared).map(r => r.id));
+    const was = new Set(state.recipes.filter(r => !r.shared).map(r => r.id)), chosen = new Set(was);
     const s = openAccSheet(`
-      <div class="sheet-head"><h3>${tt('Gedeelde recepten')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
-      <p class="acc-sheet-text">${tt('Zonder vinkje is een recept privé: dan zie alleen jij het.')}</p>
+      <div class="sheet-head"><h3>${tt('Privérecepten')}</h3><button class="text-btn" data-close>${tt('Annuleer')}</button></div>
+      <p class="acc-sheet-text">${tt('Met een vinkje is een recept privé: dan zie alleen jij het.')}</p>
       <div class="pick-tools"><input type="search" id="recQ" placeholder="${tt('Zoek een recept')}" autocomplete="off"><button class="chip" id="allBtn"></button></div>
       <ul class="pick rec-pick" id="recList"></ul>
       <button class="btn" id="recSave">${tt('Opslaan')}</button>`, tt('Welke recepten'));
@@ -5956,10 +5956,11 @@ async function bindShareSettings() {
       drawList();
     };
     s.$('#recSave').onclick = async () => {
-      for (const r of state.recipes.filter(r => !!r.shared !== chosen.has(r.id))) await patchRecipe(r.id, { shared: chosen.has(r.id) });
+      // alleen wat je hier zelf omzette: wat intussen van een ander toestel binnenkwam, houdt zijn stand
+      for (const r of state.recipes.filter(r => was.has(r.id) !== chosen.has(r.id))) await patchRecipe(r.id, { shared: !chosen.has(r.id) });
       await loadRecipes();
       s.close();
-      toast(tn(chosen.size, '{n} recept wordt gedeeld', '{n} recepten worden gedeeld'));
+      toast(tn(chosen.size, '{n} recept staat op privé', '{n} recepten staan op privé'));
       draw();
       ensureThumbs();
     };

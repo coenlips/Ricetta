@@ -601,10 +601,19 @@ test('Instellingen: geen keuze per brigadelid, wel iedereen in Ricetta en recept
   await page.locator('#visAll').uncheck();
   await expect.poll(() => calls(page, 'share_set')).toEqual([{ visibility: 'all' }, { visibility: 'brigade' }]);
   await page.click('#pickRecipes');
-  await page.locator('#recList li').first().click();
-  const on = await page.locator('#recList li.on').count();
+  await page.click('.acc-sheet [data-close]');
+  // een vinkje is privé, net als de schakelaar bij bewerken
+  await page.evaluate(async () => { const r = await DB.get('x0'); await DB.put({ ...r, shared: true }); await DB.put({ ...r, id: 'x1', title: 'Geheim', shared: false }); await loadRecipes(); });
+  const stand = () => page.evaluate(() => Object.fromEntries(state.recipes.map(r => [r.id, r.shared]))), rij = id => page.locator(`#recList li[data-rid="${id}"]`);
+  await page.click('#pickRecipes');
+  await expect(rij('x1')).toHaveClass('on'); await expect(rij('x0')).not.toHaveClass('on');
+  // intussen komt er van een ander toestel een privérecept binnen: dat blijft privé, ook al heeft het hier geen vinkje
+  await page.evaluate(async () => { await DB.put({ ...(await DB.get('x0')), id: 'x2', title: 'Van de iPad', shared: false }); await loadRecipes(); });
+  await rij('x0').click(); await rij('x1').click();
+  await expect(rij('x0')).toHaveClass('on');
   await page.click('#recSave');
-  await expect.poll(() => page.evaluate(() => state.recipes.filter(r => r.shared).length)).toBe(on);
+  await expect.poll(stand).toMatchObject({ x0: false, x1: true, x2: false });
+  await expect(page.locator('.share-count')).toContainText('op privé');
 });
 
 // Nieuwe app, api.php van voor 1.95 (nog niet geupload): die kent 'brigade' niet en laat 'all' staan, maar zegt wel ok.

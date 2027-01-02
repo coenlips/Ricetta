@@ -1,10 +1,10 @@
 # Veiligheid en onderhoud van Ricetta
 
-Laatste controle: 26 december 2026 (app 1.79.1).
+Laatste controle: 2 januari 2027 (app 1.97.2).
 
 ## Gebruikte onderdelen van anderen
 
-| Onderdeel | Versie in Ricetta | Nieuwste (dec 2026) | Waar | Licentie | Waarvoor |
+| Onderdeel | Versie in Ricetta | Nieuwste (jan 2027) | Waar | Licentie | Waarvoor |
 |---|---|---|---|---|---|
 | tesseract.js | 7.0.0 | 7.0.0 | `vendor/tesseract/` | Apache-2.0 | Tekst lezen uit een screenshot (alleen in de browser) |
 | tesseract.js-core | 7.0.0 | 7.0.0 | `vendor/tesseract/` | Apache-2.0 | Rekenhart (wasm) van tesseract |
@@ -14,7 +14,7 @@ Laatste controle: 26 december 2026 (app 1.79.1).
 | NEVO-tabel van het RIVM (voedingswaarden) | 2025/9.0 | 2025/9.0 | `data/nevo.json` (gemaakt met `tools/nevo2json.py`) | CC BY 4.0, bron vermelden | Voedingswaarde per portie. Komt ongeveer één keer per jaar uit; nieuwe versie downloaden bij het RIVM en omzetten |
 | @playwright/test | 1.66.1 | 1.66.1 | `tests/` | Apache-2.0 | Alleen voor de automatische tests, niet in de app |
 
-`npm audit` op deze versies: geen bekende kwetsbaarheden (26 december 2026).
+`npm audit` op deze versies: geen bekende kwetsbaarheden (2 januari 2027). Ook geen meldingen van Dependabot.
 
 De server (`server/api.php`, `server/cron.php`) is gewone PHP zonder onderdelen van anderen. Wel belangrijk:
 
@@ -47,6 +47,15 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 - De pagina bij een deellink (`server/deel.php`) toont alleen de naam en de foto van een recept dat iemand zelf met een link deelt. Teksten worden ge-escaped, er geldt een eigen Content-Security-Policy en zoekmachines mogen de pagina niet opnemen.
 - Herkomst tellen: alleen een kanaal van een vaste lijst, los van naam en account.
 
+## Nagekeken op 2 januari 2027 (1.97.2)
+
+Niets hoefde in de code verbeterd te worden. Nagekeken is alles wat sinds 26 december veranderd is (1.80 tot en met 1.97.2), vooral de server:
+
+1. **Keukenbrigade** (uitnodigen met een link, een code of een e-mailadres): codes staan alleen als hash in de database en werken een week, voor één persoon (een code uit een app van vóór 1.92 hooguit tien keer). Een verzoek per e-mail verraadt nooit of iemand een account heeft. Delen, iemand kiezen en uitnodigen voor Samen plannen kan alleen nog met je eigen brigade.
+2. **Samen plannen en de gedeelde boodschappenlijst:** alleen wie meedoet, kan iets lezen of wijzigen; de server kijkt dat bij elk verzoek opnieuw na. Alleen de maker kan mensen uitnodigen of weghalen.
+3. **Recepten uit een video:** de server haalt alleen iets op bij de vaste adressen van Instagram en TikTok en hun fotoservers, met een daglimiet. De tekst die terugkomt, wordt ge-escaped.
+4. Alle nieuwe databasevragen gebruiken `prepare()`. CORS en de extra headers zijn niet veranderd. In de nieuwe schermen (brigade, weken, samen plannen, lijstjes) wordt alle tekst van anderen ge-escaped, er zijn geen inline `onclick` en de app laadt niets nieuws van andere sites.
+
 ## Verbeterd op 26 december 2026 (1.79.1)
 
 1. **Testhulpmiddel bijgewerkt:** @playwright/test van 1.66.0 naar 1.66.1. Dat zit alleen in de automatische tests, niet in de app.
@@ -74,6 +83,9 @@ Alleen de app komt online. GitHub Pages zet alleen de bestanden neer die de app 
 ## Kleine punten om te onthouden
 
 - `signup` laat zien of een naam of e-mailadres al een account heeft. Dat is gebruikelijk en lastig te vermijden; sinds 1.82.0 hooguit 10 geweigerde pogingen per uur per internetadres. `verify_poll` kijkt alleen nog naar accounts van de laatste week.
+- Bij de overstap naar de brigade (1.82 en 1.95) zijn contacten gemaakt uit wie elkaar ooit een recept stuurde, in beide richtingen, en wie met niemand of een paar mensen deelde, deelt sindsdien met de hele brigade. Recepten op privé blijven privé. Wie vroeger recepten naar veel mensen stuurde, kan zo brigadelid van al die mensen zijn geworden: een eenmalige controle in de database is verstandig.
+- Een gebruikte uitnodiging voor een boodschappenlijst kan iemand die al op die lijst staat, nog één keer gebruiken om weer brigadelid van de maker te worden. Alleen die persoon zelf kan dat, met een code van de maker.
+- `hello`/`via` (herkomst tellen) werkt zonder inloggen, dus iemand kan de tellingen opblazen. Geen privacyrisico: alleen kanalen van een vaste lijst.
 - De oude actie `request_account` maakt nog zonder bevestiging een account. Hij is beperkt tot 3 per uur per IP. Weghalen kan zodra niemand meer een heel oude versie van de app gebruikt.
 
 ## Maandelijkse controle

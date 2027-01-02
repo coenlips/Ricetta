@@ -149,7 +149,7 @@ const Connecties = (() => {
       box.innerHTML = `${d.in.length ? `<p class="opt-head">${tt('Willen bij je brigade')}</p><ul class="people con-in">${d.in.map(r => row('con-ask', r.name, tt('wil samen met jou koken'),
           `<span class="con-act"><button type="button" class="btn small" data-yes="${r.id}">${tt('Accepteren')}</button><button type="button" class="btn small ghost" data-no="${r.id}">${tt('Weigeren')}</button></span>`)).join('')}</ul>
           <p class="small-note">${shareLine()} ${tt('Ken je deze persoon niet? Kies dan Weigeren.')}</p>` : ''}
-        <p class="opt-head">${tt('Mijn brigade')}</p>
+        <p class="opt-head" data-sprest>${Plannen.restHead()}</p>
         ${all.length ? `<ul class="people my-people">${all.map(p => person(p, book(p.id))).join('')}</ul>`
           : `<p class="people-none">${tt('Je brigade is nog leeg. Met wie kook jij?')} ${tt('Je keukenbrigade is het team met wie jij kookt: jullie sturen elkaar recepten en plannen samen. Je hoort pas bij elkaar als jullie allebei ja zeggen.')}</p>`}
         ${d.out.length || d.links ? `<p class="opt-head">${tt('Wacht op antwoord')}</p><ul class="people con-out">

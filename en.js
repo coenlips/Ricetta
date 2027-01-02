@@ -1841,6 +1841,7 @@ const I18N_EN = {
   "Wie je al kende in Ricetta, hoort vanzelf bij je brigade. Een link of code werkt voortaan voor één persoon.": "People you already knew in Ricetta are automatically in your brigade. From now on, a link or code works for one person.",
   "Je kiest zelf of je bij een nieuwe uitnodiging een mail krijgt, een melding op je toestel, allebei of niets.": "You choose whether a new invitation gives you an email, a notification on your device, both or nothing.",
   "Mijn brigade": "My brigade",
+  "Andere chefs": "Other chefs",
   "Keukenbrigade": "Kitchen brigade",
   "Nodig uit voor je keukenbrigade": "Invite to your kitchen brigade",
   "Nodig uit voor je brigade": "Invite to your brigade",

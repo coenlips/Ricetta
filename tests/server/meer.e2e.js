@@ -39,21 +39,34 @@ const dicht = async p => { await p.locator('.sheet [data-close]').first().click(
 test('Chef-kok, Sous-chef en Apprenti: iedereen ziet wie wat is, en een Sous-chef kan vragen', async ({ browser }) => {
   const [a, b, bram] = await samen(browser), n = bram.user.name, rij = (p, t) => p.locator('.sp-people li', { hasText: t });
   const sofie = await S.user('Sofie' + Math.random().toString(36).slice(2, 7)); await S.call('invite_accept', { code: (await S.call('invite_create', {}, bram.token)).data.code }, sofie.token); const c = await telefoon(browser, sofie);   // alleen Bram kent Sofie
-  await omgeving(b); await expect(rij(b, 'Coen').locator('.sp-role')).toHaveText('Chef-kok'); await expect(rij(b, n).locator('small')).toHaveText('jij · Apprenti'); await expect(b.locator('.sp-role svg')).toHaveCount(2); await expect(b.locator('[data-spsous], [data-spapp], [data-spout], #spMore')).toHaveCount(0); await foto(b, 'r1-apprenti');
-  await omgeving(a); await expect(rij(a, 'Coen').locator('small')).toHaveText('jij · Chef-kok'); await expect(rij(a, 'Coen').locator('button')).toHaveCount(0); await foto(a, 'r2-chef');
+  await omgeving(b); await expect(rij(b, 'Coen').locator('.sp-role')).toHaveText('Chef-kok'); await expect(rij(b, n).locator('small')).toHaveText('Apprenti · jij'); await expect(b.locator('.sp-role svg')).toHaveCount(2); await expect(b.locator('[data-spsous], [data-spapp], [data-spout], #spMore')).toHaveCount(0); await foto(b, 'r1-apprenti');
+  await omgeving(a); await expect(rij(a, 'Coen').locator('small')).toHaveText('Chef-kok · jij'); await expect(rij(a, 'Coen').locator('button')).toHaveCount(0); await foto(a, 'r2-chef');
   await rij(a, n).locator('[data-spsous]').click(); await expect(rij(a, n).locator('.sp-role')).toHaveText('Sous-chef'); expect(a.vraag).toContain('uit de eigen brigade'); await expect(rij(a, n).locator('[data-spapp]')).toHaveText('Maak weer Apprenti'); await foto(a, 'r3-chef');
   // Bij Bram verschijnen de knoppen vanzelf in het open venster; de Chef-kok is beschermd
-  await sync(b); await expect(rij(b, n).locator('small')).toHaveText('jij · Sous-chef'); await expect(rij(b, 'Coen').locator('button')).toHaveCount(0); await expect(b.locator('.sheet')).toContainText('Als Sous-chef kun je'); await foto(b, 'r4-sous');
+  await sync(b); await expect(rij(b, n).locator('small')).toHaveText('Sous-chef · jij'); await expect(rij(b, 'Coen').locator('button')).toHaveCount(0); await expect(b.locator('.sheet')).toContainText('Als Sous-chef kun je'); await foto(b, 'r4-sous');
   await b.locator('#spMore').click(); await b.locator('#spWho .ppl', { hasText: sofie.user.name }).click(); await b.locator('#spGo').click(); await expect(b.locator('[data-spback]')).toHaveCount(1);
   await sync(c); await c.evaluate(() => Omgeving.answer(Omgeving.invited[0].id, true)); await sync(a, b); await expect(rij(b, sofie.user.name).locator('[data-spout]')).toBeVisible(); await foto(b, 'r5-drie');
   await omgeving(c); await expect(c.locator('.sheet')).toContainText(`Coen en ${n} kunnen iemand erbij vragen of weghalen`);
   // Uit de brigade halen: de Chef-kok kan Bram niet weghalen, dus dan stopt Bram zelf
   expect(await b.evaluate(id => Plannen.mayKick(Omgeving.env, id), S.admin.id)).toBe(false); expect(await b.evaluate(id => Plannen.mayKick(Omgeving.env, id), sofie.id)).toBe(true);
   // Intussen afgenomen: Bram ziet de melding en de knoppen verdwijnen
-  await a.evaluate(id => Omgeving.sous(id, false), bram.id); await rij(b, sofie.user.name).locator('[data-spsous]').click(); await expect(rij(b, n).locator('small')).toHaveText('jij · Apprenti'); await expect(b.locator('.sp-people button')).toHaveCount(0);
-  await sync(a); await rij(a, n).locator('[data-spsous]').click(); await sync(b); await rij(b, n).locator('[data-spapp]').click(); await expect(rij(b, n).locator('small')).toHaveText('jij · Apprenti');
-  await sync(a); await a.locator('#spStop').click(); await expect(a.locator('.sheet')).toHaveCount(0); expect(a.vraag).toContain(`${n} wordt dan Chef-kok.`); await sync(b); await expect(rij(b, n).locator('small')).toHaveText('jij · Chef-kok');
+  await a.evaluate(id => Omgeving.sous(id, false), bram.id); await rij(b, sofie.user.name).locator('[data-spsous]').click(); await expect(rij(b, n).locator('small')).toHaveText('Apprenti · jij'); await expect(b.locator('.sp-people button')).toHaveCount(0);
+  await sync(a); await rij(a, n).locator('[data-spsous]').click(); await sync(b); await rij(b, n).locator('[data-spapp]').click(); await expect(rij(b, n).locator('small')).toHaveText('Apprenti · jij');
+  await sync(a); await a.locator('#spStop').click(); await expect(a.locator('.sheet')).toHaveCount(0); expect(a.vraag).toContain(`${n} wordt dan Chef-kok.`); await sync(b); await expect(rij(b, n).locator('small')).toHaveText('Chef-kok · jij');
   expect([...a.fouten, ...b.fouten, ...c.fouten]).toEqual([]);
+});
+
+test('bovenaan Brigade: met wie je samen plant, en de knop opent het venster', async ({ browser }) => {
+  const [a, b, bram] = await samen(browser), n = bram.user.name, kaart = p => p.locator('.sp-brig'), brigade = p => p.evaluate(() => { location.hash = '#/kookboeken'; });
+  await brigade(a); await expect(kaart(a).locator('strong')).toHaveText('La Famiglia Rossi'); await expect(kaart(a).locator('li')).toHaveText([/Coen\s+Chef-kok · jij/, met(n)]); await expect(kaart(a).locator('li svg')).toHaveCount(2);
+  await expect(a.locator('#conBox')).toContainText('Mijn brigade'); const [k, c] = [await kaart(a).boundingBox(), await a.locator('#conBox').boundingBox()]; expect(k.y + k.height).toBeLessThanOrEqual(c.y + 1); await foto(a, 'b1-brigade');
+  await kaart(a).locator('[data-spenv]').click(); await expect(a.locator('#spStop')).toBeVisible(); await a.locator('[data-spsous]').click(); await expect(kaart(a)).toContainText('Sous-chef'); await dicht(a);
+  // Bij de ander komt het vanzelf binnen terwijl de pagina open staat; stopt iemand, dan klopt het overzicht meteen
+  await brigade(b); await expect(kaart(b)).toContainText('Sous-chef · jij', { timeout: 20000 });
+  await b.evaluate(() => Omgeving.leave()); await expect(kaart(b)).toBeEmpty(); await sync(a); await expect(kaart(a)).toContainText('Je bent nog alleen');
+  await a.evaluate(() => Omgeving.leave()); await expect(kaart(a)).toContainText('Je plant nog met niemand samen'); await foto(a, 'b2-leeg'); await kaart(a).locator('[data-spstart]').click(); await expect(a.locator('#spWho')).toBeVisible(); await dicht(a);
+  await a.evaluate(async id => { await Omgeving.create(''); await Omgeving.invite([id]); }, bram.id); await expect(kaart(a)).toContainText('nog geen antwoord'); await sync(b); await kaart(b).locator('[data-spask]').click(); await expect(b.locator('#spYes')).toBeVisible();
+  expect([...a.fouten, ...b.fouten]).toEqual([]);
 });
 
 test('nieuwe app met een server van voor v1.98.0: wel wie Chef-kok is, geen knop voor Sous-chef', async ({ browser }) => {
@@ -192,7 +205,7 @@ test('agenda in de bovenbalk, naast het account: op smalle iPhone, iPad staand e
     await a.setViewportSize({ width: w, height: h }); await a.evaluate(() => { location.hash = '#/'; }); await a.locator('.mm-side').waitFor({ state: 'detached' }); await a.evaluate(() => { location.hash = '#/menus'; }); await a.locator('.mm-side, .wk').first().waitFor();
     await expect(a.locator('.sp-row')).toHaveCount(0); const knop = a.locator('.topbar .sp-topbtn'); await expect(knop).toBeVisible(); await foto(a, `t-${w}`);
     await expect(a.locator('.mm-filter .sp-topbtn')).toHaveCount(0);
-    const [k, t] = [await knop.boundingBox(), await a.locator('.topbar .acc-btn').boundingBox()];
+    const [k, t] = await a.evaluate(() => ['.topbar .sp-topbtn', '.topbar .acc-btn'].map(q => { const { x, y, width, height } = document.querySelector(q).getBoundingClientRect(); return { x, y, width, height }; }));   // tegelijk meten: de balk kan nog schuiven
     expect(k.x + k.width).toBeLessThanOrEqual(t.x + 1); expect(Math.abs(k.y + k.height / 2 - t.y - t.height / 2)).toBeLessThan(4); expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await knop.click(); await expect(a.locator('#spStop')).toBeVisible(); await a.waitForTimeout(450); await dicht(a);   // op 390 breed komt Sluit precies waar je net tikte: binnen 0,4 seconde telt dat als dubbel tikken
   }

@@ -568,8 +568,6 @@ const I18N_EN = {
 "Melding als de wekker afgaat": "Notification when the timer goes off",
 "Staat aan": "On",
 "Staat uit": "Off",
-"Eenheden": "Units",
-"Cups en ounces omrekenen naar gram": "Convert cups and ounces to grams",
 "Importeren vanuit Safari en Chrome": "Import from Safari and Chrome",
 "Op je beginscherm": "On your home screen",
 "Op je beginscherm zetten": "Add to your home screen",

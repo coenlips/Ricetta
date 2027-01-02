@@ -60,7 +60,7 @@ test('Instellingen vanuit een recept: Terug gaat naar dat recept, met de tabbalk
   noErrors(errors);
 });
 
-test('Instellingen, Toevoegen & delen: geen kopje Binnenkort meer, ingelogd en uitgelogd', async ({ page }) => {
+test('Instellingen: nergens meer een kopje Binnenkort, ingelogd en uitgelogd', async ({ page }) => {
   const errors = await openApp(page, { recipes: 1 });
   const view = page.locator('#view');
   const check = async () => {
@@ -78,7 +78,8 @@ test('Instellingen, Toevoegen & delen: geen kopje Binnenkort meer, ingelogd en u
   await go(page, '#/settings/delen');
   await expect(view.locator('#delenCode')).toBeVisible();
   await check();
-  await go(page, '#/settings/koken');   // daar blijft Binnenkort (Eenheden) bewust staan
-  await expect(view.locator('.st-list .soon')).toContainText('Eenheden');
+  await go(page, '#/settings/koken');
+  await expect(view).toContainText('Voedingswaarde per portie');
+  await check();
   noErrors(errors);
 });

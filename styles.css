@@ -1260,8 +1260,10 @@ body.has-requests:not(.sync-problem) .settings-btn::after, body.has-connects:not
 .sp-fam { display: flex; align-items: center; gap: 8px; }
 .sp-fam > :first-child { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .sp-fam + div { margin-top: 6px; }
-.sp-faces { flex: none; display: flex; margin: -5px 0; }   /* overlappen een beetje, zodat er zes naast de naam passen */
-.sp-fam .sp-faces:first-child { flex: 1; }
+.sp-faces { flex: none; display: flex; margin: -5px 0; }   /* overlappen een beetje */
+.sp-fam .sp-faces:first-child { flex: 1; margin: -5px 0; }
+.sp-fam:has(strong + .sp-faces > :nth-child(5)) { flex-wrap: wrap; }   /* vijf of zes mensen: de rij onder de naam, anders wordt die in elkaar gedrukt */
+strong + .sp-faces:has(> :nth-child(5)) { order: 1; flex: 1 0 100%; margin: 0; }
 .sp-faces .acc-avatar { width: 32px; height: 32px; font-size: 15px; border: 2px solid var(--surface); }
 .sp-faces .acc-avatar + .acc-avatar { margin-left: -9px; }
 .sp-team ul { list-style: none; margin: 0; padding: 0; }

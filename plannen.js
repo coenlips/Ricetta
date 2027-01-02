@@ -33,14 +33,18 @@ const Plannen = (() => {
     const sub = Omgeving.off ? tt('Staat even uit') : stuck ? tt('Nog niet alles is verstuurd') : o.length ? tt('Samen met {n}', { n: list(o.map(m => m.name)) }) : a.length ? tt('Wacht op {n}', { n: list(a.map(m => m.name)) }) : tt('Je bent nog alleen');
     return btn('data-spenv', `${String(env.name || '').trim() || tt('Samen plannen')}: ${sub}`, '', stuck ? '<i class="sp-dot" aria-hidden="true"></i>' : '');
   }
-  // Bovenaan het tabblad Brigade: met wie je samen plant en wie wat is. De knop opent het venster, of begint ermee.
+  // Bovenaan het tabblad Brigade: met wie je samen plant en wie wat is. Het pennetje opent het venster.
+  // In- of uitgeklapt wordt per toestel onthouden; ingeklapt blijven de kop en de familienaam over.
+  const TEAM_SHUT = 'ricetta-samen-dicht', teamShut = () => { try { return localStorage.getItem(TEAM_SHUT) === '1'; } catch { return false; } };
   function teamInner() {
     const env = Omgeving.env, head = `<p class="opt-head">${tt('Samen plannen')}</p>`;
     if (!env) return Omgeving.invited.length ? head + slotInner() : Omgeving.can ? `${head}<div class="sp-team"><p>${tt('Je plant nog met niemand samen.')}</p><button type="button" class="btn small" data-spstart>${tt('Beginnen')}</button></div>` : '';
     const title = String(env.name || '').trim(), alone = env.members.length < 2;
     const who = m => { const r = roleOf(env, m), self = m.id === me(); return `<li>${HATS[r] ? `<span class="sp-role ${r}">${HATS[r]}</span>` : ''}<span><b>${esc(m.name)}</b> <small>${[roleName(r) || tt('nog geen antwoord'), self ? tt('jij') : ''].filter(Boolean).join(' · ')}</small></span></li>`; };
-    return `${head}<div class="sp-team"><div>${title ? `<strong>${esc(title)}</strong>` : ''}<ul>${env.members.map(who).join('')}</ul>${alone ? `<p>${tt('Je bent nog alleen')}</p>` : ''}${Omgeving.off ? `<p>${tt('Staat even uit')}</p>` : ''}</div>
-      <button type="button" class="btn small ghost" data-spenv aria-label="${tt('Samen plannen wijzigen')}">${tt('Wijzigen')}</button></div>`;
+    const shut = teamShut(), fold = shut ? tt('Uitklappen') : tt('Inklappen');
+    const bar = `<div class="sp-head">${head}${shut ? '' : `<button type="button" class="icon-btn" data-spenv aria-label="${tt('Samen plannen wijzigen')}" title="${tt('Wijzigen')}">${ICONS.edit}</button>`}<button type="button" class="icon-btn sp-fold" data-spfold aria-expanded="${!shut}" aria-label="${tt('Samen plannen')}: ${fold}" title="${fold}">${ICONS.chevron}</button></div>`;
+    if (shut) return bar + (title ? `<div class="sp-team"><strong>${esc(title)}</strong></div>` : '');
+    return `${bar}<div class="sp-team"><div>${title ? `<strong>${esc(title)}</strong>` : ''}<ul>${env.members.map(who).join('')}</ul>${alone ? `<p>${tt('Je bent nog alleen')}</p>` : ''}${Omgeving.off ? `<p>${tt('Staat even uit')}</p>` : ''}</div></div>`;
   }
   const teamHtml = () => `<div class="sp-brig">${teamInner()}</div>`;
   const slotHtml = () => `<div class="sp-slot">${slotInner()}</div>`;
@@ -48,6 +52,10 @@ const Plannen = (() => {
   function bind(root = document) {
     root.querySelectorAll('[data-spstart]').forEach(b => b.onclick = e => openStart(e));
     root.querySelectorAll('[data-spenv]').forEach(b => b.onclick = e => openEnv(e));
+    root.querySelectorAll('[data-spfold]').forEach(b => b.onclick = () => {
+      try { if (teamShut()) localStorage.removeItem(TEAM_SHUT); else localStorage.setItem(TEAM_SHUT, '1'); } catch { return; }
+      const box = b.closest('.sp-brig'); refresh(); box.querySelector('[data-spfold]')?.focus({ preventScroll: true });
+    });
     root.querySelectorAll('[data-spask]').forEach(b => b.onclick = () => openAnswer(b.dataset.spask));
   }
   function refresh() {

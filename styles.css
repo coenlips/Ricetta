@@ -1249,9 +1249,16 @@ body.has-requests:not(.sync-problem) .settings-btn::after, body.has-connects:not
 .sp-brig:empty { display: none; }
 .sp-brig { margin-bottom: 20px; }
 .sp-brig .sp-row { margin: 0; }
+.sp-head { display: flex; align-items: center; margin: 12px 0 0; }
+.sp-head .opt-head { flex: 1; min-width: 0; margin: 0 !important; }
+.sp-head .icon-btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--accent); }
+.sp-head .icon-btn svg { width: 22px; height: 22px; }
+.sp-head .sp-fold { margin-right: -8px; }
+.sp-fold[aria-expanded=true] svg { transform: rotate(180deg); }
 .sp-team { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .sp-team > :first-child { flex: 1; min-width: 0; margin: 0; }
 .sp-team strong { display: block; margin-bottom: 4px; font: 500 18px/1.2 var(--font-label); overflow-wrap: anywhere; }
+.sp-team > strong { margin: 0; }
 .sp-team ul { list-style: none; margin: 0; padding: 0; }
 .sp-team li { display: flex; align-items: center; gap: 8px; padding: 3px 0; overflow-wrap: anywhere; }
 .sp-team li > span:last-child { min-width: 0; }

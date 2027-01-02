@@ -56,10 +56,14 @@ test('Chef-kok, Sous-chef en Apprenti: iedereen ziet wie wat is, en een Sous-che
   expect([...a.fouten, ...b.fouten, ...c.fouten]).toEqual([]);
 });
 
-test('bovenaan Brigade: met wie je samen plant, en de knop opent het venster', async ({ browser }) => {
+test('bovenaan Brigade: met wie je samen plant, in te klappen, en het pennetje opent het venster', async ({ browser }) => {
   const [a, b, bram] = await samen(browser), n = bram.user.name, kaart = p => p.locator('.sp-brig'), brigade = p => p.evaluate(() => { location.hash = '#/kookboeken'; });
   await brigade(a); await expect(kaart(a).locator('strong')).toHaveText('La Famiglia Rossi'); await expect(kaart(a).locator('li')).toHaveText([/Coen\s+Chef-kok · jij/, met(n)]); await expect(kaart(a).locator('li svg')).toHaveCount(2);
   await expect(a.locator('#conBox')).toContainText('Mijn brigade'); const [k, c] = [await kaart(a).boundingBox(), await a.locator('#conBox').boundingBox()]; expect(k.y + k.height).toBeLessThanOrEqual(c.y + 1); await foto(a, 'b1-brigade');
+  // Ingeklapt blijven de kop en de familienaam over, zonder pennetje, ook na opnieuw openen van de app
+  const pijl = kaart(a).locator('[data-spfold]'); await expect(pijl).toHaveAttribute('aria-expanded', 'true'); await pijl.click();
+  const ingeklapt = async () => { await expect(pijl).toHaveAttribute('aria-expanded', 'false'); await expect(kaart(a).locator('strong')).toHaveText('La Famiglia Rossi'); await expect(kaart(a).locator('[data-spenv], li')).toHaveCount(0); };
+  await ingeklapt(); await foto(a, 'b3-dicht'); await a.reload(); await ingeklapt(); await pijl.click(); await expect(kaart(a).locator('li')).toHaveCount(2);
   await kaart(a).locator('[data-spenv]').click(); await expect(a.locator('#spStop')).toBeVisible(); await a.locator('[data-spsous]').click(); await expect(kaart(a)).toContainText('Sous-chef'); await dicht(a);
   // Bij de ander komt het vanzelf binnen terwijl de pagina open staat; stopt iemand, dan klopt het overzicht meteen
   await brigade(b); await expect(kaart(b)).toContainText('Sous-chef · jij', { timeout: 20000 });

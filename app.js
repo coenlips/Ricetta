@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.97.2 · 1 januari 2027';
+const APP_VERSION = '1.97.3 · 2 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2782,7 +2782,6 @@ function stRow({ icon = '', t, sub = '', href = '', id = '', right, cls = '', ta
     ${icon ? `<span class="st-ic">${icon}</span>` : ''}<span class="st-tx"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span>${r ? `<span class="st-right">${r}</span>` : ''}</${el}></li>`;
 }
 const stList = (rows, head = '') => `${head ? `<h3 class="st-sec">${head}</h3>` : ''}<ul class="st-list">${rows.join('')}</ul>`;
-const stSoon = (icon, t, sub) => stRow({ icon, t: `${t}<span class="soon-tag">later</span>`, sub, tag: 'div', right: '', cls: 'soon' });
 function stMeHtml() {
   const s = Sync.status(), u = s.user;
   if (s.state !== 'on') return `<a class="st-me" href="#/settings/account"><span class="st-av">${ICONS.user}</span><span class="st-tx"><b>${s.state === 'off' ? 'Ricetta' : tt('Inloggen')}</b><small>${s.state === 'off' ? tt('Online bewaren is nog niet ingesteld') : tt('Bewaar je recepten online en deel ze')}</small></span><span class="st-chev">${ST_ICONS.next}</span></a>`;
@@ -2822,8 +2821,7 @@ function stPage(k, sub) {
     ${sync.state === 'on' ? `${stList([stRow({ icon: ICONS.brigade, t: tt('Mijn brigade'), sub: tt('Met wie je kookt en deelt'), href: Connecties.PAGE,
       right: `<span class="st-dot" data-connects${Connecties.count() ? '' : ' hidden'}>${Connecties.count() || ''}</span><span class="st-chev">${ST_ICONS.next}</span>` })])}
       <p class="con-code"><button type="button" class="link" id="delenCode">${tt('Code invullen')}</button></p>
-      <div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}
-    ${stList([stSoon(Menus.MENU_ICON, tt('Menu’s delen'), tt('Een menu met je gasten delen')), stSoon(ICONS.basket, tt('Gedeelde boodschappenlijst'), tt('Samen boodschappen doen'))], tt('Binnenkort'))}`;
+      <div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}`;
   if (k === 'koken' && sub === 'route') return `${stCrumb(g, tt('Supermarktroute'))}${stHead('', tt('Supermarktroute'))}<div class="card-box st-card"><div id="aisleSettings"></div></div>`;
   if (k === 'koken' && sub === 'paklijst' && sync.user?.admin) return `${stCrumb(g, tt('Paklijst'))}${stHead('', tt('Koppelen met de Paklijst'))}
     <div class="card-box st-card">
@@ -2857,8 +2855,7 @@ function stPage(k, sub) {
         stRow({ icon: ST_ICONS.bell, t: tt('Melding als de wekker afgaat'), sub: `${Push.on('timer') ? tt('Staat aan') : tt('Staat uit')} · ${tt('instellen bij Meldingen')}`, href: '#/settings/meldingen' }),
       ], tt('Kookwekker'))}
       ${stList([stRow({ icon: ST_ICONS.scale, t: tt('Voedingswaarde per portie'), sub: tt('Calorieën, eiwit, koolhydraten, vet, suikers en zout bij elk recept (schatting met de NEVO-tabel van het RIVM)'), tag: 'label',
-        right: `<span class="switch"><input type="checkbox" id="nutriToggle" role="switch"${Nutri.on() ? ' checked' : ''}></span>` })], tt('Recepten'))}
-      ${stList([stSoon(ST_ICONS.scale, tt('Eenheden'), tt('Cups en ounces omrekenen naar gram'))], tt('Binnenkort'))}`;
+        right: `<span class="switch"><input type="checkbox" id="nutriToggle" role="switch"${Nutri.on() ? ' checked' : ''}></span>` })], tt('Recepten'))}`;
   }
   if (k === 'delen' && sub === 'opdracht') return `${stCrumb(g, 'iPhone-opdracht')}${stHead('', tt('Importeren vanuit Safari en Chrome'))}
     <div class="card-box st-card">

@@ -59,3 +59,27 @@ test('Instellingen vanuit een recept: Terug gaat naar dat recept, met de tabbalk
   await expect(page.locator('#tabbar')).toBeVisible();
   noErrors(errors);
 });
+
+test('Instellingen: nergens meer een kopje Binnenkort, ingelogd en uitgelogd', async ({ page }) => {
+  const errors = await openApp(page, { recipes: 1 });
+  const view = page.locator('#view');
+  const check = async () => {
+    await expect(view.locator('.st-sec', { hasText: 'Binnenkort' })).toHaveCount(0);
+    await expect(view.locator('.soon')).toHaveCount(0);
+  };
+  await go(page, '#/settings/delen');
+  await expect(view).toContainText('Log eerst in om recepten met anderen te delen.');
+  await check();
+  await page.evaluate(() => {
+    Sync.status = () => ({ state: 'on', user: { id: 1, name: 'Test', onboarded: true }, me: { recipes: 1 } });
+    Sync.call = Sync.publicCall = async () => ({});
+  });
+  await go(page, '#/settings');
+  await go(page, '#/settings/delen');
+  await expect(view.locator('#delenCode')).toBeVisible();
+  await check();
+  await go(page, '#/settings/koken');
+  await expect(view).toContainText('Voedingswaarde per portie');
+  await check();
+  noErrors(errors);
+});

@@ -24,7 +24,7 @@ const Plannen = (() => {
   const mark = w => isShared(w) && Omgeving.env ? `<span class="sp-mark" role="img" aria-label="${esc(nameOf(Omgeving.env))}">${ICONS.together}</span>` : '';
 
   /* ---------- Bovenaan Menu's ----------
-     Naast de filters een knop (agenda met twee mensen) naar het venster; alleen een vraag van iemand staat op de pagina zelf, want daar moet je op antwoorden. */
+     In de bovenbalk, naast het accounticoon, een knop (agenda met twee mensen) naar het venster; alleen een vraag van iemand staat op de pagina zelf, want daar moet je op antwoorden. */
   const slotInner = () => Omgeving.invited.map(x => `<button type="button" class="sp-row ask" data-spask="${esc(x.id)}"><span class="sp-ic" aria-hidden="true">${ICONS.people}</span><span class="sp-t"><b>${tt('{n} vraagt je om samen te plannen', { n: esc(x.by || tt('Iemand')) })}</b><small>${esc(inviteName(x))}</small></span><span class="mm-go" aria-hidden="true">›</span></button>`).join('');
   function topInner() {
     const env = Omgeving.env, btn = (attr, label, cls = '', dot = '') => `<button type="button" class="sp-topbtn${cls}" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${ICONS.together}${dot}</button>`;

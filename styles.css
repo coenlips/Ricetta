@@ -4243,10 +4243,10 @@ body.ms-busy #view { opacity: .6; }
 .inbox-text:has(.tell-act) small { white-space: normal; }
 .tell-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .share-count + .choice-list { margin-top: 16px; }
-/* Agenda om samen te plannen: naast de filters van Menu's en op de pagina van een brigadelid */
+/* Agenda om samen te plannen: in de bovenbalk bij Menu's, naast het accounticoon, en op de pagina van een brigadelid */
 .mm-filter { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .sp-top { flex: none; }
-.sp-topbtn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin: -3px -8px 0 0; color: var(--accent); }
+.sp-topbtn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: var(--accent); }
 .sp-topbtn > svg { width: 27px; height: 27px; stroke-width: 1.7; }
 :is(.crumb-acts, .bk-head .mm-acts) :is([data-gone], [data-sphouse]) svg { width: 25px; height: 25px; stroke-width: 1.8; }   /* even groot en even dik */
 .bk-top .icon-btn, .bk-head .mm-acts .icon-btn { width: 44px; height: 44px; color: var(--accent); }

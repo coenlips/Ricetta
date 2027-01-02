@@ -222,13 +222,13 @@ const Menus = (() => {
       <button type="button" class="btn" data-new="${{ alles: 'kies', diners: 'anders', weken: 'week' }[filter]}">${wk ? tt('Week plannen') : tt('Menu maken')}</button></div>`;
     return `<aside class="mm-side" aria-label="${tt('Alle menu\'s')}">
       <h2 class="page-title mm-title">${tt("Menu's")}</h2>${Weeks.todayHtml(items.filter(x => x.week).map(x => x.week))}${Plannen.slotHtml()}
-      <div class="mm-filter"><div class="mm-new" role="group" aria-label="${tt('Filter')}">${[['alles', tt('Alles')], ['diners', tt('Diners')], ['weken', tt('Weken')]].map(([k, l]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>${Plannen.topHtml()}</div>
+      <div class="mm-filter"><div class="mm-new" role="group" aria-label="${tt('Filter')}">${[['alles', tt('Alles')], ['diners', tt('Diners')], ['weken', tt('Weken')]].map(([k, l]) => `<button type="button" class="chip${filter === k ? ' on' : ''}" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div></div>
       ${invite}${upcoming.length ? `<div class="mm-h">${tt('Binnenkort')}</div>${upcoming.map(item).join('')}` : ''}
         ${past.length ? `<details class="mm-past"${pastOpen ? ' open' : ''}><summary class="mm-h">${tt('Geweest')}<span class="fold-chevron" aria-hidden="true">${ICONS.chevron}</span></summary>${past.map(item).join('')}</details>` : ''}
     </aside>`;
   }
   function bindStrip(view, beforeLeave, page, id, menus) {
-    Weeks.bindToday(view, menus.filter(x => x.week).map(x => x.week)); Plannen.bind(view);
+    Weeks.bindToday(view, menus.filter(x => x.week).map(x => x.week)); Plannen.bind(view); Plannen.bind(document.getElementById('topActions'));
     const strip = view.querySelector('.mm-side');
     strip.querySelectorAll('[data-sharecard]').forEach(b => b.onclick = e => { const x = menus.find(y => y.id === b.dataset.sharecard); if (!x) return;
       x.week ? Weeks.openShare(x.week, e) : openPdf(x, entriesOf(x), coursesOfMenu(x).filter(c => entriesOf(x).some(d => d.course === c))); });
@@ -291,7 +291,7 @@ const Menus = (() => {
       // iPhone: bewerken als ronde rode knop rechtsonder (op de plek van de plusknop)
       document.body.insertAdjacentHTML('beforeend', `<button class="page-fab" data-go="#/menu/${encodeURIComponent(m.id)}/bewerk" aria-label="${tt('Menu aanpassen')}" title="${tt('Menu aanpassen')}">${ICONS.edit}</button>`);
     }
-    else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${one && !m ? viewBtn() : ''}${accBtnHtml()}` });
+    else setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${one && !m ? viewBtn() : ''}${Plannen.topHtml()}${accBtnHtml()}` });
     const side = stripHtml(menus, m && m.id, one && !m && bigView());
     let main = `<div class="mm-main"><p class="mm-intro">${tt('Stel een menu samen voor een feest of een etentje. Ricetta zet de boodschappen voor je klaar.')}</p></div>`;
     let dishes = [], entries = [], courses = [], acts_html = '';
@@ -351,7 +351,7 @@ const Menus = (() => {
       if (!grid) document.body.insertAdjacentHTML('beforeend', `<button type="button" class="page-fab" data-wkshop aria-label="${shopL}" title="${shopL}">${ICONS.basketPlus}</button>`);
       view.innerHTML = `<div class="mm-solo">${grid ? `<div class="crumb-row crumb-top">${crumbHtml(tt("Menu's"))}</div>` : ''}${Weeks.mainHtml(w, grid ? acts + btn('icon-btn') + save : btn('icon-btn'), mode, share + save)}</div>`;
     } else {
-      setHeader({ docTitle: tt("Menu's"), timer: false, actions: accBtnHtml() });
+      setHeader({ docTitle: tt("Menu's"), timer: false, actions: `${Plannen.topHtml()}${accBtnHtml()}` }); Plannen.bind(document.getElementById('topActions'));
       if (mode === 'board') view.innerHTML = Weeks.mainHtml(w, acts + btn('icon-btn') + save, mode);
       else {
         view.innerHTML = `<div class="mm">${stripHtml(menus, m.id)}${Weeks.mainHtml(w, `<a class="wk-all" href="${Weeks.hashOf(w.id, true)}">${tt('Hele week')}</a>${acts}${btn('icon-btn')}`, mode)}</div>`;

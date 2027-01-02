@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.97.3 · 2 januari 2027';
+const APP_VERSION = '1.97.4 · 2 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2766,7 +2766,7 @@ function stGroups() {
   const vis = visName(shareCache().visibility);
   return [
     { k: 'account', icon: ICONS.user, t: tt('Account & back-up'), sub: s.state === 'on' ? tt('Naam, e-mail, wachtwoord, back-up') : s.state === 'off' ? tt('Nog niet ingesteld') : tt('Inloggen of account aanvragen') },
-    { k: 'koken', icon: ICONS.pot, t: tt('Boodschappen & koken'), sub: 'Supermarktroute, gangen, kookwekker' },
+    { k: 'koken', icon: ICONS.pot, t: tt('Boodschappen & koken'), sub: tt('Supermarktroute, gangen, kookwekker') },
     { k: 'delen', icon: ICONS.shared, t: tt('Toevoegen & delen'), n: Connecties.count(), sub: s.state === 'on' ? tt('iPhone-opdracht · wie je recepten ziet: {v}', { v: vis }) : tt('iPhone-opdracht, recepten delen') },
     { k: 'meldingen', icon: ST_ICONS.bell, t: tt('Meldingen'), sub: s.user?.admin ? tt('Boodschappen, wekker, beheer') : tt('Boodschappen, wekker') },
     { k: 'app', icon: ST_ICONS.device, t: 'App', sub: tt('Beginscherm, wat is er nieuw, privacy') },

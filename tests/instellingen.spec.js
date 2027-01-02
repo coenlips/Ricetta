@@ -83,3 +83,9 @@ test('Instellingen: nergens meer een kopje Binnenkort, ingelogd en uitgelogd', a
   await check();
   noErrors(errors);
 });
+
+test('Instellingen in het Engels: de regel onder Shopping & cooking is vertaald', async ({ page }) => {
+  await openApp(page, { recipes: 1 });
+  await page.goto('/?lang=en#/settings');
+  await expect(page.locator('#stNav [data-g=koken] small')).toHaveText('Supermarket route, courses, cooking timer');
+});

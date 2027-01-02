@@ -556,6 +556,7 @@ const I18N_EN = {
 "Recepten toevoegen vanuit Safari en Chrome": "Add recipes from Safari and Chrome",
 "Binnenkort": "Coming soon",
 "Supermarktroute": "Supermarket route",
+"Supermarktroute, gangen, kookwekker": "Supermarket route, courses, cooking timer",
 "Paklijst": "Paklijst",
 "Koppelen met de Paklijst": "Link with Paklijst",
 "Gangen": "Courses",

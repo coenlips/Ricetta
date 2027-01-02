@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.97.4 · 2 januari 2027';
+const APP_VERSION = '1.98.0 · 2 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -3472,6 +3472,10 @@ function renderSetPassword() {
 // Eenvoudig venster van onderen (zelfde stijl als de andere vensters)
 /* Wijzigingsregister: één item per tiende versie (1.1, 1.2 …); kleine aanpassingen (honderdsten) krijgen geen eigen item. Nieuwste bovenaan. 'news' = melding bij het openen tot en met die datum (één keer per gebruiker). */
 const CHANGELOG = [
+  { v: '1.98.0', date: '2 januari 2027', sections: [{ items: [
+    'Samen plannen: je ziet nu wie de Chef-kok is, wie Sous-chef en wie Apprenti.',
+    'Maak iemand Sous-chef, dan kan die ook mensen uitnodigen.',
+  ] }] },
   { v: '1.97.0', date: '1 januari 2027', sections: [{ items: [
     'Je weekplanning hoeft geen zeven dagen meer te zijn: tik op de eerste en op de laatste dag, hoogstens zeven dagen.',
     'In de kalender scrol je per week door naar de volgende maand.',

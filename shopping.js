@@ -2201,7 +2201,7 @@ const Shopping = (() => {
         return;
       }
       const owner = list.owner === meId(), me = meId();
-      box.innerHTML = `<ul class="people my-people">${(list.members || []).map(m => `<li>${avatarHtml(m.name)}<b>${esc(m.name)}<small>${[m.id === me ? tt('jij') : '', m.id === list.owner ? tt('maker van de lijst') : ''].filter(Boolean).join(' · ')}</small></b>${owner && m.id !== me && list.id !== Plannen.list() ? `<button type="button" class="link danger" data-kick="${m.id}">${tt('Weghalen')}</button>` : ''}</li>`).join('')}</ul>
+      box.innerHTML = `<ul class="people my-people">${(list.members || []).map(m => `<li>${avatarHtml(m.name)}<b>${esc(m.name)}<small>${[m.id === me ? tt('jij') : '', m.id === list.owner && list.id !== Plannen.list() ? tt('maker van de lijst') : ''].filter(Boolean).join(' · ')}</small></b>${owner && m.id !== me && list.id !== Plannen.list() ? `<button type="button" class="link danger" data-kick="${m.id}">${tt('Weghalen')}</button>` : ''}</li>`).join('')}</ul>
         <p class="sync-msg" data-err hidden></p>
         ${list.id === Plannen.list() ? `<p class="small-note">${tt('Deze lijst hoort bij {t}. Wie er meedoen en stoppen regel je bij Samen plannen.', { t: esc(Plannen.nameOf(Omgeving.env)) })}</p><button class="btn" id="samenPlan">${ICONS.people} ${tt('Samen plannen')}</button>` : `${owner ? `<button class="btn" id="samenInvite">${ICONS.people} ${tt('Iemand uitnodigen')}</button>` : `<p class="small-note">${tt('Alleen de maker van de lijst kan mensen uitnodigen.')}</p>`}
         <button class="btn ghost" id="samenStop">${tt('Stoppen met samen gebruiken')}</button>`}`;
@@ -2232,7 +2232,7 @@ const Shopping = (() => {
     await Promise.all([Samen.sync(), Omgeving.sync()]).catch(() => {});   // lukt dat niet, dan telt wat dit toestel weet
     await loadAll();
     const env = planWith(userId) ? Omgeving.env : null;
-    return { plan: env && { mine: env.owner === meId(), off: Omgeving.off, name: Plannen.nameOf(env) }, lists: listsWith(userId).map(l => ({ name: nameOf(l), mine: l.owner === meId() })) };
+    return { plan: env && { mine: Plannen.mayKick(env, userId), off: Omgeving.off, name: Plannen.nameOf(env) }, lists: listsWith(userId).map(l => ({ name: nameOf(l), mine: l.owner === meId() })) };
   }
   // Ook stoppen: ben jij de maker, dan gaat de ander eruit, anders jij. Ieder houdt een eigen kopie. Eerst moet alles verstuurd zijn.
   // Gaat er iets mis, dan stopt het hier; opnieuw proberen gaat verder met wat er nog over is.
@@ -2246,7 +2246,7 @@ const Shopping = (() => {
     }
     if (planWith(userId)) {
       if (Omgeving.off) throw new Error(tt('Samen plannen staat even uit. Probeer het later opnieuw.'));
-      if (Omgeving.env.owner !== meId()) await Omgeving.leave();
+      if (!Plannen.mayKick(Omgeving.env, userId)) await Omgeving.leave();
       else { if (!await Omgeving.flush()) throw new Error(tt('Nog niet alles is verstuurd. Probeer het zo opnieuw.')); await Omgeving.kick(userId); }
       await Samen.sync();
     }

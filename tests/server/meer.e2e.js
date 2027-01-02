@@ -36,6 +36,32 @@ async function samen(browser, more) {
 const omgeving = async p => { await naarMenus(p); await p.locator('[data-spenv]').click(); await expect(p.locator('#spStop')).toBeVisible(); };
 const dicht = async p => { await p.locator('.sheet [data-close]').first().click(); await expect(p.locator('.sheet')).toHaveCount(0); };
 
+test('Chef-kok, Sous-chef en Apprenti: iedereen ziet wie wat is, en een Sous-chef kan vragen', async ({ browser }) => {
+  const [a, b, bram] = await samen(browser), n = bram.user.name, rij = (p, t) => p.locator('.sp-people li', { hasText: t });
+  const sofie = await S.user('Sofie' + Math.random().toString(36).slice(2, 7)); await S.call('invite_accept', { code: (await S.call('invite_create', {}, bram.token)).data.code }, sofie.token); const c = await telefoon(browser, sofie);   // alleen Bram kent Sofie
+  await omgeving(b); await expect(rij(b, 'Coen').locator('.sp-role')).toHaveText('Chef-kok'); await expect(rij(b, n).locator('small')).toHaveText('jij · Apprenti'); await expect(b.locator('.sp-role svg')).toHaveCount(2); await expect(b.locator('[data-spsous], [data-spapp], [data-spout], #spMore')).toHaveCount(0); await foto(b, 'r1-apprenti');
+  await omgeving(a); await expect(rij(a, 'Coen').locator('small')).toHaveText('jij · Chef-kok'); await expect(rij(a, 'Coen').locator('button')).toHaveCount(0); await foto(a, 'r2-chef');
+  await rij(a, n).locator('[data-spsous]').click(); await expect(rij(a, n).locator('.sp-role')).toHaveText('Sous-chef'); expect(a.vraag).toContain('uit de eigen brigade'); await expect(rij(a, n).locator('[data-spapp]')).toHaveText('Maak weer Apprenti'); await foto(a, 'r3-chef');
+  // Bij Bram verschijnen de knoppen vanzelf in het open venster; de Chef-kok is beschermd
+  await sync(b); await expect(rij(b, n).locator('small')).toHaveText('jij · Sous-chef'); await expect(rij(b, 'Coen').locator('button')).toHaveCount(0); await expect(b.locator('.sheet')).toContainText('Als Sous-chef kun je'); await foto(b, 'r4-sous');
+  await b.locator('#spMore').click(); await b.locator('#spWho .ppl', { hasText: sofie.user.name }).click(); await b.locator('#spGo').click(); await expect(b.locator('[data-spback]')).toHaveCount(1);
+  await sync(c); await c.evaluate(() => Omgeving.answer(Omgeving.invited[0].id, true)); await sync(a, b); await expect(rij(b, sofie.user.name).locator('[data-spout]')).toBeVisible(); await foto(b, 'r5-drie');
+  await omgeving(c); await expect(c.locator('.sheet')).toContainText(`Coen en ${n} kunnen iemand erbij vragen of weghalen`);
+  // Uit de brigade halen: de Chef-kok kan Bram niet weghalen, dus dan stopt Bram zelf
+  expect(await b.evaluate(id => Plannen.mayKick(Omgeving.env, id), S.admin.id)).toBe(false); expect(await b.evaluate(id => Plannen.mayKick(Omgeving.env, id), sofie.id)).toBe(true);
+  // Intussen afgenomen: Bram ziet de melding en de knoppen verdwijnen
+  await a.evaluate(id => Omgeving.sous(id, false), bram.id); await rij(b, sofie.user.name).locator('[data-spsous]').click(); await expect(rij(b, n).locator('small')).toHaveText('jij · Apprenti'); await expect(b.locator('.sp-people button')).toHaveCount(0);
+  await sync(a); await rij(a, n).locator('[data-spsous]').click(); await sync(b); await rij(b, n).locator('[data-spapp]').click(); await expect(rij(b, n).locator('small')).toHaveText('jij · Apprenti');
+  await sync(a); await a.locator('#spStop').click(); await expect(a.locator('.sheet')).toHaveCount(0); expect(a.vraag).toContain(`${n} wordt dan Chef-kok.`); await sync(b); await expect(rij(b, n).locator('small')).toHaveText('jij · Chef-kok');
+  expect([...a.fouten, ...b.fouten, ...c.fouten]).toEqual([]);
+});
+
+test('nieuwe app met een server van voor v1.98.0: wel wie Chef-kok is, geen knop voor Sous-chef', async ({ browser }) => {
+  const [a] = await samen(browser);
+  await a.route('**/api.php*', async r => { const x = await r.fetch(), t = await x.text(); await r.fulfill({ response: x, body: t.replace(/,"role":"(chef|sous)"/g, '') }); });
+  await sync(a); await omgeving(a); await expect(a.locator('.sp-role')).toHaveText(['Chef-kok', 'Apprenti']); await expect(a.locator('[data-spsous]')).toHaveCount(0); await expect(a.locator('[data-spout]')).toHaveCount(1);
+});
+
 test('een derde persoon erbij, en iemand weghalen', async ({ browser }) => {
   const [a, b, bram] = await samen(browser), sofie = await bekende('Sofie'), c = await telefoon(browser, sofie);
   await recept(a, 'ra', 'Lasagne'); await nieuweWeek(a); await kies(a, 0, 'Lasagne'); await sync(a, b);

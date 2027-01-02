@@ -45,10 +45,25 @@ const Plannen = (() => {
     document.querySelectorAll('[data-sphouse]').forEach(b => { if (b.onclick) drawHouse(b); });
     Importer.renderBanner();
   }
+  /* ---------- Wie is wat ----------
+     De Chef-kok is wie begon en blijft dat. Een Sous-chef kan ook vragen en Apprenti's weghalen. Een server van voor v1.98.0 stuurt geen rollen: dan telt env.owner. */
+  const roles = env => env.members.some(m => m.role);
+  const roleOf = (env, m) => m.asked ? 'asked' : (roles(env) ? m.role === 'chef' : m.id === env.owner) ? 'chef' : m.role === 'sous' ? 'sous' : 'apprenti';
+  const myRole = env => { const m = env.members.find(x => x.id === me()); return m ? roleOf(env, m) : ''; };
+  const leads = env => ['chef', 'sous'].includes(myRole(env));
+  const mayKick = (env, id) => { const m = env.members.find(x => x.id === id); return !!m && id !== me() && (myRole(env) === 'chef' || (myRole(env) === 'sous' && ['asked', 'apprenti'].includes(roleOf(env, m)))); };
+  // Hoge muts, lage muts, bandana
+  const HATS = {
+    chef: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 21V11.4A3.7 3.7 0 1 1 8.3 4.2 4.6 4.6 0 0 1 15.7 4.2 3.7 3.7 0 1 1 16.6 11.4V21z"/><path d="M7.4 17.8h9.2M10.5 11.6v3M13.5 11.6v3"/></svg>',
+    sous: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.8 19.5v-5.1A3.4 3.4 0 1 1 7.9 7.8 4.9 4.9 0 0 1 16.1 7.8 3.4 3.4 0 1 1 17.2 14.4v5.1z"/><path d="M6.8 16.6h10.4"/></svg>',
+    apprenti: '<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(-.6 -1.9)"><path d="M3.4 18.2C3.2 12.2 6.2 8 10.9 8c4.6 0 7.5 3.7 7.5 8.6-4.9-1.5-10.3-1-15 1.6z"/><path d="M18.4 16.6l3.6-2M18.4 16.6l2.6 3.2"/><circle cx="8.2" cy="13" r=".95" fill="currentColor" stroke="none"/><circle cx="12" cy="11.4" r=".95" fill="currentColor" stroke="none"/><circle cx="14.6" cy="14" r=".95" fill="currentColor" stroke="none"/></g></svg>',
+  };
+  const roleName = r => ({ chef: tt('Chef-kok'), sous: tt('Sous-chef'), apprenti: tt('Apprenti') })[r] || '';
+
   /* De knop op de pagina van een brigadelid: met diegene beginnen, of erbij vragen */
   function drawHouse(b) {
     const id = +b.dataset.sphouse, env = Omgeving.env, m = env?.members.find(x => x.id === id), label = m ? m.asked ? tt('Samen plannen: nog geen antwoord') : tt('Jullie plannen samen') : tt('Samen plannen');
-    b.hidden = Omgeving.off || (!m && !b._accept) || !(env ? m || env.owner === me() && env.members.length < MAX : Omgeving.can && !Omgeving.invited.length);
+    b.hidden = Omgeving.off || (!m && !b._accept) || !(env ? m || leads(env) && env.members.length < MAX : Omgeving.can && !Omgeving.invited.length);
     const html = ICONS.together; if (b._now !== html) b.innerHTML = b._now = html;
     b.setAttribute('aria-label', label); b.title = label;
   }
@@ -166,10 +181,22 @@ const Plannen = (() => {
       if (before && box.contains(document.activeElement) && document.activeElement.id === 'spName') return;   // niet onder je vingers opnieuw tekenen
       const typed = before && !s.$('#spSave').hidden ? s.$('#spName').value : null;   // een half getypte naam blijft staan
       before = key;
-      const owner = env.owner === me(), alone = !others(env).length && !asked(env).length, full = env.members.length >= MAX, pick = owner && !full && (alone || more), first = env.members.find(m => m.id === env.owner);
+      const mine = myRole(env), owner = leads(env), alone = !others(env).length && !asked(env).length, full = env.members.length >= MAX, pick = owner && !full && (alone || more);
+      const row = m => {
+        const r = roleOf(env, m), self = m.id === me(), b = (attr, text, label, cls = '') => `<button type="button" class="link${cls}" ${attr}="${m.id}" aria-label="${esc(label)}">${text}</button>`;
+        const acts = m.asked ? owner ? b('data-spback', tt('Intrekken'), tt('Vraag aan {n} intrekken', { n: m.name }), ' danger') : ''
+          : (owner && roles(env) && r === 'apprenti' ? b('data-spsous', tt('Maak Sous-chef'), tt('{n} Sous-chef maken', { n: m.name })) : '')
+          + (r === 'sous' && self ? b('data-spapp', tt('Stop als Sous-chef'), tt('Stop als Sous-chef')) : r === 'sous' && mine === 'chef' ? b('data-spapp', tt('Maak weer Apprenti'), tt('{n} weer Apprenti maken', { n: m.name })) : '')
+          + (mayKick(env, m.id) ? b('data-spout', tt('Weghalen'), tt('{n} weghalen', { n: m.name }), ' danger') : '');
+        return `<li>${avatarHtml(m.name)}<b>${esc(m.name)}<small>${[self ? tt('jij') : '', m.asked ? tt('nog geen antwoord') : `<span class="sp-role ${r}">${HATS[r]}${roleName(r)}</span>`].filter(Boolean).join(' · ')}</small>${acts ? `<span class="sp-acts">${acts}</span>` : ''}</b></li>`;
+      };
+      const heads = env.members.filter(m => ['chef', 'sous'].includes(roleOf(env, m))), n = esc(list(heads.map(m => m.name)));
+      const note = !owner ? heads.length ? heads.length > 1 ? tt('{n} kunnen iemand erbij vragen of weghalen.', { n }) : tt('{n} kan iemand erbij vragen of weghalen.', { n }) : ''
+        : full ? tt('Je kunt met hooguit 6 mensen samen plannen.') : '';
+      const rule = !roles(env) || !others(env).length ? '' : mine === 'chef' ? tt("Een Sous-chef kan ook mensen uitnodigen en Apprenti's weghalen. Jou kan niemand weghalen.") : mine === 'sous' ? tt("Als Sous-chef kun je mensen uitnodigen en Apprenti's weghalen.") : '';
       box.innerHTML = `${nameField(typed ?? (env.name || ''))}<button type="button" class="btn small" id="spSave"${typed === null ? ' hidden' : ''}>${tt('Bewaar naam')}</button>
-        <p class="people-head">${tt('Wie doen er mee')}</p><ul class="people my-people">${env.members.map(m => `<li>${avatarHtml(m.name)}<b>${esc(m.name)}<small>${[m.id === me() ? tt('jij') : '', m.asked ? tt('nog geen antwoord') : ''].filter(Boolean).join(' · ')}</small></b>${owner && m.asked ? `<button type="button" class="link danger" data-spback="${m.id}">${tt('Intrekken')}</button>` : owner && m.id !== me() ? `<button type="button" class="link danger" data-spout="${m.id}" aria-label="${esc(tt('{n} weghalen', { n: m.name }))}">${tt('Weghalen')}</button>` : ''}</li>`).join('')}</ul>
-        ${!owner && first ? `<p class="small-note">${tt('{n} kan iemand erbij vragen of weghalen.', { n: esc(first.name) })}</p>` : owner && full ? `<p class="small-note">${tt('Je kunt met hooguit 6 mensen samen plannen.')}</p>` : ''}
+        <p class="people-head">${tt('Wie doen er mee')}</p><ul class="people my-people sp-people">${env.members.map(row).join('')}</ul>
+        ${[rule, note].filter(Boolean).map(t => `<p class="small-note">${t}</p>`).join('')}
         ${owner && !full && !pick ? `<button type="button" class="btn ghost" id="spMore">${ICONS.plus} ${tt('Nog iemand vragen')}</button>` : ''}
         ${pick ? `<div id="spWho"><p class="people-none">${tt('Laden…')}</p></div><button type="button" class="btn" id="spGo" disabled>${tt('Vraag om mee te doen')}</button>` : ''}
         ${Omgeving.off ? `<p class="acc-sheet-text warn">${tt('Staat even uit')}</p>` : ''}${Omgeving.error ? `<p class="acc-sheet-text warn">${tt('Nog niet alles is verstuurd')}: ${esc(Omgeving.error)}</p>` : ''}${HOW(tt('Lopende en komende weken die nog alleen van jou zijn, deel je via het deelmenu van een week.'))}
@@ -184,11 +211,21 @@ const Plannen = (() => {
         const id = +b.dataset.spout, n = nameById(id); if (!confirm(tt('{n} weghalen? {n} houdt een eigen kopie van alle weken en diners, en ziet niet meer wat jullie veranderen.', { n }))) return;
         name.blur(); await Omgeving.kick(id); refresh(); draw(); toast(tt('{n} doet niet meer mee', { n }));
       }));
+      box.querySelectorAll('[data-spsous]').forEach(b => act(s, b, async () => {
+        const id = +b.dataset.spsous, n = nameById(id); if (!confirm(tt("{n} Sous-chef maken? {n} kan dan mensen uit de eigen brigade uitnodigen, Apprenti's weghalen en anderen Sous-chef maken.", { n }))) return;
+        name.blur(); try { await Omgeving.sous(id, true); } finally { refresh(); draw(); } toast(tt('{n} is nu Sous-chef', { n }));
+      }));
+      box.querySelectorAll('[data-spapp]').forEach(b => act(s, b, async () => {
+        const id = +b.dataset.spapp, n = nameById(id), self = id === me();
+        if (!confirm(self ? tt('Stoppen als Sous-chef? Je blijft meedoen, maar kunt niemand meer uitnodigen of weghalen.') : tt('{n} weer Apprenti maken? {n} blijft meedoen, maar kan niemand meer uitnodigen of weghalen.', { n }))) return;
+        name.blur(); try { await Omgeving.sous(id, false); } finally { refresh(); draw(); } toast(self ? tt('Je bent nu Apprenti') : tt('{n} is nu Apprenti', { n }));
+      }));
       if (s.$('#spMore')) s.$('#spMore').onclick = () => { name.blur(); more = true; draw(); };
       if (s.$('#spBin')) s.$('#spBin').onclick = e => { s.close(); openBin(e); };
       if (s.$('#spGo')) { act(s, s.$('#spGo'), async () => { if (sel.size) { await ask(sel); sel = new Set(); more = false; draw(); } }); const ready = () => { const go = s.$('#spGo'); if (go) go.disabled = !sel.size; }; picker(s, ready, [...sel].filter(id => !env.members.some(m => m.id === id))).then(x => { sel = x; ready(); }); }   // wie je koos blijft gekozen als er intussen iets verandert
       act(s, s.$('#spStop'), async () => {
-        if (!confirm(others(env).length ? tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners. De rest gaat gewoon verder.') : tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners.'))) return;
+        const o = others(env), next = mine === 'chef' && roles(env) && (o.find(m => m.role === 'sous') || o[0]);   // zo kiest de server het ook
+        if (!confirm(o.length ? tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners. De rest gaat gewoon verder.') + (next ? ' ' + tt('{n} wordt dan Chef-kok.', { n: next.name }) : '') : tt('Stoppen met samen plannen? Je houdt een eigen kopie van alle weken en diners.'))) return;
         await Omgeving.leave(); s.close();
       });
     };
@@ -267,5 +304,5 @@ const Plannen = (() => {
     toast(by ? tt('{n} heeft je weggehaald bij {t}. Je houdt een eigen kopie van alle weken en diners.', { n: by, t: nameOf(was) }) : tt('Je plant niet meer samen. Je houdt een eigen kopie van alle weken en diners.'));
   };
 
-  return { nameOf, nameById, isShared, borrowed, plan, mayMove, move, tag, mark, slotHtml, topHtml, bind, bindHouse, refresh, bannerHtml, openEnv, openStart, weekRow, openWeeks, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
+  return { nameOf, nameById, mayKick, isShared, borrowed, plan, mayMove, move, tag, mark, slotHtml, topHtml, bind, bindHouse, refresh, bannerHtml, openEnv, openStart, weekRow, openWeeks, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
 })();

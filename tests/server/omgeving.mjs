@@ -212,6 +212,30 @@ try {
   S.sql("DELETE FROM recepten_kv WHERE k = 'omg_uit'");
   ok('Engels', (await fetch(`${S.url}?action=omg_answer&lang=en`, { method: 'POST', headers: { 'X-Token': coen.token }, body: JSON.stringify({ id: hex(), yes: true }) }).then(r => r.json())).error === 'This invitation is no longer there.');
 
+  // Chef-kok, Sous-chef en Apprenti
+  const [chef, an, bo, cas, neef] = await Promise.all(['Chef', 'An', 'Bo', 'Cas', 'Neef'].map(x => S.user(x))), R1 = hex(); await know(chef, an); await know(chef, bo); await know(chef, cas); await know(an, neef);
+  const mee = async (door, wie) => { await call(door, 'omg_invite', { users: [wie.id] }); return call(wie, 'omg_answer', { id: R1, yes: true }); };
+  const sous = (door, wie, on = true, id = R1) => call(door, 'omg_sous', { id, user: wie.id, on }).then(r => r.status), weg = (door, wie) => call(door, 'omg_leave', { user: wie.id }).then(r => r.status);
+  const rol = async door => Object.fromEntries((await sync(door)).env.members.map(m => [m.name, m.role || (m.asked ? 'asked' : 'apprenti')]));
+  await call(chef, 'omg_create', { id: R1 }); await mee(chef, an); await mee(chef, bo); await call(chef, 'omg_invite', { users: [cas.id] });
+  S.sql('ALTER TABLE recepten_omg_members DROP COLUMN sous');   // een database van voor v1.98.0
+  ok('bestaande omgeving: wie begon is Chef-kok, de rest Apprenti', JSON.stringify(await rol(bo)) === JSON.stringify({ Chef: 'chef', An: 'apprenti', Bo: 'apprenti', Cas: 'asked' }), await rol(bo));
+  ok('Apprenti en buitenstaander maken niemand Sous-chef, ook zichzelf niet', await sous(an, an) === 403 && await sous(an, bo) === 403 && await sous(cas, an) === 403 && await sous(neef, an) === 403 && await sous(chef, an, true, hex()) === 403);
+  ok('wie nog geen antwoord gaf of niet meedoet, kan het niet worden', await sous(chef, cas) === 400 && await sous(chef, neef) === 400);
+  ok('Chef-kok maakt Sous-chef, ook dubbel', await sous(chef, an) === 200 && await sous(chef, an) === 200 && (await rol(bo)).An === 'sous');
+  ok('Sous-chef trekt een vraag in en vraagt uit de eigen brigade', await weg(an, cas) === 200 && (await call(an, 'omg_invite', { users: [neef.id] })).data.asked?.[0] === 'Neef' && (await call(neef, 'omg_answer', { id: R1, yes: true })).status === 200);
+  ok('Sous-chef maakt Sous-chef, maar neemt het niet af', await sous(an, bo) === 200 && await sous(an, bo, false) === 403 && await sous(bo, an, false) === 403);
+  ok('Chef-kok is beschermd', await weg(an, chef) === 403 && await sous(an, chef, false) === 403 && await sous(chef, chef, false) === 400 && await sous(chef, chef) === 400 && (await rol(an)).Chef === 'chef');
+  ok('Sous-chef haalt geen Sous-chef weg, wel een Apprenti', await weg(an, bo) === 403 && await weg(an, neef) === 200 && !('Neef' in await rol(an)));
+  ok('afgenomen of zelf gestopt: geen rechten meer', await sous(chef, an, false) === 200 && (await call(an, 'omg_invite', { users: [neef.id] })).status === 403 && await sous(bo, bo, false) === 200 && await weg(bo, an) === 403);
+  await sous(chef, bo); await weg(chef, bo); await mee(chef, bo); ok('weg en weer terug: gewoon Apprenti', (await rol(chef)).Bo === 'apprenti');
+  await sous(chef, bo); await call(chef, 'omg_leave'); let na = await rol(an);
+  ok('Chef-kok stopt: een Sous-chef gaat voor op wie langer meedoet', na.Bo === 'chef' && na.An === 'apprenti' && n(`SELECT SUM(sous) n FROM recepten_omg_members WHERE env_id = '${R1}'`) === 0, na);
+  await mee(bo, chef); await sous(bo, chef); await call(coen, 'user_delete', { id: bo.id }); na = await rol(an);
+  ok('account van de Chef-kok weg: Sous-chef volgt op', na.Chef === 'chef' && na.An === 'apprenti', na);
+  await sous(chef, an); const bots = await Promise.all([weg(chef, an), call(an, 'omg_invite', { users: [neef.id] }).then(r => r.status)]);
+  ok('tegelijk weghalen en vragen: daarna heeft die niets meer te zeggen', bots[0] === 200 && [200, 403].includes(bots[1]) && (await call(an, 'omg_invite', { users: [neef.id] })).status === 403, bots);
+
   ok('geen waarschuwingen van PHP', S.phpErrors().length === 0, S.phpErrors().slice(0, 5));
 } catch (e) { bad++; console.error(e); } finally { S.stop(); }
 console.log(bad ? `\n${bad} fout` : '\nAlles goed');

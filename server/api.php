@@ -304,6 +304,8 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_omg_members (
         env_id CHAR(24) NOT NULL, user_id INT NOT NULL, state TINYINT NOT NULL DEFAULT 0, by_id INT NOT NULL DEFAULT 0, since BIGINT NOT NULL, PRIMARY KEY (env_id, user_id), INDEX (user_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // De Chef-kok is owner_id van de omgeving: wie begon. sous = 1: Sous-chef, kan ook mensen vragen. Ieder ander is Apprenti.
+    if (!has_column($pdo, 'recepten_omg_members', 'sous')) $pdo->exec('ALTER TABLE recepten_omg_members ADD COLUMN sous TINYINT(1) NOT NULL DEFAULT 0');
     $pdo->exec("CREATE TABLE IF NOT EXISTS recepten_omg_docs (
         env_id CHAR(24) NOT NULL, doc_id CHAR(24) NOT NULL, soort VARCHAR(12) NOT NULL, data MEDIUMTEXT NOT NULL, ends CHAR(10) NOT NULL DEFAULT '', created_by INT NOT NULL DEFAULT 0, changed_by INT NOT NULL DEFAULT 0,
         deleted TINYINT(1) NOT NULL DEFAULT 0, rev BIGINT NOT NULL, updated_at BIGINT NOT NULL, PRIMARY KEY (env_id, doc_id), INDEX (env_id, rev)
@@ -1415,9 +1417,18 @@ function omg_bump(PDO $pdo, array &$e): int {
     return $e['rev'];
 }
 function omg_members(PDO $pdo, string $env): array {
-    $st = $pdo->prepare('SELECT m.user_id, m.state, u.name FROM recepten_omg_members m JOIN recepten_users u ON u.id = m.user_id WHERE m.env_id = ? AND m.state < 2 ORDER BY m.state DESC, m.since, m.user_id');
+    $st = $pdo->prepare('SELECT m.user_id, m.state, m.sous, e.owner_id, u.name FROM recepten_omg_members m JOIN recepten_omg e ON e.id = m.env_id JOIN recepten_users u ON u.id = m.user_id WHERE m.env_id = ? AND m.state < 2 ORDER BY m.state DESC, m.since, m.user_id');
     $st->execute([$env]);
-    return array_map(fn($m) => ['id' => (int) $m['user_id'], 'name' => $m['name']] + ((int) $m['state'] ? [] : ['asked' => true]), $st->fetchAll());
+    return array_map(fn($m) => ['id' => (int) $m['user_id'], 'name' => $m['name']] + ((int) $m['state'] ? ((int) $m['user_id'] === (int) $m['owner_id'] ? ['role' => 'chef'] : ($m['sous'] ? ['role' => 'sous'] : [])) : ['asked' => true]), $st->fetchAll());
+}
+// Wat iemand is: 'chef', 'sous', 'apprenti', 'asked' (nog geen antwoord) of '' (doet niet mee). Pas vragen als de omgeving op slot staat.
+function omg_role(PDO $pdo, array $e, int $id): string {
+    $st = $pdo->prepare('SELECT state, sous FROM recepten_omg_members WHERE env_id = ? AND user_id = ? AND state < 2');
+    $st->execute([$e['id'], $id]);
+    $m = $st->fetch();
+    if (!$m) return '';
+    if (!(int) $m['state']) return 'asked';
+    return (int) $e['owner_id'] === $id ? 'chef' : ($m['sous'] ? 'sous' : 'apprenti');
 }
 function omg_date($v): string { return is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $v : ''; }
 function omg_json($v): string { return (string) json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE); }
@@ -1583,10 +1594,10 @@ function omg_owns_list(string $list, int $userId): bool {
 function omg_leave(PDO $pdo, array $e, int $userId, int $by, bool $gone = false): void {
     if ($gone) $pdo->prepare('DELETE FROM recepten_omg_members WHERE env_id = ? AND user_id = ?')->execute([$e['id'], $userId]);
     else {
-        $pdo->prepare('UPDATE recepten_omg_members SET state = 2, by_id = ?, since = ? WHERE env_id = ? AND user_id = ?')->execute([$by, now_ms(), $e['id'], $userId]);
+        $pdo->prepare('UPDATE recepten_omg_members SET state = 2, sous = 0, by_id = ?, since = ? WHERE env_id = ? AND user_id = ?')->execute([$by, now_ms(), $e['id'], $userId]);
         if ($e['list_id']) $pdo->prepare('UPDATE recepten_samen_members SET removed = 1 WHERE list_id = ? AND user_id = ?')->execute([$e['list_id'], $userId]);
     }
-    $st = $pdo->prepare('SELECT user_id FROM recepten_omg_members WHERE env_id = ? AND state = 1 ORDER BY since, user_id LIMIT 1');
+    $st = $pdo->prepare('SELECT user_id FROM recepten_omg_members WHERE env_id = ? AND state = 1 ORDER BY sous DESC, since, user_id LIMIT 1');   // een Sous-chef gaat voor, anders wie het langst meedoet
     $st->execute([$e['id']]);
     $next = $st->fetchColumn();
     if ($next === false) {   // niemand meer: alles weg
@@ -1599,7 +1610,10 @@ function omg_leave(PDO $pdo, array $e, int $userId, int $by, bool $gone = false)
         $pdo->prepare('UPDATE recepten_samen_lists SET owner_id = ? WHERE id = ? AND owner_id = ?')->execute([(int) $next, $e['list_id'], $userId]);
         omg_end_invites($pdo, $e['list_id']);
     }
-    if ((int) $e['owner_id'] === $userId) $pdo->prepare('UPDATE recepten_omg SET owner_id = ? WHERE id = ?')->execute([(int) $next, $e['id']]);
+    if ((int) $e['owner_id'] === $userId) {
+        $pdo->prepare('UPDATE recepten_omg SET owner_id = ? WHERE id = ?')->execute([(int) $next, $e['id']]);
+        $pdo->prepare('UPDATE recepten_omg_members SET sous = 0 WHERE env_id = ? AND user_id = ?')->execute([$e['id'], (int) $next]);
+    }
     omg_bump($pdo, $e);
 }
 // Account verwijderd: overal eruit. Van de recepten van diegene blijft in weken en diners alleen de naam staan.
@@ -3063,14 +3077,14 @@ switch ($action) {
         $pdo->commit();
         out(['ok' => true, 'id' => $id]);
     }
-    // Iemand vragen: alleen wie de omgeving heeft gemaakt, en alleen mensen die je kent en die recepten ontvangen
+    // Iemand vragen: alleen de Chef-kok en de Sous-chefs, en alleen mensen die je kent en die recepten ontvangen
     case 'omg_invite': {
         $u = require_user(); $pdo = db();
         $ids = array_values(array_intersect(array_unique(array_map('intval', array_filter(is_array(body()['users'] ?? null) ? body()['users'] : [], 'is_scalar'))), contact_ids($u)));
         if (!$ids) fail(400, L('Kies iemand uit je brigade.'));
         day_limit('omg', $u, 20, 'Je hebt vandaag al veel uitnodigingen gemaakt. Probeer het morgen nog eens.');
         $e = omg_begin($pdo, $u);
-        if ((int) $e['owner_id'] !== (int) $u['id']) omg_abort($pdo, 403, 'Alleen wie met samen plannen is begonnen, kan iemand vragen.');
+        if (!in_array(omg_role($pdo, $e, (int) $u['id']), ['chef', 'sous'], true)) omg_abort($pdo, 403, 'Alleen de Chef-kok en een Sous-chef kunnen iemand vragen.');
         $asked = [];
         foreach ($ids as $id) {
             if ($id === (int) $u['id']) continue;
@@ -3110,17 +3124,37 @@ switch ($action) {
         $pdo->commit();
         out(['ok' => true, 'id' => $id]);
     }
-    // Stoppen, of (alleen de maker) iemand weghalen of een vraag intrekken
+    // Stoppen, iemand weghalen of een vraag intrekken. De Chef-kok mag iedereen weghalen, een Sous-chef alleen een Apprenti.
     case 'omg_leave': {
         $u = require_user(); $pdo = db(); $who = (int) (body()['user'] ?? $u['id']);
         $e = omg_begin($pdo, $u);
         if (isset(body()['id']) && $e['id'] !== samen_id(body()['id'])) omg_abort($pdo, 403, 'Je doet niet mee met samen plannen.');
-        if ($who !== (int) $u['id'] && (int) $e['owner_id'] !== (int) $u['id']) omg_abort($pdo, 403, 'Alleen wie met samen plannen is begonnen, kan iemand weghalen.');
+        if ($who !== (int) $u['id']) {
+            $role = omg_role($pdo, $e, (int) $u['id']);
+            if (!in_array($role, ['chef', 'sous'], true)) omg_abort($pdo, 403, 'Alleen de Chef-kok en een Sous-chef kunnen iemand weghalen.');
+            if ($role === 'sous' && in_array(omg_role($pdo, $e, $who), ['chef', 'sous'], true)) omg_abort($pdo, 403, 'Een Sous-chef kan alleen een Apprenti weghalen.');
+        }
         $st = $pdo->prepare('SELECT state FROM recepten_omg_members WHERE env_id = ? AND user_id = ?');
         $st->execute([$e['id'], $who]);
         $state = $st->fetchColumn();
         if ($state !== false && (int) $state === 0) $pdo->prepare('DELETE FROM recepten_omg_members WHERE env_id = ? AND user_id = ?')->execute([$e['id'], $who]);
         elseif ($state !== false && (int) $state === 1) omg_leave($pdo, $e, $who, (int) $u['id']);
+        $pdo->commit();
+        out(['ok' => true]);
+    }
+    // Iemand Sous-chef maken (Chef-kok en Sous-chefs), of weer Apprenti (alleen de Chef-kok, of jezelf). De Chef-kok blijft altijd Chef-kok.
+    case 'omg_sous': {
+        $u = require_user(); $pdo = db(); $who = (int) (body()['user'] ?? 0); $on = !empty(body()['on']);
+        $e = omg_begin($pdo, $u);
+        if ($e['id'] !== samen_id(body()['id'] ?? '')) omg_abort($pdo, 403, 'Je doet niet mee met samen plannen.');
+        $role = omg_role($pdo, $e, (int) $u['id']); $now = omg_role($pdo, $e, $who);
+        if ($on ? !in_array($role, ['chef', 'sous'], true) : ($role !== 'chef' && $who !== (int) $u['id'])) omg_abort($pdo, 403, $on ? 'Alleen de Chef-kok en een Sous-chef kunnen iemand Sous-chef maken.' : 'Alleen de Chef-kok kan dit veranderen.');
+        if ($now === 'chef') omg_abort($pdo, 400, 'De Chef-kok blijft Chef-kok.');
+        if (!in_array($now, ['sous', 'apprenti'], true)) omg_abort($pdo, 400, 'Deze persoon doet niet mee.');
+        if ($now !== ($on ? 'sous' : 'apprenti')) {   // een dubbel verzoek verandert niets
+            $pdo->prepare('UPDATE recepten_omg_members SET sous = ? WHERE env_id = ? AND user_id = ?')->execute([$on ? 1 : 0, $e['id'], $who]);
+            omg_bump($pdo, $e);
+        }
         $pdo->commit();
         out(['ok' => true]);
     }
@@ -3898,8 +3932,13 @@ function en_texts(): array {
         "Samen plannen is nog in de proeffase." => "Planning together is still being tested.",
         "Je plant al samen met iemand. Stop daar eerst mee." => "You are already planning together with someone. Stop that first.",
         "Kies iemand uit je brigade." => "Choose someone from your brigade.",
-        "Alleen wie met samen plannen is begonnen, kan iemand vragen." => "Only the person who started planning together can ask someone.",
-        "Alleen wie met samen plannen is begonnen, kan iemand weghalen." => "Only the person who started planning together can remove someone.",
+        "Alleen de Chef-kok en een Sous-chef kunnen iemand vragen." => "Only the Head chef and a Sous-chef can ask someone.",
+        "Alleen de Chef-kok en een Sous-chef kunnen iemand weghalen." => "Only the Head chef and a Sous-chef can remove someone.",
+        "Een Sous-chef kan alleen een Apprenti weghalen." => "A Sous-chef can only remove an Apprentice.",
+        "Alleen de Chef-kok en een Sous-chef kunnen iemand Sous-chef maken." => "Only the Head chef and a Sous-chef can make someone a Sous-chef.",
+        "Alleen de Chef-kok kan dit veranderen." => "Only the Head chef can change this.",
+        "De Chef-kok blijft Chef-kok." => "The Head chef stays the Head chef.",
+        "Deze persoon doet niet mee." => "This person is not taking part.",
         "Je kunt met hooguit 6 mensen samen plannen." => "You can plan together with at most 6 people.",
         "Deze uitnodiging is er niet meer." => "This invitation is no longer there.",
         "Er staan al 400 weken en diners in jullie omgeving. Verwijder eerst een paar oude." => "You already have 400 weeks and dinners together. Delete a few old ones first.",

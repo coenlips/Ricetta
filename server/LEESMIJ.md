@@ -87,6 +87,10 @@ neemt een wijziging alleen aan als de app van de nieuwste versie uitging, anders
 staat er een kopie zonder notities. Een verwijderde week of een verwijderd diner is 30 dagen terug te halen; daarna wist de server de inhoud.
 Deze gegevens gaan niet mee met de gewone back-up.
 
+Wie begint is de Chef-kok (`owner_id`) en blijft dat tot die stopt. Een Sous-chef (`sous` = 1 in `_members`) kan ook mensen vragen, een Apprenti weghalen en
+anderen Sous-chef maken; alleen de Chef-kok haalt een Sous-chef weg of maakt er weer een Apprenti van. Stopt de Chef-kok, dan wordt een Sous-chef het, en anders
+wie het langst meedoet.
+
 Ook dit is nog een proef: alleen de beheerder kan beginnen, en wie hij vraagt doet volledig mee. Voor iedereen aanzetten: in `recepten_kv` een regel
 met `k` = `omg_open` en `v` = `1`. Gaat er iets mis: een regel met `k` = `omg_uit` en `v` = `1` zet alles stil. De telefoons bewaren wijzigingen dan
 zelf en sturen ze later alsnog. De boodschappenlijst blijft werken.

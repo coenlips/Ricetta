@@ -34,3 +34,24 @@ test('agenda met twee mensen op een smalle iPhone (320 breed): de knoppen blijve
   const [k, t] = [await page.locator('.topbar [data-spstart]').boundingBox(), await page.locator('#title').boundingBox()];
   expect(k.y, 'de knop is onder de titel gezakt').toBeLessThan(t.y + t.height / 2);
 });
+
+test('agenda met twee mensen met een lopende kookwekker: bovenbalk op gewone iPhones één regel, daarna komt de weergaveknop terug', async ({ page }) => {
+  await openApp(page, { recipes: 3, menu: true });
+  await page.evaluate(() => { Object.defineProperty(Omgeving, 'can', { get: () => true }); });
+  await go(page, '#/menus');
+  const hoog = async () => (await page.locator('.topbar').boundingBox()).height;
+  await expect(page.locator('#mmView')).toBeVisible();
+  const zonder = await hoog();
+  await page.evaluate(() => Timers.start(600, 'Pasta'));
+  for (const width of [390, 393, 402, 430, 440]) {
+    await page.setViewportSize({ width, height: 844 }); await page.waitForTimeout(150);
+    await expect(page.locator('.topbar [data-spstart]')).toBeVisible();
+    expect(await hoog(), `tweede regel op ${width} breed`).toBe(zonder);
+  }
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.evaluate(() => Timers.start(5400, 'Brood')); await page.waitForTimeout(150);
+  expect(await hoog(), 'derde regel met twee wekkers').toBeLessThan(zonder + 50);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { document.querySelector('.timer-tray').innerHTML = ''; });
+  await expect(page.locator('#mmView')).toBeVisible();
+});

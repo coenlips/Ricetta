@@ -4248,6 +4248,11 @@ body.ms-busy #view { opacity: .6; }
 .sp-top { flex: none; }
 .sp-topbtn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: var(--accent); }
 @media (max-width: 389px) { body.brand-head .topbar:has(.sp-topbtn) h1 { padding-right: 2px; } .topbar .sp-topbtn { width: 40px; } }   /* smalle iPhone: drie knoppen passen zo naast Ricetta */
+/* Loopt er een kookwekker, dan gaat op de iPhone de knop voor lijst of grote foto's even weg: anders zakken de knoppen onder Ricetta */
+@media (max-width: 439px) {
+  body.brand-head:has(.timer-tray .timer) .topbar:has(.sp-topbtn) h1 { padding-right: 2px; }
+  body:has(.timer-tray .timer) .topbar:has(.sp-topbtn) #mmView { display: none; }
+}
 .sp-topbtn > svg { width: 27px; height: 27px; stroke-width: 1.7; }
 :is(.crumb-acts, .bk-head .mm-acts) :is([data-gone], [data-sphouse]) svg { width: 25px; height: 25px; stroke-width: 1.8; }   /* even groot en even dik */
 .bk-top .icon-btn, .bk-head .mm-acts .icon-btn { width: 44px; height: 44px; color: var(--accent); }

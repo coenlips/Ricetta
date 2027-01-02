@@ -3478,7 +3478,7 @@ const CHANGELOG = [
   ] }] },
   { v: '1.96.0', date: '1 januari 2027', sections: [{ items: [
     'Je deelt nu ook al je weken met je huisgenoot: open een week, tik op delen en kies <b>Samen plannen</b>.',
-    'Samen plannen begin je nu met de agenda met twee mensen: naast de knoppen Alles, Diners en Weken, en bij iemand uit je brigade.',
+    'Samen plannen begin je nu met de agenda met twee mensen: bij Menu\'s in de bovenbalk, naast je account, en bij iemand uit je brigade.',
     'Het gerecht van vandaag bij Menu\'s kun je inklappen tot één regel, met het koksmutsje om meteen te beginnen.',
   ] }] },
   { v: '1.95.0', date: '1 januari 2027', sections: [{ items: [

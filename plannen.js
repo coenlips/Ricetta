@@ -43,10 +43,12 @@ const Plannen = (() => {
     const who = m => { const r = roleOf(env, m), self = m.id === me(); return `<li>${HATS[r] ? `<span class="sp-role ${r}">${HATS[r]}</span>` : ''}<span><b>${esc(m.name)}</b> <small>${[roleName(r) || tt('nog geen antwoord'), self ? tt('jij') : ''].filter(Boolean).join(' · ')}</small></span></li>`; };
     const shut = teamShut(), fold = shut ? tt('Uitklappen') : tt('Inklappen');
     const acts = `<span class="sp-btns">${shut ? '' : `<button type="button" class="icon-btn" data-spenv aria-label="${tt('Samen plannen wijzigen')}" title="${tt('Wijzigen')}">${ICONS.edit}</button>`}<button type="button" class="icon-btn sp-fold" data-spfold aria-expanded="${!shut}" aria-label="${tt('Mijn brigade')}: ${fold}" title="${fold}">${ICONS.chevron}</button></span>`;
-    // Zonder familienaam: ingeklapt de namen van de mensen, uitgeklapt de knoppen naast de eerste
-    const name = title ? `<strong>${esc(title)}</strong>` : shut ? `<span>${env.members.map(m => esc(m.name)).join(', ')}</span>` : '';
+    // Ingeklapt: op één rij de rondjes van wie meedoet (wie nog geen antwoord gaf niet). Zonder familienaam staan ze vooraan; uitgeklapt staan de knoppen dan naast de eerste
+    const joined = env.members.filter(m => !m.asked);
+    const faces = shut ? `<span class="sp-faces" role="img" aria-label="${esc(joined.map(m => m.name).join(', '))}">${joined.map(m => avatarHtml(m.name)).join('')}</span>` : '';
+    const name = title ? `<strong>${esc(title)}</strong>` : '';
     const list = shut ? '' : `<div><ul>${env.members.map(who).join('')}</ul>${alone ? `<p>${tt('Je bent nog alleen')}</p>` : ''}${Omgeving.off ? `<p>${tt('Staat even uit')}</p>` : ''}</div>`;
-    return `${head}<div class="sp-team${name ? ' named' : ''}">${name ? `<div class="sp-fam">${name}${acts}</div>${list}` : list + acts}</div>`;
+    return `${head}<div class="sp-team${name || shut ? ' named' : ''}">${name || shut ? `<div class="sp-fam">${name}${faces}${acts}</div>${list}` : list + acts}</div>`;
   }
   // Het kopje boven de andere brigadeleden. Wie bovenaan niets over samen plannen ziet, heeft maar één lijst: dan heet die Mijn brigade.
   const restHead = () => teamInner() ? tt('Andere chefs') : tt('Mijn brigade');

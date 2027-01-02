@@ -1246,6 +1246,8 @@ body.has-requests:not(.sync-problem) .settings-btn::after, body.has-connects:not
 .con-act .btn, .card-box .con-act .btn + .btn { margin: 0; width: 100%; min-height: 44px; }
 .con-out .link, .my-people .link { flex: none; padding: 10px 2px; }
 .sp-people li { align-items: flex-start; }
+.sp-role { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
+.sp-role svg { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 .sp-role:is(.chef, .sous) { color: var(--accent); font-weight: 600; }
 .sp-acts { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .sp-people .sp-acts .link { min-height: 44px; padding: 10px 0; font-weight: 500; }

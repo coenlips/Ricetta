@@ -25,3 +25,12 @@ test('agenda met twee mensen: in de bovenbalk links van het account, alleen bij 
   await expect(page.locator('.topbar .sp-topbtn')).toHaveCount(0);
   noErrors(errors);
 });
+
+test('agenda met twee mensen op een smalle iPhone (320 breed): de knoppen blijven naast Ricetta, de bovenbalk krijgt geen tweede regel', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openApp(page, { recipes: 3, menu: true });
+  await page.evaluate(() => { Object.defineProperty(Omgeving, 'can', { get: () => true }); });
+  await go(page, '#/menus');
+  const [k, t] = [await page.locator('.topbar [data-spstart]').boundingBox(), await page.locator('#title').boundingBox()];
+  expect(k.y, 'de knop is onder de titel gezakt').toBeLessThan(t.y + t.height / 2);
+});

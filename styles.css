@@ -4247,6 +4247,7 @@ body.ms-busy #view { opacity: .6; }
 .mm-filter { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .sp-top { flex: none; }
 .sp-topbtn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: var(--accent); }
+@media (max-width: 389px) { body.brand-head .topbar:has(.sp-topbtn) h1 { padding-right: 2px; } .topbar .sp-topbtn { width: 40px; } }   /* smalle iPhone: drie knoppen passen zo naast Ricetta */
 .sp-topbtn > svg { width: 27px; height: 27px; stroke-width: 1.7; }
 :is(.crumb-acts, .bk-head .mm-acts) :is([data-gone], [data-sphouse]) svg { width: 25px; height: 25px; stroke-width: 1.8; }   /* even groot en even dik */
 .bk-top .icon-btn, .bk-head .mm-acts .icon-btn { width: 44px; height: 44px; color: var(--accent); }

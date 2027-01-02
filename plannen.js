@@ -188,7 +188,7 @@ const Plannen = (() => {
           : (owner && roles(env) && r === 'apprenti' ? b('data-spsous', tt('Maak Sous-chef'), tt('{n} Sous-chef maken', { n: m.name })) : '')
           + (r === 'sous' && self ? b('data-spapp', tt('Stop als Sous-chef'), tt('Stop als Sous-chef')) : r === 'sous' && mine === 'chef' ? b('data-spapp', tt('Maak weer Apprenti'), tt('{n} weer Apprenti maken', { n: m.name })) : '')
           + (mayKick(env, m.id) ? b('data-spout', tt('Weghalen'), tt('{n} weghalen', { n: m.name }), ' danger') : '');
-        return `<li>${avatarHtml(m.name)}<b>${esc(m.name)}<small>${[self ? tt('jij') : '', m.asked ? tt('nog geen antwoord') : `<span class="sp-role ${r}">${HATS[r]}${roleName(r)}</span>`].filter(Boolean).join(' · ')}</small>${acts ? `<span class="sp-acts">${acts}</span>` : ''}</b></li>`;
+        return `<li>${avatarHtml(m.name)}<b>${esc(m.name)}<small>${[m.asked ? tt('nog geen antwoord') : `<span class="sp-role ${r}">${HATS[r]}${roleName(r)}</span>`, self ? tt('jij') : ''].filter(Boolean).join(' · ')}</small>${acts ? `<span class="sp-acts">${acts}</span>` : ''}</b></li>`;
       };
       const heads = env.members.filter(m => ['chef', 'sous'].includes(roleOf(env, m))), n = esc(list(heads.map(m => m.name)));
       const note = !owner ? heads.length ? heads.length > 1 ? tt('{n} kunnen iemand erbij vragen of weghalen.', { n }) : tt('{n} kan iemand erbij vragen of weghalen.', { n }) : ''

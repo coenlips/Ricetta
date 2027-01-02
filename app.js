@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.99.1 · 2 januari 2027';
+const APP_VERSION = '1.99.2 · 2 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -32,7 +32,7 @@ const ICONS = {
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   shared: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.2 14.2a6.2 6.2 0 0 1 4 5.8"/></svg>',
-  brigade: '<svg viewBox="0 0 24 24"><g transform="translate(0 3.3)"><path d="M6.9 9.6V6.9A2.9 2.9 0 1 1 8.1 1.5 4.7 4.7 0 0 1 15.9 1.5 2.9 2.9 0 1 1 17.1 6.9V9.6"/><path d="M6 9.9h12"/><circle cx="9.3" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.7" cy="13.1" r="1.15" fill="currentColor" stroke="none"/><path transform="translate(0 1)" d="M12 15.6c-1.7-1.8-3.6 1.5-6.3.9-1.7-.4-2-2.3-.6-2.9M12 15.6c1.7-1.8 3.6 1.5 6.3.9 1.7-.4 2-2.3.6-2.9"/></g></svg>',   /* kok met krulsnor */
+  brigade: '<svg viewBox="0 0 24 24"><g><path d="M7.6 21v-4L5.6 5.4C5.4 4 8.2 2.9 12 2.9s6.6 1.1 6.4 2.5L16.4 17v4z"/><path d="M7.6 17.2h8.8M9.5 7.4l.8 6.4M14.5 7.4l-.8 6.4"/></g></svg>',   /* hoge koksmuts, dezelfde als de Chef-kok in plannen.js */
   timerPlus: '<svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="7"/><path d="M10 10.5v3.5l2.2 1.6"/><path d="M8 3.5h4M10 3.5V7"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketPlus: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 2.5v6M16.5 5.5h6"/></svg>',
   basketShare: '<svg viewBox="0 0 24 24"><path d="M5.5 10V8.5a4.5 4.5 0 0 1 8.2-2.6"/><path d="M2 10h16l-1.5 9.2a1.5 1.5 0 0 1-1.5 1.3H5a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M7 13.5v3.5M10 13.5v3.5M13 13.5v3.5"/><path d="M19.5 8.5v-6M16.8 5.2l2.7-2.7 2.7 2.7"/></svg>',
@@ -790,7 +790,7 @@ function setHeader({ title = 'Ricetta', back = false, close = false, lead = '', 
 /* ---------- Tabbladen: onderin op de iPhone, in de menubalk op iPad en laptop ---------- */
 const WIDE_MQ = matchMedia('(min-width: 700px)');
 const POT_PLUS = '<svg viewBox="0 0 24 24"><g transform="translate(-1.6 2.2) scale(.88)"><path d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M3 11h18"/><path d="M6 8.5h12"/><path d="M10.5 8.5V7a1.5 1.5 0 0 1 3 0v1.5"/><path d="M3 13.5h2M19 13.5h2"/></g><path d="M19.5 1.5v6M16.5 4.5h6"/></svg>';
-const BRIGADE_PLUS = ICONS.brigade.replace('<g ', '<g transform="translate(-2.2 2.6) scale(.88)"><g ').replace('</svg>', '</g><path d="M20 1.2v6M17 4.2h6"/></svg>');   // het kokje van het tabblad, met een plusje
+const BRIGADE_PLUS = ICONS.brigade.replace('<g>', '<g transform="translate(-2.2 2.6) scale(.88)">').replace('</svg>', '<path d="M20 1.2v6M17 4.2h6"/></svg>');   // de koksmuts van het tabblad, met een plusje
 function updateTabs(page, sub) {
   // Welk tabblad aan staat; een recept uit een menu hoort bij Menu's
   const cur = ({ '': 'recepten', r: state.fromMenu ? 'menus' : 'recepten', edit: 'recepten', new: 'recepten', ontvangen: 'recepten',
@@ -815,7 +815,7 @@ function updateTabs(page, sub) {
   const html = top => tabs.map(([k, href, icon, label]) => `<a href="${href}" data-tab="${k}" class="${k === cur ? 'on' : ''}"${k === cur ? ' aria-current="page"' : ''}>${icon}<span>${top && k === 'recepten' ? tt('Jouw recepten') : label}</span>${k === 'boodschappen' ? '<span class="cart-badge tb-badge" hidden></span>' : ''}</a>`).join('');
   for (const el of [$('#tabbar'), $('#topTabs')]) { el.hidden = !show; if (show) el.innerHTML = html(el.id === 'topTabs'); el.style.setProperty('--tabs', tabs.length); el.style.setProperty('--tb-i', Math.max(0, tabs.findIndex(t => t[0] === cur))); el.classList.toggle('no-cur', !tabs.some(t => t[0] === cur)); }
   document.body.classList.toggle('has-tabbar', show);
-  // de plusknop rechtsonder: pannetje bij je recepten, stolp bij Menu's, kokje bij Brigade
+  // de plusknop rechtsonder: pannetje bij je recepten, stolp bij Menu's, koksmuts bij Brigade
   const fab = (page || '') === '' ? 'recipe' : page === 'menus' || (page === 'menu' && !sub && matchMedia('(min-width: 900px)').matches) ? 'menu' : page === 'kookboeken' && loggedIn() ? 'brigade' : '';
   if (show && !fab) { $('#addBtn').hidden = true; document.body.classList.add('no-fab-btn'); } else document.body.classList.remove('no-fab-btn');
   const btn = $('#addBtn'), mode = fab || 'recipe';

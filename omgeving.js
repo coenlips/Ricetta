@@ -454,6 +454,7 @@ const Omgeving = (() => {
   return { isId, isDoc, W, M, R, newId, sync, fresh, soon, watch, flush, waiting, leave, drop, putFrom, restore, trash, ready, own, titleOf,
     create: then(name => Sync.call('omg_create', { id: newId(), name })), invite: then(users => Sync.call('omg_invite', { users })), answer: then((id, yes) => Sync.call('omg_answer', { id, yes })),
     rename: then(name => Sync.call('omg_name', { name })), kick: then(user => Sync.call('omg_leave', { user })),
+    sous: async (user, on) => { try { return await Sync.call('omg_sous', { id: env?.id, user, on }); } finally { await sync(); } },   // ook na een fout: misschien ben jij het zelf net niet meer
     get env() { return env; }, get invited() { return invited; }, get can() { return can && online(); }, get off() { return off; }, get error() { return error; },
     listen: fn => { listeners.add(fn); return () => listeners.delete(fn); }, onChange: null, onGone: null, onLeft: null, _merge: merge, _toServer: toServer };
 })();

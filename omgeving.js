@@ -438,7 +438,7 @@ const Omgeving = (() => {
   DB.clear = async () => { epoch++; env = null; invited = []; can = false; error = ''; hashes.clear(); return clear(); };
   const ready = loadEnv().then(e => { env = env || e; }).catch(() => {});
 
-  const watching = () => document.visibilityState === 'visible' && /^#\/(menus?|week)/.test(location.hash);
+  const watching = () => document.visibilityState === 'visible' && /^#\/(menus?|week|kookboeken)/.test(location.hash);
   function watch() {
     setInterval(() => { if (env && watching() && Date.now() - tried >= (error ? 10 * EVERY : EVERY)) sync(); }, 3000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (env || Date.now() - tried > 60000)) soon(200); });

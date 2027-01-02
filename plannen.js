@@ -33,6 +33,16 @@ const Plannen = (() => {
     const sub = Omgeving.off ? tt('Staat even uit') : stuck ? tt('Nog niet alles is verstuurd') : o.length ? tt('Samen met {n}', { n: list(o.map(m => m.name)) }) : a.length ? tt('Wacht op {n}', { n: list(a.map(m => m.name)) }) : tt('Je bent nog alleen');
     return btn('data-spenv', `${String(env.name || '').trim() || tt('Samen plannen')}: ${sub}`, '', stuck ? '<i class="sp-dot" aria-hidden="true"></i>' : '');
   }
+  // Bovenaan het tabblad Brigade: met wie je samen plant en wie wat is. De knop opent het venster, of begint ermee.
+  function teamInner() {
+    const env = Omgeving.env, head = `<p class="opt-head">${tt('Samen plannen')}</p>`;
+    if (!env) return Omgeving.invited.length ? head + slotInner() : Omgeving.can ? `${head}<div class="sp-team"><p>${tt('Je plant nog met niemand samen.')}</p><button type="button" class="btn small" data-spstart>${tt('Beginnen')}</button></div>` : '';
+    const title = String(env.name || '').trim(), alone = env.members.length < 2;
+    const who = m => { const r = roleOf(env, m), self = m.id === me(); return `<li>${HATS[r] ? `<span class="sp-role ${r}">${HATS[r]}</span>` : ''}<span><b>${esc(m.name)}</b> <small>${[roleName(r) || tt('nog geen antwoord'), self ? tt('jij') : ''].filter(Boolean).join(' · ')}</small></span></li>`; };
+    return `${head}<div class="sp-team"><div>${title ? `<strong>${esc(title)}</strong>` : ''}<ul>${env.members.map(who).join('')}</ul>${alone ? `<p>${tt('Je bent nog alleen')}</p>` : ''}${Omgeving.off ? `<p>${tt('Staat even uit')}</p>` : ''}</div>
+      <button type="button" class="btn small ghost" data-spenv aria-label="${tt('Samen plannen wijzigen')}">${tt('Wijzigen')}</button></div>`;
+  }
+  const teamHtml = () => `<div class="sp-brig">${teamInner()}</div>`;
   const slotHtml = () => `<div class="sp-slot">${slotInner()}</div>`;
   const topHtml = () => `<span class="sp-top">${topInner()}</span>`;
   function bind(root = document) {
@@ -41,7 +51,7 @@ const Plannen = (() => {
     root.querySelectorAll('[data-spask]').forEach(b => b.onclick = () => openAnswer(b.dataset.spask));
   }
   function refresh() {
-    for (const [sel, now] of [['.sp-slot', slotInner()], ['.sp-top', topInner()]]) document.querySelectorAll(sel).forEach(el => { if (el._now === now) return; el.innerHTML = el._now = now; bind(el); });
+    for (const [sel, now] of [['.sp-slot', slotInner()], ['.sp-top', topInner()], ['.sp-brig', teamInner()]]) document.querySelectorAll(sel).forEach(el => { if (el._now === now) return; el.innerHTML = el._now = now; bind(el); });
     document.querySelectorAll('[data-sphouse]').forEach(b => { if (b.onclick) drawHouse(b); });
     Importer.renderBanner();
   }
@@ -304,5 +314,5 @@ const Plannen = (() => {
     toast(by ? tt('{n} heeft je weggehaald bij {t}. Je houdt een eigen kopie van alle weken en diners.', { n: by, t: nameOf(was) }) : tt('Je plant niet meer samen. Je houdt een eigen kopie van alle weken en diners.'));
   };
 
-  return { nameOf, nameById, mayKick, isShared, borrowed, plan, mayMove, move, tag, mark, slotHtml, topHtml, bind, bindHouse, refresh, bannerHtml, openEnv, openStart, weekRow, openWeeks, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
+  return { nameOf, nameById, mayKick, isShared, borrowed, plan, mayMove, move, tag, mark, slotHtml, topHtml, teamHtml, bind, bindHouse, refresh, bannerHtml, openEnv, openStart, weekRow, openWeeks, goneToast, bringBack, list: () => Omgeving.env?.list ? Samen.PRE + Omgeving.env.list : null };
 })();

@@ -130,11 +130,12 @@ const Connecties = (() => {
 
   /* ---------- Het tabblad Brigade (renderBooksSplit in app.js) ---------- */
   function pageHtml() {
-    return `<div id="conBox">${loaderHtml(tt('Laden…'))}</div>`;
+    return `${Plannen.teamHtml()}<div id="conBox">${loaderHtml(tt('Laden…'))}</div>`;
   }
   // onBooks: de strook met kookboeken ernaast (iPad liggend en laptop) bijwerken
   function bindPage(onBooks = () => {}) {
     const box = $('#conBox'); if (!box) return;
+    Plannen.bind(box.parentElement);
     let people = shareStore.get('people'), books = shareStore.get('books'), loading = 0, round = 0;   // round: alleen het antwoord op de laatste vraag telt
     const row = (cls, name, sub, act) => `<li class="${cls}">${avatarHtml(name)}<b>${esc(name)}${sub ? `<small>${sub}</small>` : ''}</b>${act}</li>`;
     const draw = () => {

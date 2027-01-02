@@ -56,6 +56,19 @@ test('Chef-kok, Sous-chef en Apprenti: iedereen ziet wie wat is, en een Sous-che
   expect([...a.fouten, ...b.fouten, ...c.fouten]).toEqual([]);
 });
 
+test('bovenaan Brigade: met wie je samen plant, en de knop opent het venster', async ({ browser }) => {
+  const [a, b, bram] = await samen(browser), n = bram.user.name, kaart = p => p.locator('.sp-brig'), brigade = p => p.evaluate(() => { location.hash = '#/kookboeken'; });
+  await brigade(a); await expect(kaart(a).locator('strong')).toHaveText('La Famiglia Rossi'); await expect(kaart(a).locator('li')).toHaveText([/Coen\s+Chef-kok · jij/, met(n)]); await expect(kaart(a).locator('li svg')).toHaveCount(2);
+  await expect(a.locator('#conBox')).toContainText('Mijn brigade'); const [k, c] = [await kaart(a).boundingBox(), await a.locator('#conBox').boundingBox()]; expect(k.y + k.height).toBeLessThanOrEqual(c.y + 1); await foto(a, 'b1-brigade');
+  await kaart(a).locator('[data-spenv]').click(); await expect(a.locator('#spStop')).toBeVisible(); await a.locator('[data-spsous]').click(); await expect(kaart(a)).toContainText('Sous-chef'); await dicht(a);
+  // Bij de ander komt het vanzelf binnen terwijl de pagina open staat; stopt iemand, dan klopt het overzicht meteen
+  await brigade(b); await expect(kaart(b)).toContainText('Sous-chef · jij', { timeout: 20000 });
+  await b.evaluate(() => Omgeving.leave()); await expect(kaart(b)).toBeEmpty(); await sync(a); await expect(kaart(a)).toContainText('Je bent nog alleen');
+  await a.evaluate(() => Omgeving.leave()); await expect(kaart(a)).toContainText('Je plant nog met niemand samen'); await foto(a, 'b2-leeg'); await kaart(a).locator('[data-spstart]').click(); await expect(a.locator('#spWho')).toBeVisible(); await dicht(a);
+  await a.evaluate(async id => { await Omgeving.create(''); await Omgeving.invite([id]); }, bram.id); await expect(kaart(a)).toContainText('nog geen antwoord'); await sync(b); await kaart(b).locator('[data-spask]').click(); await expect(b.locator('#spYes')).toBeVisible();
+  expect([...a.fouten, ...b.fouten]).toEqual([]);
+});
+
 test('nieuwe app met een server van voor v1.98.0: wel wie Chef-kok is, geen knop voor Sous-chef', async ({ browser }) => {
   const [a] = await samen(browser);
   await a.route('**/api.php*', async r => { const x = await r.fetch(), t = await x.text(); await r.fulfill({ response: x, body: t.replace(/,"role":"(chef|sous)"/g, '') }); });

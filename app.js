@@ -1,7 +1,7 @@
 'use strict';
 
 // Verhoog dit bij elke nieuwe versie, samen met VERSION in sw.js.
-const APP_VERSION = '1.97.2 · 1 januari 2027';
+const APP_VERSION = '1.97.3 · 2 januari 2027';
 
 /* ---------- Hulpfuncties ---------- */
 
@@ -2822,8 +2822,7 @@ function stPage(k, sub) {
     ${sync.state === 'on' ? `${stList([stRow({ icon: ICONS.brigade, t: tt('Mijn brigade'), sub: tt('Met wie je kookt en deelt'), href: Connecties.PAGE,
       right: `<span class="st-dot" data-connects${Connecties.count() ? '' : ' hidden'}>${Connecties.count() || ''}</span><span class="st-chev">${ST_ICONS.next}</span>` })])}
       <p class="con-code"><button type="button" class="link" id="delenCode">${tt('Code invullen')}</button></p>
-      <div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}
-    ${stList([stSoon(Menus.MENU_ICON, tt('Menu’s delen'), tt('Een menu met je gasten delen')), stSoon(ICONS.basket, tt('Gedeelde boodschappenlijst'), tt('Samen boodschappen doen'))], tt('Binnenkort'))}`;
+      <div class="card-box st-card">${shareSettingsHtml()}</div>` : `<div class="card-box st-card"><p>${tt('Log eerst in om recepten met anderen te delen.')}</p>${tt('<a class="btn" href="#/settings/account">Naar Account</a>')}</div>`}`;
   if (k === 'koken' && sub === 'route') return `${stCrumb(g, tt('Supermarktroute'))}${stHead('', tt('Supermarktroute'))}<div class="card-box st-card"><div id="aisleSettings"></div></div>`;
   if (k === 'koken' && sub === 'paklijst' && sync.user?.admin) return `${stCrumb(g, tt('Paklijst'))}${stHead('', tt('Koppelen met de Paklijst'))}
     <div class="card-box st-card">

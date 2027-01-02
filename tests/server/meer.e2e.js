@@ -205,7 +205,7 @@ test('agenda in de bovenbalk, naast het account: op smalle iPhone, iPad staand e
     await a.setViewportSize({ width: w, height: h }); await a.evaluate(() => { location.hash = '#/'; }); await a.locator('.mm-side').waitFor({ state: 'detached' }); await a.evaluate(() => { location.hash = '#/menus'; }); await a.locator('.mm-side, .wk').first().waitFor();
     await expect(a.locator('.sp-row')).toHaveCount(0); const knop = a.locator('.topbar .sp-topbtn'); await expect(knop).toBeVisible(); await foto(a, `t-${w}`);
     await expect(a.locator('.mm-filter .sp-topbtn')).toHaveCount(0);
-    const [k, t] = [await knop.boundingBox(), await a.locator('.topbar .acc-btn').boundingBox()];
+    const [k, t] = await a.evaluate(() => ['.topbar .sp-topbtn', '.topbar .acc-btn'].map(q => { const { x, y, width, height } = document.querySelector(q).getBoundingClientRect(); return { x, y, width, height }; }));   // tegelijk meten: de balk kan nog schuiven
     expect(k.x + k.width).toBeLessThanOrEqual(t.x + 1); expect(Math.abs(k.y + k.height / 2 - t.y - t.height / 2)).toBeLessThan(4); expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await knop.click(); await expect(a.locator('#spStop')).toBeVisible(); await a.waitForTimeout(450); await dicht(a);   // op 390 breed komt Sluit precies waar je net tikte: binnen 0,4 seconde telt dat als dubbel tikken
   }

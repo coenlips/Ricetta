@@ -83,7 +83,6 @@ Niets hoefde in de code verbeterd te worden. Nagekeken is alles wat sinds 26 dec
 ## Kleine punten om te onthouden
 
 - `signup` laat zien of een naam of e-mailadres al een account heeft. Dat is gebruikelijk en lastig te vermijden; sinds 1.82.0 hooguit 10 geweigerde pogingen per uur per internetadres. `verify_poll` kijkt alleen nog naar accounts van de laatste week.
-- Bij de overstap naar de brigade (1.82 en 1.95) zijn contacten gemaakt uit wie elkaar ooit een recept stuurde, in beide richtingen, en wie met niemand of een paar mensen deelde, deelt sindsdien met de hele brigade. Recepten op privé blijven privé. Wie vroeger recepten naar veel mensen stuurde, kan zo brigadelid van al die mensen zijn geworden: een eenmalige controle in de database is verstandig.
 - Een gebruikte uitnodiging voor een boodschappenlijst kan iemand die al op die lijst staat, nog één keer gebruiken om weer brigadelid van de maker te worden. Alleen die persoon zelf kan dat, met een code van de maker.
 - `hello`/`via` (herkomst tellen) werkt zonder inloggen, dus iemand kan de tellingen opblazen. Geen privacyrisico: alleen kanalen van een vaste lijst.
 - De oude actie `request_account` maakt nog zonder bevestiging een account. Hij is beperkt tot 3 per uur per IP. Weghalen kan zodra niemand meer een heel oude versie van de app gebruikt.

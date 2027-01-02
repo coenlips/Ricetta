@@ -300,7 +300,7 @@ test('al je weken samen: na een nee blijft de rij staan en vraag je iemand ander
 
 test('huisje bij een brigadelid: beginnen met diegene, daarna is het huisje zonder plusje', async ({ browser }) => {
   const [a, b, bram] = await twee(browser); await recept(b, 'rb', 'Soep');
-  await expect(a.locator('.mm-filter [data-spstart]')).toBeVisible(); await foto(a, 'huis-menus');
+  await expect(a.locator('.topbar [data-spstart]')).toBeVisible(); await foto(a, 'huis-menus');
   await a.evaluate(id => { location.hash = '#/kookboek/' + id; }, bram.id); const huis = a.locator('.bk-top [data-sphouse]'); await expect(huis).toBeVisible(); await foto(a, 'huis-1');
   const [k, h] = [await a.locator('.bk-top [data-gone]').boundingBox(), await huis.boundingBox()]; expect(h.x).toBeGreaterThanOrEqual(k.x + k.width - 1); expect(Math.abs(h.y - k.y)).toBeLessThan(2);
   const lijn = b => b.locator('svg').evaluate(s => [s.getBoundingClientRect().width, getComputedStyle(s).strokeWidth]); expect(await lijn(huis)).toEqual(await lijn(a.locator('.bk-top [data-gone]')));   // even groot en even dik
@@ -315,7 +315,7 @@ test('huisje bij een brigadelid: beginnen met diegene, daarna is het huisje zond
 test('beginnen via het huisje bij Menu\'s: lopende weken gaan mee, oude weken en diners niet', async ({ browser }) => {
   const [a, , bram] = await twee(browser); await recept(a, 'ra', 'Lasagne'); await eigenWeek(a, 'oud', dag(-7), 'ra'); await eigenWeek(a, 'nu', dag(0), 'ra');
   await a.evaluate(() => DB.put({ id: '__menu-d', type: 'menu', title: 'Etentje', date: '2027-02-01', persons: 4, courses: [], dishes: [], plan: {}, createdAt: 1 }));
-  await a.evaluate(() => { location.hash = '#/'; }); await a.evaluate(() => { location.hash = '#/menus'; }); await a.locator('.mm-filter [data-spstart]').click(); await expect(a.locator('.sp-weeks li')).toHaveCount(1); await a.waitForTimeout(450);
+  await a.evaluate(() => { location.hash = '#/'; }); await a.evaluate(() => { location.hash = '#/menus'; }); await a.locator('.topbar [data-spstart]').click(); await expect(a.locator('.sp-weeks li')).toHaveCount(1); await a.waitForTimeout(450);
   await a.locator('#spWho .ppl', { hasText: bram.user.name }).click(); await a.locator('#spGo').click(); await expect(a.locator('.sheet')).toHaveCount(0);
   await expect.poll(() => starts(a)).toEqual([`eigen ${dag(-7)}`, `samen ${dag(0)}`]);
   expect(await a.evaluate(async () => (await DB.all()).filter(x => x.type === 'menu' && !x.deleted).map(x => x.id))).toEqual(['__menu-d']); expect(a.fouten).toEqual([]);
@@ -323,7 +323,7 @@ test('beginnen via het huisje bij Menu\'s: lopende weken gaan mee, oude weken en
 
 test('dubbel tikken op het huisje terwijl de weken nog geladen worden: één venster', async ({ browser }) => {
   const [a] = await twee(browser); await a.evaluate(() => { const g = DB.all; DB.all = async () => { await new Promise(r => setTimeout(r, 400)); return g(); }; });
-  const huis = a.locator('.mm-filter [data-spstart]'); await huis.click(); await a.waitForTimeout(80); await huis.click(); await expect(a.locator('#spWho')).toBeVisible(); await a.waitForTimeout(700); await expect(a.locator('.sheet')).toHaveCount(1);
+  const huis = a.locator('.topbar [data-spstart]'); await huis.click(); await a.waitForTimeout(80); await huis.click(); await expect(a.locator('#spWho')).toBeVisible(); await a.waitForTimeout(700); await expect(a.locator('.sheet')).toHaveCount(1);
 });
 
 test('samen plannen: een gerecht dat je toevoegt tijdens het omzetten blijft, ook in een andere week die je intussen opent', async ({ browser }) => {

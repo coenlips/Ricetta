@@ -34,7 +34,7 @@ const Plannen = (() => {
     return btn('data-spenv', `${String(env.name || '').trim() || tt('Samen plannen')}: ${sub}`, '', stuck ? '<i class="sp-dot" aria-hidden="true"></i>' : '');
   }
   // Bovenaan het tabblad Brigade: met wie je samen plant en wie wat is. Het pennetje opent het venster.
-  // In- of uitgeklapt wordt per toestel onthouden; ingeklapt blijven de kop en de familienaam over.
+  // In- of uitgeklapt wordt per toestel onthouden; ingeklapt blijft de familienaam over.
   const TEAM_SHUT = 'ricetta-samen-dicht', teamShut = () => { try { return localStorage.getItem(TEAM_SHUT) === '1'; } catch { return false; } };
   function teamInner() {
     const env = Omgeving.env, head = `<p class="opt-head">${tt('Samen plannen')}</p>`;
@@ -42,9 +42,11 @@ const Plannen = (() => {
     const title = String(env.name || '').trim(), alone = env.members.length < 2;
     const who = m => { const r = roleOf(env, m), self = m.id === me(); return `<li>${HATS[r] ? `<span class="sp-role ${r}">${HATS[r]}</span>` : ''}<span><b>${esc(m.name)}</b> <small>${[roleName(r) || tt('nog geen antwoord'), self ? tt('jij') : ''].filter(Boolean).join(' · ')}</small></span></li>`; };
     const shut = teamShut(), fold = shut ? tt('Uitklappen') : tt('Inklappen');
-    const bar = `<div class="sp-head">${head}${shut ? '' : `<button type="button" class="icon-btn" data-spenv aria-label="${tt('Samen plannen wijzigen')}" title="${tt('Wijzigen')}">${ICONS.edit}</button>`}<button type="button" class="icon-btn sp-fold" data-spfold aria-expanded="${!shut}" aria-label="${tt('Samen plannen')}: ${fold}" title="${fold}">${ICONS.chevron}</button></div>`;
-    if (shut) return bar + (title ? `<div class="sp-team"><strong>${esc(title)}</strong></div>` : '');
-    return `${bar}<div class="sp-team"><div>${title ? `<strong>${esc(title)}</strong>` : ''}<ul>${env.members.map(who).join('')}</ul>${alone ? `<p>${tt('Je bent nog alleen')}</p>` : ''}${Omgeving.off ? `<p>${tt('Staat even uit')}</p>` : ''}</div></div>`;
+    const acts = `<span class="sp-acts">${shut ? '' : `<button type="button" class="icon-btn" data-spenv aria-label="${tt('Samen plannen wijzigen')}" title="${tt('Wijzigen')}">${ICONS.edit}</button>`}<button type="button" class="icon-btn sp-fold" data-spfold aria-expanded="${!shut}" aria-label="${tt('Samen plannen')}: ${fold}" title="${fold}">${ICONS.chevron}</button></span>`;
+    // Zonder familienaam: ingeklapt de namen van de mensen, uitgeklapt de knoppen naast de eerste
+    const name = title ? `<strong>${esc(title)}</strong>` : shut ? `<span>${env.members.map(m => esc(m.name)).join(', ')}</span>` : '';
+    const list = shut ? '' : `<div><ul>${env.members.map(who).join('')}</ul>${alone ? `<p>${tt('Je bent nog alleen')}</p>` : ''}${Omgeving.off ? `<p>${tt('Staat even uit')}</p>` : ''}</div>`;
+    return `${head}<div class="sp-team${name ? ' named' : ''}">${name ? `<div class="sp-name">${name}${acts}</div>${list}` : list + acts}</div>`;
   }
   const teamHtml = () => `<div class="sp-brig">${teamInner()}</div>`;
   const slotHtml = () => `<div class="sp-slot">${slotInner()}</div>`;
